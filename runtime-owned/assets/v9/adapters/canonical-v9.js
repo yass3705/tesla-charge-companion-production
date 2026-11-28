@@ -292,10 +292,20 @@
   // Only complete exact-ID forms are admitted; coordinate-only overlays and
   // monetary fields omitted by the old compiler remain outside calculation.
   function provedSwissOffer(data,offer,index){
-    if(data.source?.id!=='CH:swiss_integration'||offer.channel!=='Direct'||
-       offer.calculationStatus!=='not_evaluated'||offer.scope?.connectorId!=null)return null;
+    const exactEcarup=data.source?.id==='CH:ecarup_owner';
+    if((!exactEcarup&&data.source?.id!=='CH:swiss_integration')||offer.channel!=='Direct'||
+       offer.calculationStatus!=='not_evaluated'||(exactEcarup?(offer.calculationHold||!offer.scope?.connectorId):offer.scope?.connectorId!=null))return null;
     const e=index.evses.get(offer.scope?.evseId),raw=offer.rawOffer;
     if(!e?.officialEvseId||offer.sourceEvseId!==e.officialEvseId||raw?.evseId!==e.officialEvseId)return null;
+    const connectors=index.connectors.get(e.id)||[];
+    if(exactEcarup){
+      const station=index.stations.get(e.stationId),[plug]=connectors;
+      if(!station||station.country!=='CH'||station.publicAccessDecision==='exclude_non_public'||e.rawSourceFields?.ambiguousNationalEvseId||
+         index.cpos.get(e.cpoId)?.sourceOperatorId!=='CH*ECU'||e.accessibility!=='Free publicly accessible'||
+         offer.sourceFile!=='data/switzerland/ecarup-owner-direct-tariffs.json'||connectors.length!==1||plug.id!==offer.scope.connectorId||
+         raw.nationalRecord?.ChargingStationId!==station.sourceStationId||JSON.stringify(raw.nationalRecord.Plugs)!==JSON.stringify([plug.plugType])||
+         !raw.ecarup?.connectorId)return null;
+    }
     const finite=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
     const exactKeys=(v,keys)=>v&&Object.keys(v).sort().join(',')===keys.slice().sort().join(',');
     let rate,power,provider;
@@ -315,7 +325,6 @@
          ['PenaltyGracePeriodMinutes','PenaltyMaxFee','PenaltyPricePerMinute','SpecialUserEnergyPrice','SpecialUserParkingPrice'].some(k=>price[k]!=null&&price[k]!==0))return null;
       rate=price.EnergyPrice;power=ec.maxPowerW/1000;provider='eCarUp Direct';
     }else return null;
-    const connectors=index.connectors.get(e.id)||[];
     if(!finite(rate)||!finite(power)||power<=0||!connectors.length||connectors.some(c=>c.powerKw!==power))return null;
     return{id:offer.id,provider,kind:'direct',currency:'CHF',countries:['CH'],evseIds:[e.id],connectorIds:connectors.map(c=>c.id),
       pricing:{type:'rules',rules:[{scope:'allDay',start:'00:00',end:'24:00',currency:'CHF',billing:'kwh',pricePerKwh:rate}]},
@@ -599,6 +608,41 @@
         sourceId:data.source.id,sourceOfferId:raw.id,artifactSha256:data.source.artifactSha256,
         compiledSha256:proof.compiledSha256,generatedAt:proof.generatedAt,timeZone:'Europe/Paris'}};
   }
+  function provedQualifiedFranceOffer(data,offer,index){
+    const source=data.source?.id,greenspot=source==='FR:greenspot';
+    if((!greenspot&&source!=='FR:mobisdec_official')||offer.channel!=='Direct'||
+       offer.calculationStatus!=='not_evaluated'||offer.calculationHold)return null;
+    const raw=offer.rawOffer,e=index.evses.get(offer.scope?.evseId),station=index.stations.get(e?.stationId);
+    const plugs=(index.connectors.get(e?.id)||[]).filter(c=>c.id===offer.scope?.connectorId);
+    const [plug]=plugs,operator=greenspot?'greenspot':'load stations';
+    if(!raw||!e?.officialEvseId||e.rawSourceFields?.ambiguousNationalEvseId||e.officialEvseId!==offer.officialEvseId||
+       station?.country!=='FR'||station.sourceStationId!==offer.sourceStationId||station.publicAccessDecision==='exclude_non_public'||
+       index.cpos.get(e.cpoId)?.name?.toLowerCase()!==operator||raw.operator?.toLowerCase()!==operator||
+       plugs.length!==1||plug.kind!=='AC'||!plug.plugType?.includes('Type 2')||!(plug.powerKw>0))return null;
+    let postChargeFee;
+    if(greenspot){
+      const t=raw.tariff,s=t?.timeslots?.[0],item=s?.tariffItems?.[0];
+      if(raw.officialEvseId?.replace(/\*/g,'')!==e.officialEvseId||raw.stationId!==station.sourceStationId||
+         raw.nationalFree!=='true'||raw.connectorType!=='IEC-62196-T2'||
+         !Number.isInteger(raw.powerW)||Math.round(raw.powerW/100)!==Math.round(plug.powerKw*10)||
+         t?.currency!=='EUR'||t.free!==true||t.exclServiceProviderCosts!==false||Object.keys(t).length!==4||
+         !Array.isArray(t.timeslots)||t.timeslots.length!==1||s?.always!==true||s.days!=='General'||Object.keys(s).length!==3||
+         !Array.isArray(s.tariffItems)||s.tariffItems.length!==1||item?.type!=='start'||item.price!==0||Object.keys(item).length!==2)return null;
+    }else{
+      const fee=raw.postChargeFee;
+      if(raw.brand!=='SDEC ENERGIE'||raw.type2!=='True'||raw.powerKw!=='22'||plug.powerKw!==22||raw.currency!=='EUR'||
+         raw.pricePerKwh!==0.47||fee?.graceAfterChargeCompleteMinutes!==15||fee.currentWebsiteEurPerMinute!==0.21||
+         fee.nightWaiverWindow!=='00:00-07:00'||fee.nightWaiverAppliesToImmobilizationOnly!==true||fee.energyStillBillableAtNight!==true||
+         fee.recommendedCalculatorValue!==0.21||fee.manualBillingCheckRequired!==false||Object.keys(fee).length!==7)return null;
+      postChargeFee={graceMinutes:15,eurPerMinute:.21,exemptLocalWindows:[{start:'00:00',end:'07:00'}]};
+    }
+    return {id:offer.id,provider:greenspot?'Greenspot':'MobiSDEC',kind:'direct',currency:'EUR',countries:['FR'],
+      evseIds:[e.id],connectorIds:[plug.id],subscriptionId:null,
+      pricing:{type:'rules',timeZone:'Europe/Paris',rules:[{scope:'allDay',start:'00:00',end:'24:00',currency:'EUR',
+        pricePerKwh:greenspot?0:raw.pricePerKwh}],...(postChargeFee?{postChargeFee}:{})},
+      metadata:{verified:true,identityMode:'exact_qualified_fr_connector',sourceId:source,
+        artifactSha256:data.source.artifactSha256,timeZone:'Europe/Paris'}};
+  }
   function provedMetropolisOffer(data,offer,index){
     if(data.source?.id!=='FR:metropolis_official'||offer.channel!=='Direct'||offer.calculationHold||
        offer.calculationStatus!=='not_evaluated'||offer.scope?.connectorId!=null||
@@ -781,7 +825,7 @@
       for(const row of data.offers)proofIndex.connectorOfferCounts.set(row.scope?.connectorId,
         (proofIndex.connectorOfferCounts.get(row.scope?.connectorId)||0)+1);
     }
-    if(['FR:archived_direct_exact','FR:emsp_exact','FR:bump_national_exact','FR:electra_emsp_exact','CH:swiss_integration','FR:belib_stations','FR:allego_direct','FR:electric55_chain','FR:labornebleue_direct','CH:ewd_official','CH:fastned_official','FR:metropolis_official'].includes(data.source?.id)){
+    if(['FR:archived_direct_exact','FR:emsp_exact','FR:bump_national_exact','FR:electra_emsp_exact','CH:swiss_integration','CH:ecarup_owner','FR:belib_stations','FR:allego_direct','FR:electric55_chain','FR:labornebleue_direct','CH:ewd_official','CH:fastned_official','FR:metropolis_official','FR:greenspot','FR:mobisdec_official'].includes(data.source?.id)){
       for(const row of data.connectors){const list=proofIndex.connectors.get(row.evseId)||[];
         list.push(row);proofIndex.connectors.set(row.evseId,list);}
     }
@@ -807,7 +851,7 @@
       if(!evse)throw new Error('canonical offer EVSE missing');
       const proved=provedArchivedDirectProfile(data,offer,proofIndex)||provedUbitricityOffer(data,offer,proofIndex)||provedAllegoOffer(data,offer,proofIndex)||provedBelibOffer(data,offer,proofIndex)||provedSwissOffer(data,offer,proofIndex)||provedArchivedEmspOffer(data,offer,proofIndex)||provedDirectOffer(data,offer)||provedBelgiumOffer(data,offer,proofIndex)||
         provedNetherlandsOffer(data,offer,proofIndex)||provedElectroverseOffer(data,offer,proofIndex)||
-        provedRawUkOcpiOffer(data,offer,proofIndex)||provedUkPcprOffer(data,offer,proofIndex)||provedBumpOffer(data,offer,proofIndex)||provedElectraOffer(data,offer,proofIndex)||provedElectric55Offer(data,offer,proofIndex)||provedBorneBleueOffer(data,offer,proofIndex)||provedReviewedSwissOffer(data,offer,proofIndex)||provedMetropolisOffer(data,offer,proofIndex);
+        provedRawUkOcpiOffer(data,offer,proofIndex)||provedUkPcprOffer(data,offer,proofIndex)||provedBumpOffer(data,offer,proofIndex)||provedElectraOffer(data,offer,proofIndex)||provedElectric55Offer(data,offer,proofIndex)||provedBorneBleueOffer(data,offer,proofIndex)||provedReviewedSwissOffer(data,offer,proofIndex)||provedMetropolisOffer(data,offer,proofIndex)||provedQualifiedFranceOffer(data,offer,proofIndex);
       if(proved)evse.station.pricedOffers.push(proved);
       else evse.station.offers.push({...offer,calculationStatus:'not_evaluated'});
     }
@@ -834,5 +878,5 @@
           generatedAt:data.source?.generatedAt||null}]};
     }).sort((a,b)=>a.canonicalId.localeCompare(b.canonicalId));
   }
-  return{toFragments,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer};
+  return{toFragments,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
 });

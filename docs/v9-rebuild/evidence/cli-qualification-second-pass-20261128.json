@@ -1,0 +1,200 @@
+{
+  "parentBundle": "fe9907f5cce695f5ee71f09c4ff77c9c3eed6b2eb6b2db319bdee24d1f8e652b",
+  "candidateBundle": "ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321",
+  "artifactVerificationHead": "1395abd3c",
+  "method": "Receipt-pinned archives inspected locally; individual EVSE and station decisions kept off Git.",
+  "individualDecisionSha256": "b247b2d06b60a471d2e9c1b4dcbc8546a92214a21a7ffe4f6f803e51cc339a03",
+  "sources": {
+    "CH:ecarup_owner": {
+      "artifact": "15266900500",
+      "zipSha256": "1fae75c1410aa8fbc6375ea1ac0b7da4d13c7b57c09e2515eb71079b8c16d666",
+      "reasons": {
+        "same_price_already_served": 1996,
+        "penalty_or_special_user_full_terms_unproved": 236,
+        "parking_fee_billing_basis_or_limit_unproved": 683,
+        "source_or_national_power_missing": 113,
+        "admitted": 6,
+        "existing_canonical_evidence_retained": 1,
+        "power_contradiction": 1
+      }
+    },
+    "CH:ecarup_coordinate": {
+      "artifact": "15266397090",
+      "zipSha256": "3ef49e99633ba2aa277051d3c82bfa699f756a2e3184e318f150d49952caf070",
+      "reasons": {
+        "coordinate_without_connector_identity": 3101
+      }
+    },
+    "CH:ecarup_finalization": {
+      "artifact": "15266866159",
+      "zipSha256": "f00f48a48ea52bd6fd4a3f89448c10f6d15447665f49e15478cfe15ce9dea64b",
+      "reasons": {
+        "derived_summary_inherits_coordinate_and_owner_limits": 1
+      }
+    },
+    "CH:ail_emoti": {
+      "artifact": "14707366946",
+      "zipSha256": "8f620a755310b4381407639a4b70940623f1b4915c56b051a0a735d581989740",
+      "reasons": {
+        "site_or_time_parking_and_penalty_unknown": 21
+      }
+    },
+    "CH:autosense_amag": {
+      "artifact": "14709496492",
+      "zipSha256": "db7196ea7ca88fb5a8a9f29f1bf74a9a162d2ba946ac0d0c4a3d24d40cc861ae",
+      "reasons": {
+        "vehicle_brand_app_eligibility_and_complete_fees_not_proved": 27
+      }
+    },
+    "CH:chevp_evpass": {
+      "artifact": "14708124703",
+      "zipSha256": "43dc9b293be5193b65539d4eea0d628e1868cce5d409b73e849b6c2b241a4c7e",
+      "reasons": {
+        "site_specific_penalty_outside_archived_tariff": 40
+      }
+    },
+    "CH:ebs_closeout": {
+      "artifact": "14710585110",
+      "zipSha256": "9d88f240f5b8cb24ab73f7155ea7d5cbf24e72e86b2480b3826940e7945a888d",
+      "reasons": {
+        "separate_location_parking_and_exact_port_cost_unknown": 2,
+        "no_exact_connector_among_site_candidates": 4
+      }
+    },
+    "CH:ebs_ecarup": {
+      "artifact": "14707083292",
+      "zipSha256": "1dfd043bda835321e149bb7f5a1c7bd9965b1a4611f06030debf4919cdbbc416",
+      "reasons": {
+        "no_exact_connector_among_site_candidates": 3
+      }
+    },
+    "CH:ewo_ecarup": {
+      "artifact": "15266006399",
+      "zipSha256": "46ceeb680c6d322948323fe6e4e1acde843096d95ddb1e17753bece37d6abcc5",
+      "reasons": {
+        "foreign_or_missing_public_connector_id": 7
+      }
+    },
+    "CH:iwb_basel": {
+      "artifact": "14706719582",
+      "zipSha256": "9773cdc8fde46968206ccde294a4866b36b66de44d8f6b50e66fc8f3fe452925",
+      "reasons": {
+        "category_local_and_blocking_fee_clock_unproved": 29,
+        "power_contradiction": 2
+      }
+    },
+    "CH:saascharge_official": {
+      "artifact": "14710000306",
+      "zipSha256": "6011e592e5c2019fe2be5a424cb38c5185fd85ecb7dcc4890cef4450ba37a723",
+      "reasons": {
+        "gireve_rate_not_proved_as_public_direct_retail": 255
+      }
+    },
+    "CH:swisscharge_full": {
+      "artifact": "15277355600",
+      "zipSha256": "2c4e711b483247fc05f619ceaa8dbe7c08e0e3fc2d2b01d4cec5ce7ee8751206",
+      "reasons": {
+        "collector_request_ref_without_returned_emi3": 2390,
+        "unresolved_http_error": 52,
+        "unresolved_no_tariff": 9
+      }
+    },
+    "FR:fastned_inventory_family": {
+      "artifact": "14115183519",
+      "zipSha256": "82bcca1d9aea4147f0d29e91df7bbf299cb1c5fb2b0bdf844fe24144bcab780a",
+      "reasons": {
+        "station_fallback_does_not_attest_every_connector_and_fee": 60,
+        "station_missing_or_ambiguous_at_historical_radius": 6
+      }
+    },
+    "FR:fixed_tariff_watch": {
+      "artifact": "15275699914",
+      "zipSha256": "ade1c5c1d91bce6acfb46989715ae26e832dbf7c8ace90f753fccc7317aaebfc",
+      "reasons": {
+        "documentary_unchanged": 3
+      }
+    },
+    "FR:greenspot": {
+      "artifact": "14709613184",
+      "zipSha256": "111c2a7e9cd195f2cb4ac80c6b67c08b32534fc02fc58a5ac0f168d7eb843169",
+      "reasons": {
+        "admitted": 18,
+        "paid_or_incomplete_tax_time_scope": 203,
+        "missing_or_ambiguous_national_evse": 5
+      }
+    },
+    "FR:mobisdec_official": {
+      "artifact": "14707797317",
+      "zipSha256": "78ee99d10c8654d4b5bf13ab434cb27d76df09c4473fd323713cb789ccf21cdd",
+      "reasons": {
+        "admitted": 2,
+        "missing_or_ambiguous_national_evse": 1
+      }
+    },
+    "MA:fastvolt_inventory": {
+      "artifact": "14709737577",
+      "zipSha256": "34cbb52c75697c01380d7930af00a37fc4ba991114a1911d27ea0111270d4669",
+      "reasons": {
+        "charger_max_output_does_not_attest_per_port_or_station_group": 97,
+        "excluded_by_archived_inventory": 3
+      }
+    },
+    "MA:kilowatt_inventory": {
+      "artifact": "13438342511",
+      "zipSha256": "f48ad4e2b0d8494a5720fef913a6fed7849e488fe9705b1bd677ef366a08f317",
+      "reasons": {
+        "excluded_by_archived_inventory": 4,
+        "station_only_source_port_count_and_identity_unproven": 37
+      }
+    },
+    "MA:kilowatt_tariff_overlay": {
+      "artifact": "14709568901",
+      "zipSha256": "10ffc37b6d6ade66021b548633517c35076d01968a748ec0da77ebe1a44b9975",
+      "reasons": {
+        "site_evidence_does_not_bind_direct_tariff_to_connector": 37
+      }
+    },
+    "FR:waat_monta_sharded": {
+      "artifact": "15274504153",
+      "zipSha256": "b6dfa5b8cdc137a243dea29e852b8af563c7b70b778dd000f8ca8d8860c11623",
+      "reasons": {
+        "no_exact_national_station_point": 103,
+        "monta_group_scope_and_complete_charge_require_proof": 290,
+        "no_exact_group_match": 152
+      }
+    },
+    "FR:driveco_evse": {
+      "artifact": "15272692025",
+      "zipSha256": "3a800bd35d0ba0564bd8342c4e86a79a7f71e4e3edb5eb8c844a4fd68c44eb90",
+      "reasons": {
+        "matrixOSF_full_session_cost_unproved": 1601
+      }
+    }
+  },
+  "historicalReplay": {
+    "archivedCommit": "4ba32dee632432276120a2abd96d5c48e24286d9",
+    "scenarios": 21,
+    "scenarioNamesMatch": true,
+    "rowSources": {
+      "exact_source_bytes": 704,
+      "no_exact_offer_or_file": 2,
+      "divergent_file": 15
+    },
+    "distinctFiles": 21,
+    "localManifestSha256": "4e878554591c3a19030b2e0039bbb48dc34aa47e15c06d257269b36aa7a4d6f6",
+    "localManifestFileCount": 2466,
+    "expectedManifestSha256": "2b7b9964d8fce26f65aaf1e508717a114cb68ca16c66fb3c06ba9a076f2db52f",
+    "expectedManifestFiles": 2465,
+    "fullReplayPerformed": false,
+    "missingSourcePath": "snapshot-inputs/UK/all.json.gz",
+    "missingSourceSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+    "localHashSearch": {
+      "manifest.json": 818,
+      "all.json.gz": 402
+    },
+    "scenarioConfigSha256": "633ffbb0ba96c9f2705d58aa0cf0e855bacc62d89b309181fa4b5bc0a1b219e2",
+    "historicalProofSha256": "c105ee2d521ed5ca2291108c5b7d3e5e32503b0ef1132925b2177b709eb8ac74",
+    "exactNativeKilowattRows": 2,
+    "archivedEvidenceTestsPassed": 3
+  }
+}

@@ -108,7 +108,8 @@
             throw new Error('candidate source schema or identity invalid');
           const exactProof={'FR:electric55_chain':adapter.proveElectric55Offer,'FR:labornebleue_direct':adapter.proveBorneBleueOffer,
             'CH:ewd_official':adapter.proveReviewedSwissOffer,'CH:fastned_official':adapter.proveReviewedSwissOffer,
-            'FR:metropolis_official':adapter.proveMetropolisOffer};
+            'FR:metropolis_official':adapter.proveMetropolisOffer,'FR:greenspot':adapter.proveQualifiedFranceOffer,
+            'FR:mobisdec_official':adapter.proveQualifiedFranceOffer,'CH:ecarup_owner':adapter.proveSwissOffer};
           if(Object.hasOwn(exactProof,id)&&(index.schemaVersion!==2||!shaPattern.test(data.source.nationalCanonicalSha256||'')||
              data.source.nationalCanonicalSha256!==index.sources.find(source=>source.source===nationalCatalogues[id.slice(0,2)])?.sourceSha256))
             throw new Error('Enrichment national catalogue SHA mismatch');
