@@ -1,4 +1,4 @@
-"""Project the proven Greenspot and MobiSDEC subsets onto the pinned IRVE."""
+"""Project the proven Greenspot, MobiSDEC and eCarUp subsets onto pinned catalogues."""
 from __future__ import annotations
 
 import argparse

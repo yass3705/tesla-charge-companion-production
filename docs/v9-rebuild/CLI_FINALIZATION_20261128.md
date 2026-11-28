@@ -87,3 +87,11 @@ Les seize dossiers `qualification_*` ont une décision motivée par prise, site 
 La configuration exacte des 21 scénarios est archivée au commit `4ba32dee632432276120a2abd96d5c48e24286d9`. Les trois tests de cohérence du rapport historique passent sur ses fichiers originaux. La comparaison des 721 références individuelles au cache retrouve les octets exacts pour 704 lignes, dont deux cas natifs Kilowatt, et 15 lignes pointent vers une autre version de `snapshot-inputs/UK/all.json.gz`. Deux lignes représentent un refus sans offre exacte. Le cache de même nom porte 2 466 fichiers et un autre SHA de manifeste. Le manifeste attendu et le blob UK exact n'ont été retrouvés ni dans la recherche ciblée du cache, ni dans les artefacts des runs Phase 5. Réexécution intégrale à entrées identiques encore ouverte.
 
 Les changements de qualification et de recette relèvent du CLI. Le run global et les futures preuves de renouvellement ou d'import demeurent suivis par ChatGPT.
+
+### Recette du brouillon à 41 sources
+
+Contrôles G3 à G8 applicables réussis sur le candidat et son URL isolée. Les 38 descripteurs du bundle parent sont identiques. Les trois ajouts sont vérifiés par prise, y compris les frais MobiSDEC de jour et l'exemption de nuit. Les tests Firefox couvrent onze recherches en neuf pays sur ordinateur et mobile, 24 parcours tarifaires ciblés, Tesla, les trois canaux, la carte, le clavier, la simulation, les filtres et la pagination. Les échantillons Direct, Electroverse et les montants Midhope ont été rejoués.
+
+Paris 20 km à froid sur Netlify prend 20,916 s sur ordinateur et 20,452 s à 390 px. Les 3 746 stations restent classées et présentes sur la carte. Londres 10 km à 390 px prend 5,162 s. Le contrôle HTTPS, noindex, des six nouveaux fragments et des 3 332 fragments à empreinte conservée passe. Les deux retours arrière et les deux témoins du site public sont vérifiés.
+
+[Reçu de recette du brouillon](evidence/cli-qualification-preview-20261128.json). Les preuves de transfert ou de renouvellement automatisé demeurent une exigence distincte. Le run global Data Lab n'a fourni aucun reçu supplémentaire enregistré lors du contrôle final CLI. G9 reste réservé à l'utilisateur.

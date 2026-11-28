@@ -195,6 +195,12 @@
     "scenarioConfigSha256": "633ffbb0ba96c9f2705d58aa0cf0e855bacc62d89b309181fa4b5bc0a1b219e2",
     "historicalProofSha256": "c105ee2d521ed5ca2291108c5b7d3e5e32503b0ef1132925b2177b709eb8ac74",
     "exactNativeKilowattRows": 2,
-    "archivedEvidenceTestsPassed": 3
-  }
+    "archivedEvidenceTestsPassed": 3,
+    "ukOriginalPathSearch": {
+      "historicalCommits": 4,
+      "uniqueBlobs": 4,
+      "matches": []
+    }
+  },
+  "preservedParentCanonicalSourceDescriptors": 38
 }
