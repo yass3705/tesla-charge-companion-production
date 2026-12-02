@@ -1,0 +1,663 @@
+{
+  "productionImplementationSha": "50e90f254280a34d5f383f7db746209ab1d44c42",
+  "productionReadOnlyCiRun": 46962235334,
+  "dataLabCloseoutSha": "87408b5654a8260eb194d4d7e4234491c4daf429",
+  "deployment": {
+    "id": "6b107cee072211478eaa4963",
+    "site_id": "c4df2a8f-f57a-4d59-9e8f-df6da40f713f",
+    "state": "ready",
+    "context": "deploy-preview",
+    "deploy_ssl_url": "https://6b107cee072211478eaa4963--tcc-v9-preproduction-20261028.netlify.app",
+    "published_at": null,
+    "rollbackUrls": [
+      "https://6b0b41cdf81a60260b637754--tcc-v9-preproduction-20261028.netlify.app",
+      "https://6b0b23faf21ec65982380eae--tcc-v9-preproduction-20261028.netlify.app"
+    ],
+    "snapshot": "786f1e314b99e213f30460d2fc9e8036e57f7b67692aa7f8b34f43aada7df509",
+    "bundle": "ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321",
+    "publicResources": {
+      "index.html": {
+        "url": "https://yass3705.github.io/tesla-charge-companion-production/index.html",
+        "status": 200,
+        "sha256": "36ded0763fd1dac257b2e019180730e9ed0d3a6668705a5b14fdcee3a3c37aa1"
+      },
+      "manifest.json": {
+        "url": "https://yass3705.github.io/tesla-charge-companion-production/manifest.json",
+        "status": 200,
+        "sha256": "965a4570ec9724cdcfeeace9f927107e3619b5c127622a2b5c43cde8259237e9"
+      }
+    }
+  },
+  "snapshot": {
+    "snapshotId": "786f1e314b99e213f30460d2fc9e8036e57f7b67692aa7f8b34f43aada7df509",
+    "preparedBundleId": "ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321",
+    "fileCount": 3728,
+    "bytes": 375472575
+  },
+  "snapshotManifestSha256": "1ee470c1e08d30cefc3367869a022d7854f6ccb0a8f9409001ad32b71cf02147",
+  "integrity": {
+    "browserVerified": false,
+    "bundleId": "ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321",
+    "checkedAssets": [
+      "index.html",
+      "robots.txt",
+      "v9-production-shell/index.html",
+      "v9-production-shell/shell-config.json",
+      "v9-production-shell/bridge.js",
+      "prepared-v9/index.json",
+      "manifest.json",
+      "provenance/base-snapshot-manifest.json",
+      "runtime/assets/v9/data-engine.js",
+      "runtime/assets/v9/preproduction-candidate-loader.js",
+      "runtime/assets/v9/adapters/canonical-v9.js",
+      "runtime/assets/v9/adapters/tesla-json.js",
+      "runtime/assets/v9/pricing-engine.js",
+      "runtime/assets/v9/session-engine.js",
+      "runtime/assets/v9/charge-model-engine.js",
+      "runtime/assets/v9/session-planner-engine.js",
+      "runtime/data/tesla_stations.json",
+      "data/tesla_stations.json",
+      "runtime/assets/v9/runtime-engine.js",
+      "data/exchange_rates.json",
+      "runtime/assets/v9/offer-engine.js",
+      "runtime/assets/v9/runtime-engine.js",
+      "v9-production-shell/national-catalogue-policy.json",
+      "runtime/assets/v9/g66-preview.js",
+      "g66-preview/descriptor.json",
+      "g66-preview/LICENSE",
+      "g66-preview/LICENSE-CPython",
+      "g66-preview/bindings.bin",
+      "g66-preview/calculator.zip",
+      "g66-preview/pyodide-lock.json",
+      "g66-preview/pyodide.asm.js",
+      "g66-preview/pyodide.asm.wasm",
+      "g66-preview/pyodide.js",
+      "g66-preview/python_stdlib.zip",
+      "g66-preview/rates.bin",
+      "g66-preview/runner.js",
+      "g66-preview/tariff-engine.js",
+      "g66-preview/worker.js",
+      "prepared-v9/operators/allego.bin",
+      "prepared-v9/operators/atlante.bin",
+      "prepared-v9/operators/electra.bin",
+      "prepared-v9/operators/fastned.bin",
+      "prepared-v9/operators/ionity.bin",
+      "prepared-v9/operators/powerdot.bin",
+      "prepared-v9/operators/ubitricity.bin",
+      "prepared-v9/joins/FR__irve_static.json.bin",
+      "runtime/data/v9/france-crosswalk.json",
+      "prepared-v9/shards/BE__nap_static__0000.json.bin"
+    ],
+    "fragmentReceiptSha256": null,
+    "githubHandoffVerified": false,
+    "previouslyVerifiedFragmentsReused": 0,
+    "servedFileManifestVerified": true,
+    "signedFragmentsVerified": 1,
+    "status": "remote_static_verified"
+  },
+  "fragmentChain": {
+    "previousSnapshot": "b39f1805588ba5f2a6ff5e38577df363dd96668751c346b6380b93074817eaaa",
+    "previousProof": "cli-qualification-preview-20261128.json",
+    "reusedShards": 3338,
+    "changedShards": [],
+    "changedNonShardFiles": [
+      {
+        "bytes": 882267,
+        "path": "prepared-v9/index.json",
+        "sha256": "1cca8127a91aa08105cbfc40aef30ab535dc953dd9db9568f4884e41c4939aca"
+      },
+      {
+        "bytes": 401498,
+        "path": "prepared-v9/operators/allego.bin",
+        "sha256": "82fe0df257a70230d79beaa9ee8be3da7596958b830126bbf0b25741f9be2770"
+      },
+      {
+        "bytes": 1511719,
+        "path": "prepared-v9/operators/atlante.bin",
+        "sha256": "a427391fdbad830b0e66e94cbb30a223e1c70f64c781cae3c4de188bfd427f4c"
+      },
+      {
+        "bytes": 39828,
+        "path": "prepared-v9/operators/electra.bin",
+        "sha256": "7a24407f3802d8df095fe4e588f060f8764c76e7c896c326da2c9420993c41e5"
+      },
+      {
+        "bytes": 28850,
+        "path": "prepared-v9/operators/fastned.bin",
+        "sha256": "93c170aa3685cf9d0429f174e06a36a8aa0b088628b20388445277362a30fb41"
+      },
+      {
+        "bytes": 1239342,
+        "path": "prepared-v9/operators/ionity.bin",
+        "sha256": "685877208e3c7f4fd7c3dc33c1070809b1a33a311cd688b650c16cf35a69a9fc"
+      },
+      {
+        "bytes": 2220893,
+        "path": "prepared-v9/operators/powerdot.bin",
+        "sha256": "2efefc5ecfd3b72e90ed2c927d77d1cf89d1325e77e76fc39ba4e4295968849c"
+      },
+      {
+        "bytes": 7572294,
+        "path": "prepared-v9/operators/ubitricity.bin",
+        "sha256": "c3a544f82d189a0add466759c1a5abf9b76ecfc7bc4752f4f60848cf41f136c6"
+      },
+      {
+        "bytes": 35508,
+        "path": "runtime/assets/v9/preproduction-candidate-loader.js",
+        "sha256": "1bad6ea1361ef5566910e0ef0c47de4ff34f1887bd46106cda1632d14fcf1cbc"
+      },
+      {
+        "bytes": 14555,
+        "path": "v9-production-shell/national-catalogue-policy.json",
+        "sha256": "8161d25ac816d3e76eb70738a127c33dbe6430e3bacc7595acf60d23bca97e85"
+      },
+      {
+        "bytes": 1642,
+        "path": "v9-production-shell/shell-config.json",
+        "sha256": "af1ca1e61df0589bd7fefa0d744a79b1f84096bf7a8e9862966a1570d276114f"
+      }
+    ],
+    "nationalLedgers": {
+      "FR:irve_static": {
+        "sha256": "5455c96f132db22c64ca2d605770898dafe2ac0ce906c99d27ae3d9aeb58f49a",
+        "bySource": {
+          "FR:allego_direct": 1116,
+          "FR:archived_direct_exact": 926,
+          "FR:bump_national_exact": 1353,
+          "FR:driveco_evse_tariffs": 1599,
+          "FR:electra_emsp_exact": 95848,
+          "FR:electric55_chain": 1990,
+          "FR:emsp_exact": 30825,
+          "FR:labornebleue_direct": 2376,
+          "FR:metropolis_official": 740,
+          "FR:ozecar_monta": 465
+        }
+      }
+    }
+  },
+  "operatorParity": {
+    "familyFragments": {
+      "powerdot": 229,
+      "fastned": 1,
+      "ionity": 316,
+      "allego": 114,
+      "atlante": 192,
+      "ubitricity": 26,
+      "electra": 11
+    },
+    "atlante": {
+      "FR": {
+        "countries": 1,
+        "cpos": 1,
+        "stations": 177,
+        "evses": 1517,
+        "connectors": 1517,
+        "offers": 1517
+      },
+      "IT": {
+        "countries": 1,
+        "cpos": 1,
+        "stations": 469,
+        "evses": 1879,
+        "connectors": 1879,
+        "offers": 1879
+      }
+    }
+  },
+  "latestScheduledIntake": {
+    "github": {
+      "run": 46934897964,
+      "attempt": 1,
+      "headSha": "a34c4da87534d39bd112fc8ea1d4a11161cf27d8",
+      "artifacts": {
+        "tcc-v9-derived-candidate-state": {
+          "id": 15635523162,
+          "sha256": "5d77028c88a4096a5b556bf4620e43cd81923f0915f321a625c53f0e2c4376b8"
+        },
+        "tcc-v9-isolated-canonical-imports": {
+          "id": 15637406582,
+          "sha256": "7dbfed03ff6a66e2d431816d103cf8500fb0cae0a06cb8097bf7b728ba12a8c8"
+        }
+      }
+    },
+    "generation": "3f8a4aadf5495467eee1cd703627733c6cccdda892d70df7169a664e2fc597b0",
+    "canonical": {
+      "bundle": "11fe4220dc35996c648287539577a7602f566956cb7b71c4e674d0c9e28483e8",
+      "routes": {
+        "CH:swiss_integration": {
+          "status": "changed_preserve_last_good",
+          "candidateSha256": "00b8f75a173897b51ee8778bb30d2520cfdd89f9e2a4fda9165d3cd94ba38db0",
+          "lastGoodSha256": "22ad8af515d7398c37d52a23e58a3a7dd5e8b242a14a16c9830c4278b70a0bcf",
+          "counts": {
+            "connectors": 15964,
+            "evses": 15515,
+            "offers": 12818,
+            "stations": 11962
+          }
+        },
+        "FR:driveco_evse_tariffs": {
+          "status": "changed_preserve_last_good",
+          "candidateSha256": "ad403af13e9635dbfcda78c3858dec7a73ef53947ad1c5ee5b29f018f81387a8",
+          "lastGoodSha256": "b1b48f8a82215e5b9b84bfc0e558896255907e242c0673f723c29ba66b3163c4",
+          "counts": {
+            "connectors": 5442,
+            "evses": 5442,
+            "offers": 1601,
+            "stations": 1223
+          }
+        }
+      }
+    },
+    "stateFiles": 319,
+    "runtimeAdmission": false,
+    "publication": false
+  },
+  "intakeNegativeTests": {
+    "wrongSha": "rejected",
+    "mixedState": "rejected",
+    "partialState": "rejected",
+    "replay": "identical generation",
+    "lastGood": "unchanged isolated generation checksums"
+  },
+  "latestCanonicalComparison": {
+    "FR__driveco_evse_tariffs": {
+      "countries": {
+        "lastGood": 1,
+        "candidate": 1,
+        "same": true
+      },
+      "cpos": {
+        "lastGood": 2,
+        "candidate": 2,
+        "same": true
+      },
+      "stations": {
+        "lastGood": 1223,
+        "candidate": 1223,
+        "same": true
+      },
+      "evses": {
+        "lastGood": 5442,
+        "candidate": 5442,
+        "same": true
+      },
+      "connectors": {
+        "lastGood": 5442,
+        "candidate": 5442,
+        "same": true
+      },
+      "offers": {
+        "lastGood": 1601,
+        "candidate": 1601,
+        "same": true
+      },
+      "metadataOnly": true,
+      "sourceChanges": [
+        "artifactSha256",
+        "generatedAt"
+      ]
+    },
+    "CH__swiss_integration": {
+      "countries": {
+        "lastGood": 1,
+        "candidate": 1,
+        "same": true
+      },
+      "cpos": {
+        "lastGood": 29,
+        "candidate": 29,
+        "same": true
+      },
+      "stations": {
+        "lastGood": 11929,
+        "candidate": 11962,
+        "same": false
+      },
+      "evses": {
+        "lastGood": 15213,
+        "candidate": 15515,
+        "same": false
+      },
+      "connectors": {
+        "lastGood": 15656,
+        "candidate": 15964,
+        "same": false
+      },
+      "offers": {
+        "lastGood": 13260,
+        "candidate": 12818,
+        "same": false
+      },
+      "offerOverlap": {
+        "same": 12617,
+        "changed": 6,
+        "lastGoodOnly": 637,
+        "candidateOnly": 195
+      }
+    }
+  },
+  "rankingParityContemporaryReference": [
+    {
+      "name": "Fécamp Carrefour Allego",
+      "country": "FR",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "e8f1591a09c66316ac4855568252acd20a306ab1719add85d2b07bd633b93049",
+      "matching": 17,
+      "priced": 6,
+      "unpriced": 11,
+      "rawStations": 5,
+      "pageOffers": 74,
+      "pageRawOffers": 39,
+      "pageIncomplete": 30,
+      "initialCards": 17,
+      "afterMore": 17,
+      "firstCard": "tcc:c831eab9085e3caaef24f63e3918f57283cf481b8998d6230f9a79dcc7de6750",
+      "firstRanked": "tcc:c831eab9085e3caaef24f63e3918f57283cf481b8998d6230f9a79dcc7de6750",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Rouen",
+      "country": "FR",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "5ad3461ae801884e8f740ba3c803c08e0fdb16f76260c062deed272a16fe1f8a",
+      "matching": 210,
+      "priced": 45,
+      "unpriced": 165,
+      "rawStations": 19,
+      "pageOffers": 243,
+      "pageRawOffers": 64,
+      "pageIncomplete": 38,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tcc:7dc8093eff5095a8c9387ca2e801ef639aefa7df38539137a0ea91ee3f561fb4",
+      "firstRanked": "tcc:7dc8093eff5095a8c9387ca2e801ef639aefa7df38539137a0ea91ee3f561fb4",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Lyon",
+      "country": "FR",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "61c8eddb2fde8a307c2f4c9258a3206dee0e2aae24a69fa059920ac7e6eaf74d",
+      "matching": 231,
+      "priced": 139,
+      "unpriced": 92,
+      "rawStations": 19,
+      "pageOffers": 478,
+      "pageRawOffers": 52,
+      "pageIncomplete": 38,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tcc:ea924ee43b673dac1256cff76d11ea61de7fa41f5fc6f271de666cafe4f78b1f",
+      "firstRanked": "tcc:ea924ee43b673dac1256cff76d11ea61de7fa41f5fc6f271de666cafe4f78b1f",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Milan",
+      "country": "IT",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "d844fad9bbc0758aebc1634f309c296d36679d80a6c7132ee713d1dbb3fc2b8c",
+      "matching": 11,
+      "priced": 11,
+      "unpriced": 0,
+      "rawStations": 0,
+      "pageOffers": 43,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 11,
+      "afterMore": 11,
+      "firstCard": "tesla-milan-italy",
+      "firstRanked": "tesla-milan-italy",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Berlin",
+      "country": "DE",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "1a897dd39bdb43794c71deed2d9ad4ab9bd52388e2625aa9609103b5672b0e99",
+      "matching": 813,
+      "priced": 2,
+      "unpriced": 811,
+      "rawStations": 0,
+      "pageOffers": 2,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tesla-berlin-germany-gleisdreieck",
+      "firstRanked": "tesla-berlin-germany-gleisdreieck",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Amsterdam",
+      "country": "NL",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "3a777b39541b45e3f7683891a46030249d30fc7cb7eb531781acd226e32e1def",
+      "matching": 1369,
+      "priced": 297,
+      "unpriced": 1072,
+      "rawStations": 94,
+      "pageOffers": 861,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tcc:e5de4998f330a5707d67fde794026aa3f7473fae8d564793457ef2eab20a7a42",
+      "firstRanked": "tcc:e5de4998f330a5707d67fde794026aa3f7473fae8d564793457ef2eab20a7a42",
+      "sourceErrors": 0
+    },
+    {
+      "name": "London",
+      "country": "GB",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "328b160f4e0192e41f492eee958cc052119bf7d3fc19f386384a2a285fd838a2",
+      "matching": 2406,
+      "priced": 636,
+      "unpriced": 1770,
+      "rawStations": 1774,
+      "pageOffers": 178,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tesla-493454-united_kingdom",
+      "firstRanked": "tesla-493454-united_kingdom",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Brussels",
+      "country": "BE",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "282b84f392fca1e08ed053163487b3f0b5688d5a184f8edc669edce825743836",
+      "matching": 955,
+      "priced": 119,
+      "unpriced": 836,
+      "rawStations": 91,
+      "pageOffers": 1434,
+      "pageRawOffers": 970,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tcc:bacffab046249e5132d1573ec6da66859273e5b6f98a250f20e0a77f443287df",
+      "firstRanked": "tcc:bacffab046249e5132d1573ec6da66859273e5b6f98a250f20e0a77f443287df",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Zurich",
+      "country": "CH",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "3a596859b39927f60fd1ed10e519b3b8548479fc5b8661dbbfed5f989c1642ec",
+      "matching": 188,
+      "priced": 25,
+      "unpriced": 163,
+      "rawStations": 115,
+      "pageOffers": 30,
+      "pageRawOffers": 433,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tcc:4901af48de8e2b4132152d34a0fe015a138dd8450adeb3d0e7e2d59a05486411",
+      "firstRanked": "tcc:4901af48de8e2b4132152d34a0fe015a138dd8450adeb3d0e7e2d59a05486411",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Madrid",
+      "country": "ES",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "1175a7a00e0ea75d5c4461b45556bf4a752d8c4749dc96f9bbcbd9bf8807b088",
+      "matching": 323,
+      "priced": 2,
+      "unpriced": 321,
+      "rawStations": 0,
+      "pageOffers": 2,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 20,
+      "afterMore": 40,
+      "firstCard": "tesla-madrid-spain-nuevos-ministerios",
+      "firstRanked": "tesla-madrid-spain-nuevos-ministerios",
+      "sourceErrors": 0
+    },
+    {
+      "name": "Agadir",
+      "country": "MA",
+      "simulationStartAt": "2026-11-05T11:00:00.000Z",
+      "rankingSha256": "c6a9f46a5e02ae5c98d9eef775e53dbbe522fbe3705a0ca40e78270fc8a7f457",
+      "matching": 2,
+      "priced": 1,
+      "unpriced": 1,
+      "rawStations": 0,
+      "pageOffers": 1,
+      "pageRawOffers": 0,
+      "pageIncomplete": 0,
+      "initialCards": 2,
+      "afterMore": 2,
+      "firstCard": "tesla-agadir-morocco",
+      "firstRanked": "tesla-agadir-morocco",
+      "sourceErrors": 0
+    }
+  ],
+  "historicalRankingReceiptDiffersFor": [
+    "Rouen",
+    "Lyon",
+    "Amsterdam",
+    "London",
+    "Brussels",
+    "Madrid"
+  ],
+  "browser": {
+    "deviceWidthsPx": [
+      1280,
+      390
+    ],
+    "tariffJourneys": 24,
+    "nineCountryQueries": 11,
+    "suiteReportsSha256": {
+      "desktop": "a9977ec0ba543b542456d3f8118d072d3cff99a33aceaff4eddd730593569fbd",
+      "mobile": "bf949ee2d3162d30e74952a48445399c781bac72df7c4ea28bada344c2dd8164",
+      "reviewed-desktop": "9b6de235466b6df1a11aba3c86798b0a6c6abb0c259990bbeac31478cbf5d782",
+      "reviewed-mobile": "0b471412b83ada60782f22ded8aeef51f9c657157a63df38089343a5d9226a34",
+      "g9-labels": "c0d13462f9559e7797c176882a37413aacfd89d9c827ef83319e81a267b2b424",
+      "electroverse-bethune": "6aafe4da814a4ef05f0214b35bc161e82e0886ac81ed1b53571e115aef9f1c98",
+      "electroverse-ajaccio": "a6a46c00fcffd479bb8c13adbf6a2fbca2c58a5b8a92fce1a9dcac221bd48bd2",
+      "integrity": "367e50116cd86e10546680b1bc73093bfb16feb5d1c3ca6a09b6915a472bf2ee",
+      "tesla": "7b3151d4ed161f64315505b0c2f2f3a856351765e3bc12605b5b64fb1b08d474",
+      "tariffs-reference": "cb345af591cfa0fd2d15bfb3a77eb7ca5e53bbeb663c9c4cb162502967bf7544",
+      "electric55": "06991f76b71210e0c3d194f55ee0fafebe9eb6c55c59a9232bdfc65b0f53aa23",
+      "swiss-ambiguous": "86e593513b88134e22ccff120e3e305c6d5eaee608d13eb4e96f38e0dfbf93a0",
+      "waat": "0bcdcf8fcb21d5b95e3ef0f80e5a9866740c9eaffd92bfdf611876570e36a6c9"
+    }
+  },
+  "performance": {
+    "qualified-paris-local-1280": {
+      "requestedRadiusKm": 20,
+      "globallyRankedStations": 3746,
+      "durationMs": 21601,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 454,
+        "firstPage": 20,
+        "mapMarkers": 35,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 3746
+    },
+    "qualified-paris-local-390": {
+      "requestedRadiusKm": 20,
+      "globallyRankedStations": 3746,
+      "durationMs": 20225,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 387,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 3746
+    },
+    "qualified-paris-remote-1280": {
+      "requestedRadiusKm": 20,
+      "globallyRankedStations": 3746,
+      "durationMs": 17996,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 422,
+        "firstPage": 20,
+        "mapMarkers": 35,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 3746
+    },
+    "qualified-paris-remote-390": {
+      "requestedRadiusKm": 20,
+      "globallyRankedStations": 3746,
+      "durationMs": 21593,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 533,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 3746
+    },
+    "qualified-london-local-390": {
+      "requestedRadiusKm": 10,
+      "globallyRankedStations": 8029,
+      "durationMs": 4911,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 190,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 8029
+    },
+    "qualified-london-remote-390": {
+      "requestedRadiusKm": 10,
+      "globallyRankedStations": 8029,
+      "durationMs": 5327,
+      "sourceErrors": 0,
+      "pagination": {
+        "durationMs": 152,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      },
+      "matchingStations": 8029
+    }
+  },
+  "validity": "Remote candidate recipe; no admission of altered scheduled canonical data and no promotion of global gates."
+}

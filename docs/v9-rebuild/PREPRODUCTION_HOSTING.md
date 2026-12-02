@@ -1,3 +1,7 @@
+## 2 décembre — Brouillon vérifié après consolidation
+
+Le [brouillon isolé](https://6b107cee072211478eaa4963--tcc-v9-preproduction-20261028.netlify.app) a été transféré manuellement dans le projet existant. Il sert le snapshot `786f1e314b99e213f30460d2fc9e8036e57f7b67692aa7f8b34f43aada7df509` avec les 41 sources du 28 novembre conservées. Le [point de retour arrière](https://6b0b41cdf81a60260b637754--tcc-v9-preproduction-20261028.netlify.app) reste accessible. [Périmètre, recette et portes](CLI_MULTICOUNTRY_20261202.md).
+
 ## 28 novembre — Brouillon vérifié à 41 sources
 
 Le [brouillon isolé](https://6b0b41cdf81a60260b637754--tcc-v9-preproduction-20261028.netlify.app) sert le snapshot `b39f1805588ba5f2a6ff5e38577df363dd96668751c346b6380b93074817eaaa` et le bundle `ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321`. Les 38 sources du parent conservent leurs empreintes. Le paquet ajoute 18 gratuités Greenspot, deux tarifs MobiSDEC et six tarifs eCarUp qualifiés. La recette a vérifié ces offres à deux largeurs, les neuf pays, les 24 parcours tarifaires de référence, le catalogue Tesla, la carte, les filtres et la simulation. Les six fragments changés ont été relus sur l'URL. Les 3 332 fragments repris portent les empreintes déjà vérifiées. Le [brouillon Métropolis](https://6b0b23faf21ec65982380eae--tcc-v9-preproduction-20261028.netlify.app) reste le rollback immédiat. [Reçu de recette](evidence/cli-qualification-preview-20261128.json).

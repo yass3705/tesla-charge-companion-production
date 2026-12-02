@@ -1,3 +1,5 @@
+> État actualisé du 2 décembre : [réception multi-pays, préproduction et suivi des portes](CLI_MULTICOUNTRY_20261202.md). Les lignes datées ci-dessous restent des preuves historiques.
+
 > Décision utilisateur du 28 novembre 2026. La latence du test de charge à 100 km en zone très dense relève désormais du [backlog post-finalisation](POST_FINALIZATION_BACKLOG.md). Les anciennes mentions de blocage lié à cette latence sont des constats historiques. La recette des usages courants et les contrôles de couverture et de précision restent applicables.
 
 ## 28 novembre — Electric 55 Direct sur le catalogue national

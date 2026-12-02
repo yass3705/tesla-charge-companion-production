@@ -39,3 +39,25 @@ python3 scripts/receive_v9_scheduled_handoff.py 46829381231 --baseline "$BUNDLE_
 ```
 
 Le rejeu du même couple d’artefacts compare la génération immuable existante. Une empreinte incorrecte, un jeu incomplet ou des fichiers d’une autre provenance interrompt la réception. Le prochain changement d’admission doit valider séparément les routes modifiées, les dépendances nationales et les journaux de rapprochement contre la génération servie. Il peut ensuite préparer un nouveau snapshot isolé et exécuter la recette locale puis distante sans affecter le site public.
+
+## Candidat de recette G9
+
+- [Ouvrir TCC V9](https://6b107cee072211478eaa4963--tcc-v9-preproduction-20261028.netlify.app).
+- [Revenir au brouillon précédent](https://6b0b41cdf81a60260b637754--tcc-v9-preproduction-20261028.netlify.app). Cette URL immuable reste accessible. Paquet précédent et nouveau paquet conservés hors Git.
+- Snapshot `786f1e314b99e213f30460d2fc9e8036e57f7b67692aa7f8b34f43aada7df509`. Bundle canonique inchangé `ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321`, 41 sources et 3 338 fragments logiques. La comparaison directe du brouillon précédent, du paquet local et du nouveau Netlify, tous rejoués dans la même session de recette, confirme les mêmes signatures de classement et les mêmes comptes d’offres sur onze recherches. Les signatures historiques du 28 novembre ne sont pas toutes reproductibles sur le brouillon précédent rejoué le 2 décembre. La parité du nouveau paquet a donc été contrôlée avec l’ancien paquet rejoué dans les mêmes conditions.
+- Firefox vérifie les neuf pays, les 24 parcours tarifaires, la recherche, la carte, les trois canaux, le détail des prises, les filtres, la simulation, les libellés accessibles, le catalogue Tesla autonome et la pagination de 20 puis 20. Cas ciblés Ajaccio/Béthune, Electric 55, WAAT et exclusions suisses. HTTPS, noindex, manifestes, sept fichiers opérateur et journaux réutilisés par empreinte vérifiés. [Reçu du candidat](evidence/cli-multicountry-preview-20261202.json).
+- Pour la recette visuelle, rechercher Buc, ouvrir les prises de la fiche Intermarché et vérifier l’absence de doublon. Rechercher ensuite Le Chesnay ou Milan pour Tesla, puis Ajaccio ou Béthune pour les canaux eMSP. Changer les paramètres de recharge, essayer un filtre et afficher la page suivante. Le bouton de signalement de l’application reste accessible. La validation de ce brouillon revient à l’utilisateur.
+
+Le run planifié [46934897964](https://github.com/yass3705/tesla-charge-companion-data-lab/actions/runs/46934897964), plus récent que le run de référence, a aussi été reçu. Pour DRIVECO, seules la date source et son empreinte changent. Le contenu canonique des 1 601 offres est identique et aucune composante incomplète ne devient classable. En Suisse, six offres de même identité ont changé de contenu, 637 offres du dernier état n’ont pas d’équivalent et 195 n’y figuraient pas. Le changement de référentiel et l’impact sur les dépendances doivent être réconciliés avant admission. Ces nombres exposent les différences effectivement constatées, sans seuil de validation.
+
+| Porte | État au 2 décembre |
+| --- | --- |
+| G0–G1 | Acquis sur les preuves historiques, inchangés. Aucun changement de main, des acquisitions ou du site public dans ce lot. |
+| G2 | 135 transferts traités selon les dispositions Data Lab. La validation stricte exhaustive du renouvellement reste ouverte. |
+| G3 | Réception intègre des 17 enveloppes et trois agrégats. 41 sources servies sans changement canonique. Les générations nationales modifiées requièrent une qualification supplémentaire. |
+| G4 | Canal planifié réel jusqu’à l’import isolé. Récepteur Production attesté sur deux runs, rejeu identique et artefacts invalides rejetés. Admission automatique en aval jusqu’au snapshot non démontrée. |
+| G5 | Parité des identités et des journaux de rapprochement signés sur ce candidat. Les nouveaux périmètres sans correspondance qualifiée restent isolés. |
+| G6 | Oracles existants rejoués sur ce paquet, dont 64 Midhope. La parité exacte des 721 sorties historiques reste non reproductible faute d’entrées complètes. Aucune promotion de la simulation G5 v6. |
+| G7 | Recette navigateur du candidat réussie sur les neuf pays. La charge extrême à 100 km reste au backlog décidé le 28 novembre. |
+| G8 | Recette distante de ce candidat, preuves d’intégrité et rollback. La conformité globale reste ouverte pour la chaîne d’admission et la qualification des générations modifiées. |
+| G9 | En attente de la recette visuelle de l’utilisateur. |
