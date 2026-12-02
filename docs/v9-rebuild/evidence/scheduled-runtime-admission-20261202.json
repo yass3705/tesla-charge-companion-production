@@ -1,0 +1,56 @@
+{
+  "run": 46934897964,
+  "driveco": {
+    "bundle": "2492dfad53523669289a87594691c379c5184ca8ad2a23af44a7e3d1bb0ce0f3",
+    "previous": "ffb03ad1946c4d543e84ffd37d8d039f059795c8b2a26e86881a233d7f02c321",
+    "generation": "3f8a4aadf5495467eee1cd703627733c6cccdda892d70df7169a664e2fc597b0",
+    "decisions": {
+      "CH:swiss_integration": "changed_content_requires_review",
+      "FR:driveco_evse_tariffs": "admitted_equivalent_content"
+    }
+  },
+  "swissScope": {
+    "removedOffers": {
+      "EVSE absent": 637
+    },
+    "dependencies": {
+      "CH__fastned_official": {
+        "stations": {
+          "identical": 17
+        },
+        "evses": {
+          "identical": 78
+        },
+        "connectors": {
+          "identical": 106
+        }
+      },
+      "CH__ewd_official": {
+        "stations": {
+          "identical": 8
+        },
+        "evses": {
+          "identical": 8
+        },
+        "connectors": {
+          "identical": 24
+        }
+      },
+      "CH__ecarup_owner": {
+        "stations": {
+          "identical": 6
+        },
+        "evses": {
+          "identical": 6
+        },
+        "connectors": {
+          "identical": 6
+        }
+      }
+    },
+    "aviaAccess": {
+      "Restricted access": 591
+    }
+  },
+  "served": false
+}
