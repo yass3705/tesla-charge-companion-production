@@ -53,7 +53,7 @@ def verify(site, url, cases, mobile):
                     sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),test.country||'FR');
                     get('simOrigin').value=name;get('simMaxDistance').value='1';
                     const metropolis=source==='FR:metropolis_official';
-                    get('simDate').value='2026-11-28';get('simTime').value=metropolis?'13:00':'19:45';
+                    get('simDate').value=test.startDate||'2026-11-28';get('simTime').value=metropolis?'13:00':'19:45';
                     get('simUnplugTime').value=metropolis?'14:00':'20:45';
                     get('simNow').value='45';get('simTarget').value='50';
                     get('simOperatorFilter').dataset.v9Mode='all';
@@ -86,6 +86,14 @@ def verify(site, url, cases, mobile):
                          !direct.some(row=>row.dataset.v9TariffState==='priced'&&row.textContent.includes(test.provider)&&
                            (!test.explicitFree||row.dataset.v9EffectiveTotal==='0')))
                         throw Error('Qualified Direct offer is missing, misbound or has the wrong price state');
+                    }else if(source==='GB:ubitricity_pcpr_direct'){
+                      const quote=offered.find(o=>o.id===test.offerId);
+                      if(quote?.currency!=='GBP'||!quote.connectorIds?.some(id=>evse.connectors.some(c=>c.id===id)))
+                        throw Error('UK Direct offer missing from its exact connector');
+                      const direct=[...detail.querySelectorAll('[data-v9-lane-label="Direct"]')];
+                      if(!direct.some(row=>row.dataset.v9TariffState==='priced'&&row.textContent.includes(test.provider)&&
+                                      (row.textContent.includes('GBP')||row.textContent.includes('£'))))
+                        throw Error('UK connector quote missing from the station card');
                     }else if(test.currency){
                       if(offered.length!==1||offered[0].currency!==test.currency||
                          offered[0].metadata.nationalJoin?.nationalSource!=='CH:swiss_integration')

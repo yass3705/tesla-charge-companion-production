@@ -22,7 +22,7 @@ for (const station of fragments) for (const offer of station.offers) {
   assert.ok(quote.complete && quote.currency==='GBP' && Number.isFinite(quote.totalEur));
   if(!first){
     const evse=station.evses.find(e=>e.id===raw.scope.evseId);
-    first={country:'GB',provider:offer.provider,source:data.source.id,stationId:station.canonicalId,evseId:evse.officialEvseId,
+    first={country:'GB',startDate:'2026-12-01',provider:offer.provider,source:data.source.id,stationId:station.canonicalId,evseId:evse.officialEvseId,
       offerId:offer.id,currency:'GBP',latitude:station.latitude,longitude:station.longitude,name:station.name};
   }
   expected.delete(offer.id);
