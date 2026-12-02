@@ -2,11 +2,13 @@
 import argparse
 import json
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
 from admit_v9_scheduled_canonical import admit
 from admit_v9_swiss_generation import compose
+from admit_v9_ubitricity_handoff import receive_and_compose
 from check_v9_operator_parity import compare
 from extend_v9_prepared_candidate import extend
 from package_v9_preproduction_map import ROOT, digest, manifest_bytes, package, verify_preview_manifest
@@ -30,6 +32,13 @@ def prepare(run, baseline, previous, store):
         bundle = bundles/swiss["bundle"]
     operators = compare(generation, bundle, bundles)
     bundle = bundles/operators["bundle"]
+    try:
+        uk = receive_and_compose(bundle, generation, bundles)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        # A failed UK acquisition must not discard a verified Swiss or French update.
+        uk = {"status":"preserved_last_good", "reason":str(error)}
+    else:
+        bundle = bundles/uk["bundle"]
     target = store/"candidates"/bundle.name
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -59,7 +68,7 @@ def prepare(run, baseline, previous, store):
             (stage/"site").rename(target)
     return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
             "snapshot": json.loads((target/"manifest.json").read_bytes())["snapshotId"], "canonicalDecisions":generic["decisions"],
-            "swissQualification":swiss, "operatorQualification":operators, "publication":False}
+            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk, "publication":False}
 
 
 if __name__ == "__main__":
