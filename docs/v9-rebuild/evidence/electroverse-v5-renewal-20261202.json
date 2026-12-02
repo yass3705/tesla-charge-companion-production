@@ -1,0 +1,13 @@
+{
+  "oldLedgerSha256": "ddd4fcbfae65640ed199b24ad2b3d853de8844c7fe820d782ce7320e0a223e77",
+  "newLedgerSha256": "f57f2a0d0591d22d36295f364d0aedcb0a33298873164eb3f4f349425895656a",
+  "nationalAllSha256": "e721014651a59570fd4a8602a8d284f3ee5990c41b4d82f18099926a3478d567",
+  "disposition": "offline_exact_v5_replay_only",
+  "accepted": 14966,
+  "held": 2,
+  "reasons": {
+    "NO_CURRENT_IDENTICAL_SOURCE_AND_CANDIDATE": 2
+  },
+  "decisionFileSha256": "1d2b47d522dc63abd083715d6e278111803d21350b624577e96bdaf84c874cbc",
+  "publication": false
+}
