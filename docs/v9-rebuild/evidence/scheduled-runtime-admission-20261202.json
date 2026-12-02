@@ -244,11 +244,45 @@
       }
     },
     "GB:ubitricity_pcpr_direct": {
-      "error": "UK OCPI single archive contract invalid"
+      "initialError": "operator envelope alone was incompatible with the raw OCPI contract",
+      "resolution": "Recovered the complete matching raw/compiled pair from the original immutable acquisition ZIP and replayed the historical compiler",
+      "proof": "ubitricity",
+      "producerJob": 142943862200
     },
     "FR:road": {
       "exactRowsWithUnitMissing": 138,
       "admission": "unit missing from every structured connector price; preserve original card text; no calculated price admitted"
+    }
+  },
+  "ubitricity": {
+    "bundle": "9ec949b7f8d5c1c8d6c55f0aa99676d0d09a325735988f5372ce7adb80e037ae",
+    "previous": "a504f30230b8083586780e2cdee65525dfff134bf12a6516af409b57529aa236",
+    "generation": "3f8a4aadf5495467eee1cd703627733c6cccdda892d70df7169a664e2fc597b0",
+    "qualified": [
+      "GB:ubitricity_pcpr_direct"
+    ],
+    "run": 46731516547,
+    "artifact": 15534625948,
+    "zipSha256": "5427ab0a50c96b55339c362e83b158368336633ff037241e4314d99cebce936f",
+    "replay": {
+      "source": {
+        "id": "GB:ubitricity_pcpr_direct",
+        "artifactSha256": "6ac86408b1f45b034eadddb2200b93c6fd68021322a244cd6ffc2764f9787908",
+        "generatedAt": "2026-12-01T19:55:49.849089+00:00",
+        "rawMetadata": {
+          "archiveSource": "operator_supplied_Eco_Movement_PCPR",
+          "partyId": "UBI",
+          "scopeValidation": null,
+          "tariffArtifactSha256": "2082c8ba4a9d1737522dfda5bd0ce4f5800d6cc988dec8d145d64e3a27a2a23c"
+        },
+        "rawArtifactSha256": "2082c8ba4a9d1737522dfda5bd0ce4f5800d6cc988dec8d145d64e3a27a2a23c",
+        "compiledArtifactSha256": "30733ac12a9b7d45167d6df2d19debfcfd071af9e063442cf936d3c6c3df9545",
+        "compilerSha256": "23dc495eba9cf4e092c5cecb1b633bb80a67ae9111a3bf18cabcbaccd23814fa"
+      },
+      "compiledOffersRestored": 11748,
+      "rawOffersPreserved": 2519,
+      "identicalHistoricalInputs": true,
+      "providerRequests": 0
     }
   }
 }
