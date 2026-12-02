@@ -52,5 +52,116 @@
       "Restricted access": 591
     }
   },
-  "served": false
+  "served": false,
+  "github": {
+    "run": 46934897964,
+    "attempt": 1,
+    "headSha": "a34c4da87534d39bd112fc8ea1d4a11161cf27d8",
+    "artifacts": {
+      "tcc-v9-derived-candidate-state": {
+        "id": 15635523162,
+        "sha256": "5d77028c88a4096a5b556bf4620e43cd81923f0915f321a625c53f0e2c4376b8"
+      },
+      "tcc-v9-isolated-canonical-imports": {
+        "id": 15637406582,
+        "sha256": "7dbfed03ff6a66e2d431816d103cf8500fb0cae0a06cb8097bf7b728ba12a8c8"
+      }
+    }
+  },
+  "swiss": {
+    "bundle": "56de627b746d8d623a55a965ebcbd416f6d963f806782d83469def454fb78528",
+    "previous": "2492dfad53523669289a87594691c379c5184ca8ad2a23af44a7e3d1bb0ce0f3",
+    "generation": "3f8a4aadf5495467eee1cd703627733c6cccdda892d70df7169a664e2fc597b0",
+    "qualified": [
+      "CH:ecarup_owner",
+      "CH:ewd_official",
+      "CH:fastned_official",
+      "CH:swiss_integration"
+    ]
+  },
+  "operators": {
+    "bundle": "c9b88153ddc8023e9f0a7a2dc80e0ede2430d9d90f7f45d474fda4e2a60f3e1a",
+    "previous": "56de627b746d8d623a55a965ebcbd416f6d963f806782d83469def454fb78528",
+    "generation": "3f8a4aadf5495467eee1cd703627733c6cccdda892d70df7169a664e2fc597b0",
+    "qualified": {
+      "FR:atlante_direct": {
+        "operatorSha256": "248f9acd6be6b2e84bf9ab15902d9cbe4cb8da0d221ece7faebd884c8c458315",
+        "runtimeSha256": "6448200389c186059626f8e0930184bb14f8411003f2b741aacc6e581b9e2166",
+        "operatorDate": "2026-11-05T22:34:51.526356+00:00",
+        "runtimeDate": "2026-11-05T22:34:51.526356+00:00",
+        "differencesByIdentity": {
+          "stations": 0,
+          "evses": 0,
+          "connectors": 0,
+          "offers": 0,
+          "cpos": 0
+        }
+      },
+      "IT:atlante_direct": {
+        "operatorSha256": "248f9acd6be6b2e84bf9ab15902d9cbe4cb8da0d221ece7faebd884c8c458315",
+        "runtimeSha256": "8893fcf8b462222fd2c8d67e549fe841dc8b77cef4888e5291e61dad40f6537f",
+        "operatorDate": "2026-11-05T22:36:24.807565+00:00",
+        "runtimeDate": "2026-11-05T22:36:24.807565+00:00",
+        "differencesByIdentity": {
+          "stations": 0,
+          "evses": 0,
+          "connectors": 0,
+          "offers": 0,
+          "cpos": 0
+        }
+      },
+      "FR:ionity_direct": {
+        "operatorSha256": "68c2a53c5adc67b046df17c870fb26b7774b4d4d59f193ab13e1f8866e0ce199",
+        "runtimeSha256": "626aa7c652f7adf6f93450ce6d989cbdff1f75f70970a3d8d8570c91b015090c",
+        "operatorDate": "2026-12-01T21:56:49.387368Z",
+        "runtimeDate": "2026-11-28T12:19:13.975431Z",
+        "differencesByIdentity": {
+          "stations": 1,
+          "evses": 2,
+          "connectors": 2,
+          "offers": 2,
+          "cpos": 0
+        }
+      },
+      "IT:ionity_direct": {
+        "operatorSha256": "68c2a53c5adc67b046df17c870fb26b7774b4d4d59f193ab13e1f8866e0ce199",
+        "runtimeSha256": "86539d211169f892bf70aabcc3fe4fd67886ec06876f08aed6a8a31b35c99b57",
+        "operatorDate": "2026-12-01T21:56:54.803969Z",
+        "runtimeDate": "2026-11-28T12:19:23.965844Z",
+        "differencesByIdentity": {
+          "stations": 0,
+          "evses": 0,
+          "connectors": 0,
+          "offers": 0,
+          "cpos": 0
+        }
+      },
+      "GB:ionity_direct": {
+        "operatorSha256": "68c2a53c5adc67b046df17c870fb26b7774b4d4d59f193ab13e1f8866e0ce199",
+        "runtimeSha256": "a15dd283eb46177d8294f7f016dd476378a26a07875e629eaa0555ac5a9b7c65",
+        "operatorDate": "2026-12-01T21:57:09.036029Z",
+        "runtimeDate": "2026-11-28T12:19:47.497017Z",
+        "differencesByIdentity": {
+          "stations": 2,
+          "evses": 6,
+          "connectors": 12,
+          "offers": 6,
+          "cpos": 0
+        }
+      },
+      "DE:ionity_direct": {
+        "operatorSha256": "68c2a53c5adc67b046df17c870fb26b7774b4d4d59f193ab13e1f8866e0ce199",
+        "runtimeSha256": "2be69ad5e449d9a5244d4d64e6dee71144e8fefd147b8e0db885ebf0cfaba89c",
+        "operatorDate": "2026-12-01T21:57:04.578275Z",
+        "runtimeDate": "2026-11-28T12:19:41.934776Z",
+        "differencesByIdentity": {
+          "stations": 0,
+          "evses": 0,
+          "connectors": 0,
+          "offers": 0,
+          "cpos": 0
+        }
+      }
+    }
+  }
 }

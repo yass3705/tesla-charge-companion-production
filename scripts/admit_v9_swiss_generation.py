@@ -4,6 +4,7 @@ import gzip
 import json
 import tempfile
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from import_v9_bundle import verify
@@ -56,6 +57,15 @@ def compose(base, generation, destination):
     previous_sha = digest((base/name).read_bytes())
     if previous_sha != receipt["canonical"]["routes"][national]["lastGoodSha256"]:
         raise ValueError("Generation does not descend from this national baseline")
+    old_stamp = previous["source"].get("constructedAt") or previous["source"].get("generatedAt")
+    new_stamp = fresh["source"].get("generatedAt")
+    if not old_stamp or not new_stamp:
+        raise ValueError("Missing Swiss national generation timestamp")
+    old_time, new_time = (datetime.fromisoformat(v.replace("Z", "+00:00")) for v in (old_stamp, new_stamp))
+    if not old_time.tzinfo or not new_time.tzinfo or new_time < old_time:
+        raise ValueError("Stale Swiss national generation")
+    if new_time == old_time and previous["source"].get("artifactSha256") != original_sha:
+        raise ValueError("Conflicting Swiss national generation at identical construction time")
     national_rows = {group:{r["id"]:r for r in fresh[group]} for group in ("cpos","stations","evses","connectors")}
     live_offers = {r["id"] for r in fresh["offers"]}
     if any(r["scope"]["evseId"] in national_rows["evses"] for r in previous["offers"] if r["id"] not in live_offers):
