@@ -10,8 +10,19 @@ from package_v9_preproduction_map import ROOT, copy_preview_file, digest, manife
 from import_v9_bundle import verify
 
 
+def validate_uk_offer_terms(previous, incoming):
+    def commercial(offer):
+        raw = {key:value for key,value in offer["rawOffer"].items() if key != "last_updated"}
+        return {**offer, "rawOffer":raw}
+    active = {offer["id"]:commercial(offer) for offer in incoming}
+    if any(active.get(offer["id"]) != commercial(offer) for offer in previous):
+        raise ValueError("British Allego retained offer terms changed")
+
+
 def compare(generation, bundle, destination=None):
     from v9_rebuild.canonical import normalize_ionity, normalize_atlante
+
+    from v9_rebuild.canonical_registry import BY_SOURCE
 
     meta = (generation / "manifest.json").read_bytes()
     manifest = (bundle / "manifest.json").read_bytes()
@@ -20,7 +31,7 @@ def compare(generation, bundle, destination=None):
     sources = {r["source"]: r for r in json.loads(manifest)["sources"]}
     results = {}
     replacements = {}
-    for family, countries in (("atlante", ("FR", "IT")), ("ionity", ("FR", "IT", "GB", "DE"))):
+    for family, countries in (("atlante", ("FR", "IT")), ("ionity", ("FR", "IT", "GB", "DE")), ("allego", ("FR", "GB"))):
         ref = json.loads(meta)["operators"][family]
         blob = (generation / ref["path"]).read_bytes()
         if digest(blob) != ref["sha256"]:
@@ -28,8 +39,12 @@ def compare(generation, bundle, destination=None):
         envelope = json.loads(gzip.decompress(blob))
         if family == "ionity":
             payload, = [c["payload"] for c in envelope["components"] if c["role"] == "preserved_prior_candidate"]
+        if family == "allego":
+            payload, = [c["payload"] for c in envelope["components"] if c["role"] == "prior_bundle"]
         for country in countries:
             source = country + ":" + family + "_direct"
+            if family == "allego" and country == "GB":
+                source = "GB:allego_pcpr_direct"
             entry = sources[source]
             baseline = (bundle / entry["path"]).read_bytes()
             if digest(baseline) != entry["sha256"]:
@@ -37,6 +52,9 @@ def compare(generation, bundle, destination=None):
             old = json.loads(baseline)
             if family == "ionity":
                 data = normalize_ionity(payload["countryPayloads"][country], artifact_sha256=ref["sha256"])
+            elif family == "allego":
+                key = "pcpr_v9" if country == "GB" else "station_direct_tariffs"
+                data = BY_SOURCE[source].normalizer(payload["countryComponents"][country][key], artifact_sha256=ref["sha256"])
             else:
                 view = {"metadata": envelope["countryReports"][country],
                         "locations": [loc for loc in envelope["locations"] if loc["countryCode"] == country]}
@@ -65,6 +83,11 @@ def compare(generation, bundle, destination=None):
                     for offer in old["offers"]:
                         if offer["scope"]["evseId"] in fresh_evses and offer != fresh_offers.get(offer["id"]):
                             raise ValueError(f"{source} changed or lost an offer on a retained EVSE")
+                if family == "allego":
+                    if country == "FR" and any(changed.values()):
+                        raise ValueError("French Allego source requires a new scope review")
+                    if country == "GB":
+                        validate_uk_offer_terms(old["offers"],data["offers"])
                 replacements[source] = (manifest_bytes(data), ref["sha256"])
     if destination is not None:
         destination = destination.resolve()
