@@ -16,6 +16,7 @@ DIRECT_FAMILIES = {
     "fastned": ("CH:fastned_official",),
     "ionity": ("DE:ionity_direct", "FR:ionity_direct", "GB:ionity_direct", "IT:ionity_direct"),
     "powerdot": ("BE:powerdot_direct", "FR:powerdot_direct"),
+    "totalenergies": ("NL:totalenergies_direct_exact",),
     "ubitricity": ("GB:ubitricity_pcpr_direct",),
 }
 SOURCE_FAMILIES = {source: family for family, sources in DIRECT_FAMILIES.items() for source in sources}

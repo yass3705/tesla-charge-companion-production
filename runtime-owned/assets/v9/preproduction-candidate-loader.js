@@ -133,7 +133,7 @@
              !Array.isArray(data.stations)||!Array.isArray(data.evses)||
              !Array.isArray(data.connectors)||!Array.isArray(data.offers))
             throw new Error('candidate source schema or identity invalid');
-          const exactProof={'FR:electric55_chain':adapter.proveElectric55Offer,'FR:labornebleue_direct':adapter.proveBorneBleueOffer,
+          const exactProof={'NL:totalenergies_direct_exact':adapter.proveNetherlandsOffer,'FR:electric55_chain':adapter.proveElectric55Offer,'FR:labornebleue_direct':adapter.proveBorneBleueOffer,
             'CH:ewd_official':adapter.proveReviewedSwissOffer,'CH:fastned_official':adapter.proveReviewedSwissOffer,
             'FR:metropolis_official':adapter.proveMetropolisOffer,'FR:greenspot':adapter.proveQualifiedFranceOffer,
             'FR:mobisdec_official':adapter.proveQualifiedFranceOffer,'CH:ecarup_owner':adapter.proveSwissOffer};
@@ -146,7 +146,7 @@
           const rawConnectors=new Map(data.connectors.map(row=>[row.id,row]));
           const rawCpos=new Map((data.cpos||[]).map(row=>[row.id,row]));
           const bumpIndex={cpos:rawCpos,evses:rawEvses,connectors:new Map(),connectorsById:rawConnectors,stations:new Map(data.stations.map(s=>[s.id,s])),connectorOfferCounts:new Map()};
-          if(['GB:ubitricity_pcpr_direct','GB:gridserve_pcpr_direct'].includes(id))for(const o of data.offers)bumpIndex.connectorOfferCounts.set(o.scope?.connectorId,(bumpIndex.connectorOfferCounts.get(o.scope?.connectorId)||0)+1);
+          if(['NL:totalenergies_direct_exact','GB:ubitricity_pcpr_direct','GB:gridserve_pcpr_direct'].includes(id))for(const o of data.offers)bumpIndex.connectorOfferCounts.set(o.scope?.connectorId,(bumpIndex.connectorOfferCounts.get(o.scope?.connectorId)||0)+1);
           if(Object.hasOwn(exactProof,id)||['FR:archived_direct_exact','FR:bump_national_exact','FR:electra_emsp_exact','FR:emsp_exact','CH:swiss_integration','FR:belib_stations','FR:allego_direct'].includes(id))for(const row of data.connectors){
             const list=bumpIndex.connectors.get(row.evseId)||[];
             list.push(row);bumpIndex.connectors.set(row.evseId,list);

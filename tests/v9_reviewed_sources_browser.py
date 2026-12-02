@@ -86,6 +86,14 @@ def verify(site, url, cases, mobile):
                          !direct.some(row=>row.dataset.v9TariffState==='priced'&&row.textContent.includes(test.provider)&&
                            (!test.explicitFree||row.dataset.v9EffectiveTotal==='0')))
                         throw Error('Qualified Direct offer is missing, misbound or has the wrong price state');
+                    }else if(source==='NL:totalenergies_direct_exact'){
+                      const quote=offered.find(o=>o.id===test.offerId);
+                      const direct=[...detail.querySelectorAll('[data-v9-lane-label="Direct"]')];
+                      if(quote?.metadata?.nationalJoin?.nationalSource!=='NL:dotnl_static'||quote.currency!=='EUR'||
+                         quote.connectorIds.length!==1||!evse.connectors.some(c=>c.id===quote.connectorIds[0])||
+                         quote.pricing.rules[0].pricePerKwh!==test.grossEurPerKwh||
+                         !direct.some(row=>row.dataset.v9TariffState==='priced'&&row.textContent.includes(test.provider)))
+                        throw Error('Dutch visitor PAYG offer lost or assigned to another connector');
                     }else if(source==='GB:ubitricity_pcpr_direct'){
                       const quote=offered.find(o=>o.id===test.offerId);
                       if(quote?.currency!=='GBP'||!quote.connectorIds?.some(id=>evse.connectors.some(c=>c.id===id)))

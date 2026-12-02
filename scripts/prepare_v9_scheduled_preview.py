@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from admit_v9_nl_totalenergies import compose as compose_nl_totalenergies
 from admit_v9_scheduled_canonical import admit
 from admit_v9_swiss_generation import compose
 from admit_v9_ubitricity_handoff import receive_and_compose
@@ -39,6 +40,8 @@ def prepare(run, baseline, previous, store):
         uk = {"status":"preserved_last_good", "reason":str(error)}
     else:
         bundle = bundles/uk["bundle"]
+    dutch = compose_nl_totalenergies(bundle,generation,bundles)
+    bundle = bundles[dutch["bundle"]]
     target = store/"candidates"/bundle.name
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -68,7 +71,7 @@ def prepare(run, baseline, previous, store):
             (stage/"site").rename(target)
     return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
             "snapshot": json.loads((target/"manifest.json").read_bytes())["snapshotId"], "canonicalDecisions":generic["decisions"],
-            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk, "publication":False}
+            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
 
 
 if __name__ == "__main__":

@@ -158,11 +158,29 @@
         vatRate:21,timeZone:'Europe/Brussels'}};
   }
   function provedNetherlandsOffer(data,offer,index){
-    if(data.source?.id!=='NL:dotnl_static'||offer.channel!=='Direct'||
+    if(!['NL:dotnl_static','NL:totalenergies_direct_exact'].includes(data.source?.id)||offer.channel!=='Direct'||
        offer.calculationStatus!=='not_evaluated'||!offer.scope?.connectorId||
        index.connectorOfferCounts.get(offer.scope.connectorId)!==1)return null;
     const connector=index.connectorsById.get(offer.scope.connectorId),evse=index.evses.get(offer.scope.evseId);
     const raw=data.tariffCatalog?.[offer.sourceTariffKey];
+    if(data.source.id==='NL:totalenergies_direct_exact'){
+      const match=offer.sourceMatch,metadata=raw?.sourceMetadata;
+      const keysAre=(object,expected)=>object!=null&&Object.keys(object).sort().join(',')===expected;
+      if(!keysAre(raw,'countryCode,currency,elements,partyId,source,sourceKind,sourceMetadata,tariffId,tariffKey,type')||
+         !keysAre(metadata,'cpoOnly,emspExcluded,fixedPriceOnly,priceTtc,product,provider,roamingExcluded')||
+         !keysAre(raw.elements?.[0],'priceComponents,restrictions')||
+         !keysAre(raw.elements[0].restrictions,'')||
+         !keysAre(raw.elements[0].priceComponents?.[0],'priceExVat,priceInclVat,stepSize,type,vatPct'))return null;
+      if(index.cpos.get(evse?.cpoId)?.sourceOperatorId!=='GFX'||
+         !match||match.match!=='exact_evse_and_connector'||match.evseId!==evse?.officialEvseId||
+         match.connectorId!==connector?.officialConnectorId||match.tariffKey!==raw?.tariffKey||
+         !match.sourceProductKey||!match.sourceLocationId||raw?.sourceKind!=='official_cpo_payg_portal'||
+         raw.partyId!=='GFX'||raw.countryCode!=='NL'||raw.type!=='AD_HOC_PAYMENT'||
+         !['fixedPriceOnly','priceTtc','emspExcluded','roamingExcluded','cpoOnly'].every(k=>metadata?.[k]===true)||
+         raw.elements?.length!==1||raw.elements[0].priceComponents?.length!==1||
+         raw.elements[0].priceComponents[0].type!=='ENERGY'||
+         raw.elements[0].priceComponents[0].priceInclVat!==match.grossEurPerKwh)return null;
+    }
     if(!connector||connector.evseId!==evse?.id||!(connector.powerKw>0)||
        !['AC','DC'].includes(connector.kind)||!raw||
        Object.keys(offer.rawOffer||{}).join(',')!=='tariffKey'||
@@ -819,7 +837,7 @@
       for(const row of data.connectors){const list=proofIndex.connectors.get(row.evseId)||[];list.push(row);proofIndex.connectors.set(row.evseId,list);}
       for(const row of data.offers)proofIndex.offerCounts.set(row.scope?.evseId,(proofIndex.offerCounts.get(row.scope?.evseId)||0)+1);
     }
-    if(data.source?.id==='NL:dotnl_static'||
+    if(['NL:dotnl_static','NL:totalenergies_direct_exact'].includes(data.source?.id)||
        ['GB:ubitricity_pcpr_direct','GB:blink_pcpr_direct','GB:allego_pcpr_direct','GB:source_ev_pcpr_direct','GB:gridserve_pcpr_direct'].includes(data.source?.id)){
       for(const row of data.connectors)proofIndex.connectorsById.set(row.id,row);
       for(const row of data.offers)proofIndex.connectorOfferCounts.set(row.scope?.connectorId,
@@ -878,5 +896,5 @@
           generatedAt:data.source?.generatedAt||null}]};
     }).sort((a,b)=>a.canonicalId.localeCompare(b.canonicalId));
   }
-  return{toFragments,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
+  return{toFragments,proveNetherlandsOffer:provedNetherlandsOffer,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
 });
