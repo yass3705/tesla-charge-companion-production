@@ -61,3 +61,11 @@ Le run planifié [46934897964](https://github.com/yass3705/tesla-charge-companio
 | G7 | Recette navigateur du candidat réussie sur les neuf pays. La charge extrême à 100 km reste au backlog décidé le 28 novembre. |
 | G8 | Recette distante de ce candidat, preuves d’intégrité et rollback. La conformité globale reste ouverte pour la chaîne d’admission et la qualification des générations modifiées. |
 | G9 | En attente de la recette visuelle de l’utilisateur. |
+
+## Génération planifiée du 2 décembre admise en construction privée
+
+Le run 46934897964 alimente le bundle `c9b88153ddc8023e9f0a7a2dc80e0ede2430d9d90f7f45d474fda4e2a60f3e1a`. L’admission reprend la génération DRIVECO vérifiée et le catalogue suisse public. La provenance du catalogue distingue sa construction de la collecte de chacun des fichiers tarifaires. Les 591 entrées AVIA écartées du catalogue public ont toutes le statut « Restricted access ». Les anciens tarifs suisses retirés ont tous perdu leur EVSE dans le nouveau catalogue national public. Le rattachement des trois sources suisses dépendantes a conservé l’identité de chaque prise.
+
+Pour Atlante et IONITY, les lecteurs reconstruisent les six routes nationales en mémoire à partir des deux seuls fichiers opérateur de cette génération. Le contrôle par identifiant retrouve la parité complète Atlante. Les quatre sources IONITY portent les dates du 1er décembre. Toutes les offres des EVSE conservés passent la comparaison avec le dernier état valide. Les sources sans évolution conservent leurs objets. Le reçu distingue les données de l’ancienne préproduction des résultats de la construction locale. [Reçu d’admission](evidence/scheduled-runtime-admission-20261202.json).
+
+Le point d’entrée Production `scripts/prepare_v9_scheduled_preview.py` accepte le numéro d’un run, le bundle et le site précédemment vérifiés, et un stockage privé. Son exécution prépare un snapshot isolé. Le déclenchement récurrent et le service distant d’une nouvelle génération nécessitent des preuves séparées.
