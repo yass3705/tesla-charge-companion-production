@@ -12,7 +12,6 @@ from package_v9_preproduction_map import ROOT, copy_preview_file, digest, manife
 
 
 def compose(base, generation, archive_path, archive_digest, destination):
-    from scripts.build_v9_archived_ubitricity_uk import restore, normalize_uk_ocpi_pair
     base, generation, destination = (v.resolve() for v in (base,generation,destination))
     if ROOT in (destination,*destination.parents) or base in (destination,*destination.parents):
         raise ValueError("Isolated private output required")
@@ -41,6 +40,7 @@ def compose(base, generation, archive_path, archive_digest, destination):
     raw, compiled = (parts["data/national/"+n] for n in ("uk_ubitricity_pcpr.json.gz","uk_ubitricity_v9.json.gz"))
     if digest(compiled)!=rx["sha256"] or json.loads(gzip.decompress(compiled))!=component["payload"]:
         raise ValueError("Mixed operator and acquisition generations")
+    from scripts.build_v9_archived_ubitricity_uk import restore, normalize_uk_ocpi_pair
     payload = json.loads(gzip.decompress(raw))
     source = "GB:ubitricity_pcpr_direct"
     canonical = normalize_uk_ocpi_pair(payload, artifact_sha256=digest(raw), source_id=source)
@@ -96,6 +96,17 @@ def receive_and_compose(base, generation, destination):
             or artifact["workflow_run"]["id"]!=run["id"] or artifact["workflow_run"]["head_sha"]!=run["head_sha"]
             or artifact["expired"] or not artifact["digest"].startswith("sha256:")):
         raise ValueError("Missing or incompatible scheduled UK acquisition")
+    jobs = []
+    for page in range(1,21):
+        response = json.loads(api(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100&page={page}"))
+        jobs.extend(response["jobs"])
+        if len(jobs)>=response["total_count"]:
+            break
+    producers = [j for j in jobs if j["name"].startswith("restored-national-direct (GB:ubitricity_pcpr, GB_ubitricity_pcpr,")
+                 and j["conclusion"]=="success" and j["completed_at"]==receipt["jobCompletedAt"]
+                 and j["started_at"]<=artifact["created_at"]<=j["completed_at"]]
+    if len(producers)!=1 or artifact["name"]!="tcc-v9-collection-GB_ubitricity_pcpr":
+        raise ValueError("Unverified Ubitricity producing job")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/"source.zip"
         path.write_bytes(api(f"actions/artifacts/{artifact['id']}/zip"))
