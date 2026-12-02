@@ -1,0 +1,34 @@
+{
+  "generation": "a4266c6377801ec094e250938a2e0523d1499abed5972cb3228c83ad306165c5",
+  "verifiedShards": 128,
+  "unchangedConnectorTuples": 113376,
+  "onlyInLedger": 7,
+  "onlyInRenewal": 63,
+  "affectedServedBindings": [
+    {
+      "sourceId": "73775",
+      "nationalId": "98095",
+      "evseId": "FRSE1ESE60BVTA2",
+      "tariffSignature": "fa5374ca197b2cc8ab86350ad89258e73c5277535967db85cc929bfcb386d8d3"
+    },
+    {
+      "sourceId": "73776",
+      "nationalId": "98096",
+      "evseId": "FRSE1ESE60BVTA1",
+      "tariffSignature": "fa5374ca197b2cc8ab86350ad89258e73c5277535967db85cc929bfcb386d8d3"
+    }
+  ],
+  "ledgerSha256": "ddd4fcbfae65640ed199b24ad2b3d853de8844c7fe820d782ce7320e0a223e77",
+  "servedBindingsSha256": "275d34449771e45dfa5836689723da779fcbcc5af8d1077b00d69d123f333b4d",
+  "admission": "diagnostic_only",
+  "githubRun": 46934897964,
+  "dailyArtifact": 15637450733,
+  "overlayArtifact": 15635843527,
+  "admissionProofArtifact": 15637465677,
+  "overlaySet": "95fb309ccee92286588d1d974b45485fcc3cc297c39c0b65468df8370e94a7ed",
+  "optionalStatus": "optional_status_missing",
+  "sameFilesBetweenOverlayAndDaily": 136,
+  "ledgerArtifact": 15059529583,
+  "previousGenerationRetained": true,
+  "disposition": "The two served connector tuples disappeared. New pricing, bindings and durable decision ledger must be rebuilt together before admission. Optional status does not block this comparison."
+}
