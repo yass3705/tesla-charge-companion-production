@@ -16,6 +16,11 @@ def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+# Only fingerprints are retained for the lifetime of a single importer process.
+# The bytes on disk are hashed again on every call, including after APFS cloning.
+_verified_source = {}
+
+
 def verify(bundle: Path, *, selected_source: str | None = None) -> dict:
     raw = (bundle / "manifest.json").read_bytes()
     if bundle.name != sha256(raw):
@@ -35,6 +40,15 @@ def verify(bundle: Path, *, selected_source: str | None = None) -> dict:
             raise ValueError("Bundle source schema or path invalid")
         names.add(name)
         if selected_source is not None and source != selected_source:
+            continue
+        fingerprint = (entry.get("sha256"), entry.get("sourceArtifactSha256"))
+        if _verified_source.get(source) == fingerprint:
+            check = hashlib.sha256()
+            with (bundle / name).open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    check.update(block)
+            if check.hexdigest() != fingerprint[0]:
+                raise ValueError("Bundle source SHA mismatch")
             continue
         payload_raw = (bundle / name).read_bytes()
         if sha256(payload_raw) != entry.get("sha256"):
@@ -88,6 +102,9 @@ def verify(bundle: Path, *, selected_source: str | None = None) -> dict:
                 raise ValueError("Bundle offer connector scope invalid")
             if scope.get("connectorId") is not None and connectors_by_id[scope["connectorId"]]["evseId"] != scope["evseId"]:
                 raise ValueError("Bundle offer connector ownership invalid")
+        if len(_verified_source) >= 256:
+            _verified_source.clear()
+        _verified_source[source] = fingerprint
     if {path.name for path in bundle.iterdir()} != names:
         raise ValueError("Bundle file set mismatch")
     return manifest

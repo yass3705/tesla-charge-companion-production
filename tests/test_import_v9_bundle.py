@@ -33,6 +33,27 @@ def bundle(root, marker):
 
 
 class ImportV9BundleTest(unittest.TestCase):
+    def test_replayed_fingerprint_cannot_hide_modified_bytes_or_provenance(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            original = bundle(root, "b")
+            MODULE.verify(original)
+            name = "FR__ionity_direct.json"
+            content = (original/name).read_bytes()
+            (original/name).write_bytes(content + b" ")
+            with self.assertRaisesRegex(ValueError, "SHA mismatch"):
+                MODULE.verify(original)
+            (original/name).write_bytes(content)
+            manifest = json.loads((original/"manifest.json").read_bytes())
+            manifest["sources"][1]["sourceArtifactSha256"] = "0"*64
+            wire = json.dumps(manifest).encode()
+            forged = root/MODULE.sha256(wire)
+            forged.mkdir()
+            for item in original.iterdir():
+                (forged/item.name).write_bytes(wire if item.name=="manifest.json" else item.read_bytes())
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                MODULE.verify(forged)
+
     def test_import_is_independent_copy_of_immutable_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
