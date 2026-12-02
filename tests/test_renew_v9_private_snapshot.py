@@ -16,7 +16,10 @@ class RotationTests(unittest.TestCase):
             store = root/"private"
             store.mkdir()
             pointer = store/"prepared-current.json"
-            last = {"candidate":{"preparedBundle":"previous","github":{"run":123,"attempt":1}}}
+            site = store/"candidates"/"previous"
+            site.mkdir(parents=True)
+            (site/"manifest.json").write_text(json.dumps({"snapshotId":"verified-site"}))
+            last = {"candidate":{"preparedBundle":"previous","snapshot":"verified-site","github":{"run":123,"attempt":1}}}
             pointer.write_text(json.dumps(last))
             original = pointer.read_bytes()
             with patch.object(renewal,"last_schedule",return_value=(123,1)), patch.object(renewal,"verify_preview_manifest",return_value=True), patch.object(renewal,"prepare") as build:
@@ -24,5 +27,10 @@ class RotationTests(unittest.TestCase):
                 build.assert_not_called()
             with patch.object(renewal,"last_schedule",return_value=(124,1)), patch.object(renewal,"verify_preview_manifest",return_value=True), patch.object(renewal,"prepare",side_effect=ValueError("incomplete")):
                 with self.assertRaisesRegex(ValueError,"incomplete"):
+                    renewal.renew(store,root/"bundle",root/"site")
+            self.assertEqual(pointer.read_bytes(),original)
+            (site/"manifest.json").write_text(json.dumps({"snapshotId":"other-valid-site"}))
+            with patch.object(renewal,"last_schedule",return_value=(123,1)), patch.object(renewal,"verify_preview_manifest",return_value=True):
+                with self.assertRaisesRegex(ValueError,"rotation receipt"):
                     renewal.renew(store,root/"bundle",root/"site")
             self.assertEqual(pointer.read_bytes(),original)

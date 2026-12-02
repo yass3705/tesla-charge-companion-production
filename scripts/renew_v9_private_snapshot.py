@@ -35,6 +35,9 @@ def renew(store, baseline, previous):
             previous = store/"candidates"/receipt["preparedBundle"]
             if not verify_preview_manifest(previous, baseline.name):
                 raise ValueError("Current private snapshot is invalid")
+            current_manifest = json.loads((previous/"manifest.json").read_bytes())
+            if current_manifest["snapshotId"] != receipt["snapshot"]:
+                raise ValueError("Current private snapshot differs from its rotation receipt")
             stamp = (receipt["github"]["run"],receipt["github"]["attempt"])
             if (run,attempt) < stamp:
                 raise ValueError("Refusing to rewind the scheduled source")
