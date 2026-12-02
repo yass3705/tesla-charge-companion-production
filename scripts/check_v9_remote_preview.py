@@ -94,6 +94,16 @@ def verify(site: Path, base_url: str, read, *, allow_local: bool = False,
             raise ValueError("Remote preview noindex header missing")
         checked.append(path)
     index = json.loads((site / "prepared-v9/index.json").read_bytes())
+    # A packed member has no public country-file URL. Verify its entire
+    # physical operator file once; local checks have verified all slices.
+    operator_files = {}
+    for family, operator in index.get("operators", {}).items():
+        relative = "prepared-v9/" + operator["path"]
+        body, _ = read(urljoin(base_url.rstrip("/") + "/", relative))
+        if len(body) != operator["bytes"] or hashlib.sha256(body).hexdigest() != operator["sha256"]:
+            raise ValueError(f"Remote operator storage integrity mismatch: {family}")
+        operator_files[family] = body
+        checked.append(relative)
     # The complete join ledger remains downloadable and signed, including its
     # uncompressed SHA checked locally by check(). Never omit it from receipt.
     for join in index.get("joins", []):
@@ -104,10 +114,14 @@ def verify(site: Path, base_url: str, read, *, allow_local: bool = False,
         checked.append(join_path)
     source = index["sources"][0]
     descriptor = source["shards"][0] if index["schemaVersion"] == 2 else source
-    path = "prepared-v9/" + descriptor["path"]
-    expected = (site / path).read_bytes()
-    body, _ = read(urljoin(base_url.rstrip("/") + "/", path))
-    if hashlib.sha256(body).digest() != hashlib.sha256(expected).digest():
+    operator = descriptor.get("operator")
+    path = "prepared-v9/" + (index["operators"][operator]["path"] if operator else descriptor["path"])
+    if operator:
+        start = descriptor["offset"]
+        body = operator_files[operator][start:start + descriptor["bytes"]]
+    else:
+        body, _ = read(urljoin(base_url.rstrip("/") + "/", path))
+    if hashlib.sha256(body).hexdigest() != descriptor["sha256"]:
         raise ValueError("Remote candidate fragment SHA mismatch")
     crosswalk = "runtime/data/v9/france-crosswalk.json"
     if (site / crosswalk).is_file():
@@ -118,7 +132,7 @@ def verify(site: Path, base_url: str, read, *, allow_local: bool = False,
     fragment_count = 1
     if all_fragments:
         fragments = [("prepared-v9/" + shard["path"], shard["sha256"])
-                     for row in index["sources"] for shard in row["shards"]]
+                     for row in index["sources"] for shard in row["shards"] if "operator" not in shard]
         def check_fragment(entry):
             nonlocal reused_fragments
             fragment_path, sha = entry
@@ -134,7 +148,7 @@ def verify(site: Path, base_url: str, read, *, allow_local: bool = False,
                     stream.write(json.dumps({"path": fragment_path, "sha256": sha}) + "\n")
         with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(check_fragment, fragments))
-        fragment_count = len(fragments)
+        fragment_count = sum(len(row["shards"]) for row in index["sources"])
     return {"status": "remote_static_verified", "bundleId": package["bundleId"],
             "checkedAssets": checked + [path], "browserVerified": False,
             "githubHandoffVerified": False, "signedFragmentsVerified": fragment_count,

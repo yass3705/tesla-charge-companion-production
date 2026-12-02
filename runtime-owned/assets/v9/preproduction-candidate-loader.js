@@ -24,10 +24,12 @@
     if(origin&&base.origin!==new URL(origin).origin)throw new Error('external preproduction origin blocked');
     const fetcher=fetchImpl||root?.fetch?.bind(root);
     if(typeof fetcher!=='function')throw new Error('preview fetch unavailable');
-    async function jsonAt(url,expectedSha,encoding,expectedBytes,uncompressedBytes){
+    async function fetchBytes(url){
       const response=await fetcher(url,{cache:'no-store'});
       if(!response?.ok)throw new Error('candidate resource unavailable');
-      const raw=await response.arrayBuffer();
+      return response.arrayBuffer();
+    }
+    async function parseBytes(raw,expectedSha,encoding,expectedBytes,uncompressedBytes){
       if(expectedBytes!=null&&raw.byteLength!==expectedBytes)throw new Error('candidate source length mismatch');
       if(expectedSha&&await sha256Hex(raw,cryptoImpl)!==expectedSha)throw new Error('candidate source SHA mismatch');
       if(encoding==null)return JSON.parse(new TextDecoder().decode(raw));
@@ -41,6 +43,9 @@
       }catch(_){throw new Error('candidate gzip invalid');}
       if(decoded.byteLength!==uncompressedBytes)throw new Error('candidate decoded length mismatch');
       return JSON.parse(new TextDecoder().decode(decoded));
+    }
+    async function jsonAt(url,...args){
+      return parseBytes(await fetchBytes(url),...args);
     }
     if(expectedIndexSha256!=null&&!shaPattern.test(expectedIndexSha256))
       throw new Error('pinned candidate index SHA invalid');
@@ -60,6 +65,28 @@
       nationalAmbiguousEvseIds=policy.ambiguousEvseIds;
     }
     const sources=[],loaders={},seen=new Set();
+    const operatorFiles=new Map(Object.entries(index.operators||{})),operatorPending=new Map();
+    for(const [family,file] of operatorFiles){
+      if(!/^[a-z0-9_]+$/.test(family)||file?.path!==`operators/${family}.bin`||
+         !shaPattern.test(file.sha256)||!Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>16000000)
+        throw new Error('operator storage descriptor invalid');
+    }
+    async function loadShard(shard){
+      if(shard.operator==null)return jsonAt(candidateUrl(base,shard.path),shard.sha256,shard.encoding,shard.bytes,shard.uncompressedBytes);
+      const family=shard.operator,file=operatorFiles.get(family);
+      if(!file||!Number.isSafeInteger(shard.offset)||shard.offset<0||shard.offset+shard.bytes>file.bytes)
+        throw new Error('operator storage member invalid');
+      if(!operatorPending.has(family)){
+        const request=fetchBytes(candidateUrl(base,file.path)).then(async raw=>{
+          if(raw.byteLength!==file.bytes||await sha256Hex(raw,cryptoImpl)!==file.sha256)
+            throw new Error('operator storage integrity mismatch');
+          return raw;
+        }).catch(error=>{operatorPending.delete(family);throw error;});
+        operatorPending.set(family,request);
+      }
+      const raw=(await operatorPending.get(family)).slice(shard.offset,shard.offset+shard.bytes);
+      return parseBytes(raw,shard.sha256,shard.encoding,shard.bytes,shard.uncompressedBytes);
+    }
     // Share the decoding budget across sources, not just within one source.
     let activeLoads=0;const waitingLoads=[];
     async function boundedLoad(task){
@@ -426,7 +453,7 @@
           const results=await Promise.all(chosen.map(shard=>{
             if(!shardPending.has(shard.path)){
               const task=boundedLoad(async()=>{
-                const data=await jsonAt(candidateUrl(base,shard.path),shard.sha256,shard.encoding,shard.bytes,shard.uncompressedBytes);
+                const data=await loadShard(shard);
                 await new Promise(resolve=>setTimeout(resolve,0));
                 return adaptData(data);
               })

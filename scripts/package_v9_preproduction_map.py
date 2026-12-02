@@ -68,6 +68,11 @@ def national_policy(candidate: Path, index: dict) -> dict:
 
 
 def check_candidate(candidate: Path) -> dict:
+    if __package__:
+        from .v9_operator_storage import shard_bytes, validate_transport
+    else:
+        from v9_operator_storage import shard_bytes, validate_transport
+
     index = json.loads((candidate / "index.json").read_bytes())
     if index.get("schemaVersion") not in {1, 2} or index.get("status") not in {"prepared", "partial_failure"}:
         raise ValueError("Prepared candidate index is invalid")
@@ -79,7 +84,8 @@ def check_candidate(candidate: Path) -> dict:
     if index["status"] == "partial_failure" and not index["rejected"]:
         raise ValueError("Incomplete candidate lacks rejection diagnostics")
     seen = set()
-    declared = {"index.json"}
+    operators = validate_transport(index, candidate)
+    declared = {"index.json", *(item["path"] for item in index.get("operators", {}).values())}
     for entry in sources:
         source = entry.get("source")
         if not isinstance(source, str) or len(source.split(":")) != 2:
@@ -120,8 +126,9 @@ def check_candidate(candidate: Path) -> dict:
                           not 0 < shard["uncompressedBytes"] <= 8_000_000)) or
                         not isinstance(shard.get("stationCount"), int) or shard["stationCount"] < 1):
                     raise ValueError("Prepared shard descriptor invalid")
-                declared.add(relative.as_posix())
-                raw = (candidate / relative).read_bytes()
+                if "operator" not in shard:
+                    declared.add(relative.as_posix())
+                raw = shard_bytes(candidate, shard, operators)
                 if len(raw) != shard["bytes"] or digest(raw) != shard["sha256"]:
                     raise ValueError("Prepared shard SHA or length mismatch")
                 if encoding == "gzip":

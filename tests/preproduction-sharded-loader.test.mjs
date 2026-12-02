@@ -79,6 +79,31 @@ const invalid=await loadPrepared({baseUrl:'http://127.0.0.1/prepared-v9/',origin
   cryptoImpl:webcrypto,adapter:{toFragments}});
 await assert.rejects(invalid.loaders['prepared:'+sourceId]({origin:{lat:48.856,lon:2.352},radiusKm:10}),
   /candidate decoded length mismatch/);
+const packed=Buffer.concat(compressed);
+const packedPath='operators/ionity.bin';
+const packedIndex={...compressedIndex,
+  operators:{ionity:{path:packedPath,bytes:packed.length,sha256:hash(packed)}},
+  sources:[{...compressedIndex.sources[0],shards:compressedShards.map((shard,i)=>
+    ({...shard,operator:'ionity',offset:i?compressed[0].length:0}))}]};
+let packRequests=0;
+const packFetch=async url=>{
+  if(url.endsWith('index.json'))return {ok:true,arrayBuffer:async()=>new TextEncoder().encode(JSON.stringify(packedIndex)).buffer};
+  assert.ok(url.endsWith(packedPath),'logical fragments are resolved from the operator file');
+  packRequests++;
+  return {ok:true,arrayBuffer:async()=>{
+    const raw=Buffer.from(packed);
+    if(packRequests===1)raw[0]^=1;
+    return raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+  }};
+};
+const packCandidate=await loadPrepared({baseUrl:'http://127.0.0.1/prepared-v9/',origin:'http://127.0.0.1/',
+  fetchImpl:packFetch,cryptoImpl:webcrypto,adapter:{toFragments}});
+const loadPack=packCandidate.loaders['prepared:'+sourceId];
+const parisQuery={origin:{lat:48.856,lon:2.352},radiusKm:10};
+await assert.rejects(loadPack(parisQuery),/operator storage integrity mismatch/);
+assert.deepEqual(await loadPack(parisQuery),paris);
+assert.deepEqual(await loadPack({}),await zipped.loaders['prepared:'+sourceId]({}));
+assert.equal(packRequests,2,'a failed file can be retried and verified content is shared');
 const frSource='FR:irve_static';
 const frItems=items.map(item=>({...item,source:{...item.source,id:frSource},
   stations:item.stations.map(station=>({...station,country:'FR'})),
