@@ -52,7 +52,7 @@
       "Restricted access": 591
     }
   },
-  "served": false,
+  "served": true,
   "github": {
     "run": 46934897964,
     "attempt": 1,
@@ -284,5 +284,167 @@
       "identicalHistoricalInputs": true,
       "providerRequests": 0
     }
+  },
+  "local": {
+    "site": "715a1ba0b4caad51bb2c7836100e83e6a4b6599656a4b9cf789153170efe4083",
+    "checks": [
+      "qualified-cases",
+      "qualified-ch",
+      "qualified-fr",
+      "qualified-local-g9",
+      "qualified-local-mobile",
+      "qualified-local-ordinary",
+      "qualified-local-reference",
+      "qualified-local-sources",
+      "qualified-local-sources-mobile",
+      "qualified-local-tesla",
+      "qualified-london-local-390",
+      "qualified-london-remote-390",
+      "qualified-metro",
+      "qualified-packaged-e55",
+      "qualified-packaged-midhope",
+      "qualified-packaged-oracles",
+      "qualified-paris-local-1280",
+      "qualified-paris-local-390",
+      "qualified-paris-remote-1280",
+      "qualified-paris-remote-390",
+      "qualified-performance",
+      "qualified-second",
+      "qualified-ubi"
+    ]
+  },
+  "preview": "https://6b108d44080c2b968639e966--tcc-v9-preproduction-20261028.netlify.app",
+  "snapshot": "715a1ba0b4caad51bb2c7836100e83e6a4b6599656a4b9cf789153170efe4083",
+  "rollbacks": [
+    "https://6b107cee072211478eaa4963--tcc-v9-preproduction-20261028.netlify.app",
+    "https://6b0b41cdf81a60260b637754--tcc-v9-preproduction-20261028.netlify.app"
+  ],
+  "remoteChecks": [
+    "desktop",
+    "electric55",
+    "electroverse-ajaccio",
+    "electroverse-bethune",
+    "fragment-chain",
+    "g9-labels",
+    "integrity",
+    "mobile",
+    "reviewed-desktop",
+    "reviewed-mobile",
+    "swiss-ambiguous",
+    "tariffs-reference",
+    "tesla",
+    "waat"
+  ],
+  "performance": {
+    "qualified-paris-local-1280": {
+      "milliseconds": 23201,
+      "stations": 3746,
+      "pagination": {
+        "durationMs": 745,
+        "firstPage": 20,
+        "mapMarkers": 35,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    },
+    "qualified-paris-local-390": {
+      "milliseconds": 27483,
+      "stations": 3746,
+      "pagination": {
+        "durationMs": 822,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    },
+    "qualified-paris-remote-1280": {
+      "milliseconds": 22571,
+      "stations": 3746,
+      "pagination": {
+        "durationMs": 487,
+        "firstPage": 20,
+        "mapMarkers": 35,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    },
+    "qualified-paris-remote-390": {
+      "milliseconds": 21292,
+      "stations": 3746,
+      "pagination": {
+        "durationMs": 699,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    },
+    "qualified-london-local-390": {
+      "milliseconds": 6286,
+      "stations": 8073,
+      "pagination": {
+        "durationMs": 181,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    },
+    "qualified-london-remote-390": {
+      "milliseconds": 7444,
+      "stations": 8073,
+      "pagination": {
+        "durationMs": 173,
+        "firstPage": 20,
+        "mapMarkers": 37,
+        "mapViewPreserved": true,
+        "nextPage": 20,
+        "overlap": 0
+      }
+    }
+  },
+  "changedShardsVerified": 661,
+  "reusedBySha": 2676,
+  "ordinaryDifferences": [
+    {
+      "name": "London",
+      "country": "GB",
+      "matchingBefore": 2406,
+      "matchingAfter": 2434,
+      "before": "328b160f4e0192e41f492eee958cc052119bf7d3fc19f386384a2a285fd838a2",
+      "after": "92c7afdddb308899671990ec9606ca77a700a379c7038d26070c166c8d1fbf7a"
+    },
+    {
+      "name": "Zurich",
+      "country": "CH",
+      "matchingBefore": 188,
+      "matchingAfter": 188,
+      "before": "3a596859b39927f60fd1ed10e519b3b8548479fc5b8661dbbfed5f989c1642ec",
+      "after": "6e4fb4c0a2cf6daf144e17776930f35f7b0636f0a84c0f416807d9a95c5bcc00"
+    }
+  ],
+  "publicAfter": {
+    "index.html": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/index.html",
+      "status": 200,
+      "sha256": "36ded0763fd1dac257b2e019180730e9ed0d3a6668705a5b14fdcee3a3c37aa1"
+    },
+    "manifest.json": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/manifest.json",
+      "status": 200,
+      "sha256": "965a4570ec9724cdcfeeace9f927107e3619b5c127622a2b5c43cde8259237e9"
+    }
+  },
+  "privateRotation": {
+    "real": true,
+    "recurringProductionTriggerVerified": false,
+    "replayedIdentically": true,
+    "snapshot": "715a1ba0b4caad51bb2c7836100e83e6a4b6599656a4b9cf789153170efe4083"
   }
 }
