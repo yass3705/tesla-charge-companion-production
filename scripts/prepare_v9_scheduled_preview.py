@@ -48,6 +48,14 @@ def prepare(run, baseline, previous, store, qualified_engine=None):
     except (ValueError, subprocess.CalledProcessError) as error:
         electric55 = {"bundleId":bundle.name,"status":"preserved_last_good","reason":str(error)}
     bundle = bundles/electric55["bundleId"]
+    runtime = stage_runtime(bundle, previous, store, baseline, qualified_engine)
+    return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
+            **runtime, "canonicalDecisions":generic["decisions"],
+            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"electric55Qualification":{k:v for k,v in electric55.items() if k!="unassigned"},"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
+
+
+
+def stage_runtime(bundle, previous, store, baseline, qualified_engine):
     engine_input = previous/"g66-preview" if qualified_engine is None else qualified_engine.resolve()
     desc_bytes = (engine_input/"descriptor.json").read_bytes()
     desc = json.loads(desc_bytes)
@@ -75,18 +83,20 @@ def prepare(run, baseline, previous, store, qualified_engine=None):
     else:
         with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
             stage = Path(tmp)
-            extend(previous/"prepared-v9", bundle, stage/"prepared")
+            prepared = previous/"prepared-v9"
+            if bundle.name != baseline.name:
+                prepared = stage/"prepared"
+                extend(previous/"prepared-v9", bundle, prepared)
             engine = stage/"engine"
             shutil.copytree(engine_input, engine, copy_function=copy_preview_file)
             desc["bundleId"] = bundle.name
             (engine/"descriptor.json").write_bytes(manifest_bytes(desc))
-            package(previous, stage/"prepared", stage/"site", g66_engine=engine)
+            package(previous, prepared, stage/"site", g66_engine=engine)
             if not verify_preview_manifest(stage/"site", bundle.name):
                 raise ValueError("Snapshot integrity failure")
             (stage/"site").rename(target)
-    return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
-            "candidatePath":candidate_path,"projectionSha256":projection_identity,"snapshot": json.loads((target/"manifest.json").read_bytes())["snapshotId"], "canonicalDecisions":generic["decisions"],
-            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"electric55Qualification":{k:v for k,v in electric55.items() if k!="unassigned"},"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
+    return {"candidatePath":candidate_path,"projectionSha256":projection_identity,
+            "snapshot":json.loads((target/"manifest.json").read_bytes())["snapshotId"]}
 
 
 if __name__ == "__main__":
