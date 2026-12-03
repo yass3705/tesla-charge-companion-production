@@ -69,8 +69,10 @@ def renew(store, baseline, previous, qualified_engine=None):
         result = prepare(str(run),baseline,previous,store,qualified_engine)
         if (result["github"]["run"],result["github"]["attempt"]) != (run,attempt):
             raise ValueError("Scheduled attempt changed while receiving")
-        new = {"candidate":result,"recipeSha256":recipe, "rollbackBundle":baseline.name, "rollbackSnapshot":
-               json.loads((previous/"manifest.json").read_bytes())["snapshotId"], "published":False}
+        rollback = json.loads((previous/"manifest.json").read_bytes())["snapshotId"]
+        new = {"candidate":result,"recipeSha256":recipe,"rollbackBundle":baseline.name,
+               "rollbackSnapshot":rollback,"rollbackCandidatePath":identity if prior else None,
+               "published":False}
         with tempfile.NamedTemporaryFile(dir=store, delete=False) as handle:
             handle.write(manifest_bytes(new))
             handle.flush()
