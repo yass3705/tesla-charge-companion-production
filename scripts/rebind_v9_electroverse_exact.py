@@ -8,7 +8,7 @@ import tempfile
 from package_v9_preproduction_map import ROOT, copy_preview_file, digest, manifest_bytes
 
 
-def rebind(engine, decisions, evidence, bundle, destination):
+def rebind(engine, decisions, evidence, bundle, destination, delta=None):
     destination = destination.resolve()
     if destination.exists() or ROOT in (destination, *destination.parents):
         raise ValueError("A new isolated output is required")
@@ -45,6 +45,18 @@ def rebind(engine, decisions, evidence, bundle, destination):
             if decision["newSource"] is None:
                 raise ValueError("Admitted decision lacks a renewed identity")
             bindings.append({**row,"source_id":str(decision["newSource"])})
+    admitted_delta = 0
+    if delta is not None:
+        delta_bytes = delta.read_bytes()
+        if digest(delta_bytes) != proof["exactDeltaSha256"]:
+            raise ValueError("Additional exact match evidence differs from its pin")
+        supplemental = json.loads(delta_bytes)
+        if (supplemental["ledgerSha256"] != replay["newLedgerSha256"]
+                or supplemental["nationalCatalogueSha256"] != descriptor["catalogueSha256"]
+                or supplemental["rateModelsSha256"] != descriptor["files"]["rates.bin"]):
+            raise ValueError("Additional exact match evidence belongs to another generation")
+        bindings.extend(supplemental["exactBindings"])
+        admitted_delta = len(supplemental["exactBindings"])
     for field in ("source_id","nationalConnectorKey"):
         if len({r[field] for r in bindings}) != len(bindings):
             raise ValueError("Duplicate renewed binding")
@@ -59,10 +71,10 @@ def rebind(engine, decisions, evidence, bundle, destination):
                 copy_preview_file(engine/filename,stage/filename)
         for filename, content in (("bindings.bin",bindings),("rates.bin",retained_rates)):
             (stage/filename).write_bytes(gzip.compress(manifest_bytes(content),mtime=0))
-        descriptor.update(bundleId=bundle.name,matched=replay["accepted"],bound=len(bindings),
-                          unbound=replay["accepted"]-len(bindings),signatures=len(signatures),
+        descriptor.update(bundleId=bundle.name,matched=replay["accepted"]+admitted_delta,bound=len(bindings),
+                          unbound=replay["accepted"]+admitted_delta-len(bindings),signatures=len(signatures),
                           renewal={"ledgerSha256":replay["newLedgerSha256"],"decisionSha256":digest(raw),
-                                   "scope":"historically_approved_v5_only","excludedLegacyBindings":excluded})
+                                   "scope":"exact_v4_and_previously_approved_v5","additionalExact":admitted_delta,"excludedLegacyBindings":excluded})
         descriptor["files"] = {p.name:digest(p.read_bytes()) for p in sorted(stage.iterdir())}
         (stage/"descriptor.json").write_bytes(manifest_bytes(descriptor))
         stage.rename(destination)
@@ -73,4 +85,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("engine","decisions","evidence","bundle","destination"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--delta",type=Path)
     print(json.dumps(rebind(**vars(parser.parse_args())),indent=2))

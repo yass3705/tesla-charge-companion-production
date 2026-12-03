@@ -9,5 +9,11 @@
     "NO_CURRENT_IDENTICAL_SOURCE_AND_CANDIDATE": 2
   },
   "decisionFileSha256": "1d2b47d522dc63abd083715d6e278111803d21350b624577e96bdaf84c874cbc",
-  "publication": false
+  "publication": false,
+  "exactDeltaSha256": "daf4ba7428c49484bbbf94017131f3b8190cba4fb330442086695a6b762faf96",
+  "additionalExact": {
+    "admitted": 1,
+    "held": 2,
+    "heldReason": "source_power_unavailable_for_compact_profile"
+  }
 }
