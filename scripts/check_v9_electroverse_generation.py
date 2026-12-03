@@ -21,7 +21,7 @@ def source_text(value):
     return "" if value is None else str(value)
 
 
-def compare(archive_path, admission_path, ledger_path, engine_path, ledger_archive):
+def compare(archive_path, admission_path, ledger_path, engine_path, ledger_archive=None):
     with zipfile.ZipFile(admission_path) as proof:
         review = json.loads(proof.read("result/admission.json"))
     accepted = review["rows"]["FR:electroverse_daily"]
@@ -65,10 +65,13 @@ def compare(archive_path, admission_path, ledger_path, engine_path, ledger_archi
         if len(seen_locations) != metadata["totalStations"]:
             raise ValueError("Cache station counter mismatch")
     desc = json.loads((engine_path/"descriptor.json").read_bytes())
-    if ledger_archive.stem != str(desc["ledgerArtifact"]):
-        raise ValueError("Unexpected ledger artifact")
-    with zipfile.ZipFile(ledger_archive) as archived:
-        expected = json.loads(archived.read("v6-consolidation-report.json"))["sqliteSha256"]
+    if desc.get("renewal"):
+        expected = desc["renewal"]["ledgerSha256"]
+    else:
+        if ledger_archive is None or ledger_archive.stem != str(desc["ledgerArtifact"]):
+            raise ValueError("Unexpected ledger artifact")
+        with zipfile.ZipFile(ledger_archive) as archived:
+            expected = json.loads(archived.read("v6-consolidation-report.json"))["sqliteSha256"]
     ledger_digest = hashlib.sha256()
     with ledger_path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -97,7 +100,8 @@ def compare(archive_path, admission_path, ledger_path, engine_path, ledger_archi
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("archive","admission","ledger","engine","ledger_archive"):
+    for name in ("archive","admission","ledger","engine"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("ledger_archive",nargs="?",type=Path)
     args = parser.parse_args()
     print(json.dumps(compare(args.archive,args.admission,args.ledger,args.engine,args.ledger_archive),indent=2))
