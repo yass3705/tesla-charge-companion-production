@@ -42,12 +42,12 @@ def prepare(run, baseline, previous, store):
     else:
         bundle = bundles/uk["bundle"]
     dutch = compose_nl_totalenergies(bundle,generation,bundles)
-    bundle = bundles[dutch["bundle"]]
+    bundle = bundles/dutch["bundle"]
     try:
         electric55 = receive_electric55(bundle,bundles)
     except (ValueError, subprocess.CalledProcessError) as error:
         electric55 = {"bundleId":bundle.name,"status":"preserved_last_good","reason":str(error)}
-    bundle = bundles[electric55["bundleId"]]
+    bundle = bundles/electric55["bundleId"]
     target = store/"candidates"/bundle.name
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
