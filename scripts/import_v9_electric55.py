@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -167,14 +168,24 @@ def project(payload: dict, catalogue: dict, national_sha: str, artifact_sha: str
                     "nationalStationsEnriched": len(projected["stations"])}
 
 
-def integrate(base: Path, archive: Path, receipt_path: Path, out: Path) -> dict:
+def integrate(base: Path, archive: Path, receipt_path: Path, out: Path, *, renew_existing: bool = False) -> dict:
     if out.resolve() == ROOT or ROOT in out.resolve().parents:
         raise ValueError("Use isolated storage")
     receipt = json.loads(receipt_path.read_bytes())
     payload = reviewed_data(archive, receipt)
     original = verify(base)
-    if any(entry["source"] == SOURCE for entry in original["sources"]):
-        raise ValueError("Electric 55 already integrated")
+    previous = next((entry for entry in original["sources"] if entry["source"] == SOURCE),None)
+    if previous:
+        if not renew_existing:
+            raise ValueError("Electric 55 already integrated")
+        active = json.loads((base/previous["path"]).read_bytes())
+        dates = [datetime.fromisoformat(value.replace("Z","+00:00"))
+                 for value in (payload["generatedAt"],active["source"]["generatedAt"])]
+        if not all(date.tzinfo for date in dates) or dates[0] < dates[1]:
+            raise ValueError("Stale Electric 55 generation")
+        if dates[0] == dates[1] and previous["sourceArtifactSha256"] != receipt["artifactSetSha256"]:
+            raise ValueError("Conflicting Electric 55 generation at the same timestamp")
+        original["sources"].remove(previous)
     national, = [entry for entry in original["sources"] if entry["source"] == NATIONAL]
     canonical, proof = project(payload, json.loads((base / national["path"]).read_bytes()), national["sha256"], receipt["artifactSetSha256"])
     raw = manifest_bytes(canonical)
@@ -190,7 +201,7 @@ def integrate(base: Path, archive: Path, receipt_path: Path, out: Path) -> dict:
             stage = Path(temp) / bundle.name
             stage.mkdir()
             for path in base.iterdir():
-                if path.name != "manifest.json":
+                if path.name not in {"manifest.json",name}:
                     copy_preview_file(str(path), str(stage / path.name))
             (stage / name).write_bytes(raw)
             (stage / "manifest.json").write_bytes(manifest)
@@ -208,5 +219,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     for arg in ("base", "archive", "receipt", "out"):
         p.add_argument("--" + arg, type=Path, required=True)
+    p.add_argument("--renew-existing", action="store_true")
     a = p.parse_args()
-    print(json.dumps(integrate(a.base, a.archive, a.receipt, a.out), indent=2))
+    print(json.dumps(integrate(a.base, a.archive, a.receipt, a.out, renew_existing=a.renew_existing), indent=2))

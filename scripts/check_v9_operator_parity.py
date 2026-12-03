@@ -73,22 +73,27 @@ def compare(generation, bundle, destination=None):
                                "differencesByIdentity": changed}
             if destination is not None:
                 stamps = [datetime.fromisoformat(r["source"]["generatedAt"].replace("Z", "+00:00")) for r in (old,data)]
+                reason = None
                 if not all(s.tzinfo for s in stamps) or stamps[1] < stamps[0]:
-                    raise ValueError(f"{source} would roll back source time")
-                if family == "atlante" and any(changed.values()):
-                    raise ValueError("Atlante requires a parity review")
-                if family == "ionity":
+                    reason = "source_timestamp_older_or_unqualified"
+                elif family == "atlante" and any(changed.values()):
+                    reason = "atlante_requires_scope_review"
+                elif family == "ionity":
                     fresh_evses = {r["id"] for r in data["evses"]}
                     fresh_offers = {r["id"]:r for r in data["offers"]}
-                    for offer in old["offers"]:
-                        if offer["scope"]["evseId"] in fresh_evses and offer != fresh_offers.get(offer["id"]):
-                            raise ValueError(f"{source} changed or lost an offer on a retained EVSE")
-                if family == "allego":
-                    if country == "FR" and any(changed.values()):
-                        raise ValueError("French Allego source requires a new scope review")
-                    if country == "GB":
+                    if any(offer["scope"]["evseId"] in fresh_evses and offer != fresh_offers.get(offer["id"])
+                           for offer in old["offers"]):
+                        reason = "ionity_tariff_changed_on_retained_evse"
+                elif family == "allego" and country == "FR" and any(changed.values()):
+                    reason = "french_allego_requires_scope_review"
+                elif family == "allego" and country == "GB":
+                    try:
                         validate_uk_offer_terms(old["offers"],data["offers"])
-                replacements[source] = (manifest_bytes(data), ref["sha256"])
+                    except ValueError:
+                        reason = "british_allego_requires_offer_review"
+                results[source]["disposition"] = reason or "qualified"
+                if reason is None:
+                    replacements[source] = (manifest_bytes(data), ref["sha256"])
     if destination is not None:
         destination = destination.resolve()
         if ROOT in (destination, *destination.parents) or bundle.resolve() in (destination, *destination.parents):
