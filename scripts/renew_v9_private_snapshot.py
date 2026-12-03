@@ -36,7 +36,7 @@ def recipe_sha():
         sha.update(path.encode()+b"\0"+(Path(__file__).parent/path).read_bytes())
     return sha.hexdigest()
 
-def renew(store, baseline, previous):
+def renew(store, baseline, previous, qualified_engine=None):
     store = store.resolve()
     if ROOT in (store, *store.parents) or previous.resolve() in (store, *store.parents):
         raise ValueError("Private workspace must be separate from Git and the reference site")
@@ -46,11 +46,16 @@ def renew(store, baseline, previous):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run, attempt = last_schedule()
         recipe = recipe_sha()
+        if qualified_engine is not None:
+            recipe = hashlib.sha256(recipe.encode()+(qualified_engine/"descriptor.json").read_bytes()).hexdigest()
         prior = json.loads(pointer.read_bytes()) if pointer.exists() else None
         if prior:
             receipt = prior["candidate"]
             baseline = store/"bundles"/receipt["preparedBundle"]
-            previous = store/"candidates"/receipt["preparedBundle"]
+            identity = receipt.get("candidatePath",receipt["preparedBundle"])
+            if identity != Path(identity).name:
+                raise ValueError("Invalid snapshot storage identity")
+            previous = store/"candidates"/identity
             if not verify_preview_manifest(previous, baseline.name):
                 raise ValueError("Current private snapshot is invalid")
             current_manifest = json.loads((previous/"manifest.json").read_bytes())
@@ -61,7 +66,7 @@ def renew(store, baseline, previous):
                 raise ValueError("Refusing to rewind the scheduled source")
             if (run,attempt) == stamp and prior.get("recipeSha256") == recipe:
                 return prior
-        result = prepare(str(run),baseline,previous,store)
+        result = prepare(str(run),baseline,previous,store,qualified_engine)
         if (result["github"]["run"],result["github"]["attempt"]) != (run,attempt):
             raise ValueError("Scheduled attempt changed while receiving")
         new = {"candidate":result,"recipeSha256":recipe, "rollbackBundle":baseline.name, "rollbackSnapshot":
@@ -78,4 +83,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("store","baseline","previous"):
         parser.add_argument("--"+key, type=Path, required=True)
+    parser.add_argument("--qualified-engine",type=Path)
     print(json.dumps(renew(**vars(parser.parse_args())),indent=2))
