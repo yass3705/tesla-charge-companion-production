@@ -38,6 +38,8 @@ def atlante_scope_unchanged(old, incoming):
 def ionity_offer_compatible(prior, current):
     if current is None:
         return False
+    if prior == current:
+        return True
     if any(prior.get(k) != current.get(k) for k in ("id","channel","scope","calculationStatus")):
         return False
     rates = current["rawOffer"]

@@ -1,0 +1,268 @@
+{
+  "baseline": "9ec949b7f8d5c1c8d6c55f0aa99676d0d09a325735988f5372ce7adb80e037ae",
+  "candidatePath": "c66525ae7e3d525a9f82286ed3525629d5897a91bc1c9d90744cacab98d8b5e6",
+  "canonicalDecisions": {
+    "CH:swiss_integration": "changed_content_requires_review",
+    "FR:driveco_evse_tariffs": "admitted_equivalent_content"
+  },
+  "dutchPayg": {
+    "bundle": "a29016313e4a0c3da36a3acc028d9cdb8dce851691d2070f4ed1e139a742c7e4",
+    "exclusions": {
+      "national_identity_missing": 346
+    },
+    "national": "c3a42a6522dec6b0c26724f0990c4d528af244d27535a96fea124d291a07fdf2",
+    "offers": 4068,
+    "overlay": "bb7cb66e8528726e56be34576dabd7b91644fcd924f6c230a82d2ec43d397078",
+    "qualificationSha256": "c34629c72769a30ac2331bafd383b3083f9a1be7815f364d5bde83206002e1d4",
+    "sourceDate": "2026-10-19T08:59:03.854276Z"
+  },
+  "electric55Qualification": {
+    "artifactId": 15715426423,
+    "artifactSetSha256": "a2343a33c5df39ca98d6c71759638041133d0415836a28c6d680b85bffcc8358",
+    "artifactZipSha256": "042894e0379a38b9e434095fab426bcc3673ed0b1f4a610524c57ae8ea4ac88b",
+    "bundleId": "5461f609040b00e17088f7b51b381b4a290171e6da19df7974986f7545368a8c",
+    "counts": {
+      "exactEnrichments": 1987,
+      "no_exact_irve_evse": 89,
+      "no_source_tariff": 6,
+      "no_unique_compatible_irve_connector": 1,
+      "structuredSource": 2026,
+      "withoutSourceTariff": 57
+    },
+    "electric55CanonicalSha256": "0bf5d44e8f67cbbd21ea13681cb8a42c881310a3bdffd6d710cf87251409eff7",
+    "generatedAt": "2026-12-03T05:40:06.854000+00:00",
+    "nationalSha256": "d08ec68d959ae7c032edbad343940a90128d3017a3cb14153f994cdb613f7777",
+    "nationalStationsEnriched": 672,
+    "parentBundleId": "a29016313e4a0c3da36a3acc028d9cdb8dce851691d2070f4ed1e139a742c7e4",
+    "profiles": {
+      "e55c-own-emsp-fallback-584ac48145a63ad4": 728,
+      "e55c-own-emsp-fallback-653f339c973546a8": 1181,
+      "e55c-own-emsp-fallback-6d70ec4d6d770429": 48,
+      "e55c-own-emsp-fallback-a3446acf389257db": 2,
+      "e55c-own-emsp-fallback-d3000d2fd1974267": 28
+    },
+    "runId": 47098459124,
+    "sourceCounts": {
+      "chargePointCount": 2083,
+      "chargePointCountWithAdHocPayment": 2083,
+      "chargePointCountWithDirectPaymentLink": 2026,
+      "chargePointCountWithMachineReadablePricing": 2026,
+      "chargePointCountWithOwnEmspFallback": 0,
+      "chargePointCountWithStaticIrveMachineReadablePricing": 0,
+      "chargePointCountWithStaticIrveTariffText": 0,
+      "chargePointCountWithTariffText": 2026,
+      "chargePointCountWithVerifiedDirectPayment": 2026,
+      "chargePointCountWithoutResolvedDirectTariff": 57,
+      "deduplicatedEvseRows": 0,
+      "directTariffCoverageRatio": 0.972636,
+      "directTariffEndpointNotFoundCount": 0,
+      "directTariffFetchFailureCount": 0,
+      "directTariffProfileCount": 5,
+      "e55cMapLinksMatchedToStaticInventory": 2026,
+      "e55cMapLinksOutsideCurrentStaticInventory": 9,
+      "e55cMapPaymentLinkCount": 2035,
+      "excludedInvalidCoordinateRows": 0,
+      "excludedNonE55cOperatorRows": 0,
+      "matchedE55cOperatorRows": 2083,
+      "ownEmspFallbackTariffProfileCount": 0,
+      "sourceRowCount": 2083,
+      "stationCount": 695,
+      "stationCountWithMachineReadablePricing": 672,
+      "stationCountWithStaticIrveMachineReadablePricing": 0
+    }
+  },
+  "generation": "45cab4140c712731f83034c6df3eb1ce574a3d7cdde8b52ffdd7d4286ccdf78c",
+  "github": {
+    "artifacts": {
+      "tcc-v9-derived-candidate-state": {
+        "id": 15714602066,
+        "sha256": "55049474ce377540ddfd5170dace9d7b7d6f22c39184a644d7965b0f1ac905fa"
+      },
+      "tcc-v9-isolated-canonical-imports": {
+        "id": 15715502475,
+        "sha256": "8e6133850fa0b4ea1f6c1324656104f26331a2d489c852e304edb3b7c89043a8"
+      }
+    },
+    "attempt": 1,
+    "headSha": "7cd76625779c016f7b4f80f24c2d508cbc7bae97",
+    "run": 47098815511
+  },
+  "operatorQualification": {
+    "bundle": "bf10b9aaa0083131eeca929b2633e4acdd1405b606f6730b7c172e0762dbbfab",
+    "generation": "45cab4140c712731f83034c6df3eb1ce574a3d7cdde8b52ffdd7d4286ccdf78c",
+    "previous": "bb5f169ea72ebd822aacef078122f7a4655b0f2f9b93f92a41359af3d8b20061",
+    "qualified": {
+      "DE:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 8,
+          "cpos": 0,
+          "evses": 6,
+          "offers": 6,
+          "stations": 3
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:05:58.448798Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-01T21:57:04.578275Z",
+        "runtimeSha256": "c6f67e22eca23b8ee9b8b1664d767ece95c275687d55e5f017193fd0b1490503"
+      },
+      "FR:allego_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T05:07:07.942064Z",
+        "operatorSha256": "40fdb958af01ed3b2e8da94fc500c7510c54a28e1161277a0994b0af4dc0d632",
+        "runtimeDate": "2026-11-14T11:17:40.547780Z",
+        "runtimeSha256": "2b75863d480105d595e589056f4a5d487ecc67d4174f762b3b5b30f966d36426"
+      },
+      "FR:atlante_direct": {
+        "differencesByIdentity": {
+          "connectors": 1548,
+          "cpos": 0,
+          "evses": 139,
+          "offers": 173,
+          "stations": 192
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T07:19:33.299167+00:00",
+        "operatorSha256": "efa798f4c95e7e6603f72597a564a55b0e4bfcdd2c074687fa18f9c95572342c",
+        "runtimeDate": "2026-11-05T22:34:51.526356+00:00",
+        "runtimeSha256": "98f17cdc754489aa0b99e0cbae9ff7ce6c2ffeae9ac3de89a81a813d3ff4ccf2"
+      },
+      "FR:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 10,
+          "cpos": 0,
+          "evses": 4,
+          "offers": 10,
+          "stations": 5
+        },
+        "disposition": "ionity_tariff_changed_on_retained_evse",
+        "operatorDate": "2026-12-03T03:05:48.515817Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-01T21:56:49.387368Z",
+        "runtimeSha256": "f4cf27504f0d7bf7f76f458c2be2fecc163d9264c8e5e644fd5a539199e45a37"
+      },
+      "GB:allego_pcpr_direct": {
+        "differencesByIdentity": {
+          "connectors": 244,
+          "cpos": 0,
+          "evses": 244,
+          "offers": 0,
+          "stations": 77
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T02:31:49.043146+00:00",
+        "operatorSha256": "40fdb958af01ed3b2e8da94fc500c7510c54a28e1161277a0994b0af4dc0d632",
+        "runtimeDate": "2026-12-01T21:21:42.570170+00:00",
+        "runtimeSha256": "71fb63e326530974ecad66edef464c28bb4311ffd3de790d9ac65f882b69a465"
+      },
+      "GB:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 22,
+          "cpos": 0,
+          "evses": 22,
+          "offers": 22,
+          "stations": 2
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:06:01.522744Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-01T21:57:09.036029Z",
+        "runtimeSha256": "cc782e0594e87c3e342891e6a4f2525bf03401195e3387dec9b2b8f52d3caba8"
+      },
+      "IT:atlante_direct": {
+        "differencesByIdentity": {
+          "connectors": 1896,
+          "cpos": 0,
+          "evses": 40,
+          "offers": 40,
+          "stations": 472
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T07:21:07.590483+00:00",
+        "operatorSha256": "efa798f4c95e7e6603f72597a564a55b0e4bfcdd2c074687fa18f9c95572342c",
+        "runtimeDate": "2026-11-05T22:36:24.807565+00:00",
+        "runtimeSha256": "383ec2f0547a6247aa64b1810acbd0f9744fdeaf64e7bc39d19465f714bd7e9d"
+      },
+      "IT:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 12,
+          "cpos": 0,
+          "evses": 12,
+          "offers": 12,
+          "stations": 1
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:05:52.191358Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-01T21:56:54.803969Z",
+        "runtimeSha256": "3275f2244c8b11b539a84a8634aa747a2022fedb91f689e5f8a34e44b8be0064"
+      }
+    }
+  },
+  "preparedBundle": "5461f609040b00e17088f7b51b381b4a290171e6da19df7974986f7545368a8c",
+  "projectionSha256": "aacc3c41b440f1f2f3ebeba6e7f88856829a3d0a48023ded1e09de10ead503dc",
+  "publication": false,
+  "snapshot": "b379ea9d376a7afbc6834d921dcdb1795ff2c0ba148d8de921559eafc6b55856",
+  "swissQualification": {
+    "bundle": "bb5f169ea72ebd822aacef078122f7a4655b0f2f9b93f92a41359af3d8b20061",
+    "generation": "45cab4140c712731f83034c6df3eb1ce574a3d7cdde8b52ffdd7d4286ccdf78c",
+    "previous": "85f14f87fe313d41311127664a0864e2d0a648b42efeb276bcc61dbc0541f1c5",
+    "qualified": [
+      "CH:ecarup_owner",
+      "CH:ewd_official",
+      "CH:fastned_official",
+      "CH:swiss_integration"
+    ]
+  },
+  "ukAcquisition": {
+    "artifact": 15673637575,
+    "bundle": "2bb653f9b1d094fefbd68b84d5cea9fec9cc17eac76b0614b0f50585ec2fb75d",
+    "generation": "45cab4140c712731f83034c6df3eb1ce574a3d7cdde8b52ffdd7d4286ccdf78c",
+    "previous": "bf10b9aaa0083131eeca929b2633e4acdd1405b606f6730b7c172e0762dbbfab",
+    "qualified": [
+      "GB:ubitricity_pcpr_direct"
+    ],
+    "replay": {
+      "compiledOffersRestored": 141,
+      "identicalHistoricalInputs": true,
+      "providerRequests": 0,
+      "rawOffersPreserved": 14132,
+      "source": {
+        "artifactSha256": "65b6606e125d35d7ffba659457503d23c2692c0365617ef6a0d1f5c1edf64cb7",
+        "compiledArtifactSha256": "edc87b542c946bf4d495b87bbb8f893b953c6e5e6023ad08e324970d67de3b5b",
+        "compilerSha256": "23dc495eba9cf4e092c5cecb1b633bb80a67ae9111a3bf18cabcbaccd23814fa",
+        "generatedAt": "2026-12-03T01:03:54.613032+00:00",
+        "id": "GB:ubitricity_pcpr_direct",
+        "rawArtifactSha256": "27f5b4637603270c52abf5eea23b2b1aab510201b6a1e2d588a0082ae98ea392",
+        "rawMetadata": {
+          "archiveSource": "operator_supplied_Eco_Movement_PCPR",
+          "partyId": "UBI",
+          "scopeValidation": null,
+          "tariffArtifactSha256": "27f5b4637603270c52abf5eea23b2b1aab510201b6a1e2d588a0082ae98ea392"
+        }
+      }
+    },
+    "run": 47008205065,
+    "zipSha256": "1e1c73e763db3e8e896fa97c54061f409c26a7fb9bc07ec9e96250a3cd9440f0"
+  },
+  "consumerTrigger": "macos_launchd_start_interval",
+  "consumerResult": [
+    "state = not running",
+    "runs = 1",
+    "last exit code = 0"
+  ],
+  "subsequentApproval": {
+    "FR:ionity_direct": {
+      "changedRates": 6,
+      "allScopesIdentical": true,
+      "basis": "unchanged exact EVSE/connector and price-per-kWh contract"
+    }
+  }
+}
