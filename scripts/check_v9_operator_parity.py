@@ -34,6 +34,17 @@ def atlante_scope_unchanged(old, incoming):
                 return False
     return True
 
+
+def ionity_offer_compatible(prior, current):
+    if current is None:
+        return False
+    if any(prior.get(k) != current.get(k) for k in ("id","channel","scope","calculationStatus")):
+        return False
+    rates = current["rawOffer"]
+    from math import isfinite
+    return (set(rates) == set(prior["rawOffer"]) and len(rates) == 1
+            and all(type(value) in (int,float) and isfinite(value) and value > 0 for value in rates.values()))
+
 def compare(generation, bundle, destination=None):
     from v9_rebuild.canonical import normalize_ionity, normalize_atlante
 
@@ -96,9 +107,9 @@ def compare(generation, bundle, destination=None):
                 elif family == "ionity":
                     fresh_evses = {r["id"] for r in data["evses"]}
                     fresh_offers = {r["id"]:r for r in data["offers"]}
-                    if any(offer["scope"]["evseId"] in fresh_evses and offer != fresh_offers.get(offer["id"])
+                    if any(offer["scope"]["evseId"] in fresh_evses and not ionity_offer_compatible(offer,fresh_offers.get(offer["id"]))
                            for offer in old["offers"]):
-                        reason = "ionity_tariff_changed_on_retained_evse"
+                        reason = "ionity_incompatible_tariff_on_retained_evse"
                 elif family == "allego" and country == "FR" and any(changed.values()):
                     reason = "french_allego_requires_scope_review"
                 elif family == "allego" and country == "GB":
