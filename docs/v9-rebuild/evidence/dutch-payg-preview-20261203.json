@@ -1,0 +1,73 @@
+{
+  "id": "6b1092f0b4f9f752fd7dcb81",
+  "site_id": "c4df2a8f-f57a-4d59-9e8f-df6da40f713f",
+  "state": "ready",
+  "context": "deploy-preview",
+  "deploy_ssl_url": "https://6b1092f0b4f9f752fd7dcb81--tcc-v9-preproduction-20261028.netlify.app",
+  "published_at": null,
+  "rollbackUrls": [
+    "https://6b108d44080c2b968639e966--tcc-v9-preproduction-20261028.netlify.app",
+    "https://6b107cee072211478eaa4963--tcc-v9-preproduction-20261028.netlify.app"
+  ],
+  "snapshot": "08636ddb0bbcda58aea524068d223f83bf10a97bf8c8c29ef9aa0fa5fc6f8ca5",
+  "bundle": "f86e6e5bef21fd36058fbef231ce2066557541d59b3682279f334209174ec8b7",
+  "publicResources": {
+    "index.html": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/index.html",
+      "status": 200,
+      "sha256": "36ded0763fd1dac257b2e019180730e9ed0d3a6668705a5b14fdcee3a3c37aa1"
+    },
+    "manifest.json": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/manifest.json",
+      "status": 200,
+      "sha256": "965a4570ec9724cdcfeeace9f927107e3619b5c127622a2b5c43cde8259237e9"
+    }
+  },
+  "qualification": {
+    "bundle": "f86e6e5bef21fd36058fbef231ce2066557541d59b3682279f334209174ec8b7",
+    "overlay": "bb7cb66e8528726e56be34576dabd7b91644fcd924f6c230a82d2ec43d397078",
+    "national": "c3a42a6522dec6b0c26724f0990c4d528af244d27535a96fea124d291a07fdf2",
+    "sourceDate": "2026-10-19T08:59:03.854276Z",
+    "offers": 4068,
+    "exclusions": {
+      "national_identity_missing": 346
+    }
+  },
+  "packagedEngine": {
+    "priced": 4068,
+    "unpriced": 0,
+    "cases": [
+      {
+        "country": "NL",
+        "startDate": "2026-12-01",
+        "provider": "TotalEnergies",
+        "source": "NL:totalenergies_direct_exact",
+        "stationId": "tcc:0073f5de08a2041d08b8f926a7813da59b7ff2c9365f4475740c82697d5ddcaa",
+        "evseId": "NL*PCB*EUTPITEN391*2",
+        "offerId": "tcc:c43450b19dc54928c47129437a2fe88c3b2bf9e6d3d90cbae7452ad3278feed0",
+        "grossEurPerKwh": 0.42,
+        "currency": "EUR",
+        "latitude": 52.088047,
+        "longitude": 5.133625,
+        "name": "UTPITEN391 - Bloesemstraat 14, Utrecht"
+      }
+    ]
+  },
+  "reusedShards": 3337,
+  "checkedChangedShards": 15,
+  "remoteChecks": [
+    "deploy-cli",
+    "deployment",
+    "desktop",
+    "electroverse-ajaccio",
+    "electroverse-bethune",
+    "fragment-chain",
+    "g9-labels",
+    "integrity",
+    "mobile",
+    "reviewed-desktop",
+    "reviewed-mobile",
+    "tesla"
+  ],
+  "remoteFull": false
+}
