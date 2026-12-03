@@ -19,7 +19,7 @@ class RotationTests(unittest.TestCase):
             site = store/"candidates"/"previous"
             site.mkdir(parents=True)
             (site/"manifest.json").write_text(json.dumps({"snapshotId":"verified-site"}))
-            last = {"candidate":{"preparedBundle":"previous","snapshot":"verified-site","github":{"run":123,"attempt":1}}}
+            last = {"recipeSha256":renewal.recipe_sha(),"candidate":{"preparedBundle":"previous","snapshot":"verified-site","github":{"run":123,"attempt":1}}}
             pointer.write_text(json.dumps(last))
             original = pointer.read_bytes()
             with patch.object(renewal,"last_schedule",return_value=(123,1)), patch.object(renewal,"verify_preview_manifest",return_value=True), patch.object(renewal,"prepare") as build:

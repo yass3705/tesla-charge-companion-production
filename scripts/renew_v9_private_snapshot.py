@@ -1,6 +1,7 @@
 """Consume the last completed schedule into private candidate storage with atomic rotation."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import tempfile
@@ -24,6 +25,17 @@ def last_schedule():
     raise ValueError("No completed schedule has both current import artifacts")
 
 
+
+def recipe_sha():
+    paths = ("prepare_v9_scheduled_preview.py","admit_v9_scheduled_canonical.py",
+             "admit_v9_swiss_generation.py","check_v9_operator_parity.py",
+             "receive_v9_electric55_renewal.py","import_v9_electric55.py",
+             "admit_v9_ubitricity_handoff.py","admit_v9_nl_totalenergies.py")
+    sha = hashlib.sha256()
+    for path in paths:
+        sha.update(path.encode()+b"\0"+(Path(__file__).parent/path).read_bytes())
+    return sha.hexdigest()
+
 def renew(store, baseline, previous):
     store = store.resolve()
     if ROOT in (store, *store.parents) or previous.resolve() in (store, *store.parents):
@@ -33,6 +45,7 @@ def renew(store, baseline, previous):
     with (store/"renew.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run, attempt = last_schedule()
+        recipe = recipe_sha()
         prior = json.loads(pointer.read_bytes()) if pointer.exists() else None
         if prior:
             receipt = prior["candidate"]
@@ -46,12 +59,12 @@ def renew(store, baseline, previous):
             stamp = (receipt["github"]["run"],receipt["github"]["attempt"])
             if (run,attempt) < stamp:
                 raise ValueError("Refusing to rewind the scheduled source")
-            if (run,attempt) == stamp:
+            if (run,attempt) == stamp and prior.get("recipeSha256") == recipe:
                 return prior
         result = prepare(str(run),baseline,previous,store)
         if (result["github"]["run"],result["github"]["attempt"]) != (run,attempt):
             raise ValueError("Scheduled attempt changed while receiving")
-        new = {"candidate":result, "rollbackBundle":baseline.name, "rollbackSnapshot":
+        new = {"candidate":result,"recipeSha256":recipe, "rollbackBundle":baseline.name, "rollbackSnapshot":
                json.loads((previous/"manifest.json").read_bytes())["snapshotId"], "published":False}
         with tempfile.NamedTemporaryFile(dir=store, delete=False) as handle:
             handle.write(manifest_bytes(new))
