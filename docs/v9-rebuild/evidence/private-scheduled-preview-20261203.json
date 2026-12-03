@@ -1,0 +1,288 @@
+{
+  "snapshot": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "bundle": "4af0ba2ab62f820889020866b69068d4c0a2ac3959110f01bddb5662422029b3",
+  "deploy_ssl_url": "https://6b116b372a2e92a464254044--tcc-v9-preproduction-20261028.netlify.app",
+  "rollbackUrls": [
+    "https://6b1092f0b4f9f752fd7dcb81--tcc-v9-preproduction-20261028.netlify.app",
+    "https://6b108d44080c2b968639e966--tcc-v9-preproduction-20261028.netlify.app"
+  ],
+  "publicResources": {
+    "index.html": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/index.html",
+      "status": 200,
+      "sha256": "36ded0763fd1dac257b2e019180730e9ed0d3a6668705a5b14fdcee3a3c37aa1"
+    },
+    "manifest.json": {
+      "url": "https://yass3705.github.io/tesla-charge-companion-production/manifest.json",
+      "status": 200,
+      "sha256": "965a4570ec9724cdcfeeace9f927107e3619b5c127622a2b5c43cde8259237e9"
+    }
+  },
+  "snapshotAdmittedFrom": {
+    "artifacts": {
+      "tcc-v9-derived-candidate-state": {
+        "id": 15720488072,
+        "sha256": "68cfa4b066b4b6df101b97cd86f778292c1e0c11d4f947cd4d82176101c1a948"
+      },
+      "tcc-v9-isolated-canonical-imports": {
+        "id": 15720209546,
+        "sha256": "cea5de58af1d6607182c1cdc37a19ae9ce3fc607f77d3da5f4e5bda52bc5adb8"
+      }
+    },
+    "attempt": 1,
+    "headSha": "7cd76625779c016f7b4f80f24c2d508cbc7bae97",
+    "run": 47107871283
+  },
+  "operatorQualification": {
+    "bundle": "1f0aa6e8bd42e792466e050f580f8462c62908efe9dbb0430edcbd315e2a9683",
+    "generation": "d6324b509cedecce5c0a862b1d990ec00a79fd99d8589b07ac053c0c1df141a9",
+    "previous": "1f0aa6e8bd42e792466e050f580f8462c62908efe9dbb0430edcbd315e2a9683",
+    "qualified": {
+      "DE:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:05:58.448798Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-03T03:05:58.448798Z",
+        "runtimeSha256": "6404decd713d9beb6769435b952880c9a83b18b3f267719f46936297bb60e8bb"
+      },
+      "FR:allego_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T05:07:07.942064Z",
+        "operatorSha256": "40fdb958af01ed3b2e8da94fc500c7510c54a28e1161277a0994b0af4dc0d632",
+        "runtimeDate": "2026-12-03T05:07:07.942064Z",
+        "runtimeSha256": "2d3b794c0645912c7b8d3acc2f6a3305f630316203c917c9c3663d7e3b1a8a2b"
+      },
+      "FR:atlante_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T07:19:33.299167+00:00",
+        "operatorSha256": "efa798f4c95e7e6603f72597a564a55b0e4bfcdd2c074687fa18f9c95572342c",
+        "runtimeDate": "2026-12-03T07:19:33.299167+00:00",
+        "runtimeSha256": "f56a1ba7b54d8b0b37f51d12c536386fdbaaeb6b414d1f6c6c88276d77eada3f"
+      },
+      "FR:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:05:48.515817Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-03T03:05:48.515817Z",
+        "runtimeSha256": "461188d3cae5c702b57d5ffb36f3e476549be33a5ce5613364d1533109362c45"
+      },
+      "GB:allego_pcpr_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T02:31:49.043146+00:00",
+        "operatorSha256": "40fdb958af01ed3b2e8da94fc500c7510c54a28e1161277a0994b0af4dc0d632",
+        "runtimeDate": "2026-12-03T02:31:49.043146+00:00",
+        "runtimeSha256": "7876908c36fc4d40be3c341035528bd8b65b2c431fe11043bb71b3d5cfda970b"
+      },
+      "GB:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:06:01.522744Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-03T03:06:01.522744Z",
+        "runtimeSha256": "6f4745ac74d585aa54b0a051f47fafa3022375755c67aa0a5087d8f5461c6f09"
+      },
+      "IT:atlante_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T07:21:07.590483+00:00",
+        "operatorSha256": "efa798f4c95e7e6603f72597a564a55b0e4bfcdd2c074687fa18f9c95572342c",
+        "runtimeDate": "2026-12-03T07:21:07.590483+00:00",
+        "runtimeSha256": "f61ab2174f32c6780ad7185a77bc01d572307be2d0811cc1c3b910950d0e6f54"
+      },
+      "IT:ionity_direct": {
+        "differencesByIdentity": {
+          "connectors": 0,
+          "cpos": 0,
+          "evses": 0,
+          "offers": 0,
+          "stations": 0
+        },
+        "disposition": "qualified",
+        "operatorDate": "2026-12-03T03:05:52.191358Z",
+        "operatorSha256": "c3ef7548d22ee8c36e6e39bff4ce251c3f7b0bdcd59c43fafddfc70335f1012e",
+        "runtimeDate": "2026-12-03T03:05:52.191358Z",
+        "runtimeSha256": "6bfda42436cdc2795303be1c399ac4409abf567b593dd198d5741f06ab0d020c"
+      }
+    }
+  },
+  "canonicalDecisions": {
+    "CH:swiss_integration": "changed_content_requires_review",
+    "FR:driveco_evse_tariffs": "identical"
+  },
+  "registryCount": 42,
+  "packedOperators": [
+    "allego",
+    "atlante",
+    "electra",
+    "fastned",
+    "ionity",
+    "powerdot",
+    "totalenergies",
+    "ubitricity"
+  ],
+  "changedFragmentsVerified": 752,
+  "reusedFragments": 2606,
+  "receiptedElectric55": {
+    "artifactId": 15715426423,
+    "bundleId": "1f0aa6e8bd42e792466e050f580f8462c62908efe9dbb0430edcbd315e2a9683",
+    "runId": 47098459124,
+    "status": "identical"
+  },
+  "projectionSha256": "05c49a2d031d7338f621aabc214ea58d2e1f53c3dd712660f9c30ddd70a7d257",
+  "privateScheduledFirst": "b379ea9d376a7afbc6834d921dcdb1795ff2c0ba148d8de921559eafc6b55856",
+  "browserCheckNames": [
+    "deploy-cli",
+    "deployment",
+    "desktop",
+    "electric55",
+    "electroverse-ajaccio",
+    "electroverse-bethune",
+    "electroverse-renewed",
+    "fragment-chain",
+    "g9-labels",
+    "integrity",
+    "mobile",
+    "reviewed-desktop",
+    "reviewed-mobile",
+    "swiss-ambiguous",
+    "tariffs-reference",
+    "tesla",
+    "waat"
+  ],
+  "performance": {
+    "qualified-paris-local-1280": {
+      "ms": 18504,
+      "stations": 3746
+    },
+    "qualified-paris-local-390": {
+      "ms": 19664,
+      "stations": 3746
+    },
+    "qualified-paris-remote-1280": {
+      "ms": 19712,
+      "stations": 3746
+    },
+    "qualified-paris-remote-390": {
+      "ms": 18915,
+      "stations": 3746
+    },
+    "qualified-london-local-390": {
+      "ms": 3732,
+      "stations": 8077
+    },
+    "qualified-london-remote-390": {
+      "ms": 5294,
+      "stations": 8077
+    }
+  },
+  "electroverse": {
+    "additionalExact": 3,
+    "decisionSha256": "1d2b47d522dc63abd083715d6e278111803d21350b624577e96bdaf84c874cbc",
+    "excludedLegacyBindings": {
+      "missing_or_held": 2,
+      "simulation_outside_v5": 9147
+    },
+    "ledgerSha256": "f57f2a0d0591d22d36295f364d0aedcb0a33298873164eb3f4f349425895656a",
+    "scope": "exact_v4_and_previously_approved_v5"
+  },
+  "observedScheduledCycles": [
+    [
+      47098815511,
+      "1afaecd366219f640a68a50177889bce92cc60cf5f6906c2f517748a1e8390fe"
+    ],
+    [
+      47107871283,
+      "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c"
+    ]
+  ],
+  "borneBleueQualification": {
+    "artifactId": 15720747225,
+    "bundle": "4af0ba2ab62f820889020866b69068d4c0a2ac3959110f01bddb5662422029b3",
+    "date": "2026-12-03T12:40:57.286647Z",
+    "national": "d08ec68d959ae7c032edbad343940a90128d3017a3cb14153f994cdb613f7777",
+    "offers": {
+      "eligible_profile": 2364,
+      "inconsistent_dc_fee_clock": 12
+    },
+    "pricingBasis": "44c6ca3f981bf2ac71ab3a452a5cbf19df28348af56b695332e3ee01c76c9242",
+    "runId": 47107871283,
+    "sha256": "0f50847cba826a2a49532894d2f6fe2c6ff40b0714c988919c0137473d85afa0",
+    "status": "admitted_equivalent_content"
+  },
+  "searchDeltas": [
+    {
+      "search": "Rouen",
+      "stationsBefore": 210,
+      "stationsAfter": 210,
+      "pricedBefore": 45,
+      "pricedAfter": 43
+    },
+    {
+      "search": "Lyon",
+      "stationsBefore": 231,
+      "stationsAfter": 231,
+      "pricedBefore": 139,
+      "pricedAfter": 137
+    },
+    {
+      "search": "London",
+      "stationsBefore": 2434,
+      "stationsAfter": 2434,
+      "pricedBefore": 2126,
+      "pricedAfter": 1
+    }
+  ],
+  "publicTeslaIngressSha256": "5794c76480ceaee63d73a6cf39ee8fb24ed68357cafdaa44b90ddd09a80f01d4",
+  "localTestMarkers": {
+    "publicSnapshotsUnchanged": true,
+    "desktopMobileSignaturesEqual": true,
+    "tariffJourneys": 24
+  }
+}

@@ -107,3 +107,23 @@ Le rapport de validation PAYG du run 47008205065 documente des contradictions d�
 L’essai par intervalle a réellement consommé les runs Data Lab 47098815511 et 47107871283. Le rejeu planifié de la seconde génération retrouve le même snapshot et le même pointeur. Le service utilisateur macOS `org.tcc.v9.private-snapshot-renewal` est installé à un intervalle de 30 minutes. Un lancement de vérification du service installé s’est terminé avec code 0. Le service consulte GitHub et renouvelle le paquet privé. Netlify utilise toujours une recette et un déploiement distincts. Le stockage privé conserve les deux snapshots, les paquets antérieurs et la projection Electroverse. Il diffère un renouvellement lorsqu’il reste moins de 1 Gio pour construire le prochain paquet.
 
 Le réglage est conservé dans `~/Library/LaunchAgents/org.tcc.v9.private-snapshot-renewal.plist`. Le consommateur nécessite une session Mac active et un accès GitHub valide. Ses journaux sont conservés dans le stockage privé de renouvellement. Arrêt contrôlé avec `launchctl bootout gui/$(id -u)/org.tcc.v9.private-snapshot-renewal`. Le fichier demeure disponible pour une reprise locale. Aucun déclencheur d’acquisition fournisseur ni règle de publication n’est modifié.
+
+## 3 décembre — Recette distante du renouvellement programmé
+
+[Préproduction vérifiée de 42 sources](https://6b116b372a2e92a464254044--tcc-v9-preproduction-20261028.netlify.app). [Retour au brouillon antérieur](https://6b1092f0b4f9f752fd7dcb81--tcc-v9-preproduction-20261028.netlify.app). Le snapshot `20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c` et le bundle `4af0ba2ab62f820889020866b69068d4c0a2ac3959110f01bddb5662422029b3` correspondent au paquet du second cycle planifié. Huit fichiers opérateur sont utilisés dans le paquet. Les 17 enveloppes consolidées ont une disposition documentée. Leurs périmètres non admissibles restent en amont du runtime.
+
+Le brouillon répond en HTTPS avec `noindex`. Contrôle distant de 752 fragments modifiés, des 12 autres ressources modifiées et de la chaîne d’empreintes des 2 606 fragments réutilisés. Firefox a retrouvé les mêmes signatures de résultat en local et à distance sur 11 recherches dans les neuf pays, sur ordinateur et à 390 px. Les 24 parcours tarifaires, la carte, les filtres, les contrôles G9, la pagination 20 +20 et l’autonomie Tesla ont réussi. Paris à 20 km a pris 19,7 s sur ordinateur et 18,9 s en vue mobile distante pour 3 746 stations. Les deux ressources témoins du site public ont conservé leurs empreintes. [Preuve du paquet effectivement servi](evidence/private-scheduled-preview-20261203.json).
+
+| Porte | État au 3 décembre |
+| --- | --- |
+| G0–G1 | Acquis sur les preuves historiques inchangées. |
+| G2 | Dispositions enregistrées pour les 135 transferts. Récurrence attestée pour les deux runs consommés. Validation stricte de toutes les routes et exceptions encore ouverte. |
+| G3 | Normalisation et provenance vérifiées pour les entrées admises du candidat. Les enveloppes documentaires et portées insuffisantes gardent leurs dispositions. |
+| G4 | Deux cycles planifiés réels ont alimenté Production privé. Rotation, rejeu idempotent et last-good vérifiés. Le second snapshot est servi par le brouillon. Une nouvelle projection Electroverse doit être qualifiée avant de remplacer sa génération de référence. |
+| G5 | Portées exactes vérifiées sur les nouvelles admissions. Le journal Electroverse reste séparé des résultats de simulation v6. Les contradictions de lieu Ubitricity empêchent la réadmission des prises concernées. |
+| G6 | Le moteur empaqueté passe les 24 parcours et les 64 oracles Midhope. La comparaison exacte des 721 sorties historiques reste non reproductible faute d’entrées complètes. |
+| G7 | Recette distante desktop et mobile réussie pour le candidat. Charge extrême à 100 km au backlog selon la décision du 28 novembre. |
+| G8 | Recette technique et intégrité du brouillon démontrées. Clôture globale ouverte sur les preuves de renouvellement et d’admission encore nécessaires. |
+| G9 | Recette visuelle réservée à l’utilisateur. |
+
+Pour la recette visuelle, ouvrir Ajaccio ou Celles-sur-Durolle pour Electroverse, Le Chesnay ou Milan pour Tesla et Utrecht pour le tarif visiteur Direct TotalEnergies. Modifier le véhicule ou l’heure de charge, appliquer un filtre et afficher les 20 suivants. Utiliser le mécanisme de signalement en cas d’écart. À Londres, le candidat affiche les seules offres dont le dernier contrôle PAYG confirme l’identité. Le lien de retour expose la génération historique à titre de comparaison.
