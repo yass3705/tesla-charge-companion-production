@@ -19,6 +19,21 @@ def validate_uk_offer_terms(previous, incoming):
         raise ValueError("British Allego retained offer terms changed")
 
 
+
+def atlante_scope_unchanged(old, incoming):
+    identity_fields = {
+        "stations": ("sourceStationId","cpoId"),
+        "evses": ("stationId","sourceEvseId","officialEvseId","cpoId"),
+        "connectors": ("evseId","sourceConnectorId","officialConnectorId"),
+    }
+    for section, fields in identity_fields.items():
+        by_id = {row["id"]:row for row in incoming[section]}
+        for prior in old[section]:
+            current = by_id.get(prior["id"])
+            if current is not None and any(prior.get(k) != current.get(k) for k in fields):
+                return False
+    return True
+
 def compare(generation, bundle, destination=None):
     from v9_rebuild.canonical import normalize_ionity, normalize_atlante
 
@@ -76,8 +91,8 @@ def compare(generation, bundle, destination=None):
                 reason = None
                 if not all(s.tzinfo for s in stamps) or stamps[1] < stamps[0]:
                     reason = "source_timestamp_older_or_unqualified"
-                elif family == "atlante" and any(changed.values()):
-                    reason = "atlante_requires_scope_review"
+                elif family == "atlante" and not atlante_scope_unchanged(old,data):
+                    reason = "atlante_retained_identity_changed_scope"
                 elif family == "ionity":
                     fresh_evses = {r["id"] for r in data["evses"]}
                     fresh_offers = {r["id"]:r for r in data["offers"]}
