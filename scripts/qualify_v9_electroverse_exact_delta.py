@@ -58,8 +58,12 @@ def qualify(old, fresh, replay_proof, prepared, engine):
         identity = tuple(row[k] for k in ("station_id","evse_id","plug_raw","mode","kw"))
         criteria = json.loads(row["criteria"])["criteria"]
         scope = keys.get(identity)
-        if (scope is None or row["tariff_signature"] not in rates or "FAIL" in criteria.values()
-                or any(criteria[k] != "PASS" for k in ("station_identity","evse_identity","tariff_scope","cardinality","plug","current","power"))):
+        rate = rates.get(row["tariff_signature"])
+        power_supported = criteria["power"] == "PASS" or (
+            criteria["power"] == "MISSING" and rate is not None
+            and rate["family"] == "NO_DECLARED_RESTRICTIONS")
+        if (scope is None or rate is None or "FAIL" in criteria.values() or not power_supported
+                or any(criteria[k] != "PASS" for k in ("station_identity","evse_identity","tariff_scope","cardinality","plug","current"))):
             held.append({"source_id":str(row["source_id"]),"national_id":str(row["id"]),"criteria":criteria})
             continue
         admitted.append(dict(zip(("nationalStationKey","nationalEvseKey","nationalConnectorKey"),scope),

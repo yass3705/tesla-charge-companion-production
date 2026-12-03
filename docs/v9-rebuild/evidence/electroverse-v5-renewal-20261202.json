@@ -10,10 +10,10 @@
   },
   "decisionFileSha256": "1d2b47d522dc63abd083715d6e278111803d21350b624577e96bdaf84c874cbc",
   "publication": false,
-  "exactDeltaSha256": "daf4ba7428c49484bbbf94017131f3b8190cba4fb330442086695a6b762faf96",
+  "exactDeltaSha256": "4a0302497a307ab470b9fb274da8c0618d38a2f2936ebe180846c6b78b888d8e",
   "additionalExact": {
-    "admitted": 1,
-    "held": 2,
-    "heldReason": "source_power_unavailable_for_compact_profile"
+    "admitted": 3,
+    "held": 0,
+    "missingPowerPolicy": "no_declared_restrictions_and_exact_identity"
   }
 }
