@@ -59,6 +59,7 @@
     "deploy-cli",
     "deployment",
     "desktop",
+    "electric55",
     "electroverse-ajaccio",
     "electroverse-bethune",
     "fragment-chain",
@@ -67,7 +68,10 @@
     "mobile",
     "reviewed-desktop",
     "reviewed-mobile",
-    "tesla"
+    "swiss-ambiguous",
+    "tariffs-reference",
+    "tesla",
+    "waat"
   ],
-  "remoteFull": false
+  "remoteFull": true
 }
