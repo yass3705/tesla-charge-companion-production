@@ -14,6 +14,7 @@ from check_v9_operator_parity import compare
 from extend_v9_prepared_candidate import extend
 from package_v9_preproduction_map import ROOT, digest, manifest_bytes, package, verify_preview_manifest
 from receive_v9_scheduled_handoff import receive
+from receive_v9_electric55_renewal import receive as receive_electric55
 
 
 def prepare(run, baseline, previous, store):
@@ -42,6 +43,11 @@ def prepare(run, baseline, previous, store):
         bundle = bundles/uk["bundle"]
     dutch = compose_nl_totalenergies(bundle,generation,bundles)
     bundle = bundles[dutch["bundle"]]
+    try:
+        electric55 = receive_electric55(bundle,bundles)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        electric55 = {"bundleId":bundle.name,"status":"preserved_last_good","reason":str(error)}
+    bundle = bundles[electric55["bundleId"]]
     target = store/"candidates"/bundle.name
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -71,7 +77,7 @@ def prepare(run, baseline, previous, store):
             (stage/"site").rename(target)
     return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
             "snapshot": json.loads((target/"manifest.json").read_bytes())["snapshotId"], "canonicalDecisions":generic["decisions"],
-            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
+            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"electric55Qualification":{k:v for k,v in electric55.items() if k!="unassigned"},"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
 
 
 if __name__ == "__main__":
