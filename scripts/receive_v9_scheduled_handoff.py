@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import tempfile
 from pathlib import Path
@@ -67,6 +68,32 @@ def receive(run_id, baseline, output):
             provenance["artifacts"][name] = {"id": row["id"], "sha256": digest}
         record = install(output, baseline, *inputs)
     return {"github": provenance, **record}
+
+
+def latest_verified_collection(name, producer_name):
+    artifacts = json.loads(api(f"actions/artifacts?name={name}&per_page=30"))["artifacts"]
+    for row in artifacts:
+        origin = row["workflow_run"]
+        if row["expired"] or origin["head_branch"] != "main":
+            continue
+        endpoint = f"actions/runs/{origin['id']}"
+        run = json.loads(api(endpoint))
+        if (run["status"] != "completed" or run["event"] != "schedule" or run["workflow_id"] != WORKFLOW_ID
+                or run["head_sha"] != origin["head_sha"] or run["head_repository"]["full_name"] != REPOSITORY):
+            continue
+        listing = json.loads(api(f"{endpoint}/attempts/{run['run_attempt']}/jobs?per_page=100"))
+        if listing["total_count"] != len(listing["jobs"]):
+            raise ValueError("Incomplete Scheduled source producer listing")
+        providers = [job for job in listing["jobs"] if job["name"] == producer_name
+                     and job["conclusion"] == "success" and job["started_at"] <= row["created_at"] <= job["completed_at"]]
+        if len(providers) != 1:
+            continue
+        archive = api(f"actions/artifacts/{row['id']}/zip")
+        zip_sha = hashlib.sha256(archive).hexdigest()
+        if len(archive) != row["size_in_bytes"] or row["digest"] != "sha256:"+zip_sha:
+            raise ValueError("Scheduled source producer archive mismatch")
+        return run,row,archive,zip_sha
+    return None
 
 
 if __name__ == "__main__":

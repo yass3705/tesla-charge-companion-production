@@ -15,6 +15,7 @@ from extend_v9_prepared_candidate import extend
 from package_v9_preproduction_map import ROOT, copy_preview_file, digest, manifest_bytes, package, verify_preview_manifest
 from receive_v9_scheduled_handoff import receive
 from receive_v9_electric55_renewal import receive as receive_electric55
+from receive_v9_labornebleue_renewal import receive as receive_labornebleue
 
 
 def prepare(run, baseline, previous, store, qualified_engine=None):
@@ -48,10 +49,15 @@ def prepare(run, baseline, previous, store, qualified_engine=None):
     except (ValueError, subprocess.CalledProcessError) as error:
         electric55 = {"bundleId":bundle.name,"status":"preserved_last_good","reason":str(error)}
     bundle = bundles/electric55["bundleId"]
+    try:
+        borne = receive_labornebleue(bundle,bundles)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        borne = {"bundle":bundle.name,"status":"preserved_last_good","reason":str(error)}
+    bundle = bundles/borne["bundle"]
     runtime = stage_runtime(bundle, previous, store, baseline, qualified_engine)
     return {"github":receipt["github"], "generation":generation.name, "baseline":baseline.name, "preparedBundle":bundle.name,
             **runtime, "canonicalDecisions":generic["decisions"],
-            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"electric55Qualification":{k:v for k,v in electric55.items() if k!="unassigned"},"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
+            "swissQualification":swiss, "operatorQualification":operators,"ukAcquisition":uk,"borneBleueQualification":borne,"electric55Qualification":{k:v for k,v in electric55.items() if k!="unassigned"},"dutchPayg":{k:v for k,v in dutch.items() if k!="unassigned"}, "publication":False}
 
 
 

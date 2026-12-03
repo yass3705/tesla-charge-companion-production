@@ -30,6 +30,7 @@ def recipe_sha():
     paths = ("prepare_v9_scheduled_preview.py","admit_v9_scheduled_canonical.py",
              "admit_v9_swiss_generation.py","check_v9_operator_parity.py",
              "receive_v9_electric55_renewal.py","import_v9_electric55.py",
+             "receive_v9_scheduled_handoff.py","receive_v9_labornebleue_renewal.py",
              "admit_v9_ubitricity_handoff.py","admit_v9_nl_totalenergies.py")
     sha = hashlib.sha256()
     for path in paths:
