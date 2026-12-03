@@ -37,6 +37,8 @@ def compose(base, generation, archive_path, archive_digest, destination):
             if digest(raw)!=member["sha256"] or len(raw)!=member["bytes"]:
                 raise ValueError("Collector file hash or size mismatch")
             parts[member["path"]]=raw
+    diagnostics_path = "reports/uk/ubitricity-pcpr-validation-latest.json"
+    validator = json.loads(parts[diagnostics_path]) if diagnostics_path in parts else None
     raw, compiled = (parts["data/national/"+n] for n in ("uk_ubitricity_pcpr.json.gz","uk_ubitricity_v9.json.gz"))
     if digest(compiled)!=rx["sha256"] or json.loads(gzip.decompress(compiled))!=component["payload"]:
         raise ValueError("Mixed operator and acquisition generations")
@@ -45,6 +47,16 @@ def compose(base, generation, archive_path, archive_digest, destination):
     source = "GB:ubitricity_pcpr_direct"
     canonical = normalize_uk_ocpi_pair(payload, artifact_sha256=digest(raw), source_id=source)
     out, proof = restore(canonical, payload, component["payload"], digest(raw), digest(compiled))
+    if validator is not None:
+        if (validator["collectedAt"] != payload["collectedAt"]
+                or validator["pricedConnectors"] != proof["compiledOffersRestored"]
+                or not isinstance(validator.get("rejectedTariffs"),dict)):
+            raise ValueError("Ubitricity validation report differs from the verified connector replay")
+        proof["producerDiagnostics"] = {
+            "sha256":digest(parts[diagnostics_path]),
+            "rejectedTariffs":validator["rejectedTariffs"],
+            "exclusionReasons":validator.get("exclusionReasons",{}),
+        }
     body = manifest_bytes(out)
     del canonical, out, payload, parts, component
     destination.mkdir(parents=True,exist_ok=True)

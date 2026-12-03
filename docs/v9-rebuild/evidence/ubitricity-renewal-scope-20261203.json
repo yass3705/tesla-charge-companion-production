@@ -1,0 +1,21 @@
+{
+  "artifact": 15673637575,
+  "run": 47008205065,
+  "sourceDate": "2026-12-03T01:03:54.613032+00:00",
+  "validationReportSha256": "35be6b21e15e7be97187e67a7fb8613becc0a910b0bcb71abffd0a8078c5a537",
+  "reportedReasons": {
+    "exact PAYG location identity changed": 13886,
+    "exact PAYG connector tariff missing or ambiguous": 244
+  },
+  "quarantinedConnectors": 2,
+  "admittedOffers": 141,
+  "rawOffersInRuntime": 14132,
+  "previousCompilerProofsSameRaw": 11740,
+  "previousCompilerProofsAbsent": 8,
+  "london": {
+    "currentPrices": 1,
+    "previousPrices": 2126,
+    "stations": 2434
+  },
+  "disposition": "Only the newly proved individual tariffs are served. Contradictions in the PAYG identity check are quarantined. No historical rate is carried through a contradiction."
+}
