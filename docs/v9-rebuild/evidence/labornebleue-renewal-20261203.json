@@ -1,0 +1,14 @@
+{
+  "artifactId": 15720747225,
+  "runId": 47107871283,
+  "sha256": "0f50847cba826a2a49532894d2f6fe2c6ff40b0714c988919c0137473d85afa0",
+  "date": "2026-12-03T12:40:57.286647Z",
+  "bundle": "75c17b9ab074c7a9f7556d80d58a398fa1c1fe27d0a1c91deae4975d32655dae",
+  "status": "admitted_equivalent_content",
+  "offers": {
+    "eligible_profile": 2364,
+    "inconsistent_dc_fee_clock": 12
+  },
+  "national": "d08ec68d959ae7c032edbad343940a90128d3017a3cb14153f994cdb613f7777",
+  "pricingBasis": "44c6ca3f981bf2ac71ab3a452a5cbf19df28348af56b695332e3ee01c76c9242"
+}
