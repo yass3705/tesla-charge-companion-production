@@ -8,15 +8,20 @@ from pathlib import Path
 
 from package_v9_preproduction_map import ROOT, manifest_bytes, verify_preview_manifest
 from prepare_v9_scheduled_preview import prepare
-from receive_v9_scheduled_handoff import WORKFLOW_ID, api
+from receive_v9_scheduled_handoff import ARTIFACTS, WORKFLOW_ID, api
 
 
 def last_schedule():
-    path = f"actions/workflows/{WORKFLOW_ID}/runs?branch=main&event=schedule&status=completed&per_page=1"
+    path = f"actions/workflows/{WORKFLOW_ID}/runs?branch=main&event=schedule&status=completed&per_page=30"
     rows = json.loads(api(path))["workflow_runs"]
-    if not rows:
-        raise ValueError("No completed schedule")
-    return rows[0]["id"], rows[0]["run_attempt"]
+    for row in rows:
+        catalog = json.loads(api(f"actions/runs/{row['id']}/artifacts?per_page=100"))
+        if catalog["total_count"] != len(catalog["artifacts"]):
+            raise ValueError("Incomplete scheduled artifact listing")
+        names = {r["name"] for r in catalog["artifacts"] if not r["expired"]}
+        if set(ARTIFACTS) <= names:
+            return row["id"], row["run_attempt"]
+    raise ValueError("No completed schedule has both current import artifacts")
 
 
 def renew(store, baseline, previous):

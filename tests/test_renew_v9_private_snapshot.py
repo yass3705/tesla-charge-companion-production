@@ -34,3 +34,13 @@ class RotationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"rotation receipt"):
                     renewal.renew(store,root/"bundle",root/"site")
             self.assertEqual(pointer.read_bytes(),original)
+
+    def test_select_latest_complete_artifact_pair(self):
+        newest = {"id":124,"run_attempt":1}
+        complete = {"id":123,"run_attempt":2}
+        source = [{"name":name,"expired":False} for name in renewal.ARTIFACTS]
+        replies = ({"workflow_runs":[newest,complete]},
+                   {"total_count":1,"artifacts":source[:1]},
+                   {"total_count":2,"artifacts":source})
+        with patch.object(renewal,"api",side_effect=map(json.dumps,replies)):
+            self.assertEqual(renewal.last_schedule(),(123,2))
