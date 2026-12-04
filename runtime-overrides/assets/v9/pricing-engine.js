@@ -667,6 +667,18 @@
   function reveFinancialShape(rule){
     return JSON.stringify(Object.keys(rule).filter(k=>!reveConditions.has(k)).sort().map(k=>[k,rule[k]]));
   }
+  // REVE's OCPI schema uses 00:00 for end of day. For the verified flat
+  // ENERGY shape only, midnight to midnight has no clock restriction.
+  // Leave groups with competitors, other components or extra conditions
+  // on the ordinary fail-closed path.
+  function reveFullDayFlatEnergy(groups,group,rules){
+    if(groups.length!==1||group.kind!=='ENERGY'||rules.length!==1)return null;
+    const r=rules[0];
+    if(r.startTime!=='00:00'||r.endTime!=='00:00'||
+       Object.keys(r).some(k=>!['startTime','endTime','pricePerKwh','energyStepWh'].includes(k))||
+       !Number.isFinite(r.pricePerKwh)||r.pricePerKwh<=0||r.energyStepWh!==1)return null;
+    return {scope:'allDay',pricePerKwh:r.pricePerKwh,energyStepWh:r.energyStepWh};
+  }
   function reveTimedGroupRules(rules){
     let timed=false;
     const value=(v,isEnd)=>typeof v==='string'&&(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)||
@@ -733,7 +745,9 @@
     let total=0,matchedGroups=0;const components={componentGroups:[]};
     for(const group of groups){
       const rawRules=Array.isArray(group?.rules)?group.rules:[];if(!rawRules.length)continue;
-      const normalized=reve?reveTimedGroupRules(rawRules):{rules:rawRules,timed:false};
+      const fullDay=reve?reveFullDayFlatEnergy(groups,group,rawRules):null;
+      const normalized=fullDay?{rules:[fullDay],timed:false}:
+        (reve?reveTimedGroupRules(rawRules):{rules:rawRules,timed:false});
       if(normalized.reason)return{complete:false,reason:normalized.reason,componentKind:group.kind||null};
       const {rules,timed}=normalized;
       const localPricing={...pricing,rules};

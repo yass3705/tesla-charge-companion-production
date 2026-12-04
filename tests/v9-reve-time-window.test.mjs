@@ -41,3 +41,20 @@ const outside=pricing.evaluateOffer({...materialized,sourceId:'unrelated'},sessi
 assert.equal(outside.totalEur,8.4);
 assert.deepEqual(reve(p).pricing.componentGroups[1].rules,p);
 console.log('Pinned REVE adapter windows: bounds, overnight, ambiguity, refusals and source isolation PASS');
+
+const flatRule={startTime:'00:00',endTime:'00:00',pricePerKwh:.45,energyStepWh:1};
+const flat={...materialized,pricing:{type:'component_groups',componentGroups:[{kind:'ENERGY',rules:[flatRule]}]}};
+for(const at of ['00:00','12:00','23:50'])assert.equal(pricing.evaluateOffer(flat,session(at)).totalEur,9);
+assert.equal(pricing.evaluateOffer(flat,session('02:30',{startAt:'2026-10-25T02:30:00+02:00'})).totalEur,9);
+for(const rule of [{...flatRule,startTime:'07:00',endTime:'07:00'},{...flatRule,end:'07:00'},
+    {...flatRule,daysOfWeek:['MONDAY']},{...flatRule,energyStepWh:10}])
+  assert.equal(pricing.evaluateOffer({...flat,pricing:{...flat.pricing,componentGroups:[{kind:'ENERGY',rules:[rule]}]}},session('12:00')).reason,'unverified_reve_tariff_window');
+assert.equal(pricing.evaluateOffer({...flat,pricing:{...flat.pricing,componentGroups:[...flat.pricing.componentGroups,{kind:'PARKING_TIME',rules:p}]}},session('12:00')).reason,'unverified_reve_tariff_window');
+const waivedClock=pricing.evaluateOffer(flat,session('12:00',{startAt:null,timeZone:null}));
+assert.equal(waivedClock.totalEur,9);
+const unrelated=pricing.evaluateOffer({...flat,sourceId:'unrelated'},session('12:00'));
+assert.equal(unrelated.components.componentGroups[0].rule.startTime,'00:00');
+assert.equal(unrelated.components.componentGroups[0].rule.scope,undefined);
+const competing={...flat,pricing:{...flat.pricing,componentGroups:[{kind:'ENERGY',rules:[flatRule,{pricePerKwh:.2}]}]}};
+assert.equal(pricing.evaluateOffer(competing,session('12:00')).reason,'unverified_reve_tariff_window');
+assert.deepEqual(flat.pricing.componentGroups[0].rules[0],flatRule);

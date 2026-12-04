@@ -1,0 +1,668 @@
+{
+  "shards": 83,
+  "offers": 44281,
+  "comparisons": 531372,
+  "changedOffers": 82,
+  "changedContexts": 984,
+  "providers": [
+    "PAVAPARK MOVILIDAD, S.L."
+  ],
+  "changed": {
+    "es:reve:direct:806e1691-2619-4ec1-88fa-20a05523dee0": {
+      "evse": [
+        "ES*PAV*29*90"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:d3fa4bfa-28e2-4e12-8ad3-0143f3f53030": {
+      "evse": [
+        "ES*PAV*29*91"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:969f0498-b25e-46b3-8428-b4000e6a0e18": {
+      "evse": [
+        "ES*PAV*89*221"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:f42da488-3866-4dee-b6b0-52cd8ac63a82": {
+      "evse": [
+        "ES*PAV*89*222"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:23b9be66-4622-49f7-ab42-9eb0ddd863bb": {
+      "evse": [
+        "ES*PAV*30*92"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:d098a3bd-1dc7-4c8e-9e00-344013cacbcf": {
+      "evse": [
+        "ES*PAV*30*93"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:156f3889-86d5-409f-8576-07288d1456c2": {
+      "evse": [
+        "ES*PAV*88*219"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:122f508f-5951-423a-b342-3487d66e4040": {
+      "evse": [
+        "ES*PAV*88*220"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:d9046b7f-437a-44ce-a282-e56b4e83d3e1": {
+      "evse": [
+        "ES*PAV*90*223"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:3279cb03-2721-4c5e-84a4-489ad112ae6a": {
+      "evse": [
+        "ES*PAV*90*224"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:8d2f20c0-aaf1-4766-bb4f-97416f148030": {
+      "evse": [
+        "ES*PAV*86*214"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:f0eff6a2-0c18-4740-a699-c5d14cf0b0a7": {
+      "evse": [
+        "ES*PAV*86*215"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:0dceb395-5af0-41ed-81a5-722d5f80898d": {
+      "evse": [
+        "ES*PAV*86*216"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:00fd9280-bf68-40a4-92e4-f09b7a25dc3b": {
+      "evse": [
+        "ES*PAV*17*60"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:af0f7c54-68ca-404b-a1b5-1ea352e5092c": {
+      "evse": [
+        "ES*PAV*17*62"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:dd098f8a-c45f-4073-9a42-1746d8fad6c6": {
+      "evse": [
+        "ES*PAV*17*63"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:d1ddf4dd-2be2-4f5a-8c07-78b9eef8efb1": {
+      "evse": [
+        "ES*PAV*64*166"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:adad2b41-7796-495d-b597-407c413337f6": {
+      "evse": [
+        "ES*PAV*64*167"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:829faff9-a549-40fb-86a1-e043a200f8f8": {
+      "evse": [
+        "ES*PAV*78*194"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:38ac886d-6cf4-4f70-a072-27834ca27521": {
+      "evse": [
+        "ES*PAV*78*195"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:1c67476f-98b5-4ace-b18e-dda090836f90": {
+      "evse": [
+        "ES*PAV*9*240"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:e5b9a660-7c08-4561-ae70-c8f4aa48657c": {
+      "evse": [
+        "ES*PAV*9*29"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:3d945c44-31c6-47f1-abce-26ea53942f87": {
+      "evse": [
+        "ES*PAV*47*130"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:a3962c17-6ded-44d0-98fb-1f9786927f27": {
+      "evse": [
+        "ES*PAV*47*131"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:9e708066-4c97-4e9b-9f23-71c72b3abd1b": {
+      "evse": [
+        "ES*PAV*47*132"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:4a70d7af-3f17-414e-995a-563d57d1e73d": {
+      "evse": [
+        "ES*PAV*11*37"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:0f0bb0c5-b1f9-40f1-8d69-ca699d136cb2": {
+      "evse": [
+        "ES*PAV*11*39"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:dc264f38-4435-4e11-a9ea-e2ba74b0930d": {
+      "evse": [
+        "ES*PAV*76*190"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.4,
+      "contexts": 12
+    },
+    "es:reve:direct:8f04e726-ff05-4444-8490-8a2f7433cebb": {
+      "evse": [
+        "ES*PAV*76*191"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.4,
+      "contexts": 12
+    },
+    "es:reve:direct:52a1cf79-e435-4d78-8af5-2ac96b5757fd": {
+      "evse": [
+        "ES*PAV*79*196"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:488d0a65-bd8e-4625-a462-7ddf7e8a1020": {
+      "evse": [
+        "ES*PAV*79*197"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:c82254b1-69ee-4036-b2c9-2f07c36b5d46": {
+      "evse": [
+        "ES*PAV*10*33"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:6f2e740d-8120-431b-b4f3-1477eda055ae": {
+      "evse": [
+        "ES*PAV*10*34"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:e5df0db3-21f5-4208-8117-d11282117a93": {
+      "evse": [
+        "ES*PAV*77*192"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:bf575afc-98c3-4b55-968c-f0edb112f829": {
+      "evse": [
+        "ES*PAV*77*193"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:d3ce7a1d-edf0-4c13-b0a9-b4aeaf5117fd": {
+      "evse": [
+        "ES*PAV*96*235"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:64261c5a-5093-4418-9d82-455455761436": {
+      "evse": [
+        "ES*PAV*96*236"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:d9e0d1fe-ba02-4137-a7ce-dde03c1d9496": {
+      "evse": [
+        "ES*PAV*80*198"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:5f6e8a2b-cbb1-4c81-bd7c-407ca38fad60": {
+      "evse": [
+        "ES*PAV*80*199"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:8c2c3014-8dd9-489f-9ca6-b8dd6635dfc1": {
+      "evse": [
+        "ES*PAV*94*231"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:24541ddf-978e-4347-805f-3de6ba99c411": {
+      "evse": [
+        "ES*PAV*94*232"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:360dd4ac-d913-434f-ba66-aadc481ea82e": {
+      "evse": [
+        "ES*PAV*15*48"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:1dd397ff-efa3-4073-8f8a-d071008c02ff": {
+      "evse": [
+        "ES*PAV*15*49"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:5ce8bfdb-c8c7-4c5e-879b-acc242fd060d": {
+      "evse": [
+        "ES*PAV*15*50"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:960cfa3d-2200-4f8f-8e3f-b1129c1860be": {
+      "evse": [
+        "ES*PAV*19*67"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:ca0d933f-9482-4513-a785-f69df6cc0294": {
+      "evse": [
+        "ES*PAV*19*68"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:84b1e847-007b-4cb0-b480-3ccd5eb47aea": {
+      "evse": [
+        "ES*PAV*20*64"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:5b42e190-6da4-4b0a-97d6-855d8a384722": {
+      "evse": [
+        "ES*PAV*20*65"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:03138bc8-95ff-46d7-8b69-9de49cff6f1a": {
+      "evse": [
+        "ES*PAV*20*66"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:aa9a6c7c-61db-4f16-8015-93804bded203": {
+      "evse": [
+        "ES*PAV*81*200"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:82aaa47f-8afa-4490-8deb-71cc94080a1e": {
+      "evse": [
+        "ES*PAV*81*201"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:9d0c32ee-cfc4-4e86-9f7f-c10df748183f": {
+      "evse": [
+        "ES*PAV*18*56"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:5a6334f6-8d4f-4af3-a3b4-eed0157d9b31": {
+      "evse": [
+        "ES*PAV*18*57"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:2959e8cb-f0f1-4a44-b033-f86cf6b5bfe9": {
+      "evse": [
+        "ES*PAV*18*58"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:114c8740-a1b9-404e-8e20-bf17b7dee73b": {
+      "evse": [
+        "ES*PAV*87*217"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.4,
+      "contexts": 12
+    },
+    "es:reve:direct:6d366652-42b3-4696-a6de-fc5d44dcc22c": {
+      "evse": [
+        "ES*PAV*87*218"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.4,
+      "contexts": 12
+    },
+    "es:reve:direct:9048c2db-a8f5-4c34-820a-732bec2ec1c0": {
+      "evse": [
+        "ES*PAV*5*17"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:97f42fd6-5969-46a3-9190-24fefee991bb": {
+      "evse": [
+        "ES*PAV*5*18"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:e471947d-5ac6-497c-8f2f-c4386f7e04ac": {
+      "evse": [
+        "ES*PAV*82*202"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:22434191-3d76-4c6a-98d6-ca7595b5c733": {
+      "evse": [
+        "ES*PAV*82*203"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.35,
+      "contexts": 12
+    },
+    "es:reve:direct:9a98eebe-cd13-4cc0-891a-9715685b5337": {
+      "evse": [
+        "ES*PAV*97*237"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:0755d99d-c368-4a80-8572-ae35604b4987": {
+      "evse": [
+        "ES*PAV*97*238"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:1a94957e-1b4e-421e-84e2-b1e502741ef1": {
+      "evse": [
+        "ES*PAV*16*243"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:5eaeb10c-f14f-4e3c-84d9-65b37e9ccbc7": {
+      "evse": [
+        "ES*PAV*16*54"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:8916ec09-b078-4347-b543-8c293ff117d9": {
+      "evse": [
+        "ES*PAV*16*55"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:85e6bde0-094f-409c-96c8-f9046e78fb9c": {
+      "evse": [
+        "ES*PAV*48*133"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.3,
+      "contexts": 12
+    },
+    "es:reve:direct:2e5e7c41-d9c5-4151-afcf-209e93ca07c6": {
+      "evse": [
+        "ES*PAV*48*134"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.3,
+      "contexts": 12
+    },
+    "es:reve:direct:ab877bdf-de79-473b-bb0c-127a8a9c3d26": {
+      "evse": [
+        "ES*PAV*49*135"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:bcdc50d9-fafc-41b1-a25a-8e57059b1155": {
+      "evse": [
+        "ES*PAV*49*136"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:b5bd460d-4598-4c21-8015-7a2f1a8f4b0e": {
+      "evse": [
+        "ES*PAV*49*137"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.5,
+      "contexts": 12
+    },
+    "es:reve:direct:04c1249c-b83f-457e-8ff5-56652f6562fb": {
+      "evse": [
+        "ES*PAV*92*227"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:ac92ed2c-44a2-4660-93ee-e10d69364066": {
+      "evse": [
+        "ES*PAV*92*228"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:e4f82e2a-4b56-4c1b-946b-5aba5b3aa9cd": {
+      "evse": [
+        "ES*PAV*91*225"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:276f8ba0-8b9d-4bcc-bfd8-6e5caef8812e": {
+      "evse": [
+        "ES*PAV*91*226"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:93347591-b777-41d2-80ac-c93222c1b989": {
+      "evse": [
+        "ES*PAV*34*100"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:db303ceb-076d-4c89-9745-4f767b0da4bf": {
+      "evse": [
+        "ES*PAV*34*101"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:c06bf90d-51e5-499b-b04a-1fe74f70294f": {
+      "evse": [
+        "ES*PAV*32*96"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:2b4dd843-ea36-46e4-9a8d-e0c197b85c2c": {
+      "evse": [
+        "ES*PAV*32*97"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:6fddcdb1-ee4e-4454-aa97-3b16097751bf": {
+      "evse": [
+        "ES*PAV*33*98"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:ff3e8dfb-2f0d-4c17-bf31-44d8c25f09eb": {
+      "evse": [
+        "ES*PAV*33*99"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:349b518e-d700-4516-bffd-454a9c54df67": {
+      "evse": [
+        "ES*PAV*31*94"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    },
+    "es:reve:direct:7474ec6f-f50c-4745-b5bc-b27f648b8249": {
+      "evse": [
+        "ES*PAV*31*95"
+      ],
+      "provider": "PAVAPARK MOVILIDAD, S.L.",
+      "price": 0.45,
+      "contexts": 12
+    }
+  }
+}
