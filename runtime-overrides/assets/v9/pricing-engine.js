@@ -657,12 +657,97 @@
     const minimum=num(pricing?.minimumTotalEur);if(minimum==null||total>=minimum)return{totalEur:money(total),components};
     const topUp=money(minimum-total);return{totalEur:money(minimum),components:{...components,minimumTotal:{minimumEur:minimum,preMinimumTotalEur:money(total),topUpEur:topUp}}};
   }
-  function evaluateComponentGroups(pricing,session={},timeZone=null){
+  // The pinned REVE adapter uses startTime/endTime rather than start/end.
+  // Never apply generic fallback defaults (or sort by apparent specificity)
+  // to a monetary window with unproved REVE precedence.
+  const reveConditions=new Set(['scope','start','end','startTime','endTime','days','daysOfWeek',
+    'holidayOnly','excludeHolidays','validFromDate','validThroughDate','reservationState','minEnergyKwh',
+    'maxEnergyKwh','minPowerKw','maxPowerKw','minDurationMinutes','maxDurationMinutes',
+    'minVehicleSoc','maxVehicleSoc','minCongestionPct','maxCongestionPct']);
+  function reveFinancialShape(rule){
+    return JSON.stringify(Object.keys(rule).filter(k=>!reveConditions.has(k)).sort().map(k=>[k,rule[k]]));
+  }
+  function reveTimedGroupRules(rules){
+    let timed=false;
+    const value=(v,isEnd)=>typeof v==='string'&&(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)||
+       (isEnd&&v==='24:00'));
+    const normalized=[];
+    for(const rule of rules){
+      if(rule.startTime==null&&rule.endTime==null){normalized.push(rule);continue;}
+      timed=true;
+      const start=rule.startTime,end=rule.endTime;
+      if(!value(start,false)||!value(end,true)||start===end||
+         (rule.start!=null&&rule.start!==start)||(rule.end!=null&&rule.end!==end)||
+         (rule.scope!=null&&rule.scope!=='timeWindow'))
+        return{reason:'unverified_reve_tariff_window'};
+      normalized.push({...rule,start,end,scope:'timeWindow'});
+    }
+    return{rules:normalized,timed};
+  }
+  function reviewedReveWindowGroup(rules,pricing,session,timeZone){
+    const moment=session.startAt;
+    if(!timeZone||typeof moment!=='string'||!(/Z$|[+-]\d\d:\d\d$/.test(moment))||
+       !Number.isFinite(Date.parse(moment)))
+      return{unknown:true,reason:'missing_reve_window_clock'};
+    const minute=minuteOfDay(moment,timeZone);
+    if(minute==null)return{unknown:true,reason:'missing_reve_window_clock'};
+    const inForce=rules.filter(rule=>ruleDayMatches(rule,moment,timeZone,pricing)&&ruleContains(rule,minute))
+      .map(rule=>({rule,status:ruleThresholdStatus(rule,session,timeZone)}));
+    if(inForce.some(row=>row.status==='unknown'))return{unknown:true,reason:'missing_rule_context'};
+    const applicable=inForce.filter(row=>row.status==='match').map(row=>row.rule);
+    if(!applicable.length)return{unknown:true,reason:'no_matching_reve_tariff_window'};
+    const shapes=new Set(applicable.map(reveFinancialShape));
+    if(shapes.size>1)return{unknown:true,reason:'ambiguous_reve_tariff_window_precedence'};
+    const shape=shapes.values().next().value;
+    // A genuinely unconditional equivalent rule makes the window redundant.
+    // Otherwise an overnight or intraday window change needs an independent
+    // billing basis. Do not select by session start alone.
+    const redundant=rules.some(rule=>reveFinancialShape(rule)===shape&&
+      (rule.scope==null||rule.scope==='allDay')&&Object.keys(rule).every(k=>k==='scope'||!reveConditions.has(k)))&&
+      rules.every(rule=>reveFinancialShape(rule)===shape);
+    if(!redundant){
+      const dur=num(session.durationMinutes);
+      if(dur==null)return{unknown:true,reason:'duration_required'};
+      const occupied=dur+Math.max(0,num(session.postChargeMinutes)??0);
+      if(occupied>0){
+        const localEnd=minuteOfDay(new Date(Date.parse(moment)+occupied*60000),timeZone);
+        const expectedEnd=(minute+occupied)%1440;
+        // A DST clock jump/fold needs independently qualified billing data.
+        if(occupied>=1440||localEnd==null||Math.abs((localEnd-expectedEnd+2160)%1440-720)>1/60)
+          return{unknown:true,reason:'reve_cross_window_billing_basis_unverified'};
+        function nextEdge(end){
+          return minutesUntilRuleBoundary({scope:'timeWindow',end},moment,timeZone);
+        }
+        for(const rule of rules){
+          if(rule.scope!=='timeWindow')continue;
+          const edges=[nextEdge(rule.start),nextEdge(rule.end)];
+          if(edges.some(v=>v==null||v<=0||occupied>v+1e-9))
+            return{unknown:true,reason:'reve_cross_window_billing_basis_unverified'};
+        }
+      }
+    }
+    return{rule:applicable[0],unknown:false};
+  }
+  function evaluateComponentGroups(pricing,session={},timeZone=null,reve=false){
     const groups=Array.isArray(pricing?.componentGroups)?pricing.componentGroups:[];if(!groups.length)return{complete:false,reason:'missing_component_groups'};
     let total=0,matchedGroups=0;const components={componentGroups:[]};
     for(const group of groups){
-      const rules=Array.isArray(group?.rules)?group.rules:[];if(!rules.length)continue;
-      const localPricing={...pricing,rules};const match=matchingRuleDetailed(localPricing,session.startAt,timeZone,session);if(match.unknown)return{complete:false,reason:match.reason,componentKind:group.kind||null};const rule=match.rule;
+      const rawRules=Array.isArray(group?.rules)?group.rules:[];if(!rawRules.length)continue;
+      const normalized=reve?reveTimedGroupRules(rawRules):{rules:rawRules,timed:false};
+      if(normalized.reason)return{complete:false,reason:normalized.reason,componentKind:group.kind||null};
+      const {rules,timed}=normalized;
+      const localPricing={...pricing,rules};
+      const match=timed?reviewedReveWindowGroup(rules,localPricing,session,timeZone):
+        matchingRuleDetailed(localPricing,session.startAt,timeZone,session);
+      if(match.unknown)return{complete:false,reason:match.reason,componentKind:group.kind||null};
+      // Correcting the clock alone is not evidence to admit an offer that
+      // the pinned legacy matcher refused or could not scope.
+      if(timed&&match.rule){
+        const legacy=matchingRuleDetailed({...pricing,rules:rawRules},session.startAt,timeZone,session);
+        if(legacy.unknown||!legacy.rule||reveFinancialShape(legacy.rule)!==reveFinancialShape(match.rule))
+          return{complete:false,reason:'reve_changed_billing_scope_unverified',componentKind:group.kind||null};
+      }
+      const rule=match.rule;
       if(!rule){components.componentGroups.push({kind:group.kind||null,matched:false,costEur:0});continue;}
       matchedGroups++;
       // OCPI first-match time windows must be evaluated across the ENTIRE
@@ -963,7 +1048,10 @@
     }
     if(pricing.type==='rules'&&rules.some(r=>r.billing==='powerMinute'))return evaluatePowerMinute(offer,session,timeZone);
     if(pricing.type==='component_groups'){
-      const base=evaluateComponentGroups(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
+      const reve=offer.sourceId==='spain-reve-offers'&&
+        (offer.directOperatorOnly===true||(offer.kind==='direct'&&offer.metadata?.channel==='operator_direct'))&&
+        Array.isArray(offer.countries)&&offer.countries.length===1&&offer.countries[0]==='ES';
+      const base=evaluateComponentGroups(pricing,session,timeZone,reve);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
       const finalized=applyMinimumTotal(pricing,base.totalEur,base.components);return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
     if(pricing.type!=='rules'){
