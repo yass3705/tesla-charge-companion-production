@@ -1,0 +1,1445 @@
+{
+  "archivedScenarioPin": "2026-10-15-v9-tesla-mac-ingress-verified",
+  "comparisonEngineSha256": "5e6fe7f301cab3e94e6a20ac1d2bac8198c6b5ab569ec075628acff751c23514",
+  "midhopePositiveControl": {
+    "exactOffers": 4,
+    "expectedRefusals": 4,
+    "nativeCurrencyPricesProved": 60,
+    "scenarios": 64,
+    "servedShardSha256": "e839aed7fa8dac7983b4a82b3cce77bdc31f488679fa423ded7cbfbba2c58f96",
+    "sourceArtifactSha256": "f19c37f917a692a4d6efd0d1f42cfb94707941fbfb990f987bf938ecd4a12796"
+  },
+  "publication": false,
+  "rows": [
+    {
+      "country": "ES",
+      "evseId": "ES*IBD*E166352*1",
+      "historicalConnectorId": "ES*IBD*E166352*1:connector",
+      "historicalId": "582d14a10dffb5550dbd",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:002bf62d-c368-4261-972a-89f5a12fd38c",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:e6dc54c6-e84e-4584-9fc3-2d6c9fc1e0cf",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*IBD*E166352*1",
+      "historicalConnectorId": "ES*IBD*E166352*1:connector",
+      "historicalId": "cbee9efcc4befc3696ef",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:002bf62d-c368-4261-972a-89f5a12fd38c",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:ef443a0a-a9a0-4c8b-abcf-c5371b8943b0",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ERA*E255761*1",
+      "historicalConnectorId": "ES*ERA*E255761*1:connector",
+      "historicalId": "d0cbebf3a23b0422e387",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:01301e50-6687-4665-b2ef-93b06f0390bc",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:4c98b0b5-e061-4760-bbc7-cf20570d7bee",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 23.8,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ERA*E255762*2",
+      "historicalConnectorId": "ES*ERA*E255762*2:connector",
+      "historicalId": "89972a194aca8169c735",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:01301e50-6687-4665-b2ef-93b06f0390bc",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:f665c8a3-2533-4b11-a79a-aa12dad16007",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 23.8,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*IBD*E166457*2",
+      "historicalConnectorId": "ES*IBD*E166457*2:connector",
+      "historicalId": "7264e10e3fe90ba29e34",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:04e20082-2070-4081-ae65-1cd333b40c8d",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:91ca4011-3b1c-4e20-bc28-3f5700e771a7",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*IBD*E166458*2",
+      "historicalConnectorId": "ES*IBD*E166458*2:connector",
+      "historicalId": "db7eb269774c92cad74e",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:04e20082-2070-4081-ae65-1cd333b40c8d",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:bd69e978-2ff7-4f48-8053-19717b02288c",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ESAEQEGRP3F11",
+      "historicalConnectorId": "ESAEQEGRP3F11:connector",
+      "historicalId": "d13cbb91fa3d440bd4f3",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:08d0352b-2992-4811-8c8f-1bb3bd59fa33",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:ec4a3750-f1d9-439b-bfce-2cb0eed7ae28",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 6.85,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ESAEQEGRP3F12",
+      "historicalConnectorId": "ESAEQEGRP3F12:connector",
+      "historicalId": "d0df10c07a26dcea678c",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:08d0352b-2992-4811-8c8f-1bb3bd59fa33",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:babf69b5-3686-45d2-80b5-d53101ffe3e3",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 6.85,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*PAV*92*227",
+      "historicalConnectorId": "ES*PAV*92*227:connector",
+      "historicalId": "9a7865165bf094b65f14",
+      "historicalReason": "component_groups_energy_semantics_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:0fac9c45-d319-47f0-aa46-25cd7d3a12a1",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:04c1249c-b83f-457e-8ff5-56652f6562fb",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "unverified_reve_tariff_window",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*PAV*92*228",
+      "historicalConnectorId": "ES*PAV*92*228:connector",
+      "historicalId": "9276131cf745f34dbdf7",
+      "historicalReason": "component_groups_energy_semantics_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:0fac9c45-d319-47f0-aa46-25cd7d3a12a1",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:ac92ed2c-44a2-4660-93ee-e10d69364066",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "unverified_reve_tariff_window",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E148605*1",
+      "historicalConnectorId": "ES*FCT*E148605*1:connector",
+      "historicalId": "5b7762f7c9386a0c784d",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:3e777f4a-8119-4414-a258-f6e7318a3d92",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:6d9a8733-784b-4646-b58f-1637f877ba82",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E148605*2",
+      "historicalConnectorId": "ES*FCT*E148605*2:connector",
+      "historicalId": "178840e3dfd763c45a39",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:3e777f4a-8119-4414-a258-f6e7318a3d92",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:98784a3b-556a-4bc7-bfdc-34649c23a8af",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E151708*1",
+      "historicalConnectorId": "ES*FCT*E151708*1:connector",
+      "historicalId": "cc50713ec9993726ed1f",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:4fd5c432-a5b4-4de5-abf1-5896a7ba0b40",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:6cb6dff0-a514-41f7-a7a7-da7c3027870f",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E151708*2",
+      "historicalConnectorId": "ES*FCT*E151708*2:connector",
+      "historicalId": "152f9b2d7b3a8336e745",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:4fd5c432-a5b4-4de5-abf1-5896a7ba0b40",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:7af99ceb-d1ff-4d5c-a25a-d23236f3535c",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E150256*1",
+      "historicalConnectorId": "ES*FCT*E150256*1:connector",
+      "historicalId": "ac4a43afe1ecc4f3ece2",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:6daa8ab7-4aeb-4c3f-9240-b669342a578d",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:09e9d6e7-b68e-4ee3-b17f-aff97cb775e7",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*FCT*E150257*1",
+      "historicalConnectorId": "ES*FCT*E150257*1:connector",
+      "historicalId": "920bde77379616f15c5b",
+      "historicalReason": "component_groups_conditional_flat_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:6daa8ab7-4aeb-4c3f-9240-b669342a578d",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:bdc1092f-1f06-446a-8834-f00d5d87a8bb",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "missing_rule_context",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ETE*E264293",
+      "historicalConnectorId": "ES*ETE*E264293:connector",
+      "historicalId": "275318c3b63fe17095d7",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:94562606-d2e4-4158-955d-57a72c3bedfe",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:25ec960d-91fa-4a80-914d-6a3f3a8af621",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 10.2,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ETE*E264300",
+      "historicalConnectorId": "ES*ETE*E264300:connector",
+      "historicalId": "b85f32bf7d1623eef073",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:94562606-d2e4-4158-955d-57a72c3bedfe",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:32e4e891-8714-458b-93ff-512d9b44504a",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 10.2,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*PWY*EL0101*01*01",
+      "historicalConnectorId": "ES*PWY*EL0101*01*01:connector",
+      "historicalId": "e65e6bbda9c73ff1d0a3",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:9596580f-15c4-4c19-bf31-68345b0109ff",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:65ff0043-4c79-4ce2-9f6b-110e37540429",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "ambiguous_reve_tariff_window_precedence",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*PWY*EL0101*02*01",
+      "historicalConnectorId": "ES*PWY*EL0101*02*01:connector",
+      "historicalId": "1a74dea0ddd20d133149",
+      "historicalReason": "component_groups_multiple_rules",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:9596580f-15c4-4c19-bf31-68345b0109ff",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:d7e3c130-6cf0-469a-ac4d-fcce9c08808b",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "reason": "ambiguous_reve_tariff_window_precedence",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ELC*E233W",
+      "historicalConnectorId": "ES*ELC*E233W:connector",
+      "historicalId": "55ccc23680d49141de82",
+      "historicalReason": "component_groups_duration_or_other_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:ab09b528-1692-4fcf-9a27-edfa95aa4d00",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:344c2e47-9274-4790-894e-e301642986dd",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 53.8,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "ES",
+      "evseId": "ES*ELC*E293X",
+      "historicalConnectorId": "ES*ELC*E293X:connector",
+      "historicalId": "f0ba9f535d936570b091",
+      "historicalReason": "component_groups_duration_or_other_unproved",
+      "historicalSha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175",
+      "historicalStationId": "ES:national:ab09b528-1692-4fcf-9a27-edfa95aa4d00",
+      "input": {
+        "path": "runtime/data/v9/spain-reve-offers/offers_40_-4.json.gz",
+        "relationship": "exact_bytes",
+        "sha256": "fc4a261dec4ebf23ef95f790909e3b1d9c5da72042640477cfd68acdc38bf175"
+      },
+      "offerId": "es:reve:direct:f7a2fd9f-91b1-40c1-9941-a24af509d388",
+      "result": {
+        "context": "explicit_Europe_Madrid_station_zone",
+        "currency": "EUR",
+        "eligibleForPromotion": false,
+        "observedTestTotal": 53.8,
+        "reason": null,
+        "state": "priced_candidate_not_independent_oracle",
+        "type": "exact_raw_offer_and_archived_session_engine_replay"
+      },
+      "scenario": "ES"
+    },
+    {
+      "country": "FR",
+      "evseId": "irve-1-ac-22_0",
+      "historicalConnectorId": "irve-1-ac-22_0:connector",
+      "historicalId": "a1752d4110c289391949",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "008c600019bd217ecfbafd8a22c620d44c03436019dd06296d601f11d4fa337d",
+      "historicalStationId": "FR:national:FRMGPP91027A",
+      "input": {
+        "path": "snapshot-inputs/FR/platforms/electroverse/t_97_4.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "electroverse-evse:1423722:3569386",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "FR-metropolis"
+    },
+    {
+      "country": "FR",
+      "evseId": "irve-1-ac-22_0",
+      "historicalConnectorId": "irve-1-ac-22_0:connector",
+      "historicalId": "3a96a5bc1e0b16d9189f",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "008c600019bd217ecfbafd8a22c620d44c03436019dd06296d601f11d4fa337d",
+      "historicalStationId": "FR:national:FRMGPP91027A",
+      "input": {
+        "path": "snapshot-inputs/FR/platforms/electroverse/t_97_4.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "electroverse-evse:1423722:3569386",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "FR-metropolis-long"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*MFL*E5259",
+      "historicalConnectorId": "29",
+      "historicalId": "55b319e146bfe51778ed",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:MFL:3",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:MFL:3:GB*MFL*E5259:29:21",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*MFL*E5505",
+      "historicalConnectorId": "27",
+      "historicalId": "b59f26f180cc62c51090",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:MFL:3",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:MFL:3:GB*MFL*E5505:27:21",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*MFL*E1121",
+      "historicalConnectorId": "32",
+      "historicalId": "b38860390461eec58641",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:MFL:4",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:MFL:4:GB*MFL*E1121:32:21",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*MFL*E4699",
+      "historicalConnectorId": "30",
+      "historicalId": "7c82f6126a3bad774ab1",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:MFL:4",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:MFL:4:GB*MFL*E4699:30:21",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*SSM*EDEV003*1",
+      "historicalConnectorId": "1",
+      "historicalId": "4c709239ca73f2f9cca1",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:SSM:100590",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*EDEV003*1:1:560b76a3-15af-4a6e-8924-87d663a76447",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*SSM*ESEC0TEST*1",
+      "historicalConnectorId": "1",
+      "historicalId": "1e6ef4958ff8c2f668aa",
+      "historicalReason": "unsupported_rule_dimension",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:SSM:100590",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC0TEST*1:1:bba4327e-9b8d-47ce-9ad6-ac60993f4f91",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*SSM*ESEC007*1",
+      "historicalConnectorId": "1",
+      "historicalId": "6a18cd7c0722f73c5215",
+      "historicalReason": "unsupported_pricing_type",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:SSM:100590",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC007*1:1:0990164b-9dde-43dc-aa34-99d1e5701468",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "GB",
+      "evseId": "GB*SSM*ESEC007*2",
+      "historicalConnectorId": "2",
+      "historicalId": "086649e0378c96bab392",
+      "historicalReason": "unsupported_pricing_type",
+      "historicalSha256": "105943ce790b885dafc59d522cffa9f91f2be6a565e23fee04ce22ebde73436c",
+      "historicalStationId": "GB:ocpi:SSM:100590",
+      "input": {
+        "path": "snapshot-inputs/UK/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC007*2:2:0990164b-9dde-43dc-aa34-99d1e5701468",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "GB"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHPC162000087*1",
+      "historicalConnectorId": "IT*EWI*EHPC162000087*1:connector",
+      "historicalId": "693ac2a116ab835be3c9",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:65fbf8ac58b83d4445d07248",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:ewiva-pos:IT*EWI*EHPC162000087*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHPC162000087*2",
+      "historicalConnectorId": "IT*EWI*EHPC162000087*2:connector",
+      "historicalId": "cce5aa4406a13867fb54",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:65fbf8ac58b83d4445d07248",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:ewiva-pos:IT*EWI*EHPC162000087*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHPC162000087*1",
+      "historicalConnectorId": "IT*EWI*EHPC162000087*1:connector",
+      "historicalId": "3bea43948843b54b382b",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:65fbf8ac58b83d4445d07248",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:emsp:enel-on-your-way-ewiva:IT*EWI*EHPC162000087*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHPC162000087*2",
+      "historicalConnectorId": "IT*EWI*EHPC162000087*2:connector",
+      "historicalId": "6743febccf4b56877a17",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:65fbf8ac58b83d4445d07248",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:emsp:enel-on-your-way-ewiva:IT*EWI*EHPC162000087*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*REVETACR2245022S0070*1",
+      "historicalConnectorId": "IT*REVETACR2245022S0070*1:connector",
+      "historicalId": "ec39d45d7a607cee33f3",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:6697cf5389be34231d610d8b",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:repower-recharge-around:IT*REVETACR2245022S0070*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*REVETACR2245022S0074*1",
+      "historicalConnectorId": "IT*REVETACR2245022S0074*1:connector",
+      "historicalId": "91e73fe3cc469475755e",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:6697cf5389be34231d610d8b",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:repower-recharge-around:IT*REVETACR2245022S0074*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*F2X*EF2XITB2551*1",
+      "historicalConnectorId": "IT*F2X*EF2XITB2551*1:connector",
+      "historicalId": "1b7e264cb9aea9914d13",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:681cb356eaaec6684355ccd7",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:freetox-card:IT*F2X*EF2XITB2551*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*F2X*EF2XITB2551*2",
+      "historicalConnectorId": "IT*F2X*EF2XITB2551*2:connector",
+      "historicalId": "080c04e7062ff7c137b1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:681cb356eaaec6684355ccd7",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:freetox-card:IT*F2X*EF2XITB2551*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*F2X*EF2XITB2551*3",
+      "historicalConnectorId": "IT*F2X*EF2XITB2551*3:connector",
+      "historicalId": "f4f8d68ced139353c3be",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:681cb356eaaec6684355ccd7",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:freetox-card:IT*F2X*EF2XITB2551*3",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*F2X*EF2XITB2651*3",
+      "historicalConnectorId": "IT*F2X*EF2XITB2651*3:connector",
+      "historicalId": "7b6f45884f225b3b2801",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:681cb359eaaec6684355ccd8",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:freetox-card:IT*F2X*EF2XITB2651*3",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*VCC*EVCC*H1063*1",
+      "historicalConnectorId": "IT*VCC*EVCC*H1063*1:connector",
+      "historicalId": "f7c6a504920fdbd72849",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:688154a00fd78a7e770d7291",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*VCC*EVCC*H1063*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*VCC*EVCC*H1063*2",
+      "historicalConnectorId": "IT*VCC*EVCC*H1063*2:connector",
+      "historicalId": "2d114aac007bbbd1d8ef",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:688154a00fd78a7e770d7291",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*VCC*EVCC*H1063*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*DUF*E000433*1",
+      "historicalConnectorId": "IT*DUF*E000433*1:connector",
+      "historicalId": "76d134e9d3bf5ff7bcf5",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:688be0af0fd78a7e77395eb9",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*DUF*E000433*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*DUF*E000433*2",
+      "historicalConnectorId": "IT*DUF*E000433*2:connector",
+      "historicalId": "6a285b6eab9755a43ac6",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:688be0af0fd78a7e77395eb9",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*DUF*E000433*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*A2M*E12338021720010*1",
+      "historicalConnectorId": "IT*A2M*E12338021720010*1:connector",
+      "historicalId": "8950e426d415a72fd3f7",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:698c8fce0c0d6954c294f846",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*A2M*E12338021720010*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*A2M*E12338021720010*2",
+      "historicalConnectorId": "IT*A2M*E12338021720010*2:connector",
+      "historicalId": "31b9280fb34f7d525f78",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:698c8fce0c0d6954c294f846",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*A2M*E12338021720010*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*A2M*E12335025310002*1",
+      "historicalConnectorId": "IT*A2M*E12335025310002*1:connector",
+      "historicalId": "2582baae2b7fc01f4d79",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:698c94230c0d6954c29514d2",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*A2M*E12335025310002*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*A2M*E12335025310002*2",
+      "historicalConnectorId": "IT*A2M*E12335025310002*2:connector",
+      "historicalId": "8e5da73b712fd5cbc0bb",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:698c94230c0d6954c29514d2",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:IT*A2M*E12335025310002*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHP0001C*1",
+      "historicalConnectorId": "IT*EWI*EHP0001C*1:connector",
+      "historicalId": "856cd6d0af927e96e39a",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:6a50ba8c38c9ab2d201d5f0c",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:ewiva-pos:IT*EWI*EHP0001C*1",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "IT",
+      "evseId": "IT*EWI*EHP0001C*2",
+      "historicalConnectorId": "IT*EWI*EHP0001C*2:connector",
+      "historicalId": "d9ba8f683df966d95cf8",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "historicalSha256": "a61fc2fb67901c1387a8af4d8e63e54a949a527f190448b5d88d07ff3caa26b8",
+      "historicalStationId": "IT:national:6a50ba8c38c9ab2d201d5f0c",
+      "input": {
+        "path": "runtime/data/v9/italy-offers.json",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "it:direct:ewiva-pos:IT*EWI*EHP0001C*2",
+      "result": {
+        "state": "not_replayed",
+        "type": "pending_successor_proof"
+      },
+      "scenario": "IT"
+    },
+    {
+      "country": "MA",
+      "evseId": "main",
+      "historicalConnectorId": "main:connector",
+      "historicalId": "4d084478f92dd4cb7535",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "363af2e80f05a01015889f2be1ece4055c74c3f75d1b804fca66f51d01ef57c5",
+      "historicalStationId": "tesla-tangier-morocco",
+      "input": {
+        "path": "runtime/data/tesla_stations.json",
+        "relationship": "changed_bytes",
+        "sha256": "5794c76480ceaee63d73a6cf39ee8fb24ed68357cafdaa44b90ddd09a80f01d4"
+      },
+      "offerId": "tesla-direct:main",
+      "result": {
+        "currency": "MAD",
+        "reason": "delivered_power_curve_required",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "successor_offer_identity_with_changed_input_engine_replay"
+      },
+      "scenario": "MA"
+    },
+    {
+      "country": "MA",
+      "evseId": "main",
+      "historicalConnectorId": "main:connector",
+      "historicalId": "14f58ae2352b1859d880",
+      "historicalReason": "missing_tariff_time_zone",
+      "historicalSha256": "363af2e80f05a01015889f2be1ece4055c74c3f75d1b804fca66f51d01ef57c5",
+      "historicalStationId": "tesla-agadir-morocco",
+      "input": {
+        "path": "runtime/data/tesla_stations.json",
+        "relationship": "changed_bytes",
+        "sha256": "5794c76480ceaee63d73a6cf39ee8fb24ed68357cafdaa44b90ddd09a80f01d4"
+      },
+      "offerId": "tesla-direct:main",
+      "result": {
+        "currency": "MAD",
+        "reason": "delivered_power_curve_required",
+        "state": "explicit_engine_refusal",
+        "total": null,
+        "type": "successor_offer_identity_with_changed_input_engine_replay"
+      },
+      "scenario": "TESLA-Mac"
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-0-dc-150_0",
+      "historicalConnectorId": "dotnl-0-dc-150_0:connector",
+      "historicalId": "ce3a44e78493dad323dd",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:ALL:NLLOC001244",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:ALL:NLLOC001244:dotnl-0-dc-150_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NLALLEGO0150491",
+          "NLALLEGO0150492",
+          "NLALLEGO0151281",
+          "NLALLEGO0151282"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0071.json.bin",
+        "sha256": "73fe06110a0eec1710a37bc0ab1b7ac195d696af1593c23599c40ecc3381b1e6"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-1-dc-150_0",
+      "historicalConnectorId": "dotnl-1-dc-150_0:connector",
+      "historicalId": "267cbd4835ed49a3fe5d",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:ALL:NLLOC002967",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:ALL:NLLOC002967:dotnl-1-dc-150_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NLALLEGO0150481",
+          "NLALLEGO0150482",
+          "NLALLEGO0151271",
+          "NLALLEGO0151272",
+          "NLALLEGO0160131",
+          "NLALLEGO0160132"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0071.json.bin",
+        "sha256": "73fe06110a0eec1710a37bc0ab1b7ac195d696af1593c23599c40ecc3381b1e6"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-0-dc-400_0",
+      "historicalConnectorId": "dotnl-0-dc-400_0:connector",
+      "historicalId": "02f637457be50d328c2a",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:EFL:619f67ae2e354c0134ce45b7",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:EFL:619f67ae2e354c0134ce45b7:dotnl-0-dc-400_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NL*EFL*EV5257930*C1",
+          "NL*EFL*EV5257930*C2"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0066.json.bin",
+        "sha256": "1c6a7329f3b7e68368bd389ca32745dd4245c566e84875eeaba9877e97ea7b10"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-1-dc-400_0",
+      "historicalConnectorId": "dotnl-1-dc-400_0:connector",
+      "historicalId": "b88c3910c4206b08f7cd",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:EFL:619f67ae2e354c0134ce45b7",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:EFL:619f67ae2e354c0134ce45b7:dotnl-1-dc-400_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NL*EFL*EV5257930*C1",
+          "NL*EFL*EV5257930*C2"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0066.json.bin",
+        "sha256": "1c6a7329f3b7e68368bd389ca32745dd4245c566e84875eeaba9877e97ea7b10"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-0-dc-150_0",
+      "historicalConnectorId": "dotnl-0-dc-150_0:connector",
+      "historicalId": "3cbfdcef9dd358ad73c3",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:ALL:NLLOC001244",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:ALL:NLLOC001244:dotnl-0-dc-150_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL-midnight",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NLALLEGO0150491",
+          "NLALLEGO0150492",
+          "NLALLEGO0151281",
+          "NLALLEGO0151282"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0071.json.bin",
+        "sha256": "73fe06110a0eec1710a37bc0ab1b7ac195d696af1593c23599c40ecc3381b1e6"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-1-dc-150_0",
+      "historicalConnectorId": "dotnl-1-dc-150_0:connector",
+      "historicalId": "6ac4607509b0a376edee",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:ALL:NLLOC002967",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:ALL:NLLOC002967:dotnl-1-dc-150_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL-midnight",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NLALLEGO0150481",
+          "NLALLEGO0150482",
+          "NLALLEGO0151271",
+          "NLALLEGO0151272",
+          "NLALLEGO0160131",
+          "NLALLEGO0160132"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0071.json.bin",
+        "sha256": "73fe06110a0eec1710a37bc0ab1b7ac195d696af1593c23599c40ecc3381b1e6"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-0-dc-400_0",
+      "historicalConnectorId": "dotnl-0-dc-400_0:connector",
+      "historicalId": "87d1ef02d1f8eb02c0c2",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:EFL:619f67ae2e354c0134ce45b7",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:EFL:619f67ae2e354c0134ce45b7:dotnl-0-dc-400_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL-midnight",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NL*EFL*EV5257930*C1",
+          "NL*EFL*EV5257930*C2"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0066.json.bin",
+        "sha256": "1c6a7329f3b7e68368bd389ca32745dd4245c566e84875eeaba9877e97ea7b10"
+      }
+    },
+    {
+      "country": "NL",
+      "evseId": "dotnl-1-dc-400_0",
+      "historicalConnectorId": "dotnl-1-dc-400_0:connector",
+      "historicalId": "9b65e2379528b76fea98",
+      "historicalReason": "dotnl_duration_band_not_proven",
+      "historicalSha256": "378607d62021696ad5f4f21d4cda01e6c931004ac704f9ff951144637a4bf832",
+      "historicalStationId": "NL:national:NL:EFL:619f67ae2e354c0134ce45b7",
+      "input": {
+        "path": "snapshot-inputs/NL/runtime/all.json.gz",
+        "relationship": "historical_path_absent",
+        "sha256": null
+      },
+      "offerId": "netherlands-dotnl-national:NL:EFL:619f67ae2e354c0134ce45b7:dotnl-1-dc-400_0",
+      "result": {
+        "reason": "historical_synthetic_connector_requires_independent_crosswalk",
+        "state": "not_replayed",
+        "type": "successor_station_located_positional_connector_not_equated"
+      },
+      "scenario": "NL-midnight",
+      "successorStationEvidence": {
+        "currentOfficialEvseIds": [
+          "NL*EFL*EV5257930*C1",
+          "NL*EFL*EV5257930*C2"
+        ],
+        "path": "prepared-v9/shards/NL__dotnl_static__0066.json.bin",
+        "sha256": "1c6a7329f3b7e68368bd389ca32745dd4245c566e84875eeaba9877e97ea7b10"
+      }
+    }
+  ],
+  "scenarioFileSha256": "633ffbb0ba96c9f2705d58aa0cf0e855bacc62d89b309181fa4b5bc0a1b219e2",
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "sourcePhase6MatrixGitBlob": "563b331afee153039721e5aea29a04fae031d232",
+  "supplierCalls": 0
+}
