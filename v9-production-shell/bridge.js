@@ -30,12 +30,24 @@
     return(offers||[]).map(offer=>({...offer,metadata:{...offer.metadata,incompletePricingReason:'irve_dc_nominal_power_unverified'}}));
   }
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cleanStationLabel=value=>text(value).replace(/\s+/gu,' ');
+  function technicalStationLabel(label,station){
+    if(!label||/^(?:[-–—]+|n\/?a|unknown|unnamed|inconnu(?:e)?|non renseigné(?:e)?|null|undefined|(?:station|borne|charging station)(?: de recharge)?(?:[ #._-]*\d+)?)$/iu.test(label))return true;
+    if([station?.id,station?.canonicalId,station?.sourceStationId,station?.stationId]
+      .some(id=>id!=null&&cleanStationLabel(id).toLowerCase()===label.toLowerCase()))return true;
+    if(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(label)||/^\d+$/u.test(label))return true;
+    if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label))return true;
+    return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
+  }
   function stationDisplayName(station){
-    const name=text(station?.name),address=text(station?.address),operator=text(station?.physicalOperator?.name);
-    const technical=/^[A-Z0-9_-]{8,}$/.test(name)&&/[A-Z]/.test(name)&&/\d/.test(name);
-    if(!technical||!address||!operator)return name||'Borne';
-    const street=address.split(',')[0].trim();
-    return street&&street.toLowerCase()!==operator.toLowerCase()?operator+' · '+street:name;
+    const name=cleanStationLabel(station?.name),operator=cleanStationLabel(station?.physicalOperator?.name);
+    const street=cleanStationLabel(station?.address).split(',')[0].trim();
+    const operatorLabel=technicalStationLabel(operator,{})?'':operator;
+    const location=technicalStationLabel(street,{})?'':street;
+    const same=(x,y)=>x.localeCompare(y,undefined,{sensitivity:'base'})===0;
+    if(!technicalStationLabel(name,station)&&(!location||!same(name,operatorLabel)))return name;
+    if(location)return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
+    return operatorLabel||'Borne de recharge';
   }
   const V7_DC_POINTS=[[0,175],[10,175],[20,170],[30,160],[40,145],[50,125],[60,105],[70,85],[80,60],[85,42],[90,28],[95,16],[98,10],[100,6]];
   const SUBSCRIPTION_KEY='tccV9SelectedSubscriptionsV1';
@@ -746,7 +758,8 @@
     const context=exact?.connectorId&&localConnectors.has(text(exact.connectorId))?exact.postChargeScenario:null;
     if(!isUncertain&&!context)return '';
     const pointIds=[...new Set((station?.evses||[]).flatMap(e=>[...(e.pdcIds||[]),e.officialEvseId||e.evseId||e.id]).map(text).filter(Boolean))];
-    const report={station:text(station?.name),stationId:text(station?.id),country:text(station?.countryCode),
+    const displayName=stationDisplayName(station),sourceName=cleanStationLabel(station?.name);
+    const report={station:displayName,sourceStationName:sourceName&&sourceName!==displayName?sourceName:null,stationId:text(station?.id),country:text(station?.countryCode),
       pointIds,connectorIds:[...localConnectors],channel:category.label,
       offers:diagnostics.map(d=>({id:d.offerId,reason:d.reason||'non précisé'})),
       source:text(detail?.metadata?.source||detail?.source||detail?.sourceId)||null,
@@ -771,6 +784,7 @@
 
   function tariffReviewReport(report,note,assumptions=null){
     return ['TCC V9 · Signalement tarifaire', 'Station : '+[report.station,report.stationId,report.country].filter(Boolean).join(' · '),
+      ...(report.sourceStationName?['Nom dans la source : '+report.sourceStationName]:[]),
       'Points de charge : '+(report.pointIds.join(', ')||'non identifiés'),
       'Prises : '+(report.connectorIds.join(', ')||'non identifiées'),'Canal : '+report.channel,
       'Offres : '+(report.offers.map(o=>o.id+' ('+o.reason+')').join(', ')||'aucune offre identifiée'),
@@ -1413,7 +1427,7 @@
   const searchRankingCache=new WeakMap();
   function rankingSummary(card){
     const st=card.station,best=pricedBest(card.evaluation);
-    return{station:{id:st.id,name:st.name,countryCode:st.countryCode,latitude:st.latitude,longitude:st.longitude,
+    return{station:{id:st.id,name:st.name,address:st.address,countryCode:st.countryCode,latitude:st.latitude,longitude:st.longitude,
       physicalOperator:st.physicalOperator,hasRawOffer:(st.unparsedOffers||[]).some(o=>o.calculationStatus==='not_evaluated')},
       total:card.total,costPerKm:card.costPerKm,distanceKm:card.distanceKm,distanceEstimated:card.distanceEstimated,
       score:{totalTimeMinutes:card.score?.totalTimeMinutes},

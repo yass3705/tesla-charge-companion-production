@@ -1,0 +1,5 @@
+# G7 — noms lisibles, sans mutation du catalogue
+
+Le libellé est calculé dans l’interface, sans réécrire le nom de la base ni les identifiants. Un nom de site compréhensible est conservé. Si la source ne donne qu’un code numérique ou alphanumérique, un identifiant de prise ou un nom générique, l’interface utilise l’opérateur physique et la rue issus de la même fiche, si connus. Repli sur l’adresse, l’opérateur, puis « Borne de recharge ». Aucun rattachement de prix ni nom commercial n’est déduit par proximité ou du prestataire de paiement. Le libellé est partagé entre liste et carte, y compris les résumés paginés ; le rapport volontaire conserve le nom d’origine en plus du libellé.
+
+Contrôles Node : noms de type Lidl/Electra, numéro technique REVE, noms humains comportant des chiffres, valeurs manquantes, conservation du nom source, carte paginée et regroupement. La revue des libellés sur les pays du candidat exact (Firefox ordinateur et mobile) reste dans la recette G7. Aucun déploiement. Retour arrière : parent `cf106a99dfb689051ff111677e14e06385e780dd`.

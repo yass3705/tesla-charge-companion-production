@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),mod=name=>require('../runtime-owned/assets/v9/'+name+'.js');
-const {executeV9,buildSession,rowsFromArea,variantsByPower,stationCards,rankRows}=require('../v9-production-shell/bridge.js');
+const {executeV9,buildSession,rowsFromArea,variantsByPower,stationCards,rankRows,stationDisplayName}=require('../v9-production-shell/bridge.js');
 // Deliberately put the cheapest offer in the last source batch.
 const fragments=Array.from({length:321},(_,i)=>({canonicalId:`FR:fixture:${String(i).padStart(4,'0')}`,countryCode:'FR',name:`Station ${i}`,latitude:48+i*.0001,longitude:2,
  physicalOperator:{id:'fixture',name:'Fixture'},evses:[{id:`e${i}`,connectors:[{id:`c${i}`,kind:'DC',powerKw:150}]}],
  offers:i===3?[]:[{id:`o${i}`,provider:'Fixture',kind:'direct',currency:'EUR',pricing:{type:'rules',rules:[{scope:'allDay',start:'00:00',end:'24:00',pricePerKwh:(322-i)/1000}]}}]}));
-fragments[3].evses=[]; // Missing topology must not remove an unpriced physical station.
+fragments[3].evses=[];
+fragments[3].name='62020013930032';
+fragments[3].address='Rue de test, Paris';
+ // Missing topology must not remove an unpriced physical station.
 let loads=0;
 const engine=mod('runtime-engine').createEngine({registry:{sources:[{id:'fixture',countries:['FR'],active:true}]},loaders:{fixture:async()=>{loads++;return fragments;}}});
 const w={resolveOrigin:async()=>({lat:48,lon:2}),sessionStorage:{getItem:()=> 'FR'},localStorage:{getItem:()=>null},
@@ -27,6 +30,10 @@ for(const mode of [undefined,'price','distance','balanced','totalTime','costPerK
  assert.equal(calls-before,2,'page navigation reuses the full ranking');
  assert.deepEqual(pages.flatMap(p=>p.rows.map(c=>c.station.id)),expected,`${mode}: global business ranking unchanged`);
  assert.equal(first.area.mapRankingRows.length,321);
+ const mapSummary=first.area.mapRankingRows.find(r=>r.station.id==='FR:fixture:0003').station;
+ assert.equal(mapSummary.name,'62020013930032','keep the canonical source name');
+ assert.equal(stationDisplayName(mapSummary),'Fixture · Rue de test','same readable label on a later map page');
+
  assert.ok(first.area.mapRankingRows.every(r=>!r.station.evses&&!r.variants),'cached map summaries do not retain full cards');
  assert.equal(first.area.mapRankingRows.filter(r=>r.total!=null).length,320,'unpriced remains unpriced');
  for(const p of pages)assert.equal(p.area.mapStations.length,321);

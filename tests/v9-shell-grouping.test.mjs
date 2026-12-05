@@ -31,8 +31,17 @@ assert.equal(stationBaseSource({countryCode:'FR',physicalOperator:{name:'IONITY'
 assert.equal(stationBaseSource({countryCode:'FR',physicalOperator:{name:'IONITY'},provenance:[{sourceId:'prepared:FR:ionity_direct'}]}),'IONITY Direct · FR');
 
 assert.equal(stationDisplayName({name:'LFR3148EVCP01',address:"Rue de l'Aérostation Maritime, 78210, SAINT CYR L'ECOLE, 78545",physicalOperator:{name:'Lidl France'}}),"Lidl France · Rue de l'Aérostation Maritime");
-assert.equal(stationDisplayName({name:'LFR3148EVCP01',physicalOperator:{name:'Lidl France'}}),'LFR3148EVCP01','without a verified address keep the technical name');
+assert.equal(stationDisplayName({name:'LFR3148EVCP01',physicalOperator:{name:'Lidl France'}}),'Lidl France','without an address show only the known operator');
 assert.equal(stationDisplayName({name:'Electra Vélizy',address:'1 Avenue',physicalOperator:{name:'Electra'}}),'Electra Vélizy');
+const numericName={id:'ES:national:example',name:'62020013930032',address:'Calle de Alcalá, Madrid',physicalOperator:{name:'Endesa X Way'}};
+assert.equal(stationDisplayName(numericName),'Endesa X Way · Calle de Alcalá');
+assert.equal(numericName.name,'62020013930032','presentation does not change the source name');
+assert.equal(stationDisplayName({name:'ES*IBD*E166352*1',address:'Calle Mayor, Madrid'}),'Calle Mayor');
+assert.equal(stationDisplayName({name:'Aire A6',address:'Rue du Port',physicalOperator:{name:'Electra'}}),'Aire A6');
+assert.equal(stationDisplayName({name:' Electra   Vélizy ',address:'Rue du Port',physicalOperator:{name:'Electra'}}),'Electra Vélizy');
+assert.equal(stationDisplayName({name:'Electra',address:'Rue du Port',physicalOperator:{name:'Electra'}}),'Electra · Rue du Port');
+assert.equal(stationDisplayName({name:'FR:national:example',id:'FR:national:example'}),'Borne de recharge');
+
 
 const emptyFrancePlans=subscriptionOptionsForArea({stations:[]},'FR');
 assert.equal(emptyFrancePlans.length,0,'no subscription can be claimed to be available without a station in radius');
