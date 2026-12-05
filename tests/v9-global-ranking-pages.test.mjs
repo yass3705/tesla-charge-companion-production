@@ -17,11 +17,11 @@ const full=await engine.queryArea({countryCode:'FR',origin:{lat:48,lon:2},radius
 const cards=stationCards(variantsByPower(w,rowsFromArea(full,{lat:48,lon:2}),full.effectiveSession,[]),[]);
 assert.equal(cards.length,321);assert.ok(cards.some(c=>c.total>0),'fixture really has calculable prices');
 let calls=0;const query=engine.queryArea;engine.queryArea=async q=>{calls++;assert.ok(q.stationLimit<=160,'production path never evaluates an unlimited batch');return query(q);};
-for(const mode of ['price','distance','balanced','totalTime','costPerKm']){
- const expected=rankRows(cards,mode,321).map(c=>c.station.id),pages=[];
+for(const mode of [undefined,'price','distance','balanced','totalTime','costPerKm']){
+ const expected=rankRows(cards,mode??'costPerKm',321).map(c=>c.station.id),pages=[];
  const beforeMode=calls;
  const first=await executeV9(w,engine,cfg,{...input,rankingMode:mode});pages.push(first);
- if(mode!=='price')assert.equal(calls-beforeMode,1,'sorting alone never recalculates all search stations');
+ if(mode!==undefined)assert.equal(calls-beforeMode,1,'sorting alone never recalculates all search stations');
  const before=calls;
  for(const stationOffset of [160,320])pages.push(await executeV9(w,engine,cfg,{...input,rankingMode:mode,stationOffset}));
  assert.equal(calls-before,2,'page navigation reuses the full ranking');

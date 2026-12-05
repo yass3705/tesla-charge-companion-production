@@ -70,6 +70,8 @@ def run(site, url=None, *, require_form_labels=False):
         with webdriver.Firefox(options=options) as browser:
             browser.set_window_size(1280,900);browser.set_script_timeout(180);browser.get(url)
             WebDriverWait(browser,30).until(lambda b:b.execute_script('return window.__TCC_V9_SHELL__?.ready'))
+            default_sort = browser.execute_script("return document.getElementById('simRanking')?.value")
+            assert default_sort == 'costPerKm', default_sort
             if require_form_labels:
                 output['formLabels'] = check_form_labels(browser, check_focus=True)
             output['geolocationCallbacks'] = check_position_button(browser)
@@ -185,6 +187,8 @@ const done=arguments[0];
             browser.execute_script("const f=document.createElement('iframe');f.id='mobile';f.style.cssText='width:390px;height:844px;border:0';f.src=arguments[0];document.body.append(f);",url.rstrip('/')+'/v9-production-shell/')
             browser.switch_to.frame('mobile')
             WebDriverWait(browser,30).until(lambda b:b.execute_script('return window.__TCC_V9_SHELL__?.ready'))
+            default_sort = browser.execute_script("return document.getElementById('simRanking')?.value")
+            assert default_sort == 'costPerKm', default_sort
             if require_form_labels:
                 assert check_form_labels(browser) == output['formLabels']
             assert check_position_button(browser) == output['geolocationCallbacks']

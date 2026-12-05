@@ -119,7 +119,8 @@
   }
 
   function rankingWeights(mode){if(mode==='price')return{price:.7,distance:.3};if(mode==='distance')return{price:.3,distance:.7};return{price:.5,distance:.5};}
-  function rankRows(rows,mode='balanced',limit=20){
+  const DEFAULT_RANKING_MODE='costPerKm';
+  function rankRows(rows,mode=DEFAULT_RANKING_MODE,limit=20){
     const rankable=x=>Number.isFinite(x.total)&&(!x.evaluation||pricedBest(x.evaluation));
     const time=x=>x.rankingChoices?.length?
       Math.min(...x.rankingChoices.map(choice=>num(choice.score?.totalTimeMinutes)??Infinity)):
@@ -190,7 +191,7 @@
     const minPowerKw=minPowerInput!=null?Math.max(1,minPowerInput):null,maxPowerKw=maxPowerInput!=null?Math.max(1,maxPowerInput):null;
     const targetInput=get('simTarget'),targetValue=num(targetInput?.value);
     const assumedFullTarget=!!(targetInput&&text(targetInput.value)===''&&startAt&&disconnectAt);
-    return{startSoc:num(get('simNow')?.value),targetSoc:assumedFullTarget?100:targetValue,assumedFullTarget,date,time,startAt,disconnectAt,condition:get('simCondition')?.value||'normal',profile:get('simProfile')?.value||'realistic',batteryCapacityKwh:num(get('v9BatteryCapacity')?.value),consumptionKwhPer100Km:num(get('v9Consumption')?.value),vehicleMaxAcKw:num(get('v9MaxAc')?.value),vehicleMaxDcKw:num(get('v9MaxDc')?.value),operatorMode,operatorIds,connectorKinds,minPowerKw,maxPowerKw,rankingMode:get('simRanking')?.value||'balanced',radiusKm:radius,originText:text(get('simOrigin')?.value)};
+    return{startSoc:num(get('simNow')?.value),targetSoc:assumedFullTarget?100:targetValue,assumedFullTarget,date,time,startAt,disconnectAt,condition:get('simCondition')?.value||'normal',profile:get('simProfile')?.value||'realistic',batteryCapacityKwh:num(get('v9BatteryCapacity')?.value),consumptionKwhPer100Km:num(get('v9Consumption')?.value),vehicleMaxAcKw:num(get('v9MaxAc')?.value),vehicleMaxDcKw:num(get('v9MaxDc')?.value),operatorMode,operatorIds,connectorKinds,minPowerKw,maxPowerKw,rankingMode:get('simRanking')?.value||DEFAULT_RANKING_MODE,radiusKm:radius,originText:text(get('simOrigin')?.value)};
   }
   function currencyForCountry(countryCode){return{CH:'CHF',GB:'GBP',MA:'MAD'}[text(countryCode).toUpperCase()]||'EUR';}
   function buildSession(input,countryCode){const bounded=(value,min,max,fallback)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max?value:fallback;return{startSoc:input.startSoc,targetSoc:input.targetSoc,startAt:input.startAt,disconnectAt:input.disconnectAt,targetCurrency:currencyForCountry(countryCode),batteryCapacityKwh:bounded(input.batteryCapacityKwh,10,250,75),consumptionKwhPer100Km:bounded(input.consumptionKwhPer100Km,5,60,15),vehicleMaxAcKw:bounded(input.vehicleMaxAcKw,1,43,11),vehicleMaxDcKw:bounded(input.vehicleMaxDcKw,1,500,250),chargeEfficiency:.92,chargeCurve:dcCurve(input.condition,input.profile)};}
@@ -1470,10 +1471,11 @@
     const calculated=await cached.pending;
     // Sorting does not change vehicle, EVSE, tariff or session inputs. Retain
     // those exact search results and rebuild only order + map page numbers.
-    if(!calculated.order||calculated.order.mode!==input.rankingMode){
-      const ranked=rankRows(calculated.summaries,input.rankingMode,calculated.summaries.length);
+    const rankingMode=input.rankingMode||DEFAULT_RANKING_MODE;
+    if(!calculated.order||calculated.order.mode!==rankingMode){
+      const ranked=rankRows(calculated.summaries,rankingMode,calculated.summaries.length);
       const ranks=new Map(ranked.map((row,index)=>[row.station.id,index]));
-      calculated.order={mode:input.rankingMode,ranked,count:calculated.count,
+      calculated.order={mode:rankingMode,ranked,count:calculated.count,
         inventory:calculated.inventory.filter(st=>ranks.has(st.id)).map(st=>({...st,page:Math.floor(ranks.get(st.id)/160)}))};
     }
     const snapshot=calculated.order,selectedRows=snapshot.ranked.slice(query.stationOffset,query.stationOffset+160);
@@ -1876,11 +1878,17 @@
     ac.addEventListener('change',sync);dc.addEventListener('change',sync);
   }
 
-  function installRankingOption(w){
+  function installRankingOption(w,cfg={}){
     const select=w.document.getElementById('simRanking');if(!select)return;
     for(const [value,label] of [['costPerKm','Coût au km récupéré'],['totalTime','Temps total trajet + charge']]){
       if([...select.options].some(option=>option.value===value))continue;
       const option=w.document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
+    }
+    // Set first launch and native form reset; later user choices are read as-is.
+    // In shadow mode the shared UI must not change the legacy default.
+    if(cfg.mode==='candidate'){
+      for(const option of select.options)option.defaultSelected=option.value===DEFAULT_RANKING_MODE;
+      select.value=DEFAULT_RANKING_MODE;
     }
   }
 
@@ -1972,7 +1980,7 @@
     installPreviewValidation(w,cfg);
     installBaseUpdatesFooter(w,cfg);
     installPowerTypeFilter(w);
-    installRankingOption(w);
+    installRankingOption(w,cfg);
     installProgressiveSearchForm(w);
     installFloatingNavigation(w);
     bindCongestionToggles(w);
@@ -2016,6 +2024,6 @@
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{renderTariffReview,sortScenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{renderTariffReview,sortScenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
