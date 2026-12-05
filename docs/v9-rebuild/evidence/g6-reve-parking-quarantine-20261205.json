@@ -1,0 +1,95 @@
+{
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "baseline": "15d775f673b994bd30c8371d77ebee25da5e3c5d852037968757a5d22acac749",
+  "candidate": "2a251f0781f8751c8a598e16f303bffb362dc48fa33d29ddbc359d94745ed5e9",
+  "shards": 83,
+  "offers": 44281,
+  "distinctOffersHeld": 1841,
+  "affectedByProvider": {
+    " Ajuntament de Begues": 5,
+    "Aiguadolç": 6,
+    "Ajuntament de La Secuita": 2,
+    "Ajuntament de Martorelles": 4,
+    "Ayuntamiento de Montecorto": 2,
+    "Ayuntamiento de Villablino": 3,
+    "CARGADORES LOW COST": 26,
+    "Carboneras de Electricidad": 9,
+    "Castellvell del Camp": 6,
+    "DIRAN S.A.": 3,
+    "DRIVECO INVEST ES 1 SL": 2,
+    "EDISON NEXT SPAIN SLU": 8,
+    "EDP Charge": 1338,
+    "ES Repris": 3,
+    "ESTACION DE SERVICIO AYALA S.L.": 3,
+    "ESTACION DE SERVICIO VILLAROSA S.A.": 3,
+    "ETECNIC": 6,
+    "Electra": 44,
+    "Energías de Panticosa": 7,
+    "Eranovum E-Mobility": 63,
+    "Febrer Gasolineras": 6,
+    "Llagostera": 2,
+    "Moya Estaciones Eléctricas SL": 22,
+    "Plaza de Aluche": 2,
+    "Qwello": 262,
+    "Seva": 4
+  },
+  "scenarios": {
+    "historic": {
+      "evaluations": 44281,
+      "unchanged": 42440,
+      "held": 1841,
+      "paidWithoutParkingBefore": 0
+    },
+    "charge-only": {
+      "evaluations": 44281,
+      "unchanged": 42440,
+      "held": 1841,
+      "paidWithoutParkingBefore": 1841
+    },
+    "park-after-short-charge": {
+      "evaluations": 44281,
+      "unchanged": 42491,
+      "held": 1790,
+      "paidWithoutParkingBefore": 0
+    },
+    "before-60": {
+      "evaluations": 44281,
+      "unchanged": 42491,
+      "held": 1790,
+      "paidWithoutParkingBefore": 0
+    },
+    "after-60": {
+      "evaluations": 44281,
+      "unchanged": 42440,
+      "held": 1841,
+      "paidWithoutParkingBefore": 0
+    },
+    "powy-day-start": {
+      "evaluations": 44281,
+      "unchanged": 42712,
+      "held": 1569,
+      "paidWithoutParkingBefore": 0
+    },
+    "powy-night": {
+      "evaluations": 44281,
+      "unchanged": 42450,
+      "held": 1831,
+      "paidWithoutParkingBefore": 0
+    },
+    "midnight": {
+      "evaluations": 44281,
+      "unchanged": 42450,
+      "held": 1831,
+      "paidWithoutParkingBefore": 0
+    },
+    "dst-fold": {
+      "evaluations": 44281,
+      "unchanged": 42712,
+      "held": 1569,
+      "paidWithoutParkingBefore": 0
+    }
+  },
+  "historicalCases": 10,
+  "newTotals": 0,
+  "changedTotals": 0
+}

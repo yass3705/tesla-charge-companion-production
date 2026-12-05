@@ -33,7 +33,10 @@ assert.equal(check(p,'02:30',{startAt:'2026-10-25T02:30:00+02:00'}).reason,
 assert.equal(check(p,'02:30',{startAt:'2026-10-25T02:30:00+01:00'}).totalEur,8.4);
 
 assert.equal(check([windowed('07:00','23:00')],'05:00').reason,'no_matching_reve_tariff_window');
-assert.equal(check([windowed('07:00','23:00')],'12:00').totalEur,13.8);
+const paidUnverified=check([windowed('07:00','23:00')],'12:00');
+assert.equal(paidUnverified.reason,'reve_parking_phase_unverified');
+assert.equal(paidUnverified.totalEur,undefined);
+assert.equal(check([{startTime:'07:00',endTime:'23:00',idlePerMinute:.09}],'12:00').totalEur,9.75);
 const materialized={...reve(p),kind:'direct',metadata:{channel:'operator_direct'},countryCode:'ES'};
 delete materialized.directOperatorOnly; // data-engine rule adapter keeps provenance, not this flag.
 assert.equal(pricing.evaluateOffer(materialized,session('12:00')).reason,'ambiguous_reve_tariff_window_precedence');

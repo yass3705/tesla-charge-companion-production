@@ -742,7 +742,7 @@
   }
   function evaluateComponentGroups(pricing,session={},timeZone=null,reve=false){
     const groups=Array.isArray(pricing?.componentGroups)?pricing.componentGroups:[];if(!groups.length)return{complete:false,reason:'missing_component_groups'};
-    let total=0,matchedGroups=0;const components={componentGroups:[]};
+    let total=0,matchedGroups=0,unverifiedReveParking=false;const components={componentGroups:[]};
     for(const group of groups){
       const rawRules=Array.isArray(group?.rules)?group.rules:[];if(!rawRules.length)continue;
       const fullDay=reve?reveFullDayFlatEnergy(groups,group,rawRules):null;
@@ -763,6 +763,12 @@
       }
       const rule=match.rule;
       if(!rule){components.componentGroups.push({kind:group.kind||null,matched:false,costEur:0});continue;}
+      // The historical REVE adapter stores PARKING_TIME in a connected-time
+      // field, which would bill charging minutes too. A selected paid rule
+      // needs verified phase, duration boundaries, steps and VAT before a
+      // full payable estimate. Keep other components and earlier refusals.
+      if(reve&&group.kind==='PARKING_TIME'&&(num(rule.connectedTimePerMinuteEur)??0)>0)
+        unverifiedReveParking=true;
       matchedGroups++;
       // OCPI first-match time windows must be evaluated across the ENTIRE
       // charging session. A session-start-only price is never sufficient
@@ -779,6 +785,7 @@
       components.componentGroups.push({kind:group.kind||null,matched:true,costEur:evaluated.totalEur,components:evaluated.components,rule,segmented:mustSegment});
     }
     if(matchedGroups===0)return{complete:false,reason:'no_matching_tariff_component',components};
+    if(unverifiedReveParking)return{complete:false,reason:'reve_parking_phase_unverified',componentKind:'PARKING_TIME'};
     return{complete:true,totalEur:money(total),components};
   }
   // Verified Connected Kerb Midhope guest tariff: parking is a single
