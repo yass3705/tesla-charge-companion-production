@@ -872,8 +872,54 @@
       metadata:{verified:true,identityMode:'exact_canonical_connector_pcpr',sourceId:data.source.id,
         artifactSha256:data.source.artifactSha256,sourceTariffKey:key,timeZone:'Europe/London'}};
   }
+  // Source-specific access, not keyword-based parking ownership. The national
+  // public feeds for BE/DE/ES/NL already scope their populations. For IT/MA the
+  // sources in this package are providers, not equivalent national access data.
+  const swissAccessSources=new Set(['CH:swiss_integration','CH:ecarup_owner','CH:ewd_official','CH:fastned_official']);
+  const ukOcpiAccessSources=new Set(['GB:allego_pcpr_direct','GB:blink_pcpr_direct',
+    'GB:connected_kerb_midhope_verified','GB:eco_movement_pcpr_raw','GB:gridserve_pcpr_direct',
+    'GB:source_ev_pcpr_direct','GB:ubitricity_pcpr_direct']);
+  const ukLegacyGarageReviewSources=new Set(['GB:gridserve_pcpr_direct','GB:ubitricity_pcpr_direct','GB:eco_movement_pcpr_raw']);
+  const swissRestricted=value=>['Restricted access','Test Station'].includes(value);
+  function reviewedIkeaSheffield(row,data){
+    return data.source?.id==='GB:gridserve_pcpr_direct'&&row.country==='GB'&&
+      row.sourceStationId==='d8336273-bd45-4d08-b2e2-db83a02d717d'&&row.name==='EH - IKEA Sheffield'&&
+      row.latitude===53.407516&&row.longitude===-1.409338&&row.rawSourceFields?.publish===true&&
+      row.rawSourceFields?.parking_type==='PARKING_GARAGE'&&
+      (data.cpos||[]).some(cpo=>cpo.id===row.cpoId&&cpo.sourceOperatorId==='GRD');
+  }
+  function qualifyCountryAccess(data){
+    const source=data.source?.id, deniedStations=new Set(), deniedPoints=new Set(), accessOnly=new Set();
+    if(ukOcpiAccessSources.has(source)){
+      for(const row of data.stations){
+        if(row.country!=='GB')continue;
+        if(row.rawSourceFields?.publish===false){deniedStations.add(row.id);continue;}
+        if(ukLegacyGarageReviewSources.has(source)&&row.rawSourceFields?.parking_type==='PARKING_GARAGE'){
+          if(reviewedIkeaSheffield(row,data))accessOnly.add(row.id);
+          else deniedStations.add(row.id); // inherited holds remain pending, not proof garages are private
+        }
+      }
+    }
+    if(swissAccessSources.has(source)){
+      const permitted=new Set(),atRisk=new Set();
+      for(const evse of data.evses){
+        if(evse.country==='CH'&&(swissRestricted(evse.accessibility)||swissRestricted(evse.rawSourceFields?.accessibility))){
+          deniedPoints.add(evse.id);atRisk.add(evse.stationId);
+        }else permitted.add(evse.stationId);
+      }
+      for(const id of atRisk)if(!permitted.has(id))deniedStations.add(id);
+    }
+    if(!deniedStations.size&&!deniedPoints.size)return{data,accessOnly};
+    const evses=data.evses.filter(e=>!deniedPoints.has(e.id)&&!deniedStations.has(e.stationId));
+    const evseIds=new Set(evses.map(e=>e.id));
+    return{data:{...data,stations:data.stations.filter(st=>!deniedStations.has(st.id)),evses,
+      connectors:data.connectors.filter(c=>evseIds.has(c.evseId)),
+      offers:data.offers.filter(o=>evseIds.has(o.scope?.evseId))},accessOnly};
+  }
   function toFragments(data){
     if(data?.schemaVersion!==1||!Array.isArray(data?.stations)||!Array.isArray(data?.evses)||!Array.isArray(data?.connectors)||!Array.isArray(data?.offers))throw new Error('canonical schema invalid');
+    const access=qualifyCountryAccess(data);
+    data=access.data;
     const cpos=new Map((data.cpos||[]).map(row=>[row.id,row]));
     const proofIndex={cpos,stations:new Map(data.stations.map(row=>[row.id,row])),evses:new Map(data.evses.map(row=>[row.id,row])),
       connectors:new Map(),offerCounts:new Map(),connectorsById:new Map(),connectorOfferCounts:new Map()};
@@ -911,16 +957,17 @@
     for(const offer of data.offers){
       const evse=evses.get(offer.scope?.evseId);
       if(!evse)throw new Error('canonical offer EVSE missing');
+      if(access.accessOnly.has(evse.station.row.id)){
+        evse.station.offers.push({...offer,calculationStatus:'not_evaluated',calculationHold:'reviewed_access_only_tariff_requires_current_proof'});
+        continue;
+      }
       const proved=provedLidlSaintLeonardOffer(data,offer,proofIndex)||provedIziviaFecampOffer(data,offer,proofIndex)||provedArchivedDirectProfile(data,offer,proofIndex)||provedUbitricityOffer(data,offer,proofIndex)||provedAllegoOffer(data,offer,proofIndex)||provedBelibOffer(data,offer,proofIndex)||provedSwissOffer(data,offer,proofIndex)||provedArchivedEmspOffer(data,offer,proofIndex)||provedDirectOffer(data,offer)||provedBelgiumOffer(data,offer,proofIndex)||
         provedNetherlandsOffer(data,offer,proofIndex)||provedElectroverseOffer(data,offer,proofIndex)||
         provedRawUkOcpiOffer(data,offer,proofIndex)||provedUkPcprOffer(data,offer,proofIndex)||provedBumpOffer(data,offer,proofIndex)||provedElectraOffer(data,offer,proofIndex)||provedElectric55Offer(data,offer,proofIndex)||provedBorneBleueOffer(data,offer,proofIndex)||provedReviewedSwissOffer(data,offer,proofIndex)||provedMetropolisOffer(data,offer,proofIndex)||provedQualifiedFranceOffer(data,offer,proofIndex);
       if(proved)evse.station.pricedOffers.push(proved);
       else evse.station.offers.push({...offer,calculationStatus:'not_evaluated'});
     }
-    const ukOcpiArchive=['GB:gridserve_pcpr_direct','GB:ubitricity_pcpr_direct',
-      'GB:eco_movement_pcpr_raw'].includes(data.source?.id);
-    return [...stations.values()].filter(({row})=>row.publicAccessDecision!=='exclude_non_public'&&
-      (!ukOcpiArchive||(row.rawSourceFields?.publish!==false&&row.rawSourceFields?.parking_type!=='PARKING_GARAGE')))
+    return [...stations.values()].filter(({row})=>row.publicAccessDecision!=='exclude_non_public')
       .map(({row,evses,offers,pricedOffers})=>{
       const cpo=cpos.get(row.cpoId);
       if(!cpo)throw new Error('canonical station CPO missing');
@@ -940,5 +987,5 @@
           generatedAt:data.source?.generatedAt||null}]};
     }).sort((a,b)=>a.canonicalId.localeCompare(b.canonicalId));
   }
-  return{toFragments,proveLidlSaintLeonardOffer:provedLidlSaintLeonardOffer,proveIziviaFecampOffer:provedIziviaFecampOffer,proveNetherlandsOffer:provedNetherlandsOffer,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
+  return{toFragments,qualifyCountryAccess,proveLidlSaintLeonardOffer:provedLidlSaintLeonardOffer,proveIziviaFecampOffer:provedIziviaFecampOffer,proveNetherlandsOffer:provedNetherlandsOffer,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
 });
