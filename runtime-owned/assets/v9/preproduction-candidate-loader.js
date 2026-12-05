@@ -146,7 +146,7 @@
           const rawConnectors=new Map(data.connectors.map(row=>[row.id,row]));
           const rawCpos=new Map((data.cpos||[]).map(row=>[row.id,row]));
           const bumpIndex={cpos:rawCpos,evses:rawEvses,connectors:new Map(),connectorsById:rawConnectors,stations:new Map(data.stations.map(s=>[s.id,s])),connectorOfferCounts:new Map()};
-          if(['NL:totalenergies_direct_exact','GB:ubitricity_pcpr_direct','GB:gridserve_pcpr_direct'].includes(id))for(const o of data.offers)bumpIndex.connectorOfferCounts.set(o.scope?.connectorId,(bumpIndex.connectorOfferCounts.get(o.scope?.connectorId)||0)+1);
+          if(['NL:totalenergies_direct_exact','GB:ubitricity_pcpr_direct','GB:gridserve_pcpr_direct','FR:izivia_fast_fecamp_reviewed'].includes(id))for(const o of data.offers)bumpIndex.connectorOfferCounts.set(o.scope?.connectorId,(bumpIndex.connectorOfferCounts.get(o.scope?.connectorId)||0)+1);
           if(Object.hasOwn(exactProof,id)||['FR:archived_direct_exact','FR:bump_national_exact','FR:electra_emsp_exact','FR:emsp_exact','CH:swiss_integration','FR:belib_stations','FR:allego_direct'].includes(id))for(const row of data.connectors){
             const list=bumpIndex.connectors.get(row.evseId)||[];
             list.push(row);bumpIndex.connectors.set(row.evseId,list);
@@ -157,6 +157,14 @@
           if(id==='NL:dotnl_static')for(const row of data.offers)
             connectorOfferCounts.set(row.scope?.connectorId,(connectorOfferCounts.get(row.scope?.connectorId)||0)+1);
           const provedOffer=(fragment,offer)=>{
+            if(id==='FR:izivia_fast_fecamp_reviewed'){
+              const raw=rawOffers.get(offer?.id),expected=raw&&adapter.proveIziviaFecampOffer?.(data,raw,bumpIndex);
+              return Boolean(index.schemaVersion===2&&
+                entry.sourceSha256==='9c57b77669020daa792bed52106f0e9cd62e55ff351ac01595f50ea5653d3e5c'&&
+                expected&&fragment.countryCode==='FR'&&
+                fragment.evses.some(e=>e.id===raw.scope?.evseId&&e.connectors.some(c=>c.id===raw.scope?.connectorId))&&
+                JSON.stringify(offer)===JSON.stringify(expected));
+            }
             if(Object.hasOwn(exactProof,id)){
               const raw=rawOffers.get(offer?.id),expected=raw&&exactProof[id]?.(data,raw,bumpIndex);
               return Boolean(expected&&fragment.countryCode===id.slice(0,2)&&
