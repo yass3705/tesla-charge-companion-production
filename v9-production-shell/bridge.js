@@ -31,6 +31,27 @@
   }
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const cleanStationLabel=value=>text(value).replace(/\s+/gu,' ');
+  const sourceDateLabel=value=>{
+    const raw=text(value),iso=/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/u.exec(raw);
+    return iso?iso[3]+'/'+iso[2]+'/'+iso[1]:raw;
+  };
+  function catalogueDateCaption(station){
+    const sources=station?.provenance||[];
+    const dated=sources.find(row=>/^(?:prepared:)?(?:FR:irve_static|france-national)$/u.test(text(row.sourceId||row.id))&&(row.sourceRetrievedAt||row.generatedAt))
+      ||sources.find(row=>row.sourceRetrievedAt||row.generatedAt);
+    return dated?'Catalogue daté du '+sourceDateLabel(dated.sourceRetrievedAt||dated.generatedAt):'';
+  }
+  // Verified place labels for this review. Presentation only: nothing here is a
+  // station alias for matching, a network change, or evidence of tariff coverage.
+  const reviewedPlaceNames=new Map([
+    ['tcc:57f3ff3dbba5233c0ae148314d28d4cdeb2eb08868cf46e493562845f004fc6f','ALDI Sainte-Foy-lès-Lyon · Général de Gaulle'],
+    ['tcc:ea924ee43b673dac1256cff76d11ea61de7fa41f5fc6f271de666cafe4f78b1f','ALDI Sainte-Foy-lès-Lyon · Commandant Charcot'],
+    ['tcc:6178c30c1371c856cd1c4287b972b1db32f6efed8d942cdf705a4169d76d234f','E.Leclerc Fécamp'],
+    ['tcc:1e5787ec700bd049c20c23be75703975fa0823129f7422e8050e051403a98ff7','McDonald’s Fécamp'],
+    ['tcc:5edddc440a515bca22dbc6312318de7caa04747ea28154410e3e6fa581339d99','ibis budget Fécamp'],
+    ['tcc:f9111bb21a278e8b736beaa0f94f3e46d229aebe6e5d63b8e2527f96326ced8c','ibis budget Fécamp']
+  ]);
+  const ibisSiteIds=new Set([...reviewedPlaceNames].filter(([,label])=>label==='ibis budget Fécamp').map(([id])=>id));
   function technicalStationLabel(label,station){
     if(!label||/^(?:[-–—]+|n\/?a|unknown|unnamed|inconnu(?:e)?|non renseigné(?:e)?|null|undefined|(?:station|borne|charging station)(?: de recharge)?(?:[ #._-]*\d+)?)$/iu.test(label))return true;
     if([station?.id,station?.canonicalId,station?.sourceStationId,station?.stationId]
@@ -40,6 +61,8 @@
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
   function stationDisplayName(station){
+    const reviewed=station?.countryCode==='FR'&&reviewedPlaceNames.get(station.id);
+    if(reviewed)return reviewed;
     const name=cleanStationLabel(station?.name),operator=cleanStationLabel(station?.physicalOperator?.name);
     const parts=cleanStationLabel(station?.address).split(',').map(p=>p.trim()).filter(Boolean);
     const street=parts[0]||'';
@@ -559,7 +582,7 @@
       selected.style.display='block';
       const selectedPower=row.bestChoice?.row?.powerLine||row.powerLine;
       selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[])+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
-      selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>text(item.dataset.v9StationId)===text(st.id));card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
+      selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>text(item.dataset.v9StationId)===text(st.id));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       for(const marker of markers.querySelectorAll('.v9-map-marker'))marker.style.outline=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices.includes(index)?'3px solid #fff':'none';
     };
     markers?.addEventListener('click',event=>{const marker=event.target.closest('.v9-map-marker');if(!marker)return;event.stopPropagation();
@@ -998,7 +1021,7 @@
       const label=names.join(', ')+(state.status==='priced'&&rateLabels.length?' · '+rateLabels.join(' · '):'');
       const fullLabels=detail?tariffRateLabels(detail):[];
       const source=text(detail?.metadata?.source||detail?.source||detail?.sourceId);
-      const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.validatedAt||detail?.metadata?.collectedAt||detail?.generatedAt);
+      const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.collectedAt||detail?.metadata?.validatedAt||detail?.generatedAt);
       const billed=item?.result?.components||{};
       const feeRows=state.status==='priced'&&item?.result?.complete===true?
         feeBreakdown(billed,hasCongestion&&!including)
@@ -1013,7 +1036,7 @@
         (fullLabels.length?'<div>Grilles et conditions : '+esc(fullLabels.join(' · '))+'</div>':'')+
         feeRows+preauthorisationRow+
         (billed.powerMinute?.estimatedFromChargeCurve?'<div>Estimation selon la courbe de charge du véhicule ; la puissance réellement délivrée peut varier.</div>':'')+
-        (source?'<div>Source : '+esc(source)+'</div>':'')+(sourceDate?'<div>Date : '+esc(sourceDate)+'</div>':'')+
+        (source?'<div>Source : '+esc(source)+'</div>':'')+(sourceDate?'<div>Date de la donnée tarifaire : '+esc(sourceDateLabel(sourceDate))+'</div>':'')+
         '<div>Offre : '+esc(detail.id||item?.offerId||'')+'</div></details>':'';
       return'<div class="v9-tariff-row'+(best?' v9-best-tariff':'')+'" role="listitem" data-v9-lane-label="'+esc(category.label)+'" data-v9-tariff-state="'+esc(state.status)+'"'+totalAttr+congestionAttr+' style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:8px 10px;border:1px solid '+(best?'#fff':'#343a42')+';border-radius:8px;background:'+category.color+';color:#15171b;min-width:0;'+(best?'font-weight:800;box-shadow:0 0 0 2px #fff':'')+'">'+
         '<strong class="v9-lane-heading" style="font-size:14px;line-height:1.3">'+esc(category.label)+(best?' · MEILLEUR TARIF':'')+'</strong>'+
@@ -1399,7 +1422,7 @@
       'Identifiant EVSE non fourni';
   }
   function renderStationCard(card,index,area){
-    const station=card.station,best=card.bestChoice,fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[];
+    const station=card.station,best=card.bestChoice,fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
     const bestLabel=best?(laneNames[best.lane]||best.lane)+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
@@ -1439,7 +1462,7 @@
       '<b>'+(index+1)+'. '+esc(stationDisplayName(station))+'</b><div class="small">'+esc(station.physicalOperator?.name||'Opérateur inconnu')+' · '+(card.pointCount>0?card.pointCount+' PDC':'Nombre de PDC non renseigné')+'</div>'+
       '<div class="small">'+esc(station.address||station.countryCode||'Localisation non renseignée')+'</div>'+
       '<div class="small" style="color:#9fa9b5">Base source : '+esc(stationBaseSource(station))+
-      ((station.provenance||[]).some(row=>row.generatedAt)?' · Extraction : '+esc((station.provenance||[]).find(row=>row.generatedAt).generatedAt):'')+'</div>'+renderStationLinks(station)+
+      (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+renderStationLinks(station)+
       '<div class="v9-station-best"><b>Meilleure option du scénario</b> · '+esc(bestLabel)+'</div>'+powerHtml+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Durée de charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
       (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1)+(card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
@@ -1451,7 +1474,7 @@
     const maps=lat!=null&&lon!=null?'https://maps.google.com/maps?daddr='+encodeURIComponent(lat+','+lon):null;
     let tesla=null;
     try{const url=new URL(text(station?.teslaUrl));if(url.protocol==='https:'&&/^(www\.)?tesla\.com$/i.test(url.hostname))tesla=url.href;}catch(_){ }
-    return'<div class="small v9-station-links">'+(isTeslaStation(station)?'<span title="Source Tesla distincte des bases nationales">Réseau Tesla · '+esc(stationBaseSource(station))+'</span> · ':'')+(date?'MAJ '+esc(date)+' · ':'')+
+    return'<div class="small v9-station-links">'+(isTeslaStation(station)?'<span title="Source Tesla distincte des bases nationales">Réseau Tesla · '+esc(stationBaseSource(station))+'</span> · ':'')+(date?'Statut relevé le '+esc(sourceDateLabel(date))+' · ':'')+
       (maps?'<a href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer">Itinéraire Google Maps</a>':'')+
       (tesla?' · <a href="'+esc(tesla)+'" target="_blank" rel="noopener noreferrer">Fiche Tesla</a>':'')+'</div>';
   }
@@ -1476,12 +1499,30 @@
       rows.slice(0,initial).map((row,i)=>renderStationCard(row,offset+i,area)).join('')+
       (initial<rows.length?'<button type="button" class="secondary v9-more-stations" style="margin-top:12px">Afficher les stations suivantes · '+initial+' / '+rows.length+'</button>':'')+
       (offset>0||offset+shown<matching?'<nav class="v9-page-nav" aria-label="Pages de stations" style="display:flex;gap:8px;margin-top:12px">'+(offset>0?'<button type="button" class="secondary v9-prev-page">Page précédente</button>':'')+(offset+shown<matching?'<button type="button" class="secondary v9-next-page">Page suivante</button>':'')+'</nav>':'');
+    const groupIbisSite=()=>{
+      if(results.querySelector('.v9-reviewed-site'))return;
+      const candidates=[...results.querySelectorAll('.v9-result-card')].filter(card=>ibisSiteIds.has(card.dataset.v9StationId));
+      // Fold only the verified two colocated records when both are consecutive
+      // and unpriced. Preserve both original cards, ranks, EVSEs and links.
+      if(candidates.length!==2||candidates[0].nextElementSibling!==candidates[1])return;
+      const original=rows.filter(row=>ibisSiteIds.has(row.station?.id));
+      if(original.length!==2||original.some(row=>row.total!=null||row.bestChoice||row.pointCount!==1))return;
+      const wrapper=w.document.createElement('details');
+      wrapper.className='box v9-reviewed-site';wrapper.style.marginTop='10px';
+      const summary=w.document.createElement('summary');
+      summary.textContent='ibis budget Fécamp · 2 points de charge';
+      wrapper.append(summary);
+      candidates[0].before(wrapper);
+      wrapper.append(...candidates);
+    };
+    groupIbisSite();
     if(initial<rows.length){
       let shown=initial;
       const more=results.querySelector('.v9-more-stations');
       more.addEventListener('click',()=>{
         const next=Math.min(rows.length,shown+batchSize);
         more.insertAdjacentHTML('beforebegin',rows.slice(shown,next).map((row,i)=>renderStationCard(row,offset+shown+i,area)).join(''));
+        groupIbisSite();
         shown=next;
         renderScenarioRanking(w);
         if(shown===rows.length)more.remove();
