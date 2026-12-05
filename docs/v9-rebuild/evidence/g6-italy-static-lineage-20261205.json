@@ -1,0 +1,170 @@
+{
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "cohort": 20,
+  "distinctEvse": 18,
+  "stations": 9,
+  "signedStaticStationCount": 29696,
+  "verifiedPreparedItFragments": 124,
+  "rows": [
+    {
+      "station": "IT:national:65fbf8ac58b83d4445d07248",
+      "evse": "IT*EWI*EHPC162000087*1",
+      "offer": "it:direct:ewiva-pos:IT*EWI*EHPC162000087*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:65fbf8ac58b83d4445d07248",
+      "evse": "IT*EWI*EHPC162000087*2",
+      "offer": "it:direct:ewiva-pos:IT*EWI*EHPC162000087*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:65fbf8ac58b83d4445d07248",
+      "evse": "IT*EWI*EHPC162000087*1",
+      "offer": "it:emsp:enel-on-your-way-ewiva:IT*EWI*EHPC162000087*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:65fbf8ac58b83d4445d07248",
+      "evse": "IT*EWI*EHPC162000087*2",
+      "offer": "it:emsp:enel-on-your-way-ewiva:IT*EWI*EHPC162000087*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:6697cf5389be34231d610d8b",
+      "evse": "IT*REVETACR2245022S0070*1",
+      "offer": "it:direct:repower-recharge-around:IT*REVETACR2245022S0070*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:6697cf5389be34231d610d8b",
+      "evse": "IT*REVETACR2245022S0074*1",
+      "offer": "it:direct:repower-recharge-around:IT*REVETACR2245022S0074*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:681cb356eaaec6684355ccd7",
+      "evse": "IT*F2X*EF2XITB2551*1",
+      "offer": "it:direct:freetox-card:IT*F2X*EF2XITB2551*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:681cb356eaaec6684355ccd7",
+      "evse": "IT*F2X*EF2XITB2551*2",
+      "offer": "it:direct:freetox-card:IT*F2X*EF2XITB2551*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:681cb356eaaec6684355ccd7",
+      "evse": "IT*F2X*EF2XITB2551*3",
+      "offer": "it:direct:freetox-card:IT*F2X*EF2XITB2551*3",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:681cb359eaaec6684355ccd8",
+      "evse": "IT*F2X*EF2XITB2651*3",
+      "offer": "it:direct:freetox-card:IT*F2X*EF2XITB2651*3",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:688154a00fd78a7e770d7291",
+      "evse": "IT*VCC*EVCC*H1063*1",
+      "offer": "it:direct:IT*VCC*EVCC*H1063*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:688154a00fd78a7e770d7291",
+      "evse": "IT*VCC*EVCC*H1063*2",
+      "offer": "it:direct:IT*VCC*EVCC*H1063*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:688be0af0fd78a7e77395eb9",
+      "evse": "IT*DUF*E000433*1",
+      "offer": "it:direct:IT*DUF*E000433*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:688be0af0fd78a7e77395eb9",
+      "evse": "IT*DUF*E000433*2",
+      "offer": "it:direct:IT*DUF*E000433*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:698c8fce0c0d6954c294f846",
+      "evse": "IT*A2M*E12338021720010*1",
+      "offer": "it:direct:IT*A2M*E12338021720010*1",
+      "historicalReason": "missing_tariff_time_zone",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:698c8fce0c0d6954c294f846",
+      "evse": "IT*A2M*E12338021720010*2",
+      "offer": "it:direct:IT*A2M*E12338021720010*2",
+      "historicalReason": "missing_tariff_time_zone",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:698c94230c0d6954c29514d2",
+      "evse": "IT*A2M*E12335025310002*1",
+      "offer": "it:direct:IT*A2M*E12335025310002*1",
+      "historicalReason": "missing_tariff_time_zone",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:698c94230c0d6954c29514d2",
+      "evse": "IT*A2M*E12335025310002*2",
+      "offer": "it:direct:IT*A2M*E12335025310002*2",
+      "historicalReason": "missing_tariff_time_zone",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:6a50ba8c38c9ab2d201d5f0c",
+      "evse": "IT*EWI*EHP0001C*1",
+      "offer": "it:direct:ewiva-pos:IT*EWI*EHP0001C*1",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    },
+    {
+      "station": "IT:national:6a50ba8c38c9ab2d201d5f0c",
+      "evse": "IT*EWI*EHP0001C*2",
+      "offer": "it:direct:ewiva-pos:IT*EWI*EHP0001C*2",
+      "historicalReason": "unknown_station_specific_post_charge_fee",
+      "currentIdentity": "exact_pun_station_and_evse",
+      "currentOffer": "no_exact_offer_in_static_or_prepared_it_sources"
+    }
+  ]
+}

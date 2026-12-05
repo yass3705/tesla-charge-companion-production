@@ -1,0 +1,267 @@
+[
+  {
+    "base": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+    "candidate": "23f85bf2cc045e39fffbe1feec282f02b0772560db2a4095ccba2841b5d3d2c6",
+    "fileCount": 3728,
+    "onlyChangedFile": "runtime/assets/v9/pricing-engine.js",
+    "publication": false
+  },
+  {
+    "viewport": 1280,
+    "tesla": [
+      {
+        "errors": 0,
+        "id": "tesla-agadir-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      },
+      {
+        "errors": 0,
+        "id": "tesla-casablanca-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 82.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      },
+      {
+        "errors": 0,
+        "id": "tesla-fes-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      },
+      {
+        "errors": 0,
+        "id": "tesla-marrakech-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      },
+      {
+        "errors": 0,
+        "id": "tesla-rabat-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      },
+      {
+        "errors": 0,
+        "id": "tesla-tangier-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 1280,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 1280
+      }
+    ]
+  },
+  {
+    "viewport": 1280,
+    "offers": 22,
+    "refusals": 10,
+    "explicitStateParity": 40,
+    "powyDaytimeRefused": 2,
+    "pavaparkDayAndMidnight": 2,
+    "ui": {
+      "FR": {
+        "stations": 17,
+        "identicalRanking": true,
+        "baselinePriced": 6,
+        "candidatePriced": 6
+      },
+      "ES": {
+        "stations": 323,
+        "identicalRanking": true,
+        "baselinePriced": 2,
+        "candidatePriced": 2
+      }
+    }
+  },
+  {
+    "viewport": 390,
+    "tesla": [
+      {
+        "errors": 0,
+        "id": "tesla-agadir-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      },
+      {
+        "errors": 0,
+        "id": "tesla-casablanca-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 82.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      },
+      {
+        "errors": 0,
+        "id": "tesla-fes-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      },
+      {
+        "errors": 0,
+        "id": "tesla-marrakech-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      },
+      {
+        "errors": 0,
+        "id": "tesla-rabat-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      },
+      {
+        "errors": 0,
+        "id": "tesla-tangier-morocco",
+        "incomplete": [],
+        "quotes": [
+          {
+            "currency": "MAD",
+            "powerFee": 76.629483,
+            "segments": 240,
+            "total": 76.629483
+          }
+        ],
+        "scroll": 390,
+        "shown": true,
+        "spuriousZero": false,
+        "width": 390
+      }
+    ]
+  },
+  {
+    "viewport": 390,
+    "offers": 22,
+    "refusals": 10,
+    "explicitStateParity": 40,
+    "powyDaytimeRefused": 2,
+    "pavaparkDayAndMidnight": 2,
+    "ui": {
+      "FR": {
+        "stations": 17,
+        "identicalRanking": true,
+        "baselinePriced": 6,
+        "candidatePriced": 6
+      },
+      "ES": {
+        "stations": 323,
+        "identicalRanking": true,
+        "baselinePriced": 2,
+        "candidatePriced": 2
+      }
+    }
+  }
+]
