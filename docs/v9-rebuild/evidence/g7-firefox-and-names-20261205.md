@@ -54,6 +54,40 @@ la reconnaissance d'un libellé réduit à la commune à partir du format postal
 est limitée au cas FR. Aucune réécriture des sources, jointures, identités,
 statuts ou prix et aucune recherche d’enseigne déduite des seules coordonnées.
 
-La recette ordinaire multi-pays, les filtres et la mesure de performance
-restent des vérifications séparées avant décision de clôture G7. G8 et G9
-demeurent distinctes.
+## Recette ordinaire sur le même paquet — PASS G7
+
+Firefox a exécuté 11 recherches sur la génération ci-dessus, couvrant les
+neuf pays, sans erreur de source dans cet échantillon. Tous les contrôles
+précédents à 1280 et 390 px ont repassé. Les fiches gardent les trois canaux,
+y compris quand un prix n’est pas calculable. Les 17 résultats de Fécamp
+incluent la fiche de la rue Charles Leborgne avec `Carrefour Fecamp`, au même
+identifiant que la carte. À Paris, le choix de deux opérateurs ne renvoie
+pas un autre réseau, le filtre minimum 50 kW réduit la liste à 28 stations,
+et le filtre Tesla seul au Chesnay renvoie une station Tesla.
+
+| Recherche | Rayon | Stations | Avec total calculé | Temps jusqu’aux résultats |
+| --- | ---: | ---: | ---: | ---: |
+| Fécamp | 5 km | 17 | 6 | 1,20 s |
+| Paris | 5 km | 604 | 438 | 7,69 s |
+| Le Chesnay | 3 km | 28 | 8 | 0,87 s |
+| Bruxelles | 5 km | 955 | 119 | 3,47 s |
+| Zürich | 5 km | 188 | 28 | 2,51 s |
+| Berlin | 5 km | 813 | 2 | 2,35 s |
+| Madrid | 5 km | 323 | 2 | 1,86 s |
+| Cornwall Services | 5 km | 1 | 1 | 0,18 s |
+| Milan | 5 km | 6 | 6 | 0,17 s |
+| Rabat | 10 km | 2 | 1 | 0,15 s |
+| Amsterdam | 5 km | 1 369 | 308 | 4,45 s |
+
+Ordres de grandeur mesurés dans le même Firefox Linux local, sans garantie
+de latence réseau et sans extrapolation au scénario de charge à 100 km.
+La référence relue à Paris à 5 km donne 8,37 s pour les mêmes 604 stations
+dont 438 tarifées. Ces compteurs ne signifient ni tarif en temps réel,
+ni couverture de tous les opérateurs.
+
+**G7 validée sur cette génération isolée.** Le site public et le brouillon
+distant précédent restent inchangés. G8 doit encore vérifier la chaîne
+technique et le brouillon distant correspondant ; G9 exige la recette
+explicite de l’utilisateur. Retour arrière du candidat local : reprendre
+le paquet de référence immuable, dont les octets et le manifeste sont
+inchangés.
