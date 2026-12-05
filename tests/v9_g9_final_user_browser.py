@@ -72,6 +72,17 @@ def run(site, url=None, *, require_form_labels=False):
             WebDriverWait(browser,30).until(lambda b:b.execute_script('return window.__TCC_V9_SHELL__?.ready'))
             default_sort = browser.execute_script("return document.getElementById('simRanking')?.value")
             assert default_sort == 'costPerKm', default_sort
+            controls_together = browser.execute_script("""
+              const group=document.querySelector('.v9-search-location');
+              const origin=document.getElementById('simOrigin'),radius=document.getElementById('simMaxDistance');
+              if(!group||!group.contains(origin)||!group.contains(radius))return false;
+              const a=origin.parentElement.getBoundingClientRect(),r=radius.parentElement.getBoundingClientRect();
+              return group.children[0]===origin.parentElement&&group.children[1]===radius.parentElement
+                &&a.width>0&&r.width>0&&r.left>=a.right&&Math.abs(a.top-r.top)<2
+                &&!radius.closest('details')&&radius.max==='100';
+              """)
+            assert controls_together, 'address and radius are not visible side by side'
+
             if require_form_labels:
                 output['formLabels'] = check_form_labels(browser, check_focus=True)
             output['geolocationCallbacks'] = check_position_button(browser)
@@ -189,6 +200,17 @@ const done=arguments[0];
             WebDriverWait(browser,30).until(lambda b:b.execute_script('return window.__TCC_V9_SHELL__?.ready'))
             default_sort = browser.execute_script("return document.getElementById('simRanking')?.value")
             assert default_sort == 'costPerKm', default_sort
+            controls_together = browser.execute_script("""
+              const group=document.querySelector('.v9-search-location');
+              const origin=document.getElementById('simOrigin'),radius=document.getElementById('simMaxDistance');
+              if(!group||!group.contains(origin)||!group.contains(radius))return false;
+              const a=origin.parentElement.getBoundingClientRect(),r=radius.parentElement.getBoundingClientRect();
+              return group.children[0]===origin.parentElement&&group.children[1]===radius.parentElement
+                &&a.width>0&&r.width>0&&r.left>=a.right&&Math.abs(a.top-r.top)<2
+                &&!radius.closest('details')&&radius.max==='100';
+              """)
+            assert controls_together, 'address and radius are not visible side by side'
+
             if require_form_labels:
                 assert check_form_labels(browser) == output['formLabels']
             assert check_position_button(browser) == output['geolocationCallbacks']

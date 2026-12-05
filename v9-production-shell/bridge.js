@@ -1920,12 +1920,12 @@
     if(!grid||grid.dataset.v9Progressive==='true')return;
     const field=id=>w.document.getElementById(id)?.parentElement||null;
     const origin=field('simOrigin');if(!origin)return;
+    const radius=field('simMaxDistance');
     const groups=[
       {title:'Date et horaires',ids:['simDate','simTime','simUnplugTime']},
       {title:'Batterie et objectif',ids:['simNow','simTarget','simCondition','simProfile']},
       {title:'Réseaux affichés',ids:['simOperatorFilter']},
       {title:'Type de recharge',ids:['simPowerType']},
-      {title:'Distance maximale',ids:['simMaxDistance']},
       {title:'Priorité de classement',ids:['simRanking']}
     ];
     const captured=groups.map(group=>({group,nodes:group.ids.map(field).filter(Boolean)}));
@@ -1941,7 +1941,24 @@
         wrapper.appendChild(input);battery.nodes.push(wrapper);
       }
     }
-    grid.innerHTML='';origin.classList.add('full');grid.appendChild(origin);
+    grid.innerHTML='';
+    if(radius&&radius!==origin){
+      const location=w.document.createElement('div');
+      location.className='full v9-search-location';
+      location.setAttribute('role','group');location.setAttribute('aria-label','Adresse et rayon de recherche');
+      location.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(0,clamp(7rem,34%,9rem));gap:10px;align-items:start;min-width:0;grid-column:1/-1';
+      for(const [index,node] of [origin,radius].entries()){
+        node.classList.remove('full');
+        node.style.gridColumn=String(index+1);node.style.gridRow='1';
+        node.style.minWidth='0';node.style.maxWidth='100%';
+        const input=node.querySelector('input');
+        if(input){input.style.width='100%';input.style.minWidth='0';input.style.boxSizing='border-box';}
+        location.appendChild(node);
+      }
+      grid.appendChild(location);
+    }else{
+      origin.classList.add('full');grid.appendChild(origin);
+    }
     for(const {group,nodes} of captured){
       if(group.title==='Réseaux affichés'){
         const section=w.document.createElement('section');section.className='full box v9-network-controls';
