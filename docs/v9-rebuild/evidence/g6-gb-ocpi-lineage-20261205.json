@@ -1,0 +1,73 @@
+{
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "indexSha256": "79986f7a48353e6344b7abd127febe85d1fd3c91a5ccfc083dbb1f8ee08d9488",
+  "sources": {
+    "GB:allego_pcpr_direct": 24,
+    "GB:blink_pcpr_direct": 48,
+    "GB:connected_kerb_midhope_verified": 1,
+    "GB:eco_movement_pcpr_raw": 84,
+    "GB:gridserve_pcpr_direct": 62,
+    "GB:ionity_direct": 60,
+    "GB:source_ev_pcpr_direct": 31,
+    "GB:ubitricity_pcpr_direct": 23
+  },
+  "shardsVerified": 333,
+  "results": [
+    {
+      "id": "55b319e146bfe51778ed",
+      "evseId": "GB*MFL*E5259",
+      "offerId": "uk-production-open-feeds:MFL:3:GB*MFL*E5259:29:21",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "b59f26f180cc62c51090",
+      "evseId": "GB*MFL*E5505",
+      "offerId": "uk-production-open-feeds:MFL:3:GB*MFL*E5505:27:21",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "b38860390461eec58641",
+      "evseId": "GB*MFL*E1121",
+      "offerId": "uk-production-open-feeds:MFL:4:GB*MFL*E1121:32:21",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "7c82f6126a3bad774ab1",
+      "evseId": "GB*MFL*E4699",
+      "offerId": "uk-production-open-feeds:MFL:4:GB*MFL*E4699:30:21",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "4c709239ca73f2f9cca1",
+      "evseId": "GB*SSM*EDEV003*1",
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*EDEV003*1:1:560b76a3-15af-4a6e-8924-87d663a76447",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "1e6ef4958ff8c2f668aa",
+      "evseId": "GB*SSM*ESEC0TEST*1",
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC0TEST*1:1:bba4327e-9b8d-47ce-9ad6-ac60993f4f91",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "6a18cd7c0722f73c5215",
+      "evseId": "GB*SSM*ESEC007*1",
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC007*1:1:0990164b-9dde-43dc-aa34-99d1e5701468",
+      "evseFragments": [],
+      "offerFragments": []
+    },
+    {
+      "id": "086649e0378c96bab392",
+      "evseId": "GB*SSM*ESEC007*2",
+      "offerId": "uk-production-open-feeds:SSM:100590:GB*SSM*ESEC007*2:2:0990164b-9dde-43dc-aa34-99d1e5701468",
+      "evseFragments": [],
+      "offerFragments": []
+    }
+  ]
+}
