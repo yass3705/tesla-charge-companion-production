@@ -796,14 +796,13 @@
         currency:context?.currency||'',base:context?Math.max(context.base,context.minimumTotalEur??0):null,
         estimate:num(host.dataset.v9ScenarioEstimate),excludesFee:host.dataset.v9ScenarioFee==='excluded'};
     });
-    const panel=output.closest('details');if(panel)panel.hidden=!rows.length;
     const ranked=sortScenarioRows(rows);
+    const panel=output.closest('details');if(panel)panel.hidden=!(ranked.estimated.length||ranked.pending.length);
     const group=(title,recs,key)=>recs.length?'<h4>'+esc(title)+'</h4><ol>'+recs.map(row=>
       '<li><button type="button" class="v9-scenario-jump" data-v9-scenario-index="'+esc(row.index)+'" style="width:auto">'+esc(row.label)+'</button>'+
       (key?' · '+esc(formatCurrencyAmount(row[key],row.currency))+(key==='estimate'&&row.excludesFee?' hors frais après charge':''):' · Base non vérifiée')+'</li>').join('')+'</ol>':'';
     output.innerHTML=group('Estimations personnelles',ranked.estimated,'estimate')+
-      group('À compléter : prix de base seul',ranked.pending,'base')+
-      group('Sans base vérifiée',ranked.withoutBase,null);
+      group('À compléter : prix de base seul',ranked.pending,'base');
   }
   function bindTariffReviews(w){
     if(w.__TCC_V9_TARIFF_REVIEW_BOUND__)return;
@@ -881,9 +880,12 @@
       const calculated=value=>'Prix calculé · '+displayAmount(value,fxRates);
       const localEvses=new Set((station?.evses||[]).map(e=>text(e.id))),localConnectors=new Set((station?.evses||[]).flatMap(e=>(e.connectors||[]).map(c=>text(c.id))));
       const rawPending=state.status==='priced'?(station?.unparsedOffers||[]).filter(raw=>raw.calculationStatus==='not_evaluated'&&text(raw.channel).toLowerCase()===category.id&&localEvses.has(text(raw.scope?.evseId))&&(!raw.scope?.connectorId||localConnectors.has(text(raw.scope.connectorId)))):[];
+      const lone=state.offers.length===1?state.offers[0]:null;
+      const verifiedBase=!!(lone?.postChargeScenario&&localConnectors.has(text(lone.connectorId)));
       const amount=state.status==='priced'?calculated(displayItem)
-        :state.status==='missing'?'Prix non disponible':'Tarif incalculable';
-      const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':state.status!=='priced'?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
+        :state.status==='missing'?'Prix non disponible':verifiedBase?'Total à confirmer':'Tarif incalculable';
+      const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':
+        state.status!=='priced'&&!verifiedBase?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
       const congestionAttr=hasCongestion?' data-v9-congestion-key="'+esc(key)+'" data-v9-included-total="'+esc(item.total)+'" data-v9-excluded-total="'+esc(item.congestion.totalWithoutCongestion)+'" data-v9-included-amount="'+esc(calculated(item))+'" data-v9-excluded-amount="'+esc(calculated({...item,total:item.congestion.totalWithoutCongestion,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}))+'"':'';
       const totalAttr=state.status==='priced'&&num(total)!=null?' data-v9-effective-total="'+esc(total)+'"':'';
       const names=[...new Set(state.offers.map(offer=>text(offer.provider)).filter(Boolean))];

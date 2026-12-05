@@ -92,3 +92,4 @@ assert.deepEqual(groups.estimated.map(x=>x.index),[4,1]);
 assert.deepEqual(groups.pending.map(x=>x.index),[2,0]);
 assert.deepEqual(groups.withoutBase.map(x=>x.index),[3]);
 assert.deepEqual(sortInput.map(x=>x.index),[0,1,2,3,4],'never reorder the primary list');
+assert.match(aMarkup,/Total à confirmer/);
