@@ -748,6 +748,7 @@
     if(!omitCongestion)add('congestionTime','Congestion',cost(components.congestionTime));
     add('minimumSession','Complément au minimum de session',components.minimumSession?.topUpEur);
     add('minimumTotal','Complément au minimum de facturation',components.minimumTotal?.topUpEur);
+    add('maximumSession','Remise liée au plafond de session',components.maximumSession?.adjustmentEur);
     if(components.energy==null)add('energyTimeline','Énergie',components.energyTimeline?.costEur);
     const supplements=new Set(['minimumSession','minimumTotal','postCharge','conditionalSessionFees','energyTimeline']);
     const hasRuleCharge=()=>rows.some(row=>!supplements.has(row.key));

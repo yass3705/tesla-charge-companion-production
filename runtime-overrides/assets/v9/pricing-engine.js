@@ -32,6 +32,48 @@
   const billableField=/price|fee|rate|charge|parking|cap|minimum|step|round|tax|vat|surcharge|discount|tier/i;
   const midhopePricingFields=new Set(['type','verifiedSourceVersion','includesVat',
     'energyPerKwhGbp','parkingPerStarted30minGbp','idleSupplementPerMinuteGbp']);
+  const iziviaFecampProofSha='ff2ace1eeb4a33f54ea0e0f11c3f46863af70b078c9c9846576cf133cae9c420';
+  const iziviaFecampConnectorIds=new Set([
+    'tcc:690083b8cc9e674edad23932282fba4926ea7101b1e20e6b7fba84fa25347111',
+    'tcc:76dd7a538955030c5cbf6cc5d7ca31146ce3b194f2766bddcedf6c363bcd14ec'
+  ]);
+  function evaluateIziviaFecamp(offer,session,timeZone){
+    const outcome={offerId:offer?.id||null,currency:'EUR',timeZone};
+    const refusal=reason=>({...outcome,complete:false,reason});
+    if(Object.keys(offer.pricing).sort().join(',')!=='proofSha256,type'||
+       offer.pricing.proofSha256!==iziviaFecampProofSha||offer.sourceId!=='FR:izivia_fast_fecamp_reviewed'||
+       offer.currency!=='EUR'||timeZone!=='Europe/Paris'||offer.kind!=='direct'||
+       !Array.isArray(offer.connectorIds)||offer.connectorIds.length!==1||
+       !iziviaFecampConnectorIds.has(offer.connectorIds[0]))
+      return refusal('izivia_fecamp_tariff_not_exactly_bound');
+    const duration=num(session.durationMinutes),charging=num(session.chargingMinutes),energy=num(session.energyKwh);
+    if(duration==null||energy==null)return refusal('izivia_fecamp_energy_and_duration_required');
+    if(typeof session.startAt!=='string'||!Number.isFinite(Date.parse(session.startAt))||duration>43200)
+      return refusal('izivia_fecamp_local_start_required');
+    const at=minuteOfDay(session.startAt,timeZone);
+    if(at==null)return refusal('izivia_fecamp_local_start_required');
+    const startedKwh=Math.ceil(energy),rate=((at>=540&&at<660)||(at>=900&&at<1020))?0.30:0.35;
+    const energyFee=money(startedKwh*rate);
+    const elapsedOver=Math.ceil(Math.max(0,duration-60));
+    if(charging!=null&&charging>duration+1e-8)return refusal('invalid_session_measurement');
+    const chargingOver=charging==null?0:Math.ceil(Math.max(0,charging-60));
+    const capped=over=>money(Math.min(50,energyFee+over*.30));
+    // At a different start date the provider's end-of-window rule is not
+    // explicit enough for an extended session. When fees can affect the final
+    // capped total, also require the same amount on charging and elapsed clocks.
+    if(elapsedOver>0&&energyFee<50){
+      const start=localDateParts(session.startAt,timeZone);
+      const end=localDateParts(new Date(Date.parse(session.startAt)+duration*60000).toISOString(),timeZone);
+      if(!start||!end||[start.year,start.month,start.day].join('-')!==[end.year,end.month,end.day].join('-'))
+        return refusal('izivia_fecamp_time_fee_midnight_unverified');
+      if(capped(elapsedOver)!==capped(chargingOver))
+        return refusal('izivia_fecamp_time_fee_clock_unverified');
+    }
+    const fee=money(chargingOver*.30),gross=money(energyFee+fee),total=money(Math.min(50,gross));
+    const components={energy:energyFee,chargingTime:fee};
+    if(gross>50)components.maximumSession={maximumEur:50,preMaximumTotalEur:gross,adjustmentEur:money(50-gross)};
+    return{...outcome,complete:true,totalEur:total,components,matchedRule:{pricePerKwh:rate,currency:'EUR',energyRounding:'started_kwh'},segmented:false};
+  }
   const pricingFields=new Set(['type','currency','timeZone','rules','componentGroups',
     'minimumTotalEur','conditionalSessionFees','postChargeFee','priceSelectionBasis',
     'ocpiFirstMatch','holidayCalendar','incompletePricingReason','verifiedSourceVersion',
@@ -1018,6 +1060,7 @@
         return{complete:false,reason:'invalid_session_measurement',field,
           offerId:offer?.id||null,timeZone};
     }
+    if(pricing.type==='izivia_fast_fecamp_exact_20261205')return evaluateIziviaFecamp(offer,session,timeZone);
     if(pricing.postChargeFeeUnknown!=null&&typeof pricing.postChargeFeeUnknown!=='boolean')
       return{complete:false,reason:'unsupported_pricing_component',field:'postChargeFeeUnknown',offerId:offer?.id||null,timeZone};
     if((pricing.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true)&&
