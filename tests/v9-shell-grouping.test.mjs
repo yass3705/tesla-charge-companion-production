@@ -173,3 +173,19 @@ assert.equal(nextPage.rows[0].station.id,'station-160','the next page must advan
 await assert.rejects(executeV9(growingWindow,growingEngine,{mode:'candidate',engineScopeCountries:['FR']},{originText:'Fixture origin',radiusKm:101,startSoc:20,targetSoc:80}),/100 km/);
 
 console.log('V9 shell grouping OK');
+
+// Same signed national shard as the Fécamp control. These are distinct
+// records; improving the label does not merge them or attach a tariff.
+const fecampHyper={id:'tcc:9b113cb493f52405cda4d54933f6865d47b224bad46fec7c1a5e15fe946d51f9',
+  sourceStationId:'FRALLPEVCARSFCAMP',countryCode:'FR',name:'FECAMP',
+  address:'Carrefour Fecamp, Rue Charles Leborgne, 76400 Fecamp, 76259',physicalOperator:{name:'ALLEGO'}};
+const otherFecampRecord={id:'tcc:fc150928fe8440476ab55db1ed2c4526edfa6d147fe24669bad891415fa3242b',
+  sourceStationId:'FREVCP000155',countryCode:'FR',name:'Carrefour Energies - Fecamp',
+  address:'Rue Charles Leborgne, 76259',physicalOperator:{name:'ALLEGO'}};
+assert.equal(stationDisplayName(fecampHyper),'Carrefour Fecamp');
+assert.equal(stationDisplayName(otherFecampRecord),'Carrefour Energies - Fecamp');
+assert.equal(stationDisplayName({...fecampHyper,name:'FECAMP',address:'Rue Charles Leborgne, 76400 Fécamp'}),'ALLEGO · Rue Charles Leborgne');
+assert.equal(stationDisplayName({...fecampHyper,name:'DRIVECO - Carrefour Market - Fécamp',
+  address:'3 Rte de Ganzeville, 76400 Fécamp, 76259'}),'DRIVECO - Carrefour Market - Fécamp');
+assert.equal(fecampHyper.name,'FECAMP');
+assert.notEqual(fecampHyper.id,otherFecampRecord.id);

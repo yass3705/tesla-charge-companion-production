@@ -41,12 +41,21 @@
   }
   function stationDisplayName(station){
     const name=cleanStationLabel(station?.name),operator=cleanStationLabel(station?.physicalOperator?.name);
-    const street=cleanStationLabel(station?.address).split(',')[0].trim();
+    const parts=cleanStationLabel(station?.address).split(',').map(p=>p.trim()).filter(Boolean);
+    const street=parts[0]||'';
     const operatorLabel=technicalStationLabel(operator,{})?'':operator;
     const location=technicalStationLabel(street,{})?'':street;
-    const same=(x,y)=>x.localeCompare(y,undefined,{sensitivity:'base'})===0;
-    if(!technicalStationLabel(name,station)&&(!location||!same(name,operatorLabel)))return name;
-    if(location)return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
+    const key=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const same=(x,y)=>key(x)===key(y);
+    // A verified FR address sometimes already carries a public place label
+    // before the street and postal locality. "FECAMP" alone then adds no detail.
+    const town=station?.countryCode==='FR'?parts.slice(1).map(p=>/^\d{5} (.+)$/u.exec(p)?.[1]).find(Boolean):null;
+    const nameIsTown=!!town&&same(name,town);
+    const nameIsTechnical=technicalStationLabel(name,station);
+    const isRoad=p=>/^(?:\d+[a-z]? )?(?:rue|rte\.?|route|av\.?|avenue|boulevard|bd\.?|allée|chemin|impasse|quai|place|cours|passage|voie|d\d+|n\d+)(?: |$)/iu.test(p);
+    if(!nameIsTechnical&&!nameIsTown&&(!location||!same(name,operatorLabel)))return name;
+    if(town&&location&&!isRoad(location)&&isRoad(parts[1]||'')&&key(location).endsWith(' '+key(town)))return location;
+    if(location&&!same(location,town||''))return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
     return operatorLabel||'Borne de recharge';
   }
   const V7_DC_POINTS=[[0,175],[10,175],[20,170],[30,160],[40,145],[50,125],[60,105],[70,85],[80,60],[85,42],[90,28],[95,16],[98,10],[100,6]];
