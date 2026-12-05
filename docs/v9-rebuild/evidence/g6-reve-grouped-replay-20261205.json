@@ -1,0 +1,758 @@
+{
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "scope": "diagnostic, not payable tariffs",
+  "cases": 10,
+  "sessionsPerCase": 8,
+  "results": {
+    "Eranovum": [
+      {
+        "id": "d0cbebf3a23b0422e387",
+        "provider": "Eranovum E-Mobility",
+        "offers": [
+          "es:reve:direct:4c98b0b5-e061-4760-bbc7-cf20570d7bee"
+        ],
+        "evse": "ES*ERA*E255761*1",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 18.8,
+            "parking": 10
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 23.795833,
+            "parking": 14.995833
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 23.804167,
+            "parking": 15.004167
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          }
+        ]
+      },
+      {
+        "id": "89972a194aca8169c735",
+        "provider": "Eranovum E-Mobility",
+        "offers": [
+          "es:reve:direct:f665c8a3-2533-4b11-a79a-aa12dad16007"
+        ],
+        "evse": "ES*ERA*E255762*2",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 18.8,
+            "parking": 10
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 23.795833,
+            "parking": 14.995833
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 23.804167,
+            "parking": 15.004167
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 23.8,
+            "parking": 15
+          }
+        ]
+      }
+    ],
+    "Qwello": [
+      {
+        "id": "d13cbb91fa3d440bd4f3",
+        "provider": "Qwello",
+        "offers": [
+          "es:reve:direct:ec4a3750-f1d9-439b-bfce-2cb0eed7ae28"
+        ],
+        "evse": "ESAEQEGRP3F11",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 7,
+            "parking": 0.6
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 6.4,
+            "parking": 0.4
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 6.849833,
+            "parking": 0.599833
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 6.850167,
+            "parking": 0.600167
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "reve_cross_window_billing_basis_unverified",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          }
+        ]
+      },
+      {
+        "id": "d0df10c07a26dcea678c",
+        "provider": "Qwello",
+        "offers": [
+          "es:reve:direct:babf69b5-3686-45d2-80b5-d53101ffe3e3"
+        ],
+        "evse": "ESAEQEGRP3F12",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 7,
+            "parking": 0.6
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 6.4,
+            "parking": 0.4
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 6.849833,
+            "parking": 0.599833
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 6.850167,
+            "parking": 0.600167
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "reve_cross_window_billing_basis_unverified",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 6.85,
+            "parking": 0.6
+          }
+        ]
+      }
+    ],
+    "Plaza": [
+      {
+        "id": "275318c3b63fe17095d7",
+        "provider": "Plaza de Aluche",
+        "offers": [
+          "es:reve:direct:25ec960d-91fa-4a80-914d-6a3f3a8af621"
+        ],
+        "evse": "ES*ETE*E264293",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 8.2,
+            "parking": 4
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 10.3,
+            "parking": 6.1
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          }
+        ]
+      },
+      {
+        "id": "b85f32bf7d1623eef073",
+        "provider": "Plaza de Aluche",
+        "offers": [
+          "es:reve:direct:32e4e891-8714-458b-93ff-512d9b44504a"
+        ],
+        "evse": "ES*ETE*E264300",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 8.2,
+            "parking": 4
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 10.3,
+            "parking": 6.1
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 10.2,
+            "parking": 6
+          }
+        ]
+      }
+    ],
+    "Electra": [
+      {
+        "id": "55ccc23680d49141de82",
+        "provider": "Electra",
+        "offers": [
+          "es:reve:direct:344c2e47-9274-4790-894e-e301642986dd"
+        ],
+        "evse": "ES*ELC*E233W",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 59.8,
+            "parking": 24
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 11.8,
+            "parking": 0
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 11.8,
+            "parking": 0
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 54.2,
+            "parking": 24.4
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          }
+        ]
+      },
+      {
+        "id": "f0ba9f535d936570b091",
+        "provider": "Electra",
+        "offers": [
+          "es:reve:direct:f7a2fd9f-91b1-40c1-9941-a24af509d388"
+        ],
+        "evse": "ES*ELC*E293X",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": null,
+            "diagnosticTotal": 59.8,
+            "parking": 24
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": null,
+            "diagnosticTotal": 11.8,
+            "parking": 0
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": null,
+            "diagnosticTotal": 11.8,
+            "parking": 0
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": null,
+            "diagnosticTotal": 54.2,
+            "parking": 24.4
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 53.8,
+            "parking": 24
+          }
+        ]
+      }
+    ],
+    "Powy": [
+      {
+        "id": "e65e6bbda9c73ff1d0a3",
+        "provider": "Powy",
+        "offers": [
+          "es:reve:direct:65ff0043-4c79-4ce2-9f6b-110e37540429"
+        ],
+        "evse": "ES*PWY*EL0101*01*01",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 8.4,
+            "parking": 0
+          }
+        ]
+      },
+      {
+        "id": "1a74dea0ddd20d133149",
+        "provider": "Powy",
+        "offers": [
+          "es:reve:direct:d7e3c130-6cf0-469a-ac4d-fcce9c08808b"
+        ],
+        "evse": "ES*PWY*EL0101*02*01",
+        "rows": [
+          {
+            "name": "historic",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "no-parking",
+            "charging": 60,
+            "postCharge": 0,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "20-charge-20-park",
+            "charging": 20,
+            "postCharge": 20,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "just-below-60",
+            "charging": 45,
+            "postCharge": 14.983333333333333,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "just-above-60",
+            "charging": 45,
+            "postCharge": 15.016666666666667,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "22h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "23h-window-cross",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": "ambiguous_reve_tariff_window_precedence",
+            "diagnosticTotal": null,
+            "parking": null
+          },
+          {
+            "name": "night",
+            "charging": 45,
+            "postCharge": 15,
+            "reason": null,
+            "diagnosticTotal": 8.4,
+            "parking": 0
+          }
+        ]
+      }
+    ]
+  }
+}

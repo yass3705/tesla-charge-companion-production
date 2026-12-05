@@ -1,0 +1,258 @@
+{
+  "pins": {
+    "pricing-engine.js": "15d775f673b994bd30c8371d77ebee25da5e3c5d852037968757a5d22acac749",
+    "canonical-v9.js": "c698c580004f628892a0b16a20e1446a6515b4f10bfd9ebe42d835b9d37a97e2",
+    "NL__dotnl_static__0066.json.bin": "1c6a7329f3b7e68368bd389ca32745dd4245c566e84875eeaba9877e97ea7b10",
+    "NL__dotnl_static__0071.json.bin": "73fe06110a0eec1710a37bc0ab1b7ac195d696af1593c23599c40ecc3381b1e6"
+  },
+  "operators": [
+    {
+      "evse": "NL*EFL*EV5257930*C1",
+      "connector": "1",
+      "currentCandidateAdmission": false,
+      "rows": [
+        {
+          "name": "historic",
+          "wh": 20000,
+          "chargingSeconds": 2700,
+          "parkingSeconds": 900,
+          "chargeable": 900,
+          "amount": 16.6
+        },
+        {
+          "name": "historic-midnight",
+          "wh": 25000,
+          "chargingSeconds": 6000,
+          "parkingSeconds": 1200,
+          "chargeable": 1200,
+          "amount": 21
+        },
+        {
+          "name": "starts-before-threshold",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        },
+        {
+          "name": "ends-just-before",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 599,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "ends-at-boundary",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 600,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "ends-one-second-after",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 601,
+          "chargeable": 1,
+          "amount": 13.603333
+        },
+        {
+          "name": "parks-one-second-before",
+          "wh": 20000,
+          "chargingSeconds": 1799,
+          "parkingSeconds": 2,
+          "chargeable": 1,
+          "amount": 13.603333
+        },
+        {
+          "name": "parks-at-boundary",
+          "wh": 20000,
+          "chargingSeconds": 1800,
+          "parkingSeconds": 900,
+          "chargeable": 900,
+          "amount": 16.6
+        },
+        {
+          "name": "charge-only",
+          "wh": 20000,
+          "chargingSeconds": 3600,
+          "parkingSeconds": 0,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "sub-minute-fractional-kwh",
+          "wh": 20001,
+          "chargingSeconds": 2100,
+          "parkingSeconds": 61,
+          "chargeable": 61,
+          "amount": 13.804013
+        },
+        {
+          "name": "spring-DST",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        },
+        {
+          "name": "autumn-DST",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        }
+      ]
+    },
+    {
+      "evse": "NL*EFL*EV5257930*C2",
+      "connector": "2",
+      "currentCandidateAdmission": false,
+      "rows": [
+        {
+          "name": "historic",
+          "wh": 20000,
+          "chargingSeconds": 2700,
+          "parkingSeconds": 900,
+          "chargeable": 900,
+          "amount": 16.6
+        },
+        {
+          "name": "historic-midnight",
+          "wh": 25000,
+          "chargingSeconds": 6000,
+          "parkingSeconds": 1200,
+          "chargeable": 1200,
+          "amount": 21
+        },
+        {
+          "name": "starts-before-threshold",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        },
+        {
+          "name": "ends-just-before",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 599,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "ends-at-boundary",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 600,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "ends-one-second-after",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 601,
+          "chargeable": 1,
+          "amount": 13.603333
+        },
+        {
+          "name": "parks-one-second-before",
+          "wh": 20000,
+          "chargingSeconds": 1799,
+          "parkingSeconds": 2,
+          "chargeable": 1,
+          "amount": 13.603333
+        },
+        {
+          "name": "parks-at-boundary",
+          "wh": 20000,
+          "chargingSeconds": 1800,
+          "parkingSeconds": 900,
+          "chargeable": 900,
+          "amount": 16.6
+        },
+        {
+          "name": "charge-only",
+          "wh": 20000,
+          "chargingSeconds": 3600,
+          "parkingSeconds": 0,
+          "chargeable": 0,
+          "amount": 13.6
+        },
+        {
+          "name": "sub-minute-fractional-kwh",
+          "wh": 20001,
+          "chargingSeconds": 2100,
+          "parkingSeconds": 61,
+          "chargeable": 61,
+          "amount": 13.804013
+        },
+        {
+          "name": "spring-DST",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        },
+        {
+          "name": "autumn-DST",
+          "wh": 20000,
+          "chargingSeconds": 1200,
+          "parkingSeconds": 1200,
+          "chargeable": 600,
+          "amount": 15.6
+        }
+      ]
+    }
+  ],
+  "negativeAllego": [
+    {
+      "site": "NL:ALL:NLLOC001244",
+      "heldConnectors": 4,
+      "tariffKey": "NL:ALL:01a11228-2af3-725a-a4eb-87b17a24ada3",
+      "overlaps": [
+        [
+          0,
+          null
+        ],
+        [
+          2700,
+          null
+        ],
+        [
+          20700,
+          null
+        ]
+      ]
+    },
+    {
+      "site": "NL:ALL:NLLOC002967",
+      "heldConnectors": 4,
+      "tariffKey": "NL:ALL:01a11228-2af3-725a-a4eb-87b17a24ada3",
+      "overlaps": [
+        [
+          0,
+          null
+        ],
+        [
+          2700,
+          null
+        ],
+        [
+          20700,
+          null
+        ]
+      ]
+    }
+  ],
+  "positiveAssertions": 24,
+  "invalidContextAssertions": 6
+}
