@@ -44,6 +44,9 @@
   // Verified place labels for this review. Presentation only: nothing here is a
   // station alias for matching, a network change, or evidence of tariff coverage.
   const reviewedPlaceNames=new Map([
+    ['tcc:fc150928fe8440476ab55db1ed2c4526edfa6d147fe24669bad891415fa3242b','Carrefour Fécamp'],
+    ['tcc:a6c7a28972cf5553eb2831f7906114cf7c759573b102e475c16557bcf66cc314','ibis budget Fécamp'],
+    ['tcc:3d75efd2b1992a7bf5609f2d1934975c451a3c3af7acf26df045cb276ff5ab13','Lidl Saint-Léonard'],
     ['tcc:57f3ff3dbba5233c0ae148314d28d4cdeb2eb08868cf46e493562845f004fc6f','ALDI Sainte-Foy-lès-Lyon · Général de Gaulle'],
     ['tcc:ea924ee43b673dac1256cff76d11ea61de7fa41f5fc6f271de666cafe4f78b1f','ALDI Sainte-Foy-lès-Lyon · Commandant Charcot'],
     ['tcc:6178c30c1371c856cd1c4287b972b1db32f6efed8d942cdf705a4169d76d234f','E.Leclerc Fécamp'],
@@ -52,7 +55,34 @@
     ['tcc:5edddc440a515bca22dbc6312318de7caa04747ea28154410e3e6fa581339d99','ibis budget Fécamp'],
     ['tcc:f9111bb21a278e8b736beaa0f94f3e46d229aebe6e5d63b8e2527f96326ced8c','ibis budget Fécamp']
   ]);
-  const ibisSiteIds=new Set([...reviewedPlaceNames].filter(([,label])=>label==='ibis budget Fécamp').map(([id])=>id));
+  // These are reviewed aliases in the French catalogue, never a global prefix
+  // equivalence. Suppress only when the preferred card is also in the result,
+  // the retained EVSEs account for the entire alias, and it has no offer.
+  const carrefour='tcc:fc150928fe8440476ab55db1ed2c4526edfa6d147fe24669bad891415fa3242b';
+  const ibis='tcc:a6c7a28972cf5553eb2831f7906114cf7c759573b102e475c16557bcf66cc314';
+  const ibisSiteIds=new Set([
+    'tcc:5edddc440a515bca22dbc6312318de7caa04747ea28154410e3e6fa581339d99',
+    'tcc:f9111bb21a278e8b736beaa0f94f3e46d229aebe6e5d63b8e2527f96326ced8c'
+  ]);
+  const reviewedCatalogueAliases=new Map([
+    ['tcc:9b113cb493f52405cda4d54933f6865d47b224bad46fec7c1a5e15fe946d51f9',[carrefour,/^FRALLEGO(900\d{4})$/u,/^FREVCE(900\d{4})$/u,8]],
+    ['tcc:df3179d43f03c2a76cd3f4fbb52be8092e5338a616d39b17eb07918599f48350',[ibis,/^FR5GSE(1000085939[123])$/u,/^FRGSPE(1000085939[123])$/u,null]],
+    ['tcc:e271381d8bfa02ffaac56b3fecae0d1ad2a5bb5c887e4b4a59a3e50e362177b8',[ibis,/^FR5GSE(1234595642[12])$/u,/^FRGSPE(1234595642[12])$/u,2]],
+    ...[...ibisSiteIds].map(id=>[id,[ibis,/^FRGSPP(1234595642[12])$/u,/^FRGSPE(1234595642[12])$/u,1]])
+  ]);
+  function reviewedCatalogueSites(rows){
+    const stations=new Map(rows.map(row=>[row.station.id,row.station])), suppressed=new Set();
+    const keys=(station,pattern)=>(station?.evses||[]).map(evse=>pattern.exec(evse.officialEvseId||'')?.[1]);
+    for(const [id,[keep,from,to,exactCount]] of reviewedCatalogueAliases){
+      const alias=stations.get(id),retained=stations.get(keep);
+      if(!alias||!retained||alias.countryCode!=='FR'||retained.countryCode!=='FR'||alias.offers?.length||
+         alias.physicalOperator?.id!==retained.physicalOperator?.id)continue;
+      const incoming=keys(alias,from),present=new Set(keys(retained,to).filter(Boolean));
+      if(incoming.length&&(!exactCount||exactCount===incoming.length)&&new Set(incoming).size===incoming.length&&
+         incoming.every(k=>k&&present.has(k)))suppressed.add(id);
+    }
+    return suppressed;
+  }
   function technicalStationLabel(label,station){
     if(!label||/^(?:[-–—]+|n\/?a|unknown|unnamed|inconnu(?:e)?|non renseigné(?:e)?|null|undefined|(?:station|borne|charging station)(?: de recharge)?(?:[ #._-]*\d+)?)$/iu.test(label))return true;
     if([station?.id,station?.canonicalId,station?.sourceStationId,station?.stationId]
@@ -1593,13 +1623,14 @@
     let cached=searchRankingCache.get(engine);
     if(!cached||cached.key!==key||cached.transport!==transport){
       const pending=(async()=>{
-        const summaries=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
+        const summaries=[],reviewedRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const batchSize=diagnosticOptions.evaluateBatch?160:40;
         for(let offset=0;offset<count;offset+=batchSize){
           const batch=await engine.queryArea({...query,stationOffset:offset,stationLimit:batchSize,skipSessionEvaluation:true,omitSubscriptionOptions:true,omitMapInventory:offset>0,omitLocalRoutingCandidates:true});
           if(offset===0){count=Number(batch.diagnostics?.sourceStationCount) || batch.stations.length;inventory=batch.mapStations||[];}
           const baseRows=rowsFromArea(batch,origin),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
+          for(const row of baseRows)if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
           const evaluated=await evaluateRows(pricedStations,batch,true,reviews);
           const byId=new Map(evaluated.map(card=>[card.station.id,rankingSummary(card)]));
           for(const row of unpriced){
@@ -1614,7 +1645,8 @@
             await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();
           }
         }
-        return{summaries,inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
+        const suppressed=reviewedCatalogueSites(reviewedRows);
+        return{summaries:summaries.filter(row=>!suppressed.has(row.station.id)),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
       })();
       cached={key,pending,transport};searchRankingCache.set(engine,cached);
       pending.catch(()=>{if(searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);});

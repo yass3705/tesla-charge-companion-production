@@ -39,6 +39,29 @@
       metadata:{verified:true,identityMode:'exact_canonical_connector',sourceId,artifactSha256:proofSha256,
         source:'Carte officielle IZIVIA, fiche exacte Fécamp',fetchedAt:'2026-12-05T17:36:00Z',timeZone:'Europe/Paris'}};
   }
+  function provedLidlSaintLeonardOffer(data,offer,index){
+    const sourceId='FR:lidl_direct_saint_leonard_reviewed',
+      proofSha256='a6e54794e834f9a560843633af171cc3f7731eb8d24cd397ce73617c59269628';
+    if(data.source?.id!==sourceId||data.source?.artifactSha256!==proofSha256||
+       offer.channel!=='Direct'||offer.calculationStatus!=='not_evaluated'||offer.calculationHold||
+       offer.rawOffer?.proofSha256!==proofSha256)return null;
+    const evse=index.evses.get(offer.scope?.evseId), station=index.stations.get(evse?.stationId),
+      cpo=index.cpos.get(evse?.cpoId), conn=index.connectorsById.get(offer.scope?.connectorId);
+    if(!evse||station?.sourceStationId!=='FRLDLPLFR1160EVCP'||station.country!=='FR'||
+       cpo?.sourceOperatorId!=='LIDL FRANCE'||conn?.evseId!==evse.id||
+       index.connectorOfferCounts.get(conn.id)!==1)return null;
+    const ref=evse.officialEvseId,ac=/^FRLDLE0000435[3-6]$/u.test(ref)&&conn.kind==='AC'&&conn.powerKw===22,
+      dc=/^FRLDLE0000718[23]$/u.test(ref)&&conn.kind==='DC'&&conn.powerKw===120;
+    const price=ac?0.29:dc?0.39:null;
+    if(price==null||offer.rawOffer.pricePerKwhEur!==price)return null;
+    return{id:offer.id,provider:'Lidl Direct',kind:'direct',sourceId,currency:'EUR',countries:['FR'],
+      evseIds:[evse.id],connectorIds:[conn.id],subscriptionId:null,
+      pricing:{type:'rules',rules:[{scope:'allDay',start:'00:00',end:'24:00',billing:'kwh',
+        currency:'EUR',pricePerKwh:price,chargePerMinute:0,connectionFee:0,
+        idlePerMinute:0,afterMinutesRate:0,afterMinutesThreshold:0}]},
+      metadata:{verified:true,identityMode:'exact_canonical_connector',sourceId,artifactSha256:proofSha256,
+        source:'https://www.lidl.fr/c/tarifs-bornes/s10027299',sourceEvseId:ref,paymentMethod:'card_or_qr',fetchedAt:'2026-12-05'}};
+  }
   // The archived FR IONITY connector rate matches the existing all-day kWh rule.
   function provedDirectOffer(data,offer){
     if(!['FR:ionity_direct','DE:ionity_direct','IT:ionity_direct','GB:ionity_direct','FR:atlante_direct','IT:atlante_direct'].includes(data.source?.id))return null;
@@ -858,7 +881,7 @@
       for(const row of data.connectors){const list=proofIndex.connectors.get(row.evseId)||[];list.push(row);proofIndex.connectors.set(row.evseId,list);}
       for(const row of data.offers)proofIndex.offerCounts.set(row.scope?.evseId,(proofIndex.offerCounts.get(row.scope?.evseId)||0)+1);
     }
-    if(['NL:dotnl_static','NL:totalenergies_direct_exact','FR:izivia_fast_fecamp_reviewed'].includes(data.source?.id)||
+    if(['NL:dotnl_static','NL:totalenergies_direct_exact','FR:izivia_fast_fecamp_reviewed','FR:lidl_direct_saint_leonard_reviewed'].includes(data.source?.id)||
        ['GB:ubitricity_pcpr_direct','GB:blink_pcpr_direct','GB:allego_pcpr_direct','GB:source_ev_pcpr_direct','GB:gridserve_pcpr_direct'].includes(data.source?.id)){
       for(const row of data.connectors)proofIndex.connectorsById.set(row.id,row);
       for(const row of data.offers)proofIndex.connectorOfferCounts.set(row.scope?.connectorId,
@@ -888,7 +911,7 @@
     for(const offer of data.offers){
       const evse=evses.get(offer.scope?.evseId);
       if(!evse)throw new Error('canonical offer EVSE missing');
-      const proved=provedIziviaFecampOffer(data,offer,proofIndex)||provedArchivedDirectProfile(data,offer,proofIndex)||provedUbitricityOffer(data,offer,proofIndex)||provedAllegoOffer(data,offer,proofIndex)||provedBelibOffer(data,offer,proofIndex)||provedSwissOffer(data,offer,proofIndex)||provedArchivedEmspOffer(data,offer,proofIndex)||provedDirectOffer(data,offer)||provedBelgiumOffer(data,offer,proofIndex)||
+      const proved=provedLidlSaintLeonardOffer(data,offer,proofIndex)||provedIziviaFecampOffer(data,offer,proofIndex)||provedArchivedDirectProfile(data,offer,proofIndex)||provedUbitricityOffer(data,offer,proofIndex)||provedAllegoOffer(data,offer,proofIndex)||provedBelibOffer(data,offer,proofIndex)||provedSwissOffer(data,offer,proofIndex)||provedArchivedEmspOffer(data,offer,proofIndex)||provedDirectOffer(data,offer)||provedBelgiumOffer(data,offer,proofIndex)||
         provedNetherlandsOffer(data,offer,proofIndex)||provedElectroverseOffer(data,offer,proofIndex)||
         provedRawUkOcpiOffer(data,offer,proofIndex)||provedUkPcprOffer(data,offer,proofIndex)||provedBumpOffer(data,offer,proofIndex)||provedElectraOffer(data,offer,proofIndex)||provedElectric55Offer(data,offer,proofIndex)||provedBorneBleueOffer(data,offer,proofIndex)||provedReviewedSwissOffer(data,offer,proofIndex)||provedMetropolisOffer(data,offer,proofIndex)||provedQualifiedFranceOffer(data,offer,proofIndex);
       if(proved)evse.station.pricedOffers.push(proved);
@@ -907,7 +930,7 @@
       return{canonicalId:row.id,sourceStationId:row.sourceStationId,countryCode:row.country,
         ...(data.source?.id==='FR:emsp_exact'?{fieldPriority:{identity:0,connectors:0,rawOfferProvenance:110}}:{}),
         ...(data.source?.id==='FR:bump_national_exact'?{fieldPriority:{identity:0,connectors:0,rawOfferProvenance:110}}:{}),
-        ...(['FR:izivia_fast_map','FR:izivia_fast_fecamp_reviewed'].includes(data.source?.id)?{fieldPriority:{identity:0,connectors:0}}:{}),
+        ...(['FR:izivia_fast_map','FR:izivia_fast_fecamp_reviewed','FR:lidl_direct_saint_leonard_reviewed'].includes(data.source?.id)?{fieldPriority:{identity:0,connectors:0}}:{}),
         name:row.name||row.names?.[0]?.value||addressName||row.sourceStationId,
         address:address(row),latitude,longitude,
         networkBrand:row.networkBrand||null,
@@ -917,5 +940,5 @@
           generatedAt:data.source?.generatedAt||null}]};
     }).sort((a,b)=>a.canonicalId.localeCompare(b.canonicalId));
   }
-  return{toFragments,proveIziviaFecampOffer:provedIziviaFecampOffer,proveNetherlandsOffer:provedNetherlandsOffer,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
+  return{toFragments,proveLidlSaintLeonardOffer:provedLidlSaintLeonardOffer,proveIziviaFecampOffer:provedIziviaFecampOffer,proveNetherlandsOffer:provedNetherlandsOffer,proveRawUkOcpiOffer:provedRawUkOcpiOffer,proveArchivedDirectProfile:provedArchivedDirectProfile,proveUbitricityOffer:provedUbitricityOffer,proveAllegoOffer:provedAllegoOffer,proveBelibOffer:provedBelibOffer,proveBumpOffer:provedBumpOffer,proveElectraOffer:provedElectraOffer,proveArchivedEmspOffer:provedArchivedEmspOffer,proveSwissOffer:provedSwissOffer,proveElectric55Offer:provedElectric55Offer,proveBorneBleueOffer:provedBorneBleueOffer,proveReviewedSwissOffer:provedReviewedSwissOffer,proveMetropolisOffer:provedMetropolisOffer,proveQualifiedFranceOffer:provedQualifiedFranceOffer};
 });
