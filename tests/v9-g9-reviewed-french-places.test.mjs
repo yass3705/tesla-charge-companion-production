@@ -11,6 +11,7 @@ test('uses verified place aliases only on exact French station identities',()=>{
   assert.equal(shell.stationDisplayName({id:aldi,countryCode:'FR',name:'SAINTE-FOY-LES-LYON'}),'ALDI Sainte-Foy-lès-Lyon · Général de Gaulle');
   assert.equal(shell.stationDisplayName({id:aldi2,countryCode:'FR',name:'SAINTE-FOY-LES-LYON 2'}),'ALDI Sainte-Foy-lès-Lyon · Commandant Charcot');
   assert.equal(shell.stationDisplayName({id:leclerc,countryCode:'FR',name:'Freshmile France/MMIX8ETSRI'}),'E.Leclerc Fécamp');
+  assert.equal(shell.stationDisplayName({id:'tcc:1b293a47c67d3541a8158d8a19bd075305103952c2e9550a02a9c1fd6558c5c3',countryCode:'FR',name:'Freshmile France/MMIX8ETSRI'}),'E.Leclerc Fécamp');
   assert.equal(shell.stationDisplayName({id:mcdo,countryCode:'FR',name:"IZIVIA FAST - McDonald's - Fecamp"}),'McDonald’s Fécamp');
   assert.equal(shell.stationDisplayName({id:mcdo,countryCode:'BE',name:'Station belge'}),'Station belge');
   assert.equal(shell.stationDisplayName({id:'another',countryCode:'FR',name:'Freshmile France/MMIX8ETSRI'}),'Freshmile France/MMIX8ETSRI');
