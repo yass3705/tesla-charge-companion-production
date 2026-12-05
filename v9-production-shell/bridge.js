@@ -64,19 +64,45 @@
     'tcc:5edddc440a515bca22dbc6312318de7caa04747ea28154410e3e6fa581339d99',
     'tcc:f9111bb21a278e8b736beaa0f94f3e46d229aebe6e5d63b8e2527f96326ced8c'
   ]);
-  // The operator's IRVE declaration labels this parking private while also
-  // claiming free public access. A roaming price does not resolve that conflict.
-  // Temporary reviewed hold, scoped to only the four exact Guyancourt EVSEs.
-  const unconfirmedPublicAccessEvses=new Set([
-    'FROTHESENT44611','FROTHESENT44621','FROTHESENT44631','FROTHESENT44641'
-  ]);
+  // Access exceptions reviewed against exact national points (IRVE 05/12),
+  // replayed on the production witness. No keyword-based blanket removal.
+  // These holds do not rewrite source rows, tariffs, or physical status.
+  const accessFold=value=>text(value).normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[^A-Z0-9]+/gu,' ').trim();
+  const accessRef=value=>accessFold(value).replace(/ /gu,'');
+  const reviewedPublicAccess=[
+    ["FRVIRE238321","VIRTA",["Rue de Belle Vue Fives, 59000 Lille"],["FRVIRE238321"],"non_public_declared"],
+    ["FRVIRE238322","VIRTA",["Rue de Belle Vue Fives, 59000 Lille"],["FRVIRE238322"],"non_public_declared"],
+    ["FRVIRE238323","VIRTA",["Rue de Belle Vue Fives, 59000 Lille"],["FRVIRE238323"],"non_public_declared"],
+    ["FRVIRE238324","VIRTA",["Rue de Belle Vue Fives, 59000 Lille"],["FRVIRE238324"],"non_public_declared"],
+    ["FRBE3P29057002A1","BOUYGUES ENERGIES & SERVICES",["Rue du Skoën, 29940 La Forêt-Fouesnant, 29057"],["FRBE3E290570021","FRBE3E290570022"],"public_access_unconfirmed"],
+    ["FRBE3P29057002A2","BOUYGUES ENERGIES & SERVICES",["Rue des Ateliers, 29940 La Forêt-Fouesnant, 29057"],["FRBE3E290570023","FRBE3E290570024"],"public_access_unconfirmed"],
+    ["FROTHPSENT44611","IZIVIA",["15 BIS AVENUE DU CENTRE 78280 GUYANCOURT"],["FROTHESENT44611"],"public_access_unconfirmed"],
+    ["FROTHPSENT44621","IZIVIA",["15 BIS AVENUE DU CENTRE 78280 GUYANCOURT"],["FROTHESENT44621"],"public_access_unconfirmed"],
+    ["FROTHPSENT44631","IZIVIA",["15 BIS AVENUE DU CENTRE 78280 GUYANCOURT"],["FROTHESENT44631"],"public_access_unconfirmed"],
+    ["FROTHPSENT44641","IZIVIA",["15 BIS AVENUE DU CENTRE 78280 GUYANCOURT"],["FROTHESENT44641"],"public_access_unconfirmed"],
+    ["FRVIRE156970","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156970"],"public_access_unconfirmed"],
+    ["FRVIRE156971","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156971"],"public_access_unconfirmed"],
+    ["FRVIRE156974","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156974"],"public_access_unconfirmed"],
+    ["FRVIRE156975","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156975"],"public_access_unconfirmed"],
+    ["FRVIRE156976","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156976"],"public_access_unconfirmed"],
+    ["FRVIRE156977","VIRTA",["1 impasse du Palais, 37000 Tours"],["FRVIRE156977"],"public_access_unconfirmed"]
+  ];
+  const reviewedAccessByPoint=new Map();
+  for(const [id,operator,addresses,points,decision] of reviewedPublicAccess){
+    const row={id,operator:accessRef(operator),addresses:addresses.map(accessRef),points:new Set(points),decision};
+    for(const point of points)reviewedAccessByPoint.set(point,row);
+  }
   function hasReviewedPublicAccessHold(station){
-    if(station?.countryCode!=='FR'||text(station.physicalOperator?.id).toLowerCase()!=='izivia'||
-       !/\b15\s+BIS\s+AVENUE\s+DU\s+CENTRE\s+78280\s+GUYANCOURT\b/iu.test(text(station.address)))return false;
+    if(station?.countryCode!=='FR')return false;
     const points=station.evses||[];
-    return points.length>0&&points.every(evse=>{
-      const explicit=[evse.officialEvseId,evse.sourceEvseId,...(evse.pdcIds||[])].filter(Boolean).map(x=>text(x).toUpperCase().replace(/[^A-Z0-9]/gu,''));
-      return explicit.some(id=>unconfirmedPublicAccessEvses.has(id))&&explicit.every(id=>unconfirmedPublicAccessEvses.has(id));
+    const candidateKeys=evse=>[evse.officialEvseId,evse.sourceEvseId,...(evse.pdcIds||[])].filter(Boolean).map(accessRef);
+    const row=points.length?candidateKeys(points[0]).map(id=>reviewedAccessByPoint.get(id)).find(Boolean):null;
+    if(!row||![station.physicalOperator?.id,station.physicalOperator?.name].some(op=>accessRef(op)===row.operator)||
+       !row.addresses.includes(accessRef(station.address)))return false;
+    // Never hide a newly mixed station on the strength of one restricted point.
+    return points.every(evse=>{
+      const refs=candidateKeys(evse);
+      return refs.length&&refs.every(id=>row.points.has(id));
     });
   }
   const reviewedCatalogueAliases=new Map([

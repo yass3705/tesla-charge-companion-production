@@ -1,0 +1,430 @@
+[
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238321"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "Virta"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238321"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238322"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "Virta"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238322"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238323"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "Virta"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238323"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238324"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "Lille Fives (Non ouvert au public)",
+      "address": "Rue de Belle Vue Fives, 59000 Lille",
+      "physicalOperator": {
+        "name": "Virta"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE238324"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "PORT LA FORET - Parking Privé - Rue du Skoën",
+      "address": "Rue du Skoën, 29940 La Forêt-Fouesnant, 29057",
+      "physicalOperator": {
+        "name": "BOUYGUES ENERGIES & SERVICES"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRBE3E290570021"
+        },
+        {
+          "officialEvseId": "FRBE3E290570022"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "PORT LA FORET - Parking Privé - Rue du Skoën",
+      "address": "Rue du Skoën, 29940 La Forêt-Fouesnant, 29057",
+      "physicalOperator": {
+        "name": "Bouygues Energies & Services"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRBE3E290570021"
+        },
+        {
+          "officialEvseId": "FRBE3E290570022"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "PORT LA FORET - Parking Privé - Rue des Ateliers",
+      "address": "Rue des Ateliers, 29940 La Forêt-Fouesnant, 29057",
+      "physicalOperator": {
+        "name": "BOUYGUES ENERGIES & SERVICES"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRBE3E290570023"
+        },
+        {
+          "officialEvseId": "FRBE3E290570024"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "PORT LA FORET - Parking Privé - Rue des Ateliers",
+      "address": "Rue des Ateliers, 29940 La Forêt-Fouesnant, 29057",
+      "physicalOperator": {
+        "name": "Bouygues Energies & Services"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRBE3E290570023"
+        },
+        {
+          "officialEvseId": "FRBE3E290570024"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44611"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44611"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44621"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44621"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44631"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44631"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44641"
+        }
+      ]
+    }
+  },
+  {
+    "source": "prod",
+    "station": {
+      "countryCode": "FR",
+      "name": "BATIMENT START - SYN - PARKING PRIVE",
+      "address": "15 BIS AVENUE DU CENTRE 78280 GUYANCOURT",
+      "physicalOperator": {
+        "name": "IZIVIA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FROTHESENT44641"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156970"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156971"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156974"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156975"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156976"
+        }
+      ]
+    }
+  },
+  {
+    "source": "dec5",
+    "station": {
+      "countryCode": "FR",
+      "name": "Waza Waza.fr - Parking Privé",
+      "address": "1 impasse du Palais, 37000 Tours",
+      "physicalOperator": {
+        "name": "VIRTA"
+      },
+      "evses": [
+        {
+          "officialEvseId": "FRVIRE156977"
+        }
+      ]
+    }
+  }
+]
