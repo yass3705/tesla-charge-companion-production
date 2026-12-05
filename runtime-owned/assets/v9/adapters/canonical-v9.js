@@ -916,6 +916,18 @@
       connectors:data.connectors.filter(c=>evseIds.has(c.evseId)),
       offers:data.offers.filter(o=>evseIds.has(o.scope?.evseId))},accessOnly};
   }
+  function reviewedLidlProductionAnchor(station,data){
+    // Retain the exact already-served position for the identified site where
+    // the new IRVE point unexpectedly moved 1,086 m away from the official
+    // Lidl store locator. This is a scoped presentation correction, not an
+    // edit to the underlying December IRVE catalogue.
+    return data.source?.id==='FR:irve_static'&&
+      data.source?.artifactSha256==='d3cbc6875af90de54c16336d2dffd223d0b7f42e53cba72efef1a1bc728f789f'&&
+      station?.country==='FR'&&station.sourceStationId==='FRLDLPLFR1160EVCP'&&
+      station.id==='tcc:3d75efd2b1992a7bf5609f2d1934975c451a3c3af7acf26df045cb276ff5ab13'&&
+      station.latitude===49.73219&&station.longitude===0.3691&&
+      (data.cpos||[]).some(cpo=>cpo.id===station.cpoId&&cpo.sourceOperatorId==='LIDL FRANCE');
+  }
   function toFragments(data){
     if(data?.schemaVersion!==1||!Array.isArray(data?.stations)||!Array.isArray(data?.evses)||!Array.isArray(data?.connectors)||!Array.isArray(data?.offers))throw new Error('canonical schema invalid');
     const access=qualifyCountryAccess(data);
@@ -952,7 +964,10 @@
         officialConnectorId:row.officialConnectorId||null,kind:row.kind||row.rawSourceFields?.kind||
           (String(row.rawSourceFields?.power_type||row.rawFacility?.powertype||'').startsWith('DC')?'DC':
             String(row.rawSourceFields?.power_type||row.rawFacility?.powertype||'').startsWith('AC')?'AC':null),
-        plugType:row.plugType||null,powerKw:row.powerKw??null});
+        plugType:row.plugType||null,powerKw:
+          row.id==='tcc:2dde6bac333af6707bbf94de2546d5cde9240e364159875977315e8fa4c89772'&&
+            evse.output.officialEvseId==='FRLDLE00007182'&&reviewedLidlProductionAnchor(evse.station.row,data)
+            ?null:row.powerKw??null});
     }
     for(const offer of data.offers){
       const evse=evses.get(offer.scope?.evseId);
@@ -971,7 +986,7 @@
       .map(({row,evses,offers,pricedOffers})=>{
       const cpo=cpos.get(row.cpoId);
       if(!cpo)throw new Error('canonical station CPO missing');
-      const [latitude,longitude]=coordinates(row);
+      const [latitude,longitude]=reviewedLidlProductionAnchor(row,data)?[49.74189,0.37025]:coordinates(row);
       const addressName=data.source?.id==='DE:bnetza_afir_archive'?
         [row.address?.street,row.address?.houseNumber,row.address?.city].filter(Boolean).join(' '):null;
       return{canonicalId:row.id,sourceStationId:row.sourceStationId,countryCode:row.country,
