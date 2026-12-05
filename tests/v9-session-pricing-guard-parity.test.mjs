@@ -65,3 +65,17 @@ test('the guard is not a new admission rule for non-locked archived offers',()=>
   assert.equal(pricing.evaluateOffer(uncertain,{...session,postChargeMinutes:0,durationMinutes:90}).reason,
     'unsupported_pricing_component');
 });
+test('grouped tariffs bill separable global supplements and refuse ambiguous overlap',()=>{
+  const grouped={...offer,pricing:{type:'component_groups',
+    componentGroups:[{kind:'ENERGY',rules:[{scope:'allDay',pricePerKwh:.4}]}],
+    postChargeFee:{eurPerMinute:.5,graceMinutes:5},
+    conditionalSessionFees:[{amountEur:1,conditions:[{kind:'energy_above_kwh',value:8}]}]}};
+  const quote=pricing.evaluateOffer(grouped,session);
+  assert.equal(quote.totalEur,7.1); // 3.60 energy + 1 fixed + 2.50 after-charge
+  assert.equal(quote.components.conditionalSessionFees.costEur,1);
+  assert.equal(quote.components.postCharge.costEur,2.5);
+  assert.equal(pricing.evaluateOffer(grouped,{...session,postChargeMinutes:null}).reason,'post_charge_duration_required');
+  const overlap=structuredClone(grouped);
+  overlap.pricing.componentGroups.push({kind:'PARKING_TIME',rules:[{scope:'allDay',idlePerMinute:.3}]});
+  assert.equal(pricing.evaluateOffer(overlap,session).reason,'component_group_supplement_overlap_unverified');
+});

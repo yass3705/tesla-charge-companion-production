@@ -1094,7 +1094,27 @@
         (offer.directOperatorOnly===true||(offer.kind==='direct'&&offer.metadata?.channel==='operator_direct'))&&
         Array.isArray(offer.countries)&&offer.countries.length===1&&offer.countries[0]==='ES';
       const base=evaluateComponentGroups(pricing,session,timeZone,reve);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
-      const finalized=applyMinimumTotal(pricing,base.totalEur,base.components);return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
+      if(pricing.conditionalSessionFees==null&&pricing.postChargeFee==null){
+        const finalized=applyMinimumTotal(pricing,base.totalEur,base.components);
+        return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
+      }
+      // Global supplements still apply after selecting dimensional groups.
+      // Refuse the combination if the same fee dimension appears twice and
+      // the source has not established that they are independent charges.
+      const feeError=(reason,conditionKind=null)=>({complete:false,reason,offerId:offer?.id||null,timeZone,...(conditionKind?{conditionKind}:{})});
+      const conditional=evaluateConditionalSessionFees(pricing.conditionalSessionFees,session);
+      if(conditional.complete===false)return feeError(conditional.reason,conditional.conditionKind);
+      const post=evaluatePostChargeFee(pricing.postChargeFee,session,timeZone);
+      if(post.complete===false)return feeError(post.reason);
+      const applied=base.components.componentGroups.filter(group=>group.matched&&group.costEur>0);
+      if((conditional.totalEur>0&&applied.some(group=>group.kind==='FLAT'||(group.components?.connectionFee??0)>0))||
+         (post.totalEur>0&&applied.some(group=>group.kind==='PARKING_TIME'||(group.components?.parkingTime??0)>0||
+             (group.components?.afterMinutes?.costEur??0)>0)))
+        return feeError('component_group_supplement_overlap_unverified');
+      const components={...base.components,...(conditional.component?{conditionalSessionFees:conditional.component}:{}),
+        ...(post.component?{postCharge:post.component}:{})};
+      const finalized=applyMinimumTotal(pricing,base.totalEur+conditional.totalEur+post.totalEur,components);
+      return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
     if(pricing.type!=='rules'){
       const simpleFields=new Set(['type','currency','timeZone','pricePerKwh',
