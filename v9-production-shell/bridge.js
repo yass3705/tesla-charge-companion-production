@@ -64,6 +64,21 @@
     'tcc:5edddc440a515bca22dbc6312318de7caa04747ea28154410e3e6fa581339d99',
     'tcc:f9111bb21a278e8b736beaa0f94f3e46d229aebe6e5d63b8e2527f96326ced8c'
   ]);
+  // The operator's IRVE declaration labels this parking private while also
+  // claiming free public access. A roaming price does not resolve that conflict.
+  // Temporary reviewed hold, scoped to only the four exact Guyancourt EVSEs.
+  const unconfirmedPublicAccessEvses=new Set([
+    'FROTHESENT44611','FROTHESENT44621','FROTHESENT44631','FROTHESENT44641'
+  ]);
+  function hasReviewedPublicAccessHold(station){
+    if(station?.countryCode!=='FR'||text(station.physicalOperator?.id).toLowerCase()!=='izivia'||
+       !/\b15\s+BIS\s+AVENUE\s+DU\s+CENTRE\s+78280\s+GUYANCOURT\b/iu.test(text(station.address)))return false;
+    const points=station.evses||[];
+    return points.length>0&&points.every(evse=>{
+      const explicit=[evse.officialEvseId,evse.sourceEvseId,...(evse.pdcIds||[])].filter(Boolean).map(x=>text(x).toUpperCase().replace(/[^A-Z0-9]/gu,''));
+      return explicit.some(id=>unconfirmedPublicAccessEvses.has(id))&&explicit.every(id=>unconfirmedPublicAccessEvses.has(id));
+    });
+  }
   const reviewedCatalogueAliases=new Map([
     ['tcc:9b113cb493f52405cda4d54933f6865d47b224bad46fec7c1a5e15fe946d51f9',[carrefour,/^FRALLEGO(900\d{4})$/u,/^FREVCE(900\d{4})$/u,8]],
     ['tcc:df3179d43f03c2a76cd3f4fbb52be8092e5338a616d39b17eb07918599f48350',[ibis,/^FR5GSE(1000085939[123])$/u,/^FRGSPE(1000085939[123])$/u,null]],
@@ -1629,7 +1644,7 @@
         for(let offset=0;offset<count;offset+=batchSize){
           const batch=await engine.queryArea({...query,stationOffset:offset,stationLimit:batchSize,skipSessionEvaluation:true,omitSubscriptionOptions:true,omitMapInventory:offset>0,omitLocalRoutingCandidates:true});
           if(offset===0){count=Number(batch.diagnostics?.sourceStationCount) || batch.stations.length;inventory=batch.mapStations||[];}
-          const baseRows=rowsFromArea(batch,origin),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
+          const baseRows=rowsFromArea(batch,origin).filter(row=>!hasReviewedPublicAccessHold(row.station)),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
           for(const row of baseRows)if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
           const evaluated=await evaluateRows(pricedStations,batch,true,reviews);
           const byId=new Map(evaluated.map(card=>[card.station.id,rankingSummary(card)]));
@@ -2224,6 +2239,6 @@
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
