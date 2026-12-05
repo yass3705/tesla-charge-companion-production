@@ -1,0 +1,77 @@
+{
+  "batches": {
+    "es": {
+      "Eranovum": [
+        "d0cbebf3a23b0422e387",
+        "89972a194aca8169c735"
+      ],
+      "Qwello": [
+        "275318c3b63fe17095d7",
+        "b85f32bf7d1623eef073"
+      ],
+      "Plaza": [
+        "d13cbb91fa3d440bd4f3",
+        "d0df10c07a26dcea678c"
+      ],
+      "Electra": [
+        "55ccc23680d49141de82",
+        "f0ba9f535d936570b091"
+      ],
+      "Powy": [
+        "e65e6bbda9c73ff1d0a3",
+        "1a74dea0ddd20d133149"
+      ]
+    },
+    "parking": {
+      "Allego": [
+        "ce3a44e78493dad323dd",
+        "3cbfdcef9dd358ad73c3",
+        "267cbd4835ed49a3fe5d",
+        "6ac4607509b0a376edee"
+      ],
+      "Shell": [
+        "02f637457be50d328c2a",
+        "b88c3910c4206b08f7cd",
+        "87d1ef02d1f8eb02c0c2",
+        "9b65e2379528b76fea98"
+      ],
+      "Metropolis": [
+        "a1752d4110c289391949",
+        "3a96a5bc1e0b16d9189f"
+      ]
+    },
+    "a2a": [
+      "8950e426d415a72fd3f7",
+      "31b9280fb34f7d525f78",
+      "2582baae2b7fc01f4d79",
+      "8e5da73b712fd5cbc0bb"
+    ]
+  },
+  "replay": {
+    "checked": 327585,
+    "different": 7812,
+    "changedOffers": 3906,
+    "exact": [
+      {
+        "id": "it:direct:IT*A2M*E12335025310002*1",
+        "old": 17.1,
+        "new": "conflicting_a2a_post_charge_grace"
+      },
+      {
+        "id": "it:direct:IT*A2M*E12335025310002*2",
+        "old": 17.1,
+        "new": "conflicting_a2a_post_charge_grace"
+      },
+      {
+        "id": "it:direct:IT*A2M*E12338021720010*1",
+        "old": 14.35,
+        "new": "conflicting_a2a_post_charge_grace"
+      },
+      {
+        "id": "it:direct:IT*A2M*E12338021720010*2",
+        "old": 14.35,
+        "new": "conflicting_a2a_post_charge_grace"
+      }
+    ]
+  }
+}

@@ -1006,6 +1006,17 @@
         return{complete:false,reason:'invalid_session_measurement',field,
           offerId:offer?.id||null,timeZone};
     }
+    // The pinned Italian A2A feed can carry two different post-charge
+    // grace periods on one exact connector. Do not select either by default.
+    const loggedGrace=num(offer.metadata?.occupancyPolicy?.graceAfterEnergyEndMinutes);
+    const serializedGrace=num(pricing.postChargeFee?.graceMinutes);
+    if(offer.sourceId==='italy-verified-offers'&&offer.provider==='A2A e-moving'&&
+       Array.isArray(offer.countries)&&offer.countries.length===1&&offer.countries[0]==='IT'&&
+       offer.verifiedScope==='exact_evse'&&
+       (offer.directOperatorOnly===true||(offer.kind==='direct'&&offer.metadata?.channel==='operator_direct'))&&
+       loggedGrace!=null&&serializedGrace!=null&&loggedGrace!==serializedGrace&&
+       num(session.postChargeMinutes)!==0)
+      return{complete:false,reason:'conflicting_a2a_post_charge_grace',offerId:offer?.id||null,timeZone};
     const pricingParts=[pricing,...(Array.isArray(pricing.rules)?pricing.rules:[]),
       ...(Array.isArray(pricing.componentGroups)?pricing.componentGroups:[])
         .flatMap(group=>Array.isArray(group?.rules)?group.rules:[])];
