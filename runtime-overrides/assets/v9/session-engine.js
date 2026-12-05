@@ -380,7 +380,8 @@
         connectorId:exact?profile.connectorId:null,evseId:exact?profile.evseIds[0]||null:null,
         connectorPowerKw:exact?profile.powerKw:null,connectorKind:exact?profile.kind:null,
         incompletePricingReason:pricingWarning||null,
-        ...(options.buildPostChargeScenarios===true&&exact&&profile.connectorId&&
+        ...((options.buildPostChargeScenarios===true||(options.buildPostChargeScenarios==='incomplete'&&!result.complete))&&
+          exact&&profile.connectorId&&
           connectorProfiles.filter(p=>offerMatchesChargingKind(offer,p.kind,p.powerKw,p.plugName,p.connectorId,p.evseIds)).length===1
           ?{postChargeScenario:preparePostChargeScenario(offer,currentSession,validity,result,feeRules)}:{}),
         total:normalizedTotal,costPerRecoveredKm:normalizedTotal!=null&&km?money(normalizedTotal/km):null,
