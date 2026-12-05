@@ -288,6 +288,51 @@
       diagnosticOnly:true,publicationEligible:false,g66Decision:q.decision,g66Lineage:q.lineage,...(sessionZero?{g66CongestionEvidence:q.congestionEvidence}:{})};
   }
 
+  // A personal scenario is not a provider quote. Store only an independently
+  // evaluable base total and the separable fee; never change offer admission.
+  function preparePostChargeScenario(offer,session,validity,result,feeRules){
+    const p=offer.pricing||{},m=offer.metadata||{},fee=p.postChargeFee;
+    const unknown=p.postChargeFeeUnknown===true||m.postChargeFeeUnknown===true;
+    if(!fee&&!unknown)return null;
+    if(!validity.complete||m.g66Dynamic||m.tariffAmbiguous||m.incompletePricingReason||p.incompletePricingReason||
+       !['simple','kwh','rules'].includes(p.type)||p.priceSelectionBasis||feeRules.length||
+       num(session.postChargeMinutes)==null||session.postChargeMinutes<=0||session.postChargeMinutes>10080)return null;
+    const {postChargeFee,postChargeFeeUnknown,minimumTotalEur,...basePricing}=p;
+    const baseOffer={...offer,pricing:basePricing};
+    const base=evaluateTimelineOffer(baseOffer,session)||PricingEngine.evaluateOffer(baseOffer,session);
+    if(base.complete!==true||!Number.isFinite(base.totalEur))return null;
+    // Do not simulate around a failure outside the post-charge component.
+    if(!result.complete&&!/^(?:conflicting_a2a_post_charge_grace|post_charge_|invalid_post_charge_|unsupported_post_charge_fee)/.test(text(result.reason)))return null;
+    if(minimumTotalEur!=null&&(!Number.isFinite(minimumTotalEur)||minimumTotalEur<0))return null;
+    const graceUnverified=text(result.reason)==='conflicting_a2a_post_charge_grace';
+    const loggedGrace=num(m.occupancyPolicy?.graceAfterEnergyEndMinutes);
+    const grace=unknown||graceUnverified?null:num(fee?.graceMinutes);
+    const ratesKnown=!unknown&&fee&&(num(fee.eurPerMinute)!=null||
+      (num(fee.blockMinutes)>0&&num(fee.blockEur)!=null)||Array.isArray(fee.localRateWindows));
+    if(ratesKnown&&Object.keys(fee).some(k=>!['graceMinutes','eurPerMinute','blockMinutes','blockEur',
+      'rounding','exemptLocalWindows','localRateWindows'].includes(k)))return null;
+    return {base:base.totalEur,currency:base.currency,minimumTotalEur:minimumTotalEur??null,
+      fee:ratesKnown?{...fee}:null,grace,reportedGrace:graceUnverified?[num(fee?.graceMinutes),loggedGrace]:null,
+      canEnterRate:!ratesKnown,timeZone:base.timeZone||PricingEngine.offerTimeZone(offer,session)||null,
+      session:{startAt:session.startAt,postChargeStartAt:session.postChargeStartAt,
+        chargingMinutes:session.chargingMinutes,postChargeMinutes:session.postChargeMinutes}};
+  }
+
+  function simulatePostChargeScenario(context,{include=true,graceMinutes=null,ratePerMinute=null}={}){
+    const no=(reason)=>({complete:false,reason,official:false});
+    if(!context||!Number.isFinite(context.base)||context.base<0)return no('missing_price_without_post_charge');
+    if(!include)return {complete:true,official:false,total:money(Math.max(context.base,context.minimumTotalEur??0)),
+      currency:context.currency,postCharge:0};
+    const grace=graceMinutes==null?context.grace:graceMinutes;
+    if(!Number.isFinite(grace)||grace<0||grace>10080)return no('post_charge_grace_required');
+    if(context.canEnterRate&&(!Number.isFinite(ratePerMinute)||ratePerMinute<0))return no('post_charge_rate_required');
+    const fee=context.canEnterRate?{eurPerMinute:ratePerMinute,graceMinutes:grace}:{...context.fee,graceMinutes:grace};
+    const cost=PricingEngine.evaluatePostChargeFee(fee,context.session,context.timeZone);
+    if(cost.complete===false||!Number.isFinite(cost.totalEur)||cost.totalEur<0)return no(cost.reason||'post_charge_rate_unverified');
+    return {complete:true,official:false,total:money(Math.max(context.base+cost.totalEur,context.minimumTotalEur??0)),
+      currency:context.currency,postCharge:cost.totalEur};
+  }
+
   function evaluateStation(station,session={},options={}){
     const selectedSubscriptions=options.selectedSubscriptions||session.selectedSubscriptions||[];
     const chargingProfile=stationChargingProfile(station),chargingKind=chargingProfile.kind,chargingPowerKw=chargingProfile.powerKw,chargingPlugName=chargingProfile.plugName,chargingConnectorId=chargingProfile.connectorId;
@@ -338,6 +383,9 @@
         connectorId:exact?profile.connectorId:null,evseId:exact?profile.evseIds[0]||null:null,
         connectorPowerKw:exact?profile.powerKw:null,connectorKind:exact?profile.kind:null,
         incompletePricingReason:pricingWarning||null,
+        ...(options.buildPostChargeScenarios===true&&exact&&profile.connectorId&&
+          connectorProfiles.filter(p=>offerMatchesChargingKind(offer,p.kind,p.powerKw,p.plugName,p.connectorId,p.evseIds)).length===1
+          ?{postChargeScenario:preparePostChargeScenario(offer,currentSession,validity,result,feeRules)}:{}),
         total:normalizedTotal,costPerRecoveredKm:normalizedTotal!=null&&km?money(normalizedTotal/km):null,
         congestion:feeRules.length?{
           available:true,thresholdSoc:num(feeRules[0]?.congestionStartSoc)??80,
@@ -378,5 +426,5 @@
     return rows;
   }
 
-  return{evaluateStation,evaluateArea,recoveredKm,fxRate,stationSession,evaluateOfferValidity,evaluateSessionStartLockedOffer,evaluateTimelineOffer,timelineEnergy,stationChargingProfile,stationChargingKind,offerMatchesChargingKind,connectorKind,connectorUsable};
+  return{evaluateStation,evaluateArea,preparePostChargeScenario,simulatePostChargeScenario,recoveredKm,fxRate,stationSession,evaluateOfferValidity,evaluateSessionStartLockedOffer,evaluateTimelineOffer,timelineEnergy,stationChargingProfile,stationChargingKind,offerMatchesChargingKind,connectorKind,connectorUsable};
 });

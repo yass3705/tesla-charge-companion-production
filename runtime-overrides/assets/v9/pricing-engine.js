@@ -595,6 +595,8 @@
       return{complete:false,totalEur:0,component:null,reason:'invalid_post_charge_rate_windows'};
     if(num(session.postChargeMinutes)==null)
       return{complete:false,totalEur:0,component:null,reason:'post_charge_duration_required'};
+    if(num(session.postChargeMinutes)>0&&(num(fee.graceMinutes)==null||num(fee.graceMinutes)<0))
+      return{complete:false,totalEur:0,component:null,reason:'post_charge_grace_required'};
     const charging=num(session.chargingMinutes),started=new Date(session.startAt||'');
     const derivedStart=!session.postChargeStartAt&&charging!=null&&charging>=0&&
       !Number.isNaN(started.getTime())?new Date(started.getTime()+charging*60000).toISOString():null;
