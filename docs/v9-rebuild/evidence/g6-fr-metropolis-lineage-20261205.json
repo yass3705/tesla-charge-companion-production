@@ -1,0 +1,106 @@
+{
+  "snapshotId": "20c7b900ec9d797299782db8a6be6d219502df8a8daf09e1f5647bd048afa21c",
+  "calculatorSha256": "7745ef96819f8d31b85e5b2af1ae0fd80418021433c21b145fbf8069bcc92150",
+  "tariffEngineSha256": "b6d07e9ca66a95d6c9a1796e432914637cef3a61c04b84817c34aa60dcaf9892",
+  "binding": {
+    "evse_id": "FRMGPE91027AB1P1",
+    "nationalConnectorKey": "tcc:c864e27cb3f8f95d1289c2783da649a429465d31aee5279f876e2ce47b0b7535",
+    "nationalEvseKey": "tcc:08ec238844c28ed5793d7db0567af24b77e2749b845ac4ada0d59735685be6a2",
+    "nationalStationKey": "tcc:abae082ed49a6ddbf5762408a49d4974071c770d352d815739eb3072283c305c",
+    "national_id": "71580",
+    "national_kw": "22.0",
+    "national_mode": "AC",
+    "source_id": "48653",
+    "tariff_signature": "ae1a42db55e764a2731eb3504a076b71c36cfd148744ab5eabd700ebbe8e1db3"
+  },
+  "results": [
+    {
+      "scenarioId": "a1752d4110c289391949",
+      "session": {
+        "protocol": "planner-v1",
+        "startAt": "2026-10-15T12:00:00Z",
+        "timeZone": "Europe/Paris",
+        "energy": "20.000000",
+        "durationMinutes": "60.000000",
+        "chargingMinutes": "45.000000",
+        "postChargeMinutes": "15.000000",
+        "includeCongestionFees": true,
+        "chargeTimeline": [
+          {
+            "offsetMinutes": "0.000000",
+            "durationMinutes": "45.000000",
+            "energyKwh": "20.000000"
+          }
+        ]
+      },
+      "decision": "INCALCULABLE_SEMANTICS",
+      "amount": null
+    },
+    {
+      "scenarioId": "a1752d4110c289391949",
+      "session": {
+        "protocol": "planner-v1",
+        "startAt": "2026-10-15T12:00:00Z",
+        "timeZone": "Europe/Paris",
+        "energy": "20.000000",
+        "durationMinutes": "60.000000",
+        "chargingMinutes": "45.000000",
+        "postChargeMinutes": "15.000000",
+        "includeCongestionFees": false,
+        "chargeTimeline": [
+          {
+            "offsetMinutes": "0.000000",
+            "durationMinutes": "45.000000",
+            "energyKwh": "20.000000"
+          }
+        ]
+      },
+      "decision": "CONGESTION_EXCLUSION_NOT_PROVEN",
+      "amount": null
+    },
+    {
+      "scenarioId": "3a96a5bc1e0b16d9189f",
+      "session": {
+        "protocol": "planner-v1",
+        "startAt": "2026-10-15T12:00:00Z",
+        "timeZone": "Europe/Paris",
+        "energy": "40.000000",
+        "durationMinutes": "240.000000",
+        "chargingMinutes": "150.000000",
+        "postChargeMinutes": "90.000000",
+        "includeCongestionFees": true,
+        "chargeTimeline": [
+          {
+            "offsetMinutes": "0.000000",
+            "durationMinutes": "150.000000",
+            "energyKwh": "40.000000"
+          }
+        ]
+      },
+      "decision": "INCALCULABLE_SEMANTICS",
+      "amount": null
+    },
+    {
+      "scenarioId": "3a96a5bc1e0b16d9189f",
+      "session": {
+        "protocol": "planner-v1",
+        "startAt": "2026-10-15T12:00:00Z",
+        "timeZone": "Europe/Paris",
+        "energy": "40.000000",
+        "durationMinutes": "240.000000",
+        "chargingMinutes": "150.000000",
+        "postChargeMinutes": "90.000000",
+        "includeCongestionFees": false,
+        "chargeTimeline": [
+          {
+            "offsetMinutes": "0.000000",
+            "durationMinutes": "150.000000",
+            "energyKwh": "40.000000"
+          }
+        ]
+      },
+      "decision": "CONGESTION_EXCLUSION_NOT_PROVEN",
+      "amount": null
+    }
+  ]
+}
