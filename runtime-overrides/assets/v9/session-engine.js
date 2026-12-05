@@ -121,19 +121,11 @@
     if(pricing.type!=='rules'||pricing.priceSelectionBasis!=='session_start_local_time')return null;
     const currencyStatus=PricingEngine.offerCurrencyStatus(offer);
     if(!currencyStatus.complete)return{...currencyStatus,offerId:text(offer?.id||offer?.offerId),timeZone};
-    if((pricing.rules||[]).some(rule=>rule.billing==='powerMinute'||(num(rule.afterMinutesRate)??0)>0))return PricingEngine.evaluateOffer(offer,session);
     if(!timeZone)return{complete:false,reason:'missing_tariff_time_zone',offerId:text(offer?.id||offer?.offerId)};
     if(!PricingEngine.localDateParts(session.startAt,timeZone))return{complete:false,reason:'invalid_tariff_time_zone',offerId:text(offer?.id||offer?.offerId),timeZone};
-    const rule=PricingEngine.matchingRule(pricing,session.startAt,timeZone);
-    if(!rule)return{complete:false,reason:'no_matching_time_rule',offerId:text(offer?.id||offer?.offerId),timeZone};
-    const base=PricingEngine.evaluateRule(rule,session);
-    if(base.complete===false)return{...base,offerId:text(offer?.id||offer?.offerId),timeZone};
-    const finalized=PricingEngine.applyMinimumTotal(pricing,base.totalEur,base.components);
-    return{
-      complete:true,totalEur:finalized.totalEur,components:finalized.components,
-      offerId:text(offer?.id||offer?.offerId),currency:currencyStatus.currency,matchedRule:rule,
-      segmented:false,timeZone,priceSelectionBasis:'session_start_local_time'
-    };
+    // Session-start locking fixes tariff selection, not the set of billed components.
+    const result=PricingEngine.evaluateOffer(offer,session);
+    return result.complete===true?{...result,priceSelectionBasis:'session_start_local_time'}:result;
   }
 
   function timelineEnergy(pricing,session,timeZone){
@@ -179,6 +171,10 @@
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=PricingEngine.minutesUntilRuleBoundary(rule,session.startAt,timeZone);
     if(boundary==null||!Number.isFinite(boundary)||duration<=boundary+1e-9)return null;
     const threshold=num(pricing.longConnectionFee?.thresholdMinutes);if(threshold!=null&&duration>threshold)return null;
+    // A charge curve refines energy allocation, but cannot override a
+    // missing or ambiguous monetary component rejected by the full engine.
+    const ordinary=PricingEngine.evaluateOffer(offer,session);
+    if(ordinary.complete!==true)return ordinary;
     const timeBase=PricingEngine.evaluateSegmentedRules(pricing,{...session,energyKwh:0},timeZone);if(timeBase.complete===false)return{...timeBase,offerId:text(offer?.id||offer?.offerId),timeZone};
     const energyBase=timelineEnergy(pricing,session,timeZone);if(!energyBase||energyBase.complete===false)return energyBase?{...energyBase,offerId:text(offer?.id||offer?.offerId),timeZone}:null;
     const conditional=PricingEngine.evaluateConditionalSessionFees(pricing.conditionalSessionFees,session);if(conditional.complete===false)return{complete:false,reason:conditional.reason,offerId:text(offer?.id||offer?.offerId),timeZone};
@@ -298,7 +294,8 @@
        !['simple','kwh','rules'].includes(p.type)||p.priceSelectionBasis||feeRules.length||
        num(session.postChargeMinutes)==null||session.postChargeMinutes<=0||session.postChargeMinutes>10080)return null;
     const {postChargeFee,postChargeFeeUnknown,minimumTotalEur,...basePricing}=p;
-    const baseOffer={...offer,pricing:basePricing};
+    const {postChargeFeeUnknown:metadataUnknown,...baseMetadata}=m;
+    const baseOffer={...offer,pricing:basePricing,metadata:baseMetadata};
     const base=evaluateTimelineOffer(baseOffer,session)||PricingEngine.evaluateOffer(baseOffer,session);
     if(base.complete!==true||!Number.isFinite(base.totalEur))return null;
     // Do not simulate around a failure outside the post-charge component.
@@ -306,7 +303,7 @@
     if(minimumTotalEur!=null&&(!Number.isFinite(minimumTotalEur)||minimumTotalEur<0))return null;
     const graceUnverified=text(result.reason)==='conflicting_a2a_post_charge_grace';
     const loggedGrace=num(m.occupancyPolicy?.graceAfterEnergyEndMinutes);
-    const grace=unknown||graceUnverified?null:num(fee?.graceMinutes);
+    const grace=unknown||graceUnverified||result.reason==='post_charge_grace_required'?null:num(fee?.graceMinutes);
     const ratesKnown=!unknown&&fee&&(num(fee.eurPerMinute)!=null||
       (num(fee.blockMinutes)>0&&num(fee.blockEur)!=null)||Array.isArray(fee.localRateWindows));
     if(ratesKnown&&Object.keys(fee).some(k=>!['graceMinutes','eurPerMinute','blockMinutes','blockEur',

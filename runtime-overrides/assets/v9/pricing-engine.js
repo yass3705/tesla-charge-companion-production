@@ -5,6 +5,8 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const num=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
+  // JSON booleans, arrays and blank strings are not evidence of a zero grace period.
+  const nonBlankDecimal=v=>(typeof v==='number'||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v.trim())))?num(v):null;
   const money=v=>Math.round((Number(v)+Number.EPSILON)*1000000)/1000000;
   // Monetary rule fields must be interpreted or rejected. A newly archived
   // surcharge cannot silently disappear while the rest of a rule is ranked.
@@ -39,7 +41,8 @@
       return Object.keys(pricing).find(key=>!midhopePricingFields.has(key))||null;
     const simple=pricing?.type==='kwh'||pricing?.type==='simple';
     for(const key of Object.keys(pricing||{}))
-      if(billableField.test(key)&&!pricingFields.has(key)&&!(simple&&key==='pricePerKwh'))return key;
+      if(billableField.test(key)&&!pricingFields.has(key)&&!(simple&&key==='pricePerKwh')&&
+         !(key==='postChargeFeeUnknown'&&pricing.type==='rules'&&pricing.priceSelectionBasis==='session_start_local_time'))return key;
     for(const group of Array.isArray(pricing?.componentGroups)?pricing.componentGroups:[])
       for(const key of Object.keys(group||{}))
         if(billableField.test(key)&&key!=='kind'&&key!=='rules')return key;
@@ -569,7 +572,7 @@
     return minute>=start||minute<end;
   }
   function postChargeBillableMinutes(fee,{postChargeMinutes=0,postChargeStartAt=null}={},timeZone=null){
-    const duration=Math.max(0,num(postChargeMinutes)??0),grace=Math.max(0,num(fee?.graceMinutes)??0),afterGrace=Math.max(0,duration-grace);
+    const duration=Math.max(0,num(postChargeMinutes)??0),grace=Math.max(0,nonBlankDecimal(fee?.graceMinutes)??0),afterGrace=Math.max(0,duration-grace);
     if(fee?.exemptLocalWindows!=null&&!Array.isArray(fee.exemptLocalWindows))
       return{complete:false,reason:'invalid_post_charge_exemption_window',duration,grace,afterGrace};
     const windows=Array.isArray(fee?.exemptLocalWindows)?fee.exemptLocalWindows:[];
@@ -593,9 +596,9 @@
     if(!fee)return{totalEur:0,component:null};
     if(fee.localRateWindows!=null&&!Array.isArray(fee.localRateWindows))
       return{complete:false,totalEur:0,component:null,reason:'invalid_post_charge_rate_windows'};
-    if(num(session.postChargeMinutes)==null)
+    if(nonBlankDecimal(session.postChargeMinutes)==null)
       return{complete:false,totalEur:0,component:null,reason:'post_charge_duration_required'};
-    if(num(session.postChargeMinutes)>0&&(num(fee.graceMinutes)==null||num(fee.graceMinutes)<0))
+    if(num(session.postChargeMinutes)>0&&(nonBlankDecimal(fee.graceMinutes)==null||nonBlankDecimal(fee.graceMinutes)<0))
       return{complete:false,totalEur:0,component:null,reason:'post_charge_grace_required'};
     const charging=num(session.chargingMinutes),started=new Date(session.startAt||'');
     const derivedStart=!session.postChargeStartAt&&charging!=null&&charging>=0&&
@@ -1015,16 +1018,21 @@
         return{complete:false,reason:'invalid_session_measurement',field,
           offerId:offer?.id||null,timeZone};
     }
+    if(pricing.postChargeFeeUnknown!=null&&typeof pricing.postChargeFeeUnknown!=='boolean')
+      return{complete:false,reason:'unsupported_pricing_component',field:'postChargeFeeUnknown',offerId:offer?.id||null,timeZone};
+    if((pricing.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true)&&
+       nonBlankDecimal(session.postChargeMinutes)!==0)
+      return{complete:false,reason:'post_charge_fee_unknown_for_station',offerId:offer?.id||null,timeZone};
     // The pinned Italian A2A feed can carry two different post-charge
     // grace periods on one exact connector. Do not select either by default.
-    const loggedGrace=num(offer.metadata?.occupancyPolicy?.graceAfterEnergyEndMinutes);
-    const serializedGrace=num(pricing.postChargeFee?.graceMinutes);
+    const loggedGrace=nonBlankDecimal(offer.metadata?.occupancyPolicy?.graceAfterEnergyEndMinutes);
+    const serializedGrace=nonBlankDecimal(pricing.postChargeFee?.graceMinutes);
     if(offer.sourceId==='italy-verified-offers'&&offer.provider==='A2A e-moving'&&
        Array.isArray(offer.countries)&&offer.countries.length===1&&offer.countries[0]==='IT'&&
        offer.verifiedScope==='exact_evse'&&
        (offer.directOperatorOnly===true||(offer.kind==='direct'&&offer.metadata?.channel==='operator_direct'))&&
        loggedGrace!=null&&serializedGrace!=null&&loggedGrace!==serializedGrace&&
-       num(session.postChargeMinutes)!==0)
+       nonBlankDecimal(session.postChargeMinutes)!==0)
       return{complete:false,reason:'conflicting_a2a_post_charge_grace',offerId:offer?.id||null,timeZone};
     const pricingParts=[pricing,...(Array.isArray(pricing.rules)?pricing.rules:[]),
       ...(Array.isArray(pricing.componentGroups)?pricing.componentGroups:[])
