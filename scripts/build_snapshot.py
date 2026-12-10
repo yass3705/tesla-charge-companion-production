@@ -55,7 +55,7 @@ def main():
     ap.add_argument("--e55c-datalab")
     ap.add_argument("--france-irve-direct-parity",action="store_true",help="Use Data Lab France IRVE only if identical to a same-generation pinned Stable reference")
     ap.add_argument("--france-last-good-datalab")
-    ap.add_argument("--uk-last-good-datalab", help="Separate verified UK last-good checkout for preview only")
+    ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
@@ -649,16 +649,18 @@ def main():
     for name in ("fastned_direct_stations_uk.json.gz","ionity_direct_stations_uk.json.gz"):
         p=national/name
         if p.exists(): copy_file(p,uk/"sources"/name)
+    preview_last_good = preview_last_good_sha = None
+    if a.preview_last_good_datalab:
+        preview_last_good = pathlib.Path(a.preview_last_good_datalab)
+        policy = load_json(production_root/"config/uk-direct-last-good.json")
+        preview_last_good_sha = subprocess.check_output(
+            ["git", "-C", str(preview_last_good), "rev-parse", "HEAD"], text=True).strip()
+        if preview_last_good_sha != policy["dataLabSha"]:
+            raise ValueError("Preview last-good checkout pin mismatch")
     if uk_recent_candidate:
         from compile_uk_direct_batch import main as compile_uk_direct_batch
-        if a.uk_last_good_datalab:
-            fallback = pathlib.Path(a.uk_last_good_datalab)
-            policy = load_json(production_root/"config/uk-direct-last-good.json")
-            actual = subprocess.check_output(
-                ["git", "-C", str(fallback), "rev-parse", "HEAD"], text=True).strip()
-            if actual != policy["dataLabSha"]:
-                raise ValueError("UK last-good checkout pin mismatch")
-            compile_uk_direct_batch(uk, fallback=fallback/"data/national", hashes=policy["files"])
+        if preview_last_good is not None:
+            compile_uk_direct_batch(uk, fallback=preview_last_good/"data/national", hashes=policy["files"])
         else:
             compile_uk_direct_batch(uk)
     allego_data=uk/"sources/uk_allego_uk_pcpr_v9.json.gz"
@@ -1323,7 +1325,18 @@ def main():
         ledger_src=dl_ledger if dl_ledger.exists() else prod_ledger
         copy_file(ledger_src,de/"resolution-ledger.json")
         de_ionity=national/"ionity_direct_stations_germany.json.gz"
-        if de_ionity.exists():
+        if preview_last_good is not None:
+            from build_germany_ionity_inventory_supplement import build_with_last_good, require_checkout_sha
+            checkout_sha = subprocess.check_output(
+                ["git", "-C", str(dl), "rev-parse", "HEAD"], text=True).strip()
+            require_checkout_sha(checkout_sha, cfg["sources"]["dataLab"]["sha"])
+            de_result, de_selected = build_with_last_good(
+                catalog, de_ionity, checkout_sha,
+                fallback_direct=preview_last_good/"data/national"/de_ionity.name,
+                fallback_sha=preview_last_good_sha)
+            copy_file(de_selected, de/"direct"/de_ionity.name)
+            write_json(de/"direct/ionity_isolated_unpriced_supplement.json", de_result)
+        elif de_ionity.exists():
             copy_file(de_ionity,de/"direct/ionity_direct_stations_germany.json.gz")
             subprocess.run([
               sys.executable,
