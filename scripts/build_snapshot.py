@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--e55c-datalab")
     ap.add_argument("--france-irve-direct-parity",action="store_true",help="Use Data Lab France IRVE only if identical to a same-generation pinned Stable reference")
     ap.add_argument("--france-last-good-datalab")
+    ap.add_argument("--uk-last-good-datalab", help="Separate verified UK last-good checkout for preview only")
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
@@ -650,7 +651,16 @@ def main():
         if p.exists(): copy_file(p,uk/"sources"/name)
     if uk_recent_candidate:
         from compile_uk_direct_batch import main as compile_uk_direct_batch
-        compile_uk_direct_batch(uk)
+        if a.uk_last_good_datalab:
+            fallback = pathlib.Path(a.uk_last_good_datalab)
+            policy = load_json(production_root/"config/uk-direct-last-good.json")
+            actual = subprocess.check_output(
+                ["git", "-C", str(fallback), "rev-parse", "HEAD"], text=True).strip()
+            if actual != policy["dataLabSha"]:
+                raise ValueError("UK last-good checkout pin mismatch")
+            compile_uk_direct_batch(uk, fallback=fallback/"data/national", hashes=policy["files"])
+        else:
+            compile_uk_direct_batch(uk)
     allego_data=uk/"sources/uk_allego_uk_pcpr_v9.json.gz"
     allego_report=dl/"reports/uk/allego_uk-pcpr-validation-latest.json"
     if uk_recent_candidate and allego_data.exists() and allego_report.exists():
