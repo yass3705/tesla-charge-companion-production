@@ -414,7 +414,7 @@ jobs:
           node production/tests/v9-congestion-soc80.test.mjs dist/v9-global-preview
           python -m unittest discover -s production/tests -p "test_electra_direct_ocpi.py"
           node production/tests/offer-identity-index.test.mjs dist/v9-global-preview
-          node production/tests/runtime-e2e-smoke.mjs dist/v9-global-preview
+          node production/tests/runtime-e2e-smoke.mjs dist/v9-global-preview --preview-last-good
           node production/tests/national-snapshot-smoke.mjs dist/v9-global-preview
           node production/tests/electroverse-rich-pricing.test.mjs dist/v9-global-preview
       - name: Install browser test dependency
