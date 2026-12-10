@@ -168,6 +168,29 @@ def build_with_last_good(national_path, direct_path, actual_sha, *,
     return result, selected
 
 
+def validate_built_provenance(result, national_path, direct_path, candidate_sha,
+                              *, allowed_preview_fallback_sha=None,
+                              manifest_path=PROVENANCE_FILE):
+    metadata = result["metadata"]
+    renewal = metadata.get("renewal")
+    selected = candidate_sha
+    if renewal is not None:
+        if renewal.get("candidateDataLabSha") != candidate_sha:
+            raise ValueError("Germany IONITY snapshot candidate pin mismatch")
+        if renewal.get("status") == "preserved_last_good":
+            if allowed_preview_fallback_sha is None:
+                raise ValueError("Germany IONITY fallback not allowed for this build")
+            selected = allowed_preview_fallback_sha
+        elif renewal.get("status") != "accepted":
+            raise ValueError("Unknown Germany IONITY renewal status")
+    provenance = provenance_for(national_path, direct_path, selected, manifest_path)
+    validate_result(result, provenance)
+    expected = {key: provenance[key] for key in ("id", "referenceDataLabSha", "nationalSha256", "ionitySha256")}
+    expected["checkoutDataLabSha"] = selected
+    if metadata.get("provenance") != expected:
+        raise ValueError("Germany IONITY supplement provenance mismatch")
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("datalab",type=pathlib.Path)

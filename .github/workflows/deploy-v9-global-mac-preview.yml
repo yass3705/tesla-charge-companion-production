@@ -300,7 +300,7 @@ jobs:
           python production/scripts/validate_electra_platform_overlay.py datalab
           python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
-          python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}"
+          python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
           python production/scripts/validate_stable_parity.py stable dist/v9-global-preview --allow-nl-override --allow-country-tesla-priority --allow-pricing-engine-override --allow-production-owned-runtime
           python -m unittest discover -s production/tests -p 'test_tesla_tariff_priority.py'

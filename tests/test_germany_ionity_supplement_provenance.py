@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
-from build_germany_ionity_inventory_supplement import build, build_with_last_good, provenance_for, require_checkout_sha, validate_result
+from build_germany_ionity_inventory_supplement import build, build_with_last_good, provenance_for, require_checkout_sha, validate_built_provenance, validate_result
 
 
 class GermanyIonityProvenanceTest(unittest.TestCase):
@@ -51,6 +51,13 @@ class GermanyIonityProvenanceTest(unittest.TestCase):
         self.assertEqual(result["metadata"]["renewal"]["status"], "preserved_last_good")
         self.assertEqual(result["metadata"]["provenance"]["checkoutDataLabSha"], "a" * 40)
         self.assertEqual(result["sites"][0]["pricing"], {})
+        with self.assertRaisesRegex(ValueError, "fallback not allowed"):
+            validate_built_provenance(result,self.national_path,old,"b"*40,manifest_path=self.manifest_path)
+        validate_built_provenance(result,self.national_path,old,"b"*40,
+            allowed_preview_fallback_sha="a"*40,manifest_path=self.manifest_path)
+        with self.assertRaisesRegex(ValueError, "candidate pin mismatch"):
+            validate_built_provenance(result,self.national_path,old,"c"*40,
+                allowed_preview_fallback_sha="a"*40,manifest_path=self.manifest_path)
         self.national_path.write_bytes(b"different national")
         with self.assertRaisesRegex(ValueError, "Unknown Germany IONITY source provenance"):
             build_with_last_good(self.national_path, self.direct_path, "b" * 40,

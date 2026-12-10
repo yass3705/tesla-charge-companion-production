@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
+import argparse
 import gzip
 import hashlib
 import json
 import pathlib
 import sys
-from build_germany_ionity_inventory_supplement import provenance_for, validate_result
+from build_germany_ionity_inventory_supplement import validate_built_provenance
 from validate_r9_historical_sources import load_record, validate_compiled, validate_built_sources
 
 EXPECTED={"TESLA","ES","NL","CH","MA","FR","IT","DE","UK","BE"}
@@ -21,13 +22,18 @@ def revision_number(snapshot_id):
         return 1
 
 def main():
-    root=pathlib.Path(sys.argv[1])
+    parser=argparse.ArgumentParser()
+    parser.add_argument("root", type=pathlib.Path)
+    parser.add_argument("snapshot_id", nargs="?")
+    parser.add_argument("--preview-last-good", action="store_true")
+    args=parser.parse_args()
+    root=args.root
     manifest=load(root/"manifest.json")
     contract=load(root/"runtime-contract.json")
     rev=revision_number(manifest["snapshotId"])
     assert manifest["snapshotId"]==contract["snapshotId"]
-    if len(sys.argv)>2:
-        assert manifest["snapshotId"]==sys.argv[2], (manifest["snapshotId"],sys.argv[2])
+    if args.snapshot_id is not None:
+        assert manifest["snapshotId"]==args.snapshot_id, (manifest["snapshotId"],args.snapshot_id)
     assert manifest["policy"]=="fail-closed"
     full_scope="BE" in {d.get("id") for d in manifest.get("datasets",[])}
     assert set(contract["datasets"])==(EXPECTED if full_scope else EXPECTED-{"BE"})
@@ -91,13 +97,14 @@ def main():
     assert ionity_extra.get("active") is True and ionity_extra.get("optional") is False
     extra_path=root/"snapshot-inputs/DE/direct/ionity_isolated_unpriced_supplement.json"
     extra=load(extra_path)
-    provenance=provenance_for(root/"snapshot-inputs/DE/all.json.gz",
-                              root/"snapshot-inputs/DE/direct/ionity_direct_stations_germany.json.gz",
-                              manifest["sources"]["dataLab"]["sha"])
-    validate_result(extra,provenance)
-    expected_provenance={key:provenance[key] for key in ("id","referenceDataLabSha","nationalSha256","ionitySha256")}
-    expected_provenance["checkoutDataLabSha"]=manifest["sources"]["dataLab"]["sha"]
-    assert extra["metadata"].get("provenance")==expected_provenance, "Germany IONITY supplement provenance mismatch"
+    fallback_sha=None
+    if args.preview_last_good:
+        policy=load(pathlib.Path(__file__).resolve().parents[1]/"config/uk-direct-last-good.json")
+        fallback_sha=policy["dataLabSha"]
+    validate_built_provenance(
+        extra, root/"snapshot-inputs/DE/all.json.gz",
+        root/"snapshot-inputs/DE/direct/ionity_direct_stations_germany.json.gz",
+        manifest["sources"]["dataLab"]["sha"], allowed_preview_fallback_sha=fallback_sha)
     assert uk_src.get("adapter")=="uk-open-feeds-v1" and uk_src.get("path")=="../snapshot-inputs/UK/all.json.gz", uk_src
     assert de_src.get("optional") is False and uk_src.get("optional") is False
     ck_guest=sources.get("uk-connected-kerb-guest-direct") or {}
