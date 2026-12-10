@@ -151,7 +151,9 @@ def main():
     # Explicit UK support hold: a historical file may exist for provenance,
     # but it must never become a pricing source in this V9 release.
     assert ubi_src.get("active") is False and ubi_src.get("optional") is True
-    if ubi_path.exists():
+    if args.preview_last_good:
+        assert not ubi_path.exists(), "held Ubitricity data must stay upstream, not in the preview"
+    elif ubi_path.exists():
         assert ubi_src.get("active") is False and ubi_src.get("optional") is True
         with gzip.open(ubi_path,"rt",encoding="utf-8") as f: ubi=json.load(f)
         assert [s.get("id") for s in ubi.get("sources",[])]==["ubitricity-pcpr-payg"]

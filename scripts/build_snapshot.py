@@ -719,7 +719,10 @@ def main():
         ubi_entry=next(v for v in current_registry["sources"] if v.get("id")=="uk-ubitricity-pcpr-payg")
         ubi_entry["active"]=False
         ubi_entry["optional"]=True
-        # Staging file may remain for provenance, never a live source.
+        # Retain candidate bytes in Data Lab, not in the renewed preview.
+        # An on-hold operator's historical census is not a live input.
+        if preview_last_good is not None:
+            ubi_data.unlink(missing_ok=True)
         current_registry.setdefault("productionIntegration",{})["snapshotLocalSources"]=[
             v for v in current_registry["productionIntegration"].get("snapshotLocalSources",[])
             if v!="uk-ubitricity-pcpr-payg"
