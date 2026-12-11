@@ -114,7 +114,7 @@
   }
 
   function rankingWeights(mode){if(mode==='price')return{price:.7,distance:.3};if(mode==='distance')return{price:.3,distance:.7};return{price:.5,distance:.5};}
-  function rankRows(rows,mode='balanced',limit=20){
+  function rankRows(rows,mode='costPerKm',limit=20){
     const rankable=x=>Number.isFinite(x.total)&&(!x.evaluation||pricedBest(x.evaluation));
     const time=x=>x.rankingChoices?.length?
       Math.min(...x.rankingChoices.map(choice=>num(choice.score?.totalTimeMinutes)??Infinity)):
@@ -168,7 +168,7 @@
     const powerSelect=get('simPowerType'),acCheckbox=get('simPowerAc'),dcCheckbox=get('simPowerDc'),connectorKinds=acCheckbox&&dcCheckbox?[...(acCheckbox.checked?['AC']:[]),...(dcCheckbox.checked?['DC']:[])]:powerSelect?.multiple?[...powerSelect.selectedOptions].map(option=>text(option.value)).filter(v=>v==='AC'||v==='DC'):(text(powerSelect?.value)&&text(powerSelect?.value)!=='all'?[text(powerSelect.value)]:[]);
     const minPowerInput=num(get('simMinPowerKw')?.value),maxPowerInput=num(get('simMaxPowerKw')?.value);
     const minPowerKw=minPowerInput!=null?Math.max(1,minPowerInput):null,maxPowerKw=maxPowerInput!=null?Math.max(1,maxPowerInput):null;
-    return{startSoc:num(get('simNow')?.value),targetSoc:num(get('simTarget')?.value),date,time,startAt,disconnectAt,condition:get('simCondition')?.value||'normal',profile:get('simProfile')?.value||'realistic',operatorMode,operatorIds,connectorKinds,minPowerKw,maxPowerKw,rankingMode:get('simRanking')?.value||'balanced',radiusKm:radius,originText:text(get('simOrigin')?.value)};
+    return{startSoc:num(get('simNow')?.value),targetSoc:num(get('simTarget')?.value),date,time,startAt,disconnectAt,condition:get('simCondition')?.value||'normal',profile:get('simProfile')?.value||'realistic',operatorMode,operatorIds,connectorKinds,minPowerKw,maxPowerKw,rankingMode:get('simRanking')?.value||'costPerKm',radiusKm:radius,originText:text(get('simOrigin')?.value)};
   }
   function currencyForCountry(countryCode){return{CH:'CHF',GB:'GBP',MA:'MAD'}[text(countryCode).toUpperCase()]||'EUR';}
   function buildSession(input,countryCode){return{startSoc:input.startSoc,targetSoc:input.targetSoc,startAt:input.startAt,disconnectAt:input.disconnectAt,targetCurrency:currencyForCountry(countryCode),batteryCapacityKwh:75,consumptionKwhPer100Km:15,vehicleMaxAcKw:11,vehicleMaxDcKw:250,chargeEfficiency:.92,chargeCurve:dcCurve(input.condition,input.profile)};}
@@ -1322,6 +1322,10 @@
       if([...select.options].some(option=>option.value===value))continue;
       const option=w.document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
     }
+    if(select.dataset.v9DefaultRanking!=='true'){
+      select.value='costPerKm';
+      select.dataset.v9DefaultRanking='true';
+    }
   }
 
   function installProgressiveSearchForm(w){
@@ -1329,16 +1333,21 @@
     if(!grid||grid.dataset.v9Progressive==='true')return;
     const field=id=>w.document.getElementById(id)?.parentElement||null;
     const origin=field('simOrigin');if(!origin)return;
+    const radius=field('simMaxDistance');
     const groups=[
       {title:'Date et horaires',ids:['simDate','simTime','simUnplugTime']},
       {title:'Batterie et objectif',ids:['simNow','simTarget','simCondition','simProfile']},
       {title:'Réseaux affichés',ids:['simOperatorFilter']},
       {title:'Type de recharge',ids:['simPowerType']},
-      {title:'Distance maximale',ids:['simMaxDistance']},
       {title:'Priorité de classement',ids:['simRanking']}
     ];
     const captured=groups.map(group=>({group,nodes:group.ids.map(field).filter(Boolean)}));
-    grid.innerHTML='';origin.classList.add('full');grid.appendChild(origin);
+    grid.innerHTML='';
+    const location=w.document.createElement('div');location.className='full';
+    location.style.cssText='display:flex;align-items:end;gap:8px;flex-wrap:wrap';
+    origin.classList.remove('full');origin.style.flex='1 1 200px';location.appendChild(origin);
+    if(radius&&radius!==origin){radius.classList.remove('full');radius.style.flex='0 1 120px';location.appendChild(radius);}
+    grid.appendChild(location);
     for(const {group,nodes} of captured){
       if(group.title==='Réseaux affichés'){
         const section=w.document.createElement('section');section.className='full box v9-network-controls';

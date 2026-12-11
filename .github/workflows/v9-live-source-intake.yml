@@ -1,0 +1,47 @@
+name: V9 live source intake
+on:
+  pull_request:
+    paths:
+      - "scripts/stage_v9_collection.py"
+      - "tests/test_stage_v9_collection.py"
+      - ".github/workflows/v9-live-source-intake.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_stage_v9_collection.py -v
+  france-irve-national:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: guard-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the newest approved France IRVE collection
+        env:
+          GH_TOKEN: ${{ secrets.TCC_DATALAB_ACTIONS_READ }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::error::Configure a Data Lab-only Actions read credential for artifact downloads.'
+            exit 1
+          fi
+          python3 scripts/stage_v9_collection.py --output candidate-source
+      - name: Verify the canonical runtime format and checksums
+        run: |
+          python3 scripts/import_france_irve_from_datalab.py --datalab candidate-source --output candidate-runtime/france-static
+          cp candidate-source/source-receipt.json candidate-runtime/
+          cat candidate-source/source-receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-source-intake-france-irve
+          path: candidate-runtime/
+          if-no-files-found: error
+          retention-days: 7
