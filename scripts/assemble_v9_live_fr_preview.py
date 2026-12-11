@@ -28,28 +28,55 @@ def dump(path, payload):
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def direct_rules(stations):
-    rules = []
-    held = 0
+def direct_rules(stations, annual_fee):
+    direct, subscriptions, held = [], [], 0
+    def positive(value):
+        return type(value) in (float, int) and math.isfinite(value) and value > 0
     for station in stations:
         for offer in station["configurations"]:
             exact = offer["pricing"]["labornebleueExact"]
+            subscription = offer.get("subscriptionId")
             rate = exact.get("ratePerMinute")
-            if (offer.get("subscriptionId") or exact.get("model") != "per_minute" or exact.get("currency") != "EUR"
-                    or not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate <= 0):
+            model = exact.get("model")
+            windows = exact.get("windows") or []
+            pricing = None
+            if (exact.get("currency") == "EUR" and offer["kind"] == "AC"
+                    and subscription in (None, "labornebleue-annual")):
+                if model == "per_minute" and not subscription and positive(rate):
+                    pricing = {"type": "rules", "rules": [{
+                        "scope": "allDay", "start": "00:00", "end": "24:00",
+                        "pricePerMinute": rate, "currency": "EUR",
+                    }]}
+                elif (model == "time_windows"
+                      and [(w["start"], w["end"]) for w in windows] == [("08:00", "20:00"), ("20:00", "08:00")]
+                      and positive(annual_fee)
+                      and all(positive(w.get("ratePerMinute")) for w in windows)
+                      and "capEur" not in windows[0]
+                      and ((subscription and positive(windows[1].get("capEur")))
+                           or (not subscription and "capEur" not in windows[1]))):
+                    pricing = {"type": "capped_local_minutes", "rules": [
+                        {"scope": "timeWindow", "start": w["start"], "end": w["end"],
+                         "pricePerMinute": w["ratePerMinute"], "currency": "EUR",
+                         **({"capEur": w["capEur"]} if "capEur" in w else {})}
+                        for w in windows]}
+            if not pricing:
                 held += 1
                 continue
-            rules.append({
-                "id": offer["id"], "provider": "La Borne Bleue direct", "currency": "EUR",
-                "verifiedScope": "exact_evse", "stationIds": [station["stationId"]],
+            row = {
+                "id": offer["id"], "provider": "La Borne Bleue" if subscription else "La Borne Bleue direct",
+                "currency": "EUR", "verifiedScope": "exact_evse", "stationIds": [station["stationId"]],
                 "evseIds": offer["labornebleueEvseIds"], "connectorKinds": [offer["kind"]],
-                "pricing": {"type": "rules", "rules": [{
-                    "scope": "allDay", "start": "00:00", "end": "24:00",
-                    "pricePerMinute": rate, "currency": "EUR",
-                }]},
+                "pricing": pricing,
                 "metadata": {"verified": True, "source": "La Borne Bleue", "timeZone": "Europe/Paris"},
-            })
-    return rules, held
+            }
+            if subscription:
+                subscriptions.append({**row, "selectionId": subscription, "annualFeeEur": annual_fee,
+                                      "source": "La Borne Bleue (tarifs officiels)",
+                                      "metadata": {**row["metadata"], "subscriptionName": "La Borne Bleue",
+                                                   "coverageNote": "Réseau propre uniquement. Cotisation non incluse dans la session."}})
+            else:
+                direct.append(row)
+    return direct, subscriptions, held
 
 
 def assemble(root, irve, joined):
@@ -74,12 +101,12 @@ def assemble(root, irve, joined):
         except OSError:
             old.rename(root / FR_DATA)
             raise
-    price_rows, held = direct_rules(candidate["stations"])
-    if not price_rows or len(price_rows) + held != report["configurations"]:
+    price_rows, subscriptions, held = direct_rules(candidate["stations"], candidate["scope"].get("subscriptionAnnualFeeEur"))
+    if not price_rows or len(price_rows) + len(subscriptions) + held != report["configurations"]:
         raise ValueError("France Direct price admission did not reconcile")
     fresh_path = INPUTS / "recette-labornebleue-direct.json"
     dump(root / fresh_path, {"schemaVersion": 1, "country": "FR",
-                            "generatedAt": report["tariff"]["sourceRetrievedAt"], "directOffers": price_rows})
+                            "generatedAt": report["tariff"]["sourceRetrievedAt"], "directOffers": price_rows, "subscriptionOffers": subscriptions})
     registry_path = root / "runtime/data/v9/source-registry.json"
     registry = load(registry_path)
     paused = []
@@ -109,7 +136,7 @@ def assemble(root, irve, joined):
     dump(registry_path, registry)
     receipt_path = INPUTS / "recette-live.json"
     out = {"productionPublication": False, "irve": receipt, "tariff": report["tariff"],
-           "rankableOffers": len(price_rows), "unrankedJoinedOffers": held,
+           "rankableOffers": len(price_rows) + len(subscriptions), "rankableSubscriptions": len(subscriptions), "unrankedJoinedOffers": held,
            "unjoinedOffers": sum(report["heldConfigurations"].values()), "pausedFranceSources": sorted(paused)}
     dump(root / receipt_path, out)
     # Visible on the actual V9 entry point; the rest of the interface is unchanged.
@@ -118,8 +145,7 @@ def assemble(root, irve, joined):
     html = shell.read_text(encoding="utf-8")
     notice = (f'<aside id="v9-live-recette" role="note" style="padding:0.65rem">'
               f'Recette France · IRVE du {day}. Classement partiel : La Borne Bleue Direct '
-              'sur les prises vérifiées et Tesla. Autres tarifs français, abonnements et tarifs '
-              'non calculables hors classement.</aside>')
+              'et abonnement sur les prises AC vérifiées, plus Tesla. Autres tarifs et pays non vérifiés ici.</aside>')
     html, count = re.subn(r"(<body\b[^>]*>)", lambda m: m[1]+notice, html, count=1, flags=re.I)
     if count != 1:
         raise ValueError("Could not display the test scope")

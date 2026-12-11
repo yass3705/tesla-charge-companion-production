@@ -16,6 +16,8 @@ const browser=require(path.join(runtime,'assets/v9/browser-loaders.js'));
 const direct=require(path.join(runtime,'assets/v9/adapters/direct-offers.js'));
 const national=require(path.join(runtime,'assets/v9/adapters/national-compact.js'));
 const prices=require(path.join(runtime,'assets/v9/pricing-engine.js'));
+const offerEngine=require(path.join(runtime,'assets/v9/offer-engine.js'));
+const sessions=require(path.join(runtime,'assets/v9/session-engine.js'));
 const loaders=browser.createRegistryLoaders({registry,basePath:base+'runtime',adapters:{directOffers:direct,nationalCompact:national},fetchImpl:(u,o)=>fetch(new URL(u),o)});
 for(const id of receipt.pausedFranceSources) assert.equal(loaders[id],undefined);
 const fr=await loaders['france-national']({origin:{lat:48.84254,lon:2.586},radiusKm:5});
@@ -27,3 +29,15 @@ const charge=prices.evaluateOffer(match,{durationMinutes:60,energyKwh:7,startAt:
 assert.equal(charge.complete,true);
 assert.equal(charge.totalEur,6.50);
 console.log('Latest IRVE served at exact receipt hash; real Champs-sur-Marne Direct prices 60 min at EUR 6.50.');
+
+const station=fr.find(s=>s.sourceStationId==='FRSIPP77083003');
+assert.ok(station);
+const merged=offerEngine.mergeStationOffers(station, rows.offerRules.filter(o=>o.stationIds.includes(station.sourceStationId)));
+const sub=merged.offers.find(o=>o.subscriptionId==='labornebleue-annual');
+assert.ok(sub);
+assert.equal(sub.metadata.annualFeeEur,10);
+const session={durationMinutes:60,energyKwh:7,startAt:'2026-12-11T13:00:00+01:00',timeZone:'Europe/Paris'};
+assert.equal(sessions.evaluateStation(merged,session).best.total,6.50);
+assert.equal(sessions.evaluateStation(merged,session,{selectedSubscriptions:['labornebleue-annual']}).best.total,5.50);
+assert.equal(receipt.rankableSubscriptions, rows.offerRules.filter(o=>o.subscriptionId).length);
+console.log('Real Champs-sur-Marne offer is EUR 5.50 only when the EUR 10/year subscription is selected.');

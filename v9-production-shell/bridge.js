@@ -264,6 +264,7 @@
       const window=rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')';
       add(rule?.pricePerKwh,'kWh',currency,window);
       add(rule?.pricePerMinute,'min',currency,' connecté'+window);
+      if(pricing.type==='capped_local_minutes'&&num(rule?.capEur)>0){const label='Plafond '+formatCurrencyAmount(rule.capEur,currency)+window;if(!seen.has(label)){seen.add(label);labels.push(label);}}
       add(rule?.chargePerMinute??rule?.chargingTimePerMinuteEur,'min',currency,' charge'+window);
       add(rule?.connectedTimePerMinuteEur,'min',currency,' connecté'+window);
       add(rule?.idlePerMinute,'min',currency,' après charge'+window);
