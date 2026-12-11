@@ -153,6 +153,7 @@
     if(!nameIsTechnical&&!nameIsTown&&(!location||!same(name,operatorLabel)))return name;
     if(town&&location&&!isRoad(location)&&isRoad(parts[1]||'')&&key(location).endsWith(' '+key(town)))return location;
     if(location&&!same(location,town||''))return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
+    if(!location&&name)return name;
     return operatorLabel||'Borne de recharge';
   }
   const V7_DC_POINTS=[[0,175],[10,175],[20,170],[30,160],[40,145],[50,125],[60,105],[70,85],[80,60],[85,42],[90,28],[95,16],[98,10],[100,6]];
