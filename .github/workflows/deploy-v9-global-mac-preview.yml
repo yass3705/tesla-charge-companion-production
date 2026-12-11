@@ -466,6 +466,35 @@ jobs:
               de = json.loads(Path("dist/v9-global-preview/snapshot-inputs/DE/direct/ionity_isolated_unpriced_supplement.json").read_text())
               summary.write("DE IONITY supplement: " + de["metadata"]["renewal"]["status"] + "\n")
           PYTHON
+      - name: Build separately scoped France live recette
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'qualify/v9-live-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 production/scripts/stage_v9_collection.py --output preview-irve-live
+          python3 production/scripts/stage_v9_collection.py --source FR:labornebleue_direct --output preview-labb-live
+          python3 production/scripts/qualify_v9_france_lbb.py --france preview-irve-live --lbb preview-labb-live --out preview-labb-joined
+          cp -a dist/v9-global-preview dist/v9-fr-live-recette
+          python3 production/scripts/assemble_v9_live_fr_preview.py --root dist/v9-fr-live-recette --irve preview-irve-live --joined preview-labb-joined
+          python3 production/scripts/verify_candidate_manifest.py dist/v9-fr-live-recette
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/v9-fr-live-recette >/tmp/tcc-fr-live.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8766/snapshot-inputs/FR/recette-live.json >/dev/null && break; sleep 1; done
+          TCC_LIVE_TEST_ORIGIN=http://127.0.0.1:8766 node production/tests/v9-live-fr-recette.test.mjs dist/v9-fr-live-recette
+      - name: Retain the tested France live recette for separate hosting
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'qualify/v9-live-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-fr-live-recette-not-published
+          path: dist/v9-fr-live-recette/
+          if-no-files-found: error
+          retention-days: 2
       - name: Enforce public fresh-input gate
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         run: |
