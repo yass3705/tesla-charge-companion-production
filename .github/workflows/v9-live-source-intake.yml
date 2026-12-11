@@ -4,6 +4,8 @@ on:
     paths:
       - "scripts/stage_v9_collection.py"
       - "tests/test_stage_v9_collection.py"
+      - "scripts/qualify_v9_dotnl.py"
+      - "tests/test_qualify_v9_dotnl.py"
       - "scripts/qualify_v9_france_refresh.py"
       - "tests/test_qualify_v9_france_refresh.py"
       - ".github/workflows/v9-live-source-intake.yml"
@@ -21,6 +23,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_stage_v9_collection.py -v
           python3 -m unittest discover -s tests -p test_qualify_v9_france_refresh.py -v
+          python3 -m unittest discover -s tests -p test_qualify_v9_dotnl.py -v
   france-irve-national:
     # Keep the real data replay on same-repository qualification branches.
     # No repository secrets or write permissions are needed.
@@ -99,5 +102,30 @@ jobs:
         with:
           name: v9-live-france-identity-qualification
           path: france-identity-qualification.json
+          if-no-files-found: error
+          retention-days: 7
+  netherlands-dotnl:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'qualify/v9-live-'))
+    needs: guard-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the latest DOT-NL runtime and country evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/stage_v9_collection.py --source NL:dotnl --output dotnl-qualification
+          cat dotnl-qualification/source-receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-dotnl-qualification
+          path: dotnl-qualification/source-receipt.json
           if-no-files-found: error
           retention-days: 7

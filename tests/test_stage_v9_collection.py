@@ -3,6 +3,9 @@ import json
 import sys
 import unittest
 import zipfile
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.error import HTTPError
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -60,6 +63,44 @@ class StageTests(unittest.TestCase):
         data, artifact = self.archive()
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             stage.verified_files(data + b"x", stage.FR, artifact)
+
+    def test_report_only_candidate_is_atomic(self):
+        with TemporaryDirectory() as d:
+            output = Path(d) / "ready"
+            stage.write_candidate(output, {}, {"publication": False})
+            self.assertEqual(list(output.iterdir()), [output / "source-receipt.json"])
+            self.assertEqual(json.loads((output / "source-receipt.json").read_text()), {"publication": False})
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                stage.write_candidate(output, {}, {})
+
+    def test_bad_latest_archive_only_isolated(self):
+        newest, older = self.artifact(2, 11), self.artifact(1, 10)
+        ordered = stage.candidates([older, newest], stage.FR, self.run_metadata)
+        with TemporaryDirectory() as d, patch.object(stage, "materialize", side_effect=[
+            zipfile.BadZipFile("truncated"), {"source": stage.FR, "artifactId": 1}
+        ]) as validate:
+            result = stage.stage_available(ordered, stage.FR, Path(d) / "ready", fetch=lambda _: b"test")
+        self.assertEqual(result["artifactId"], 1)
+        self.assertEqual(validate.call_args_list[1].kwargs["rejected"], [
+            {"artifactId": 2, "reason": "BadZipFile"}
+        ])
+
+    def test_transport_error_is_not_silently_reported_as_corruption(self):
+        with patch.object(stage, "materialize") as validate:
+            def failed_fetch(_):
+                raise HTTPError("https://example.invalid", 429, "rate limited", {}, None)
+            ordered = stage.candidates([self.artifact(2, 11), self.artifact(1, 10)], stage.FR, self.run_metadata)
+            with self.assertRaises(HTTPError):
+                stage.stage_available(ordered, stage.FR, Path("unused"), fetch=failed_fetch)
+        validate.assert_not_called()
+
+    def test_archive_attempts_are_bounded(self):
+        rows = [self.artifact(i, i) for i in range(1, 6)]
+        with patch.object(stage, "materialize", side_effect=ValueError("digest mismatch")) as validate:
+            with self.assertRaisesRegex(ValueError, "No admissible archive"):
+                stage.stage_available(stage.candidates(rows, stage.FR, self.run_metadata),
+                                      stage.FR, Path("unused"), fetch=lambda _: b"")
+        self.assertEqual(validate.call_count, stage.MAX_ARCHIVE_ATTEMPTS)
 
     def _args(self, options):
         data, artifact = self.archive(**options)

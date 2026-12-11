@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 API = "https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab/actions"
 WORKFLOW = ".github/workflows/v9-scheduled.yml"
 CAP = 64 * 1024**2
+MAX_ARCHIVE_ATTEMPTS = 3
 HEX = re.compile(r"[0-9a-f]{64}")
 SOURCE = re.compile(r"[A-Z]{2}:[A-Za-z0-9_-]+")
 FR = "FR:irve_national"
@@ -38,7 +39,7 @@ def utc(value):
     return dt
 
 
-def choose(records, source, run):
+def candidates(records, source, run):
     name = "tcc-v9-collection-" + source.replace(":", "_")
     ordered = sorted(records, key=lambda a: (utc(a["created_at"]), a["id"]), reverse=True)
     for artifact in ordered:
@@ -58,8 +59,14 @@ def choose(records, source, run):
                 and metadata.get("head_sha") == ref["head_sha"]
                 and metadata.get("event") in ("schedule", "workflow_dispatch")
                 and (metadata.get("repository") or {}).get("id") == ref.get("repository_id")):
-            return artifact
-    raise ValueError("No current collection receipt on the approved Data Lab workflow")
+            yield artifact
+
+
+def choose(records, source, run):
+    found = next(candidates(records, source, run), None)
+    if found is None:
+        raise ValueError("No current collection receipt on the approved Data Lab workflow")
+    return found
 
 
 def verified_files(data, source, artifact):
@@ -137,7 +144,7 @@ def download(artifact_id):
             raise ValueError("Temporary artifact storage unavailable") from None
 
 
-def latest(source):
+def latest_candidates(source):
     name = "tcc-v9-collection-" + source.replace(":", "_")
     records, seen = [], set()
     for page in range(1, 21):
@@ -154,10 +161,40 @@ def latest(source):
             raise ValueError("Incomplete artifact listing; retry")
     else:
         raise ValueError("Artifact listing exceeded its safety bound")
-    return choose(records, source, lambda run_id: api(f"/runs/{int(run_id)}"))
+    return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"))
 
 
-def materialize(data, source, artifact, out):
+def stage_available(ordered, source, out, fetch=download):
+    """Select the most recent admissible receipt within a bounded search.
+
+    An invalid archive is not allowed to force a fallback to the much older
+    pinned recipe if there is another verified recent archive. Transient API
+    and authentication failures are not evidence of an invalid generation.
+    """
+    rejected = []
+    for artifact in ordered:
+        ident = artifact["id"]
+        try:
+            raw = fetch(ident)
+        except urllib.error.HTTPError as error:
+            if error.code not in (404, 410):
+                raise
+            rejected.append({"artifactId": ident, "reason": "archive_unavailable"})
+        else:
+            try:
+                return materialize(raw, source, artifact, out, rejected=rejected)
+            except (zipfile.BadZipFile, EOFError, KeyError, TypeError, ValueError) as error:
+                if Path(out).exists():
+                    raise
+                rejected.append({"artifactId": ident, "reason": type(error).__name__})
+        if len(rejected) >= MAX_ARCHIVE_ATTEMPTS:
+            break
+    if rejected:
+        raise ValueError("No admissible archive in the bounded search: " + json.dumps(rejected))
+    raise ValueError("No current collection receipt on the approved Data Lab workflow")
+
+
+def materialize(data, source, artifact, out, *, rejected=()):
     manifest, payload = verified_files(data, source, artifact)
     # Accept only declared canonical inputs. Raw CSV and legacy crosswalks are
     # never copied to the output, even though their integrity was checked.
@@ -174,8 +211,17 @@ def materialize(data, source, artifact, out):
         receipt = {"source": source, "runId": artifact["workflow_run"]["id"],
                    "artifactId": artifact["id"], "sourceCommit": artifact["workflow_run"]["head_sha"],
                    "archiveSha256": sha(data), "sourceRetrievedAt": generation,
-                   "dataSha256": sha(payload[path]), "publication": False}
+                   "dataSha256": sha(payload[path]), "publication": False, "rejectedNewerArchives": list(rejected)}
         write_candidate(out, {path: payload[path]}, receipt)
+        return receipt
+    if source == "NL:dotnl":
+        from qualify_v9_dotnl import qualify
+        result = qualify(payload, manifest["created_at"])
+        receipt = {**result, "runId": artifact["workflow_run"]["id"], "artifactId": artifact["id"],
+                   "sourceCommit": artifact["workflow_run"]["head_sha"], "archiveSha256": sha(data),
+                   "rejectedNewerArchives": list(rejected)}
+        # Report only; no runtime bytes are mounted while scope is unqualified.
+        write_candidate(out, {}, receipt)
         return receipt
     if source != FR:
         raise ValueError("No runtime admission adapter registered for " + source)
@@ -194,7 +240,7 @@ def materialize(data, source, artifact, out):
                "sourceRetrievedAt": national["sourceRetrievedAt"], "allSha256": national["allSha256"],
                "dynamicSha256": sha(payload[dynamic]), "stationCount": national["stationCount"],
                "pdcCount": national["pdcCount"], "dynamicMatchedPdc": status["matchedPdc"],
-               "publication": False}
+               "publication": False, "rejectedNewerArchives": list(rejected)}
     write_candidate(out, {rel: value for rel, value in payload.items()
                           if rel.startswith(directory) or rel == dynamic}, receipt)
     return receipt
@@ -207,6 +253,7 @@ def write_candidate(out, payload, receipt):
         raise ValueError("Output already exists; use a new directory")
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         target = Path(temp) / "ready"
+        target.mkdir()
         for rel, value in payload.items():
             p = target / PurePosixPath(rel)
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -222,8 +269,7 @@ def main():
     args = parser.parse_args()
     if not SOURCE.fullmatch(args.source):
         parser.error("Expected a country-qualified source")
-    artifact = latest(args.source)
-    print(json.dumps(materialize(download(artifact["id"]), args.source, artifact, args.output), indent=2))
+    print(json.dumps(stage_available(latest_candidates(args.source), args.source, args.output), indent=2))
 
 
 if __name__ == "__main__":
