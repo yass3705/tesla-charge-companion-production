@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 const require=createRequire(import.meta.url);
 const root=path.resolve(process.argv[2]);
 const runtime=path.join(root,'runtime');
@@ -41,3 +42,22 @@ assert.equal(sessions.evaluateStation(merged,session).best.total,6.50);
 assert.equal(sessions.evaluateStation(merged,session,{selectedSubscriptions:['labornebleue-annual']}).best.total,5.50);
 assert.equal(receipt.rankableSubscriptions, rows.offerRules.filter(o=>o.subscriptionId).length);
 console.log('Real Champs-sur-Marne offer is EUR 5.50 only when the EUR 10/year subscription is selected.');
+
+const shellHtml=await (await fetch(base+'v9-production-shell/')).text();
+const notice=shellHtml.match(/<aside id="v9-live-recette"[\s\S]*?<\/aside>/)?.[0];
+assert.ok(notice?.includes('IRVE'));
+const shellConfig=await (await fetch(base+'v9-production-shell/shell-config.json')).json();
+let importedNotice, written;
+const head={prepend(){},append(){}}, body={append(){},prepend(node){importedNotice=node;}};
+const parsed={querySelector:()=>({content:shellConfig.expectedControlBuild}),createElement:()=>({setAttribute(){}}),head,body,
+  importNode:(node,deep)=>{assert.equal(deep,true);return node;},
+  get documentElement(){return {outerHTML:importedNotice||''}}};
+await vm.runInNewContext(shellHtml.match(/<script>([\s\S]*?)<\/script>/)[1],{
+  fetch:async()=>({ok:true,json:async()=>shellConfig,text:async()=>''}),
+  DOMParser:class{parseFromString(){return parsed}},
+  document:{getElementById(id){assert.equal(id,'v9-live-recette');return notice},open(){},write(x){written=x},close(){}},
+  location:{replace(){throw new Error('V9 shell used the fallback')}},
+  console
+});
+assert.ok(written?.includes(notice));
+console.log('Source notice persists after the shell replaces the loading document.');
