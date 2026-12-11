@@ -490,8 +490,7 @@ jobs:
           path: dist/v9-fr-live-recette/
           if-no-files-found: error
           retention-days: 2
-      - name: Verify source dispositions before publishing
-        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+      - name: Verify source dispositions
         run: |
           python - <<'PY'
           import json
