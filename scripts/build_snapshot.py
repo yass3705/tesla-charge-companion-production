@@ -530,7 +530,9 @@ def main():
             if (receipt["state"] != "ready_for_preview_regression"
                     or receipt["source"] != "NL:dotnl"
                     or receipt["sourceRetrievedAt"] != staged["generatedAt"]
-                    or receipt["allSha256"] != staged["allSha256"]
+                    or any(receipt[key] != staged[key] for key in
+                           ("allSha256", "stationCount", "configurationCount", "pricedConfigurationCount", "tileCount"))
+                    or sha256(selected/"runtime/all.json.gz") != staged["allSha256"]
                     or receipt["boundary"] != staged["countryFilter"]):
                 raise ValueError("Invalid reviewed DOT-NL runtime receipt")
             if utc(staged["generatedAt"]) >= utc(load_json(nl_src/"manifest.json")["generatedAt"]):

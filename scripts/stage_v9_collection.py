@@ -246,7 +246,8 @@ def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None,
             from compile_v9_dotnl_country_preview import area_filter
             files, report = area_filter(payload, manifest["created_at"], dotnl_boundary, sha(dotnl_boundary))
             result = {**report["source"], **{key: report[key] for key in
-                      ("allSha256", "stationCount", "configurationCount", "pricedConfigurationCount", "boundary", "state")}}
+                      ("allSha256", "stationCount", "configurationCount", "pricedConfigurationCount",
+                       "tileCount", "boundary", "state")}}
             files = {"runtime/" + name: body for name, body in files.items()}
             files["country-review.json"] = json.dumps(report, ensure_ascii=False).encode()
         receipt = {**result, "runId": artifact["workflow_run"]["id"], "artifactId": artifact["id"],

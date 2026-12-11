@@ -116,7 +116,7 @@ def area_filter(payload, receipt_time, boundary_bytes, expected_sha):
     artifacts["manifest.json"] = encode(manifest) + b"\n"
     report = {"publication": False, "state": "ready_for_preview_regression", "source": input_report,
               "boundary": scope, "held": held, "madeNoChangesToRetainedTariffs": True,
-              **{k: manifest[k] for k in ("stationCount", "configurationCount", "pricedConfigurationCount", "allSha256")}}
+              **{k: manifest[k] for k in ("stationCount", "configurationCount", "pricedConfigurationCount", "tileCount", "allSha256")}}
     return artifacts, report
 
 
