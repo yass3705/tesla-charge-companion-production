@@ -359,6 +359,22 @@ const chAviaPriced=chResult.stations.filter(s=>(s.offers||[]).some(o=>o.provider
 assert.ok(chAviaPriced.length>0,'CH exact AVIA offers did not attach around validated Altnau EVSE');
 
 const maResult=await engine.queryArea({countryCode:'MA',routingBudget:20});
+const evgoReceiptPath=path.join(root,'snapshot-inputs/MA/evgo-refresh-receipt.json');
+if(fs.existsSync(evgoReceiptPath)){
+  const receipt=JSON.parse(fs.readFileSync(evgoReceiptPath,'utf8'));
+  if(receipt.state==='accepted_preview'){
+    const evgoRaw=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/MA/sources/evgo-production.json'),'utf8'));
+    assert.equal(evgoRaw.generated_at,receipt.sourceRetrievedAt,'EVGO served timestamp must match fresh receipt');
+    const referenced=new Set(evgoRaw.stations.filter(st=>st.evses.some(evse=>evse.tariffId!=null)).map(st=>String(st.locationId)));
+    const forbiddenFreeIds=new Set([...referenced].map(id=>'evgo-free:'+id));
+    const native=ma.normalizeEvgoDataset(evgoRaw);
+    assert.equal(native.length,evgoRaw.stations.length);
+    for(const station of [...native,...maResult.stations]){
+      assert.ok(!(station.offers||[]).some(o=>forbiddenFreeIds.has(o.id)),
+        'A referenced EVGO tariff must not be inherited as free');
+    }
+  }
+}
 assert.ok(maResult.stations.length>=150,'MA station count too low: '+maResult.stations.length);
 const maPriced=maResult.stations.filter(s=>(s.offers||[]).length>0);
 assert.ok(maPriced.length>=100,'MA priced station count too low: '+maPriced.length);

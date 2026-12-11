@@ -161,6 +161,22 @@ def materialize(data, source, artifact, out):
     manifest, payload = verified_files(data, source, artifact)
     # Accept only declared canonical inputs. Raw CSV and legacy crosswalks are
     # never copied to the output, even though their integrity was checked.
+    if source == "MA:evgo":
+        path = "reports/morocco/evgo/latest-production-stations.json"
+        status_path = "reports/morocco/evgo/latest-status-overlay.json"
+        lane = json.loads(payload[path])
+        status = json.loads(payload[status_path])
+        generation = lane["generated_at"]
+        if (lane["schema_version"] != 4 or lane["source_host"] != "cp.evgo.ma"
+                or status["source_host"] != lane["source_host"] or status["generated_at"] != generation
+                or utc(generation) > utc(manifest["created_at"])):
+            raise ValueError("EVGO receipt and statuses are from different generations")
+        receipt = {"source": source, "runId": artifact["workflow_run"]["id"],
+                   "artifactId": artifact["id"], "sourceCommit": artifact["workflow_run"]["head_sha"],
+                   "archiveSha256": sha(data), "sourceRetrievedAt": generation,
+                   "dataSha256": sha(payload[path]), "publication": False}
+        write_candidate(out, {path: payload[path]}, receipt)
+        return receipt
     if source != FR:
         raise ValueError("No runtime admission adapter registered for " + source)
     directory = "data/national/france-irve-static-v9/"
@@ -179,6 +195,12 @@ def materialize(data, source, artifact, out):
                "dynamicSha256": sha(payload[dynamic]), "stationCount": national["stationCount"],
                "pdcCount": national["pdcCount"], "dynamicMatchedPdc": status["matchedPdc"],
                "publication": False}
+    write_candidate(out, {rel: value for rel, value in payload.items()
+                          if rel.startswith(directory) or rel == dynamic}, receipt)
+    return receipt
+
+
+def write_candidate(out, payload, receipt):
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
@@ -186,13 +208,11 @@ def materialize(data, source, artifact, out):
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         target = Path(temp) / "ready"
         for rel, value in payload.items():
-            if rel.startswith(directory) or rel == dynamic:
-                p = target / PurePosixPath(rel)
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(value)
+            p = target / PurePosixPath(rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(value)
         (target / "source-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
         target.rename(out)
-    return receipt
 
 
 def main():

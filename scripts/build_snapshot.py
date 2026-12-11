@@ -56,6 +56,7 @@ def main():
     ap.add_argument("--france-irve-direct-parity",action="store_true",help="Use Data Lab France IRVE only if identical to a same-generation pinned Stable reference")
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
+    ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
@@ -1067,8 +1068,18 @@ def main():
     for label,src_rel,dst_name in ma_sources:
         src=dl/src_rel
         if src.exists():
-            copy_file(src,ma/"sources"/dst_name)
-            present.append({"label":label,"file":"sources/"+dst_name})
+            entry = {"label":label,"file":"sources/"+dst_name}
+            if label == "EVGO" and a.preview_evgo_collection is not None:
+                from v9_evgo_refresh import select
+                data, receipt = select(src, a.preview_evgo_collection)
+                path = ma/"sources"/dst_name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                write_json(ma/"evgo-refresh-receipt.json", receipt)
+                entry["refreshReceipt"] = "evgo-refresh-receipt.json"
+            else:
+                copy_file(src,ma/"sources"/dst_name)
+            present.append(entry)
     write_json(ma/"manifest.json",{
       "schemaVersion":1,
       "country":"MA",
