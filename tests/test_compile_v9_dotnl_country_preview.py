@@ -3,11 +3,13 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from compile_v9_dotnl_country_preview import Boundaries, area_filter
 from qualify_v9_dotnl import ROOT, RUNTIME
-from stage_v9_collection import sha
+from stage_v9_collection import materialize, sha
 
 
 def ring(a, b, c, d):
@@ -58,6 +60,23 @@ class CountryQualification(unittest.TestCase):
                          {"hole":"outside_official_land_area","foreign":"outside_official_land_area",
                           "conflict":"country_of_station_conflicts_with_coordinates"})
         self.assertFalse(report["publication"])
+
+    def test_stage_mounts_only_the_country_checked_runtime(self):
+        raw, time, rows = self.fixtures()
+        artifact = {"id": 20, "workflow_run": {"id": 10, "head_sha": "a" * 40}}
+        boundary_bytes = json.dumps(boundary()).encode()
+        with TemporaryDirectory() as work, patch("stage_v9_collection.verified_files", return_value=(
+            {"created_at": time}, raw
+        )):
+            out = Path(work) / "checked"
+            receipt = materialize(b"archive", "NL:dotnl", artifact, out, dotnl_boundary=boundary_bytes)
+            runtime = out / "runtime"
+            manifest = json.loads((runtime / "manifest.json").read_bytes())
+            self.assertEqual(receipt["boundary"], manifest["countryFilter"])
+            self.assertEqual(receipt["stationCount"], 2)
+            served = (runtime / "all.json.gz").read_bytes()
+            self.assertEqual(receipt["allSha256"], sha(served))
+            self.assertEqual(json.loads(gzip.decompress(served)), [rows[0], rows[-1]])
 
     def test_refuse_unpinned_boundary_and_mismatched_runtime_coordinates(self):
         raw,time,_=self.fixtures()

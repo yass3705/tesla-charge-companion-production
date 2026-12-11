@@ -57,6 +57,7 @@ def main():
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
+    ap.add_argument("--dotnl-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
@@ -521,6 +522,21 @@ def main():
     if nl_cfg.get("primarySource")=="dataLab":
         if not nl_src.exists():
             raise SystemExit("Current DOT-NL national base missing")
+        if a.dotnl_collection and a.dotnl_collection.exists():
+            from stage_v9_collection import utc
+            selected = a.dotnl_collection
+            receipt = load_json(selected/"source-receipt.json")
+            staged = load_json(selected/"runtime/manifest.json")
+            if (receipt["state"] != "ready_for_preview_regression"
+                    or receipt["source"] != "NL:dotnl"
+                    or receipt["sourceRetrievedAt"] != staged["generatedAt"]
+                    or receipt["allSha256"] != staged["allSha256"]
+                    or receipt["boundary"] != staged["countryFilter"]):
+                raise ValueError("Invalid reviewed DOT-NL runtime receipt")
+            if utc(staged["generatedAt"]) >= utc(load_json(nl_src/"manifest.json")["generatedAt"]):
+                nl_src = selected/"runtime"
+                copy_file(selected/"source-receipt.json", overlays/"NL/source-receipt.json")
+                copy_file(selected/"country-review.json", overlays/"NL/country-review.json")
         copy_tree(nl_src,overlays/"NL/runtime")
         nl_manifest=load_json(overlays/"NL/runtime/manifest.json")
         write_json(overlays/"NL/manifest.json",{

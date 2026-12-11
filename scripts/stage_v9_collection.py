@@ -166,7 +166,7 @@ def latest_candidates(source):
     return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"))
 
 
-def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None):
+def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None, dotnl_boundary=None):
     """Select the most recent admissible receipt within a bounded search.
 
     An invalid archive is not allowed to force a fallback to the much older
@@ -184,7 +184,8 @@ def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None)
             rejected.append({"artifactId": ident, "reason": "archive_unavailable"})
         else:
             try:
-                return materialize(raw, source, artifact, out, rejected=rejected, evgo_baseline=evgo_baseline)
+                return materialize(raw, source, artifact, out, rejected=rejected,
+                                   evgo_baseline=evgo_baseline, dotnl_boundary=dotnl_boundary)
             except (zipfile.BadZipFile, EOFError, KeyError, TypeError, ValueError) as error:
                 if Path(out).exists():
                     raise
@@ -196,7 +197,7 @@ def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None)
     raise ValueError("No current collection receipt on the approved Data Lab workflow")
 
 
-def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None):
+def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None, dotnl_boundary=None):
     manifest, payload = verified_files(data, source, artifact)
     # Accept only declared canonical inputs. Raw CSV and legacy crosswalks are
     # never copied to the output, even though their integrity was checked.
@@ -237,13 +238,21 @@ def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None)
         write_candidate(out, {LBB_REL: payload[LBB_REL]}, receipt)
         return receipt
     if source == "NL:dotnl":
-        from qualify_v9_dotnl import qualify
-        result = qualify(payload, manifest["created_at"])
+        files = {}
+        if dotnl_boundary is None:
+            from qualify_v9_dotnl import qualify
+            result = qualify(payload, manifest["created_at"])
+        else:
+            from compile_v9_dotnl_country_preview import area_filter
+            files, report = area_filter(payload, manifest["created_at"], dotnl_boundary, sha(dotnl_boundary))
+            result = {**report["source"], **{key: report[key] for key in
+                      ("allSha256", "stationCount", "configurationCount", "pricedConfigurationCount", "boundary", "state")}}
+            files = {"runtime/" + name: body for name, body in files.items()}
+            files["country-review.json"] = json.dumps(report, ensure_ascii=False).encode()
         receipt = {**result, "runId": artifact["workflow_run"]["id"], "artifactId": artifact["id"],
                    "sourceCommit": artifact["workflow_run"]["head_sha"], "archiveSha256": sha(data),
                    "rejectedNewerArchives": list(rejected)}
-        # Report only; no runtime bytes are mounted while scope is unqualified.
-        write_candidate(out, {}, receipt)
+        write_candidate(out, files, receipt)
         return receipt
     if source != FR:
         raise ValueError("No runtime admission adapter registered for " + source)
@@ -289,14 +298,18 @@ def main():
     parser.add_argument("--source", default=FR)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--evgo-baseline", type=Path, help="Require EVGO compatibility before selecting an archive")
+    parser.add_argument("--dotnl-boundary", type=Path, help="Compile a DOT-NL runtime with the official Kadaster boundary")
     args = parser.parse_args()
     if not SOURCE.fullmatch(args.source):
         parser.error("Expected a country-qualified source")
     if args.evgo_baseline and args.source != "MA:evgo":
         parser.error("--evgo-baseline requires MA:evgo")
+    if args.dotnl_boundary and args.source != "NL:dotnl":
+        parser.error("--dotnl-boundary requires NL:dotnl")
+    boundary = args.dotnl_boundary.read_bytes() if args.dotnl_boundary else None
     baseline = json.loads(args.evgo_baseline.read_bytes()) if args.evgo_baseline else None
     print(json.dumps(stage_available(latest_candidates(args.source), args.source, args.output,
-                                     evgo_baseline=baseline), indent=2))
+                                     evgo_baseline=baseline, dotnl_boundary=boundary), indent=2))
 
 
 if __name__ == "__main__":

@@ -282,6 +282,17 @@ jobs:
             --evgo-baseline datalab/reports/morocco/evgo/latest-production-stations.json; then
             echo '::warning::EVGO collection was not admitted; the global recipe continues with its labelled fallback.'
           fi
+      - name: Stage the latest country-checked DOT-NL source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! (curl --fail --silent --show-error --max-time 60 --max-filesize 25000000 \
+              'https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2' \
+              --output kadaster-boundary.json &&
+            python3 production/scripts/stage_v9_collection.py --source NL:dotnl \
+              --dotnl-boundary kadaster-boundary.json --output current-dotnl); then
+            echo '::warning::DOT-NL renewal was not admitted; the global build retains its pinned national base.'
+          fi
       - name: Build and validate current global preview
         shell: bash
         run: |
@@ -314,7 +325,7 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo --dotnl-collection current-dotnl \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
           python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
