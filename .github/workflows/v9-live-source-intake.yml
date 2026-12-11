@@ -132,6 +132,35 @@ jobs:
           path: dotnl-qualification/source-receipt.json
           if-no-files-found: error
           retention-days: 7
+      - name: Reconcile DOT-NL against the official national boundary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifact="$(jq -er '.artifactId | select(type == "number")' dotnl-qualification/source-receipt.json)"
+          gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/${artifact}" > dotnl-artifact.json
+          python3 - "$artifact" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from stage_v9_collection import download
+          Path("dotnl.zip").write_bytes(download(int(sys.argv[1])))
+          PYTHON
+          curl --fail --silent --show-error --max-time 60 --max-filesize 25000000 \
+            'https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2' \
+            --output kadaster-boundary.json
+          boundary_hash="$(sha256sum kadaster-boundary.json | cut -d ' ' -f1)"
+          python3 scripts/compile_v9_dotnl_country_preview.py --source-zip dotnl.zip \
+            --artifact-metadata dotnl-artifact.json --boundary kadaster-boundary.json \
+            --boundary-sha "$boundary_hash" --out dotnl-country-candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-dotnl-country-candidate
+          path: |
+            dotnl-country-candidate/
+            kadaster-boundary.json
+          if-no-files-found: error
+          retention-days: 7
   france-lbb-direct:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
