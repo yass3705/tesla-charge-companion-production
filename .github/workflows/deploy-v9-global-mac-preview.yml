@@ -278,7 +278,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -m unittest discover -s production/tests -p 'test_v9_evgo_refresh.py' -v
-          if ! python3 production/scripts/stage_v9_collection.py --source MA:evgo --output preview-evgo; then
+          if ! python3 production/scripts/stage_v9_collection.py --source MA:evgo --output preview-evgo \
+            --evgo-baseline datalab/reports/morocco/evgo/latest-production-stations.json; then
             echo '::warning::EVGO collection was not admitted; the global recipe continues with its labelled fallback.'
           fi
       - name: Build and validate current global preview

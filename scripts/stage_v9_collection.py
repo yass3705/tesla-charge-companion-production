@@ -166,7 +166,7 @@ def latest_candidates(source):
     return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"))
 
 
-def stage_available(ordered, source, out, fetch=download):
+def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None):
     """Select the most recent admissible receipt within a bounded search.
 
     An invalid archive is not allowed to force a fallback to the much older
@@ -184,7 +184,7 @@ def stage_available(ordered, source, out, fetch=download):
             rejected.append({"artifactId": ident, "reason": "archive_unavailable"})
         else:
             try:
-                return materialize(raw, source, artifact, out, rejected=rejected)
+                return materialize(raw, source, artifact, out, rejected=rejected, evgo_baseline=evgo_baseline)
             except (zipfile.BadZipFile, EOFError, KeyError, TypeError, ValueError) as error:
                 if Path(out).exists():
                     raise
@@ -196,7 +196,7 @@ def stage_available(ordered, source, out, fetch=download):
     raise ValueError("No current collection receipt on the approved Data Lab workflow")
 
 
-def materialize(data, source, artifact, out, *, rejected=()):
+def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None):
     manifest, payload = verified_files(data, source, artifact)
     # Accept only declared canonical inputs. Raw CSV and legacy crosswalks are
     # never copied to the output, even though their integrity was checked.
@@ -214,6 +214,9 @@ def materialize(data, source, artifact, out, *, rejected=()):
                    "artifactId": artifact["id"], "sourceCommit": artifact["workflow_run"]["head_sha"],
                    "archiveSha256": sha(data), "sourceRetrievedAt": generation,
                    "dataSha256": sha(payload[path]), "publication": False, "rejectedNewerArchives": list(rejected)}
+        if evgo_baseline is not None:
+            from v9_evgo_refresh import qualify
+            qualify(evgo_baseline, payload[path], receipt)
         write_candidate(out, {path: payload[path]}, receipt)
         return receipt
     if source == LBB:
@@ -285,10 +288,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", default=FR)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--evgo-baseline", type=Path, help="Require EVGO compatibility before selecting an archive")
     args = parser.parse_args()
     if not SOURCE.fullmatch(args.source):
         parser.error("Expected a country-qualified source")
-    print(json.dumps(stage_available(latest_candidates(args.source), args.source, args.output), indent=2))
+    if args.evgo_baseline and args.source != "MA:evgo":
+        parser.error("--evgo-baseline requires MA:evgo")
+    baseline = json.loads(args.evgo_baseline.read_bytes()) if args.evgo_baseline else None
+    print(json.dumps(stage_available(latest_candidates(args.source), args.source, args.output,
+                                     evgo_baseline=baseline), indent=2))
 
 
 if __name__ == "__main__":
