@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   guard-tests:
     runs-on: ubuntu-latest
@@ -17,7 +18,13 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -p test_stage_v9_collection.py -v
   france-irve-national:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Keep the real data replay on same-repository qualification branches.
+    # No repository secrets or write permissions are needed.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'qualify/v9-live-'))
     needs: guard-tests
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -27,17 +34,22 @@ jobs:
           persist-credentials: false
       - name: Fetch and verify the newest approved France IRVE collection
         env:
-          GH_TOKEN: ${{ secrets.TCC_DATALAB_ACTIONS_READ }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo '::error::Configure a Data Lab-only Actions read credential for artifact downloads.'
-            exit 1
-          fi
           python3 scripts/stage_v9_collection.py --output candidate-source
       - name: Verify the canonical runtime format and checksums
         run: |
           python3 scripts/import_france_irve_from_datalab.py --datalab candidate-source --output candidate-runtime/france-static
           cp candidate-source/source-receipt.json candidate-runtime/
+          python3 - <<'PYTHON'
+          import hashlib, json
+          from pathlib import Path
+          receipt = json.loads(Path("candidate-source/source-receipt.json").read_text())
+          manifest = json.loads(Path("candidate-runtime/france-static/manifest.json").read_text())
+          actual = hashlib.sha256(Path("candidate-runtime/france-static/all.json.gz").read_bytes()).hexdigest()
+          if actual != receipt["allSha256"] or any(manifest[k] != receipt[k] for k in ("stationCount", "pdcCount", "sourceRetrievedAt")):
+              raise SystemExit("Built France data differs from verified extraction")
+          PYTHON
           cat candidate-source/source-receipt.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
