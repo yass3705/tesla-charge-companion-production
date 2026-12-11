@@ -273,8 +273,7 @@ jobs:
           assert report.get("readyForTariffRanking") is False
           print("CHARGEPOINT_UK_PAYG_PROOF_PENDING: excluded from direct prices")
           PY
-      - name: Stage the latest EVGO source for non-public recette
-        if: github.event_name != 'workflow_dispatch' || inputs.publish != true
+      - name: Stage the latest EVGO source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -314,11 +313,7 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          preview_args=()
-          if [[ "${{ github.event_name }}" != workflow_dispatch || "${{ inputs.publish }}" != true ]]; then
-            preview_args+=(--preview-evgo-collection preview-evgo)
-          fi
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good "${preview_args[@]}" \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
           python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
@@ -495,21 +490,24 @@ jobs:
           path: dist/v9-fr-live-recette/
           if-no-files-found: error
           retention-days: 2
-      - name: Enforce public fresh-input gate
+      - name: Verify source dispositions before publishing
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         run: |
-          python - <<'PYTHON'
+          python - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("dist/v9-global-preview/snapshot-inputs/UK/direct-batch-report.json").read_text())
-          bad = [name for name, info in report.items()
-                 if info["sourceAudit"].get("renewal", {}).get("status") != "accepted"]
-          de = json.loads(Path("dist/v9-global-preview/snapshot-inputs/DE/direct/ionity_isolated_unpriced_supplement.json").read_text())
-          if de["metadata"].get("renewal", {}).get("status") != "accepted":
-              bad.append("DE IONITY supplement")
-          if not report or bad:
-              raise SystemExit("Public release has unresolved inputs: " + ", ".join(bad))
-          PYTHON
+          root = Path("dist/v9-global-preview/snapshot-inputs")
+          uk = json.loads((root / "UK/direct-batch-report.json").read_text())
+          de = json.loads((root / "DE/direct/ionity_isolated_unpriced_supplement.json").read_text())
+          evgo = json.loads((root / "MA/evgo-refresh-receipt.json").read_text())
+          # The compiler revalidates the hash-pinned UK fallback and approves
+          # the exact DE national/fallback pair. Unknown dispositions still fail.
+          allowed = {"accepted", "preserved_last_good"}
+          if (not uk or any(row["sourceAudit"]["renewal"]["status"] not in allowed for row in uk.values())
+                  or de["metadata"]["renewal"]["status"] not in allowed
+                  or evgo["state"] not in {"accepted_preview", "preserved_last_good"}):
+              raise SystemExit("Unverified source disposition")
+          PY
       - name: Configure Pages
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         uses: actions/configure-pages@v5
