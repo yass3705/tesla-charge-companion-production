@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
-from build_germany_ionity_inventory_supplement import build, provenance_for, require_checkout_sha, validate_result
+from build_germany_ionity_inventory_supplement import build, build_with_last_good, provenance_for, require_checkout_sha, validate_built_provenance, validate_result
 
 
 class GermanyIonityProvenanceTest(unittest.TestCase):
@@ -39,6 +39,36 @@ class GermanyIonityProvenanceTest(unittest.TestCase):
         self.entry["nationalSha256"] = hashlib.sha256(self.national_path.read_bytes()).hexdigest()
         self.entry["ionitySha256"] = hashlib.sha256(self.direct_path.read_bytes()).hexdigest()
         self.manifest_path.write_text(json.dumps({"schemaVersion": 1, "sources": [self.entry]}))
+
+    def test_preview_keeps_exact_approved_pair_on_unknown_direct_refresh(self):
+        old = self.direct_path.with_name("last-good.json.gz")
+        old.write_bytes(self.direct_path.read_bytes())
+        self.direct_path.write_bytes(b"unapproved")
+        result, selected = build_with_last_good(
+            self.national_path, self.direct_path, "b" * 40, fallback_direct=old,
+            fallback_sha="a" * 40, manifest_path=self.manifest_path)
+        self.assertEqual(selected, old)
+        self.assertEqual(result["metadata"]["renewal"]["status"], "preserved_last_good")
+        self.assertEqual(result["metadata"]["provenance"]["checkoutDataLabSha"], "a" * 40)
+        self.assertEqual(result["sites"][0]["pricing"], {})
+        with self.assertRaisesRegex(ValueError, "fallback not allowed"):
+            validate_built_provenance(result,self.national_path,old,"b"*40,manifest_path=self.manifest_path)
+        validate_built_provenance(result,self.national_path,old,"b"*40,
+            allowed_preview_fallback_sha="a"*40,manifest_path=self.manifest_path)
+        with self.assertRaisesRegex(ValueError, "candidate pin mismatch"):
+            validate_built_provenance(result,self.national_path,old,"c"*40,
+                allowed_preview_fallback_sha="a"*40,manifest_path=self.manifest_path)
+        self.national_path.write_bytes(b"different national")
+        with self.assertRaisesRegex(ValueError, "Unknown Germany IONITY source provenance"):
+            build_with_last_good(self.national_path, self.direct_path, "b" * 40,
+                fallback_direct=old, fallback_sha="a" * 40, manifest_path=self.manifest_path)
+
+    def test_preview_admits_known_current_pair_instead_of_fallback(self):
+        result, selected = build_with_last_good(self.national_path, self.direct_path, "b" * 40,
+            fallback_direct=self.direct_path.with_name("not-needed.json.gz"),
+            fallback_sha="a" * 40, manifest_path=self.manifest_path)
+        self.assertEqual(selected, self.direct_path)
+        self.assertEqual(result["metadata"]["renewal"]["status"], "accepted")
 
     def test_known_provenance_and_unpriced_inventory(self):
         entry = provenance_for(self.national_path, self.direct_path, "a" * 40, self.manifest_path)

@@ -22,6 +22,10 @@ def require_checkout_sha(actual_sha, expected_sha):
         raise ValueError(f"Data Lab checkout SHA mismatch: expected {expected_sha}, got {actual_sha}")
 
 
+class UnknownSourceProvenance(ValueError):
+    """Observed files are not an approved source pair."""
+
+
 def provenance_for(national_path, direct_path, checkout_datalab_sha, manifest_path=PROVENANCE_FILE):
     manifest=json.loads(pathlib.Path(manifest_path).read_text(encoding="utf-8"))
     if manifest.get("schemaVersion")!=1:
@@ -37,7 +41,7 @@ def provenance_for(national_path, direct_path, checkout_datalab_sha, manifest_pa
     matches=[entry for entry in manifest["sources"] if entry["nationalSha256"]==national_hash
              and entry["ionitySha256"]==direct_hash]
     if not matches:
-        raise ValueError(f"Unknown Germany IONITY source provenance: datalab={checkout_datalab_sha} national={national_hash} ionity={direct_hash}")
+        raise UnknownSourceProvenance(f"Unknown Germany IONITY source provenance: datalab={checkout_datalab_sha} national={national_hash} ionity={direct_hash}")
     # Historical records retain their commit-specific evidence. Never silently
     # accept conflicting expectations for identical source bytes.
     if any(entry["expected"]!=matches[0]["expected"] for entry in matches[1:]):
@@ -135,6 +139,58 @@ def build(national, direct):
                    "alreadyNearNationalIonity":already,"isolatedUnpricedSupplement":len(add),
                    "quarantinedNearThirdParty":len(quarantine),"quarantine":quarantine,
                    "policy":"Only conservative first-party inventory additions with no site within 250m and no IONITY within 2km. No EVSE identities or tariffs inferred."}}
+def build_with_last_good(national_path, direct_path, actual_sha, *,
+                         fallback_direct=None, fallback_sha=None,
+                         manifest_path=PROVENANCE_FILE):
+    selected, selected_sha = direct_path, actual_sha
+    try:
+        provenance = provenance_for(national_path, direct_path, actual_sha, manifest_path)
+    except (UnknownSourceProvenance, FileNotFoundError):
+        if fallback_direct is None:
+            raise
+        # The approved OLD supplement is only compatible with the CURRENT
+        # national catalog when those exact bytes are part of an approved pair.
+        provenance = provenance_for(national_path, fallback_direct, fallback_sha, manifest_path)
+        selected, selected_sha = fallback_direct, fallback_sha
+    result = build(read(national_path), read(selected))
+    validate_result(result, provenance)
+    result["metadata"]["provenance"] = {
+        "id": provenance["id"], "referenceDataLabSha": provenance["referenceDataLabSha"],
+        "checkoutDataLabSha": selected_sha, "nationalSha256": provenance["nationalSha256"],
+        "ionitySha256": provenance["ionitySha256"],
+    }
+    if fallback_direct is not None:
+        result["metadata"]["renewal"] = {
+            "status": "accepted" if selected == direct_path else "preserved_last_good",
+            "candidateDataLabSha": actual_sha,
+            "candidateIonitySha256": sha256(direct_path) if direct_path.is_file() else None,
+        }
+    return result, selected
+
+
+def validate_built_provenance(result, national_path, direct_path, candidate_sha,
+                              *, allowed_preview_fallback_sha=None,
+                              manifest_path=PROVENANCE_FILE):
+    metadata = result["metadata"]
+    renewal = metadata.get("renewal")
+    selected = candidate_sha
+    if renewal is not None:
+        if renewal.get("candidateDataLabSha") != candidate_sha:
+            raise ValueError("Germany IONITY snapshot candidate pin mismatch")
+        if renewal.get("status") == "preserved_last_good":
+            if allowed_preview_fallback_sha is None:
+                raise ValueError("Germany IONITY fallback not allowed for this build")
+            selected = allowed_preview_fallback_sha
+        elif renewal.get("status") != "accepted":
+            raise ValueError("Unknown Germany IONITY renewal status")
+    provenance = provenance_for(national_path, direct_path, selected, manifest_path)
+    validate_result(result, provenance)
+    expected = {key: provenance[key] for key in ("id", "referenceDataLabSha", "nationalSha256", "ionitySha256")}
+    expected["checkoutDataLabSha"] = selected
+    if metadata.get("provenance") != expected:
+        raise ValueError("Germany IONITY supplement provenance mismatch")
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("datalab",type=pathlib.Path)
@@ -146,12 +202,7 @@ if __name__=="__main__":
     require_checkout_sha(actual,args.expected_datalab_sha)
     national_path=root/"data/national"/NATIONAL_FILE
     direct_path=root/"data/national"/IONITY_FILE
-    provenance=provenance_for(national_path,direct_path,actual)
-    result=build(read(national_path),read(direct_path))
-    validate_result(result,provenance)
-    result["metadata"]["provenance"]={"id":provenance["id"],"referenceDataLabSha":provenance["referenceDataLabSha"],
-        "checkoutDataLabSha":actual,
-        "nationalSha256":provenance["nationalSha256"],"ionitySha256":provenance["ionitySha256"]}
+    result,_=build_with_last_good(national_path,direct_path,actual)
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in result["metadata"].items() if k!="quarantine"},ensure_ascii=False))

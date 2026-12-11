@@ -46,6 +46,8 @@ on:
       - "scripts/scope_belib_offers.py"
       - "tests/belib-exact-evse.test.mjs"
       - "scripts/compile_uk_direct_batch.py"
+      - "tests/test_uk_direct_source_isolation.py"
+      - "config/uk-direct-last-good.json"
       - "tests/test_uk_geniepoint_tariff_choice.py"
       - "scripts/build_germany_ionity_inventory_supplement.py"
       - "config/germany-ionity-supplement-provenance.json"
@@ -90,6 +92,8 @@ on:
       - "scripts/scope_belib_offers.py"
       - "tests/belib-exact-evse.test.mjs"
       - "scripts/compile_uk_direct_batch.py"
+      - "tests/test_uk_direct_source_isolation.py"
+      - "config/uk-direct-last-good.json"
       - "tests/test_uk_geniepoint_tariff_choice.py"
       - "scripts/build_germany_ionity_inventory_supplement.py"
       - "config/germany-ionity-supplement-provenance.json"
@@ -168,6 +172,7 @@ jobs:
           python3 production/tests/test_v9_pages_publish_gate.py
           python3 -m unittest discover -s production/tests -p 'test_germany_ionity_supplement_provenance.py'
           python3 -m unittest discover -s production/tests -p 'test_uk_geniepoint_tariff_choice.py'
+          python3 -m unittest discover -s production/tests -p 'test_uk_direct_source_isolation.py'
           node production/tests/belgium-nap-safe-pricing.test.mjs
           node production/tests/france-direct-offer-kind.test.mjs
           node production/tests/v9-electra-plus-direct.test.mjs
@@ -184,6 +189,14 @@ jobs:
           ref: ${{ steps.pins.outputs.datalab_sha }}
           path: datalab
           fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout preview last-good inputs (immutable source)
+        uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 94d4fc6785a0c1d2ed4df1d01b5a30d203bd4cd3
+          path: datalab-preview-last-good
+          sparse-checkout: data/national
           persist-credentials: false
       - name: Checkout validated E55C exact tariffs (immutable source)
         uses: actions/checkout@v4
@@ -285,9 +298,9 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
-          python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}"
+          python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
           python production/scripts/validate_stable_parity.py stable dist/v9-global-preview --allow-nl-override --allow-country-tesla-priority --allow-pricing-engine-override --allow-production-owned-runtime
           python -m unittest discover -s production/tests -p 'test_tesla_tariff_priority.py'
@@ -401,7 +414,7 @@ jobs:
           node production/tests/v9-congestion-soc80.test.mjs dist/v9-global-preview
           python -m unittest discover -s production/tests -p "test_electra_direct_ocpi.py"
           node production/tests/offer-identity-index.test.mjs dist/v9-global-preview
-          node production/tests/runtime-e2e-smoke.mjs dist/v9-global-preview
+          node production/tests/runtime-e2e-smoke.mjs dist/v9-global-preview --preview-last-good
           node production/tests/national-snapshot-smoke.mjs dist/v9-global-preview
           node production/tests/electroverse-rich-pricing.test.mjs dist/v9-global-preview
       - name: Install browser test dependency
@@ -417,6 +430,34 @@ jobs:
           exit 1
       - name: Browser journey
         run: node production/tests/runtime-browser-journey-global.mjs
+      - name: Report source status
+        run: |
+          python - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path("dist/v9-global-preview/snapshot-inputs/UK/direct-batch-report.json").read_text())
+          preserved = [name for name, info in report.items()
+                       if info["sourceAudit"].get("renewal", {}).get("status") == "preserved_last_good"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("UK direct sources kept on verified last-good data: " + (", ".join(preserved) or "none") + "\n")
+              de = json.loads(Path("dist/v9-global-preview/snapshot-inputs/DE/direct/ionity_isolated_unpriced_supplement.json").read_text())
+              summary.write("DE IONITY supplement: " + de["metadata"]["renewal"]["status"] + "\n")
+          PYTHON
+      - name: Enforce public fresh-input gate
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+        run: |
+          python - <<'PYTHON'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("dist/v9-global-preview/snapshot-inputs/UK/direct-batch-report.json").read_text())
+          bad = [name for name, info in report.items()
+                 if info["sourceAudit"].get("renewal", {}).get("status") != "accepted"]
+          de = json.loads(Path("dist/v9-global-preview/snapshot-inputs/DE/direct/ionity_isolated_unpriced_supplement.json").read_text())
+          if de["metadata"].get("renewal", {}).get("status") != "accepted":
+              bad.append("DE IONITY supplement")
+          if not report or bad:
+              raise SystemExit("Public release has unresolved inputs: " + ", ".join(bad))
+          PYTHON
       - name: Configure Pages
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         uses: actions/configure-pages@v5

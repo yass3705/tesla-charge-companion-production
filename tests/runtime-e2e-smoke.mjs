@@ -111,7 +111,18 @@ const provenanceManifest=JSON.parse(fs.readFileSync(new URL('../config/germany-i
 const sourceDigest=file=>createHash('sha256').update(fs.readFileSync(path.join(root,'snapshot-inputs/DE',file))).digest('hex');
 const nationalSha256=sourceDigest('all.json.gz');
 const ionitySha256=sourceDigest('direct/ionity_direct_stations_germany.json.gz');
-const checkoutDataLabSha=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8')).sources.dataLab.sha;
+const candidateDataLabSha=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8')).sources.dataLab.sha;
+const renewal=supplement.metadata.renewal;
+let checkoutDataLabSha=candidateDataLabSha;
+if(renewal!==undefined){
+  assert.equal(renewal.candidateDataLabSha,candidateDataLabSha,'Germany IONITY candidate pin mismatch');
+  if(renewal.status==='preserved_last_good'){
+    assert.ok(process.argv.includes('--preview-last-good',3),'Germany IONITY fallback not allowed for this smoke');
+    const policy=JSON.parse(fs.readFileSync(new URL('../config/uk-direct-last-good.json',import.meta.url),'utf8'));
+    assert.match(policy.dataLabSha,/^[a-f0-9]{40}$/,'Germany IONITY fallback pin is missing');
+    checkoutDataLabSha=policy.dataLabSha;
+  }else assert.equal(renewal.status,'accepted','Unknown Germany IONITY renewal status');
+}
 const matchingProvenance=provenanceManifest.sources.filter(source=>source.nationalSha256===nationalSha256&&source.ionitySha256===ionitySha256);
 assert.ok(matchingProvenance.length>0,'Unknown Germany IONITY source provenance');
 // A new unrelated Data Lab commit may reuse *identical* reviewed DE source bytes.

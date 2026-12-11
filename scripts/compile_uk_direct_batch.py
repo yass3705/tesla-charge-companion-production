@@ -641,10 +641,53 @@ def geniepoint(data, filename, blob):
     return result
 
 
-def main(uk):
+def compile_with_last_good(source_dir, names, compiler, fallback, hashes, replacements):
+    """Quarantine one invalid source, revalidate its trusted previous bytes, and keep compiling."""
+    observed = {}
+
+    def compile_from(root, *, trusted=False):
+        blobs, data = [], []
+        for name in names:
+            blob = (root / name).read_bytes()
+            digest = hashlib.sha256(blob).hexdigest()
+            if trusted:
+                if digest != hashes.get(name):
+                    raise ValueError(f"Unverified UK last-good input: {name}")
+            else:
+                observed[name] = digest
+            blobs.append(blob)
+            data.append(json.loads(gzip.decompress(blob) if name.endswith(".gz") else blob))
+        result = compiler(data[0], names[0], blobs[0], *data[1:])
+        if len(names) == 2:
+            result["sourceAudit"]["locationSourceFile"] = names[1]
+            result["sourceAudit"]["locationSourceSha256"] = hashlib.sha256(blobs[1]).hexdigest()
+        return result, blobs
+
+    try:
+        result, _ = compile_from(source_dir)
+    except (AssertionError, KeyError, TypeError, ValueError, OSError, EOFError, OverflowError) as error:
+        if fallback is None:
+            raise
+        # Treat parsing, transport/file and invariant failures alike, but do not
+        # swallow an unexpected programming exception or accept an untrusted fallback.
+        result, blobs = compile_from(fallback, trusted=True)
+        replacements.update(zip(names, blobs, strict=True))
+        result["sourceAudit"]["renewal"] = {
+            "status": "preserved_last_good",
+            "reason": "source_invariant_failed" if isinstance(error, AssertionError) else "source_input_invalid",
+            "candidateSha256": observed,
+        }
+    else:
+        if fallback is not None:
+            result["sourceAudit"]["renewal"] = {"status": "accepted"}
+    return result
+
+
+def main(uk, *, fallback=None, hashes=None):
     aggregate_path = uk / "all.json.gz"
     aggregate = read(aggregate_path)
     additions = []
+    replacements = {}
     for filename, compiler in [
         ("uk_beev_public_map.json.gz", beev),
         ("uk_applegreen_public_stations.json.gz", applegreen),
@@ -666,16 +709,11 @@ def main(uk):
         ("uk_parkrecharge_public_devices.json.gz", parkrecharge),
         ("uk_geniepoint_official_ocpi.json.gz", geniepoint),
     ]:
-        path = uk / "sources" / filename
-        blob = path.read_bytes()
-        payload = json.loads(blob) if path.suffix == ".json" else read(path)
-        additions.append(compiler(payload, filename, blob))
-    monta_path = uk / "sources" / "uk_monta_public_pricing.json.gz"
-    monta_locations_path = uk / "sources" / "uk_monta_mon_locations.json.gz"
-    monta_result = monta(read(monta_path), monta_path.name, monta_path.read_bytes(), read(monta_locations_path))
-    monta_result["sourceAudit"]["locationSourceFile"] = monta_locations_path.name
-    monta_result["sourceAudit"]["locationSourceSha256"] = hashlib.sha256(monta_locations_path.read_bytes()).hexdigest()
-    additions.append(monta_result)
+        additions.append(compile_with_last_good(
+            uk / "sources", (filename,), compiler, fallback, hashes, replacements))
+    additions.append(compile_with_last_good(
+        uk / "sources", ("uk_monta_public_pricing.json.gz", "uk_monta_mon_locations.json.gz"),
+        monta, fallback, hashes, replacements))
     names = {row["name"] for row in aggregate["sources"]}
     if names.intersection(EXPECTED):
         raise AssertionError("UK direct batch already present in aggregate")
@@ -687,6 +725,10 @@ def main(uk):
     summary["totalLocations"] += sum(row["summary"]["locations"] for row in additions)
     summary["totalEvses"] += sum(len(loc["evses"]) for row in additions for loc in row["locations"])
     summary["totalConnectors"] += sum(row["summary"]["connectors"] for row in additions)
+    # Keep exported raw bytes consistent with the compiled rows. An unverified
+    # fallback aborts before any files have been replaced.
+    for name, blob in replacements.items():
+        (uk / "sources" / name).write_bytes(blob)
     with aggregate_path.open("wb") as out:
         with gzip.GzipFile(fileobj=out, mode="wb", mtime=0) as compressed:
             compressed.write(json.dumps(aggregate, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))

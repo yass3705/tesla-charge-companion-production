@@ -1,0 +1,27 @@
+{
+  "snapshotId": "2026-10-15-v9-tesla-mac-ingress-verified",
+  "dataLabSha": "94d4fc6785a0c1d2ed4df1d01b5a30d203bd4cd3",
+  "files": {
+    "fastned_direct_stations_uk.json.gz": "23457c7c6cd77a400d6f77a9c942fa722268aef8821f7f2dc9f9a8d95e3f737a",
+    "ionity_direct_stations_uk.json.gz": "189ac55822585ae848556919781e229ca6e8fd910bec77f0cf6e7a7686454f61",
+    "uk_3ti_fuuse.json.gz": "1540683f9203d4a6f3f73b465e3b42baa90f45f1b5af29873214bf1f2e3e14ee",
+    "uk_applegreen_public_stations.json.gz": "36793fa341a7485aaf358f8833aa348cefe49da8939a22da1e035e3405dc6f9f",
+    "uk_beev_public_map.json.gz": "9c7cd79d0e66fd5b4f9edc17c267738327704dea7e303e418307a28c4738d127",
+    "uk_believ_public_labels.json": "7736e990f0b7b76ac9b532f5fe5366e70c98169eb5a97c0dc3ca7f77bb6f213b",
+    "uk_charge_my_street_map.json.gz": "08acd53c2b77f75b6ad42abd239278fed50f3903c47b62d46fe698ce770b132b",
+    "uk_geniepoint_official_ocpi.json.gz": "40c6a494a59f0b946614d2ef80920b9211d9bc7276dd9ac496a4744701106687",
+    "uk_jolt_pcpr.json.gz": "21f38a793f1fd773194a612f8fc5ef784064a54cce102b67e2c9d47898c68b12",
+    "uk_lidl_public_ev_stores.json.gz": "6b5b0826c3fedcb170011b51f3a9a233da6c46138718542a233e242c4c130bd9",
+    "uk_monta_mon_locations.json.gz": "abca17a60fa6035e0d24a76865981af2f816c5b6c73a8e6566100ef30462aeca",
+    "uk_monta_public_pricing.json.gz": "4283366d80e94fe33cffa41c0954c69b5ec3e8fa037416575ff37e78e1e3ea77",
+    "uk_osprey_public_map_priced.json.gz": "6c70220dfb2c39abf093187f1f6f4831b770d8fe2320c5ba8f3f6cd0048a9059",
+    "uk_parkrecharge_public_devices.json.gz": "bee4968ba339799d862a86e998ad5d5a6054cbcfadd143ae9602a80e27866228",
+    "uk_qwello_public_evses.json.gz": "e07f121712f3c94c9ab16b97c8d209460c9aa56413f83a5b3b44bca6dfa599f7",
+    "uk_raw_official_ocpi.json.gz": "68814f8cfa3dcf6cf68d4cf473c8411dbd5c3ef14651ffd951820ee33fe90eaf",
+    "uk_roam_public_map.json.gz": "dd1c0dae058a426a9d65a515760cbc29172e93d17c6c612b103526172699957e",
+    "uk_shell_ev_public_locations.json.gz": "5f7ba9539d73ed04aa219b63a57b77506800dc883351825bb677407306ffe3b8",
+    "uk_totalenergies_chargeplus_locations.json.gz": "49475475e708dd90f92728b074d6b999095f4bbefee9c2391100f4c24fba5f37",
+    "uk_wenea_direct_priced.json.gz": "47f9979a8f0e9d5712c4cb36d73499c28ca47a20b205d1a938d3d9be381d3b08",
+    "uk_zest_public_map.json.gz": "862eec5307f8ecfa4a00cbbc9b39a5d8c245086f4715df0c8cde89bd0d8928f9"
+  }
+}
