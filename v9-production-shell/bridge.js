@@ -1345,8 +1345,8 @@
     grid.innerHTML='';
     const location=w.document.createElement('div');location.className='full';
     location.style.cssText='display:flex;align-items:end;gap:8px;flex-wrap:wrap';
-    origin.classList.remove('full');origin.style.flex='1 1 200px';location.appendChild(origin);
-    if(radius&&radius!==origin){radius.classList.remove('full');radius.style.flex='0 1 120px';location.appendChild(radius);}
+    origin.classList.remove('full');origin.style.flex='1 1 150px';origin.style.minWidth='0';location.appendChild(origin);
+    if(radius&&radius!==origin){radius.classList.remove('full');radius.style.flex='0 1 clamp(92px,28%,132px)';radius.style.minWidth='0';location.appendChild(radius);}
     grid.appendChild(location);
     for(const {group,nodes} of captured){
       if(group.title==='Réseaux affichés'){

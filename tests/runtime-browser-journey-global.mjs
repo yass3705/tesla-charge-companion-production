@@ -52,6 +52,12 @@ try{
   assert.equal(await page.locator('#v9OperatorDropdown').evaluate(el=>el.tagName.toLowerCase()),'details','CPO selection is a compact expandable menu');
   assert.equal(await page.locator('#simPowerAc').count(),1,'AC checkbox is beside power range');
   assert.equal(await page.locator('#simPowerDc').count(),1,'DC checkbox is beside power range');
+  assert.equal(await page.locator('#simRanking').inputValue(),'costPerKm','First search ranks by cost per recovered km');
+  assert.equal(await page.evaluate(()=>{
+    const address=document.querySelector('#simOrigin')?.parentElement;
+    const distance=document.querySelector('#simMaxDistance')?.parentElement;
+    return !!distance && address?.nextElementSibling===distance;
+  }),true,'Search radius is immediately beside the address');
   await page.waitForFunction(()=>document.querySelector('#results')?.textContent?.includes('Saisis une adresse'),null,{timeout:30000});
   await page.locator('#simOrigin').fill('47.61764, 9.2688');
   await page.locator('#v9TeslaOnly').click();
