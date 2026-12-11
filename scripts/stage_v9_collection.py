@@ -173,7 +173,8 @@ def materialize(data, source, artifact, out):
             or not 0 < status["matchedPdc"] <= national["pdcCount"]):
         raise ValueError("Invalid national source generation")
     receipt = {"source": source, "runId": artifact["workflow_run"]["id"],
-               "artifactId": artifact["id"], "archiveSha256": sha(data),
+               "artifactId": artifact["id"], "sourceCommit": artifact["workflow_run"]["head_sha"],
+               "archiveSha256": sha(data),
                "sourceRetrievedAt": national["sourceRetrievedAt"], "allSha256": national["allSha256"],
                "dynamicSha256": sha(payload[dynamic]), "stationCount": national["stationCount"],
                "pdcCount": national["pdcCount"], "dynamicMatchedPdc": status["matchedPdc"],
