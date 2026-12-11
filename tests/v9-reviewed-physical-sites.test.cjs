@@ -40,6 +40,14 @@ for(const [prefix,provenanceOnly] of [['old-',false],['new-',true]]){
   assert.equal(get('leclerc-fecamp-2010').zoneIds.length,2);
   assert.equal(get('leclerc-fecamp-2010').pointCount,26);
   assert.equal(bridge.stationDisplayName(get('mcdonalds-fecamp').station),'McDonald’s Fécamp');
+  const aldi=get('aldi-fecamp-suzanne-clement');
+  assert.equal(bridge.stationDisplayName(aldi.station),'ALDI Fécamp');
+  assert.equal(aldi.pointCount,4);
+  const html=bridge.renderStationCard(aldi,0,{});
+  assert.match(html,/ALDI Fécamp/);
+  assert.match(html,/Prix non disponible/);
+  assert.equal(bridge.reviewedPhysicalSite({...aldi.station,address:'Rue différente, 76400 Fécamp'}),null);
+
   assert.equal(bridge.reviewedPhysicalSite(stations.get('FRDRVPCRFMKT764001')),null);
   const c=get('carrefour-fecamp-leborgne');
   assert.notEqual(c.variants[0].station.id,c.variants[1].station.id);

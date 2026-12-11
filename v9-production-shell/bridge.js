@@ -1409,6 +1409,9 @@
     {key:'leclerc-fecamp-2010',label:'E.Leclerc Fécamp',operator:/^ELECLERC/u,
       operatorAddress:/^2010ROUTEDUHAVRESAINTLEONARD76400/u,
       stations:new Set(['FRLE2P7044674520942461603','FRLE2P8723478188388482331'])},
+    {key:'aldi-fecamp-suzanne-clement',label:'ALDI Fécamp',operator:/^ALDI(?:SARL|MARCHE[A-Z0-9]+)?$/u,
+      operatorAddress:/^(?:BD|BOULEVARD)SUZANNECLEMENT(?:76400FECAMP|FECAMP76400)(?:FRANCE|76259)?$/u,
+      stations:new Set(['FRALNP25011134'])},
     {key:'mcdonalds-fecamp',label:'McDonald’s Fécamp',operator:/^IZIVIA/u,
       operatorAddress:/^(?:BD|BOULEVARD)DELAREPUBLIQUE76400FECAMP/u,
       stations:new Set(['FRIZFPFAST97'])}
