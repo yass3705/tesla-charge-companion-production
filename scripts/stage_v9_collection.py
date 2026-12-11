@@ -26,6 +26,8 @@ MAX_ARCHIVE_ATTEMPTS = 3
 HEX = re.compile(r"[0-9a-f]{64}")
 SOURCE = re.compile(r"[A-Z]{2}:[A-Za-z0-9_-]+")
 FR = "FR:irve_national"
+LBB = "FR:labornebleue_direct"
+LBB_REL = "data/national/labornebleue_direct_stations_idf.json.gz"
 
 
 def sha(data):
@@ -213,6 +215,23 @@ def materialize(data, source, artifact, out, *, rejected=()):
                    "archiveSha256": sha(data), "sourceRetrievedAt": generation,
                    "dataSha256": sha(payload[path]), "publication": False, "rejectedNewerArchives": list(rejected)}
         write_candidate(out, {path: payload[path]}, receipt)
+        return receipt
+    if source == LBB:
+        lane = json.loads(gzip.decompress(payload[LBB_REL]))
+        scope, counts = lane["scope"], lane["counts"]
+        generation = lane["generatedAt"]
+        if (lane["dataset"] != "labornebleue-direct-tcc-v8-idf" or scope["countryCode"] != "FR"
+                or scope["onlyDirectCpo"] is not True or scope["partnerTariffsIncluded"] is not False
+                or len(lane["stations"]) != counts["publishedStations"]
+                or sum(len(s["configurations"]) for s in lane["stations"]) != counts["publishedConfigurations"]
+                or utc(generation) > utc(manifest["created_at"])):
+            raise ValueError("Invalid La Borne Bleue direct offer generation")
+        receipt = {"source": source, "runId": artifact["workflow_run"]["id"],
+                   "artifactId": artifact["id"], "sourceCommit": artifact["workflow_run"]["head_sha"],
+                   "archiveSha256": sha(data), "sourceRetrievedAt": generation,
+                   "dataSha256": sha(payload[LBB_REL]), "publication": False,
+                   "rejectedNewerArchives": list(rejected)}
+        write_candidate(out, {LBB_REL: payload[LBB_REL]}, receipt)
         return receipt
     if source == "NL:dotnl":
         from qualify_v9_dotnl import qualify
