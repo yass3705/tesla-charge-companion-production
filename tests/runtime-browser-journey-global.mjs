@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+async function checkBois(page){
+  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
+  await page.locator('#v9AllNetworks').click();
+  for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-12',simTime:'09:45'}))
+    await page.locator('#'+id).fill(value);
+  const proof=await page.evaluate(async()=>{
+    const area=await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const quotes={};
+    for(const evse of ['FRIZFEFAST40411','FRIZFEFAST40413','FRIZFEFAST40412','FRELCE2EV6']){
+      const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary').textContent.includes(evse));
+      quotes[evse]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(el=>({
+        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),detail:el.innerText.slice(0,100)}));
+    }
+    return {quotes,country:area?.query?.countryCode,ids:(area?.stations||[]).map(s=>s.id).slice(0,12)};
+  });
+  console.log('Bois-d’Arcy',JSON.stringify(proof));
+  for(const [id,rows] of Object.entries(proof.quotes)){
+    const izivia=id.startsWith('FRIZ');
+    for(const label of izivia?['Direct']:['Direct','Electra']){
+      const row=rows.find(r=>r.label===label);
+      if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>13.5);else assert.equal(Number(row?.total),izivia?13.5:22.05,id+' '+label);
+      if(!izivia)assert.ok(row.days);
+    }
+  }
+  return proof;
+}
+
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const page=await browser.newPage({serviceWorkers:'block'});
 await page.addInitScript(()=>{localStorage.setItem('tccDefaultOrigin','47.61764, 9.2688');localStorage.setItem('tccMaxDistanceKm','100');});
@@ -176,6 +205,8 @@ try{
   assert.equal(result.diagnostics[0]?.outcome,'v9-ok',result);
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
+  await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
+  await checkBois(page);
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){

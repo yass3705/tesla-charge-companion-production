@@ -508,7 +508,8 @@
         if(fee>0){const label=formatCurrencyAmount(fee,currency)+' frais de connexion';if(!seen.has(label)){seen.add(label);labels.push(label);}}
         continue;
       }
-      const window=rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')';
+      const days=(rule?.daysOfWeek??rule?.days??[]).map(d=>['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][d]).filter(Boolean);
+      const window=(days.length?' '+days.join(', '):'')+(rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')');
       add(rule?.pricePerKwh,'kWh',currency,window);
       add(rule?.pricePerMinute,'min',currency,' connecté'+window);
       add(rule?.chargePerMinute??rule?.chargingTimePerMinuteEur,'min',currency,' charge'+window);
@@ -1154,6 +1155,7 @@
           preauthorisation.amountGbp!=null?'GBP':'EUR'))+'</div>':'';
       const history=detail?'<details class="v9-tariff-detail" style="grid-column:1/-1;font-size:12px"><summary>Détail du tarif · '+esc(category.label)+'</summary>'+
         (fullLabels.length?'<div>Grilles et conditions : '+esc(fullLabels.join(' · '))+'</div>':'')+
+        (detail.provider==='Electra'&&detail.pricing?.priceSelectionBasis==='session_start_local_time'&&fullLabels.some(label=>label.includes('–'))?'<div>Prix du kWh fixé au début de la recharge. La grille peut changer chaque semaine. Vérifiez le prix dans l’application Electra avant de brancher.</div>':'')+
         feeRows+preauthorisationRow+
         (billed.powerMinute?.estimatedFromChargeCurve?'<div>Estimation selon la courbe de charge du véhicule ; la puissance réellement délivrée peut varier.</div>':'')+
         (source?'<div>Source : '+esc(source)+'</div>':'')+(sourceDate?'<div>Date de la donnée tarifaire : '+esc(sourceDateLabel(sourceDate))+'</div>':'')+
@@ -2266,6 +2268,12 @@
         const input=node.querySelector('input');
         if(input){input.style.width='100%';input.style.minWidth='0';input.style.boxSizing='border-box';}
         location.appendChild(node);
+      }
+      const routes=w.document.getElementById('routeButton');
+      if(routes){
+        routes.style.gridColumn='1/-1';
+        routes.style.marginTop='0';
+        location.appendChild(routes);
       }
       grid.appendChild(location);
     }else{

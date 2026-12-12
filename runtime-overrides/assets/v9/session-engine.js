@@ -195,12 +195,13 @@
     const targetCurrency=text(options.targetCurrency||session.targetCurrency||'EUR').toUpperCase();
     const fxRates=options.fxRates||session.fxRates||{};
     const effectiveSession=stationSession(station,session,options),km=recoveredKm(session),evaluations=[];
-    effectiveSession.stationTimeZone=station?.timeZone||station?.metadata?.timeZone||effectiveSession.stationTimeZone||null;
+    const mainlandFrance=station?.countryCode==='FR'&&station.latitude>=41&&station.latitude<52&&station.longitude>=-6&&station.longitude<10;
+    effectiveSession.stationTimeZone=station?.timeZone||station?.metadata?.timeZone||(mainlandFrance?'Europe/Paris':null)||effectiveSession.stationTimeZone||null;
     if(num(effectiveSession.powerKw)==null&&chargingPowerKw!=null)effectiveSession.powerKw=chargingPowerKw;
 
     for(const {offer,profile,exact} of offerPairs){
       const connectorSession=exact?options.pcprConnectorSessions?.[profile.connectorId]:null;
-      const currentSession={...(connectorSession||effectiveSession),chargingKind:profile.kind};
+      const currentSession={...(connectorSession||effectiveSession),stationTimeZone:connectorSession?.stationTimeZone||effectiveSession.stationTimeZone,chargingKind:profile.kind};
       if(exact&&profile.powerKw!=null)currentSession.powerKw=Math.min(num(currentSession.powerKw)??profile.powerKw,profile.powerKw);
       const postChargeMinutes=Math.max(0,num(currentSession.postChargeMinutes)??0);
       const unknownPostCharge=offer?.pricing?.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true;

@@ -1533,6 +1533,11 @@ def main():
         except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
             france_exact_receipts[IZIVIA_REVIEWED] = {"state":"unavailable", "reason":type(error).__name__}
         else:
+            from build_reviewed_izivia_direct import add_catalogue
+            try:
+                add_catalogue(izivia, izivia_receipt, dl/"data/operator_direct", national_path)
+            except (OSError, EOFError, KeyError, TypeError, ValueError, IndexError) as error:
+                izivia_receipt["catalogueError"] = type(error).__name__
             france_exact_receipts[IZIVIA_REVIEWED] = izivia_receipt
             if izivia["directOffers"]:
                 write_json(fr_direct/"izivia_fast_direct_offers.json", izivia)
