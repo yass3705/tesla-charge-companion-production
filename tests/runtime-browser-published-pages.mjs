@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 const url='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
 const locations=[
   ['FR','Fécamp',49.757,0.3793],
+  ['FR','Paris',48.8566,2.3522],
   ['FR',"Saint-Cyr-l’École",48.80772,2.05469],
   ['FR','Champs-sur-Marne',48.84254,2.586],
 ];
@@ -61,7 +62,7 @@ async function visit(width,height,touch){
       console.error(`Searching ${city} at ${width}px.`);
       try{
         await page.locator('#simOrigin').fill(`${lat}, ${lon}`,{timeout:10_000});
-        await page.locator('#simMaxDistance').fill(city==='Fécamp'?'5':'1',{timeout:10_000});
+        await page.locator('#simMaxDistance').fill(city==='Fécamp'?'5':city==='Paris'?'2':'1',{timeout:10_000});
         await page.locator('#simNow').fill('20',{timeout:10_000});
         await page.locator('#simTarget').fill('80',{timeout:10_000});
         await page.evaluate(({code,city})=>{
@@ -100,7 +101,25 @@ async function visit(width,height,touch){
                     evse:row.closest('.v9-pdc-detail')?.querySelector(':scope > .small')?.textContent})),
                 subscriptions:document.querySelectorAll('#v9SubscriptionChoices input').length};
             }
-            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,
+            let platforms=null;
+            if(city==='Paris'){
+              platforms={};
+              for(const label of ['Electra','Electroverse']){
+                const rows=[...document.querySelectorAll(`[data-v9-lane-label="${label}"][data-v9-tariff-state="priced"]`)];
+                platforms[label]=rows.map(row=>{
+                  const card=row.closest('[data-v9-station-id]');
+                  const id=card?.dataset.v9StationId;
+                  const station=stations.find(item=>item.id===id);
+                  const text=[...row.querySelectorAll('.v9-tariff-detail > div')].map(item=>item.textContent).find(line=>line.startsWith('Offre : '));
+                  const offer=station?.offers?.find(item=>item.id===text?.slice(8));
+                  return {stationId:id,offerId:offer?.id,evseIds:offer?.evseIds||[],pricing:offer?.pricing,
+                    total:Number(row.dataset.v9EffectiveTotal),sourceId:offer?.sourceId,
+                    pdc:row.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
+                    label:row.querySelector('.v9-lane-amount')?.textContent};
+                }).find(offer=>offer.evseIds.length&&offer.pdc&&offer.total>0)||null;
+              }
+            }
+            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,platforms,
               cards:document.querySelectorAll('#results .v9-result-card').length,
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
@@ -121,6 +140,12 @@ async function visit(width,height,touch){
           assert.deepEqual(scoped,['FRIZFEFAST9711','FRIZFEFAST9713']);
           assert.ok(evidence.mcdonaldsDirect.every(offer=>[13.5,15.75].includes(offer.total)&&
             /150 kW/u.test(offer.pdc||'')&&/€/u.test(offer.price||'')),'McDonald’s price should be displayed for the 150 kW CCS connectors');
+        }
+        if(city==='Paris'){
+          for(const label of ['Electra','Electroverse']){
+            assert.ok(observed.platforms[label]?.offerId,`Missing scoped ${label} price on the Paris results`);
+          }
+          console.error('Paris '+JSON.stringify(observed.platforms));
         }
         if(city.startsWith('Saint-Cyr')){
           const label=await page.locator('#results .v9-result-card').filter({hasText:'Rue de l’Aérostation maritime'}).count();
