@@ -100,7 +100,7 @@ jobs:
             --current stable-fr/v9-production-runtime/data/v9/france-static \
             --proposed candidate-runtime/france-static \
             --datalab datalab-tariffs --output france-identity-qualification.json
-          cat france-identity-qualification.json >> "$GITHUB_STEP_SUMMARY"
+          jq 'del(.platforms[].review)' france-identity-qualification.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: v9-live-france-identity-qualification

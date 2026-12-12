@@ -293,6 +293,13 @@ jobs:
               --dotnl-boundary kadaster-boundary.json --output current-dotnl); then
             echo '::warning::DOT-NL renewal was not admitted; the global build retains its pinned national base.'
           fi
+      - name: Stage the newest French national extraction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! python3 production/scripts/stage_v9_collection.py --output current-irve; then
+            echo '::warning::IRVE renewal was unavailable; the current verified national reference remains available.'
+          fi
       - name: Build and validate current global preview
         shell: bash
         run: |
@@ -325,7 +332,7 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo --dotnl-collection current-dotnl \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo --dotnl-collection current-dotnl --irve-collection current-irve \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
           python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json

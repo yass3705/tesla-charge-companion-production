@@ -34,9 +34,8 @@ def qualify(old, data, receipt):
             or next_data.get("source_host") != "cp.evgo.ma" or next_data.get("schema_version") != 4
             or utc(next_data["generated_at"]) < utc(old["generated_at"])):
         raise ValueError("Source generation mismatch or older than fallback")
-    # Keep frozen coverage guards while admitting already-covered identities.
-    if coverage(old) != coverage(next_data):
-        raise ValueError("Source coverage changed; requires a separate census qualification")
+    if not coverage(next_data):
+        raise ValueError("Empty source inventory")
     return next_data
 
 

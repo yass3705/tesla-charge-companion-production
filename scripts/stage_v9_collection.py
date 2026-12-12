@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath
 API = "https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab/actions"
 WORKFLOW = ".github/workflows/v9-scheduled.yml"
 CAP = 64 * 1024**2
-MAX_ARCHIVE_ATTEMPTS = 3
+MAX_ARCHIVE_ATTEMPTS = 2
 HEX = re.compile(r"[0-9a-f]{64}")
 SOURCE = re.compile(r"[A-Z]{2}:[A-Za-z0-9_-]+")
 FR = "FR:irve_national"

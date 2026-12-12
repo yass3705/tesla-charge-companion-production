@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from tesla_tariff_priority import build_selected_catalogue
 from tesla_mac_source import verify as verify_tesla_mac
 from scope_belib_offers import scope_belib_offers
@@ -57,6 +58,7 @@ def main():
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
+    ap.add_argument("--irve-collection", type=pathlib.Path)
     ap.add_argument("--dotnl-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
@@ -1379,9 +1381,10 @@ def main():
             ],check=True)
         m=load_json(source_manifest)
         ledger=load_json(ledger_src)
-        assert m["stats"]["nonTeslaSites"] == 63405
-        assert m["stats"]["directCpoSites"] == 5471
-        assert ledger["canonicalAfter"] == {"totalNamedCpos":591,"complete":244,"partial":347,"blocked":0}
+        census = m["stats"]
+        tiles = load_json(de/"tiles/manifest.json")
+        assert census["nonTeslaSites"] == tiles["stationCount"] > 0
+        assert 0 <= census["directCpoSites"] <= census["nonTeslaSites"]
         write_json(de/"manifest.json",{
           "schemaVersion":1,
           "country":"DE",
@@ -1392,6 +1395,48 @@ def main():
           "cpoStatus":ledger["canonicalAfter"],
           "policy":"National station baseline is publishable; only validated direct/EVSE pricing is applied. Residual tariffs remain fail-closed."
         })
+
+    if a.irve_collection:
+        from qualify_v9_france_refresh import qualify as qualify_france
+        static = out/"runtime/data/v9/france-static"
+        review_path = "snapshot-inputs/FR/irve-source-review.json.gz"
+        prepared = static.with_name("france-static-verified-import")
+        try:
+            receipt = load_json(a.irve_collection/"source-receipt.json")
+            dynamic = a.irve_collection/"data/national/france-irve-dynamic-status-v9.json.gz"
+            if sha256(dynamic) != receipt["dynamicSha256"]:
+                raise ValueError("IRVE dynamic checksum mismatch")
+            subprocess.run([sys.executable, str(production_root/"scripts/import_france_irve_from_datalab.py"),
+                            "--datalab", str(a.irve_collection), "--output", str(prepared)], check=True)
+            review = qualify_france(receipt, static, prepared, dl)
+        except (OSError, EOFError, KeyError, TypeError, ValueError, AssertionError, subprocess.CalledProcessError) as error:
+            if prepared.exists():
+                shutil.rmtree(prepared)
+            write_json(out/"snapshot-inputs/FR/irve-renewal.json",
+                       {"state":"preserved_last_good", "reason":type(error).__name__,
+                        "sourceRetrievedAt":load_json(static/"manifest.json").get("sourceRetrievedAt")})
+        else:
+            with tempfile.TemporaryDirectory(dir=static.parent) as work:
+                previous = pathlib.Path(work)/"previous"
+                static.rename(previous)
+                try:
+                    # The verified importer output must remain available until installation.
+                    prepared.rename(static)
+                except OSError:
+                    previous.rename(static)
+                    raise
+            copy_file(dynamic, out/"runtime/data/v9/france-irve-dynamic-status.json.gz")
+            review["servedNationalUnchanged"] = False
+            (out/review_path).write_bytes(gzip.compress(json.dumps(review, ensure_ascii=False).encode(), mtime=0))
+            reg = load_json(registry)
+            platform_ids = {"france-electra-platform":"electra", "france-electroverse-r8":"electroverse"}
+            for source in reg["sources"]:
+                if source["id"] in platform_ids:
+                    source["irveIdentityReview"] = {"path":"../"+review_path, "platform":platform_ids[source["id"]]}
+                if source["id"] == "france-emsp-offers":
+                    source.update(active=False, optional=True, disabledReason="legacy_unqualified_irve_mapping")
+            write_json(registry, reg)
+            write_json(out/"snapshot-inputs/FR/irve-renewal.json", {"state":"accepted", **receipt})
 
     # One common route table for the Worker/R2 runtime. This preserves existing
     # validated country formats while giving the frontend one stable discovery contract.

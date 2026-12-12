@@ -41,8 +41,8 @@ class EvgoTests(unittest.TestCase):
     def test_stage_uses_latest_compatible_archive(self):
         old = payload("2026-12-10T00:00:00Z", [{"id": "25"}])
         generations = {
-            2: payload("2026-12-11T04:48:08Z", [{"id": "26"}]),
-            1: payload("2026-12-11T02:48:08Z", [{"id": "25"}]),
+            2: payload("2026-12-11T04:48:08Z", [{"id": "26", "tariffId": "2", "priceMAD": 0}]),
+            1: payload("2026-12-11T02:48:08Z", [{"id": "25"}, {"id": "27"}]),
         }
 
         def verified_files(data, source, artifact):

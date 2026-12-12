@@ -173,6 +173,21 @@
           };
         }
       }
+      let irveReview;
+      for(const source of registry.sources||[]){
+        const policy=source.irveIdentityReview, loader=loaders[source.id];
+        if(!policy||typeof loader!=='function')continue;
+        loaders[source.id]=async query=>{
+          irveReview=irveReview||fetchJsonMaybeGzip(join(basePath,policy.path),opts.fetchImpl)
+            .then(report=>Object.fromEntries(Object.entries(report.platforms).map(([platform, result])=>[
+              platform,Array.isArray(result.review)?new Set(result.review.map(item=>item.offerId)):null
+            ]))).catch(error=>{irveReview=null;throw error;});
+          const held=(await irveReview)[policy.platform];
+          if(!held)throw new Error('IRVE tariff identity review unavailable for '+policy.platform);
+          const result=await loader(query);
+          return {...result,offerRules:(result.offerRules||[]).filter(rule=>!held.has(rule.id))};
+        };
+      }
       return loaders;
     };
     return target;

@@ -21,7 +21,7 @@ SAFE = ("same_station", "relocated_unique", "new_unique", "still_unmatched",
         "lost_unique", "ambiguous")
 
 
-def national(root):
+def national(root, *, profiles=None):
     root = Path(root)
     manifest = json.loads((root / "manifest.json").read_text())
     assert manifest["allFile"] == "all.json.gz", "Unexpected national catalogue path"
@@ -35,6 +35,8 @@ def national(root):
             for evse in group[6] or []:
                 if key := norm(evse):
                     index[key].add(row[0])
+                    if profiles is not None:
+                        profiles[key].add((row[0], row[5], group[1], group[2], group[3]))
     return manifest, index
 
 
@@ -48,10 +50,11 @@ def transition(before, after):
     return "same_station" if before == after else "relocated_unique"
 
 
-def source_report(root, old, new):
+def source_report(root, old, new, *, old_profiles=None, new_profiles=None):
     manifest_bytes = (root / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
     totals = dict.fromkeys(SAFE, 0)
+    review = []
     for tile in manifest["tiles"]:
         path = tile["file"]
         assert Path(path).name == path, "Unexpected offer tile path"
@@ -64,17 +67,26 @@ def source_report(root, old, new):
                 if key:
                     left.update(old.get(key, ()))
                     right.update(new.get(key, ()))
-            totals[transition(left, right)] += 1
+            change = transition(left, right)
+            totals[change] += 1
+            keys = sorted({key for value in offer.get("evseIds", []) if (key := norm(value))})
+            profile_changed = old_profiles is not None and any(
+                not old_profiles.get(key) or old_profiles.get(key) != new_profiles.get(key) for key in keys)
+            if change != "same_station" or profile_changed:
+                review.append({"offerId": offer.get("id"), "evseIds": keys,
+                               "previousStationIds": sorted(left), "currentStationIds": sorted(right),
+                               "reason": "connector_or_operator_changed" if change == "same_station" else change})
+
     assert sum(totals.values()) == manifest["stats"]["publishedOffers"], "Offer count mismatch"
     return {"manifestSha256": sha(manifest_bytes), "evaluatedOffers": sum(totals.values()),
-            "transitions": totals, "rawTariffAdmission": False,
-            "state": "rebuild_identity_required" if any(totals[key] for key in (
-                "lost_unique", "ambiguous", "relocated_unique")) else "no_identity_regression_detected"}
+            "transitions": totals, "review": review, "rawTariffAdmission": False,
+            "state": "rebuild_identity_required" if review else "no_identity_regression_detected"}
 
 
 def qualify(receipt, current, proposed, datalab):
-    old_manifest, old_index = national(current)
-    next_manifest, next_index = national(proposed)
+    old_profiles, new_profiles = collections.defaultdict(set), collections.defaultdict(set)
+    old_manifest, old_index = national(current, profiles=old_profiles)
+    next_manifest, next_index = national(proposed, profiles=new_profiles)
     fields = ("allSha256", "sourceRetrievedAt", "stationCount", "pdcCount")
     if (receipt.get("publication") is not False or receipt.get("source") != "FR:irve_national"
             or any(receipt[k] != next_manifest[k] for k in fields)):
@@ -84,7 +96,8 @@ def qualify(receipt, current, proposed, datalab):
     platform_reports = {}
     for key, path in PLATFORMS.items():
         try:
-            platform_reports[key] = source_report(datalab / "data/platforms" / path, old_index, next_index)
+            platform_reports[key] = source_report(datalab / "data/platforms" / path, old_index, next_index,
+                                                  old_profiles=old_profiles, new_profiles=new_profiles)
         except (OSError, EOFError, KeyError, TypeError, ValueError, AssertionError) as error:
             # One failing platform must not suppress the other proof.
             platform_reports[key] = {"state": "verification_failed", "reason": type(error).__name__,
