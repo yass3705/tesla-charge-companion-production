@@ -25,7 +25,18 @@ async function visit(width,height,touch){
   try{
     const page=await context.newPage();
     const dataFilesByRevision=new Map();
+    const bootstrapRequests=[];
+    const isDataBootstrap=url=>url.startsWith(dataRepository)&&
+      /(?:current|data-manifest|source-registry|vehicle-profiles)\.json(?:\?|$)/u.test(url);
+    page.on('requestfailed',request=>{
+      if(isDataBootstrap(request.url())){
+        bootstrapRequests.push({url:request.url(),error:request.failure()?.errorText});
+      }
+    });
     page.on('response',response=>{
+      if(isDataBootstrap(response.url())){
+        bootstrapRequests.push({url:response.url(),status:response.status()});
+      }
       if(!response.ok()||!response.url().startsWith(dataRepository))return;
       const path=response.url().slice(dataRepository.length).split('?')[0];
       const match=/^([a-f0-9]{40})\/(.+)$/u.exec(path);
@@ -62,6 +73,11 @@ async function visit(width,height,touch){
       return snapshot;
     }
     const snapshot=await openSearch();
+    if(expectedDataRevision){
+      const bootstrap=dataFilesByRevision.get(expectedDataRevision);
+      const required=['data-manifest.json','runtime/data/v9/source-registry.json','runtime/data/v9/vehicle-profiles.json'];
+      assert.ok(required.every(file=>bootstrap?.has(file)),`Remote data bootstrap did not read the pinned revision: ${JSON.stringify(bootstrapRequests)}`);
+    }
     const results=[];
     for(const [country,city,lat,lon] of locations){
       console.error(`Searching ${city} at ${width}px.`);
