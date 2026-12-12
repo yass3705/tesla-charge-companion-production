@@ -129,6 +129,28 @@ class StageTests(unittest.TestCase):
         self.assertEqual(report["excludedPriorOffers"], {"not_yet_extracted": 1, "identity_review": 1})
         self.assertFalse(json.loads(files["manifest.json"])["collectionComplete"])
 
+    def test_batch_isolates_a_missing_source_and_accounts_for_runtime_references(self):
+        from refresh_v9_sources import ROUTES, runtime_dispositions, stage_all
+
+        def stage(_archives, source, _destination, **_options):
+            if source == "MA:evgo":
+                raise ValueError("unusable generation")
+            return {"runId": 2, "artifactId": 3, "sourceRetrievedAt": "2026-12-12T00:00:00Z",
+                    "rejectedNewerArchives": []}
+
+        with TemporaryDirectory() as work:
+            result = stage_all(Path(work), Path(work) / "staging", qualify=lambda *_: {},
+                               candidates=lambda _source: (), stage=stage)
+        rows = {item["collection"]: item for item in result["sources"]}
+        self.assertEqual(len(rows), len(ROUTES))
+        self.assertEqual(rows["MA:evgo"]["disposition"], "no_admissible_archive")
+        self.assertEqual(rows["FR:irve_national"]["disposition"], "staged")
+        report = runtime_dispositions({"sources": [
+            {"id": "france-national"}, {"id": "another-runtime-source"},
+        ]}, result, {"france-national": {"state": "accepted"}})
+        self.assertEqual(report["sources"][0]["disposition"], "accepted")
+        self.assertEqual(report["sources"][1]["disposition"], "runtime_reference_without_current_receipt")
+
     def _args(self, options):
         data, artifact = self.archive(**options)
         return data, stage.FR, artifact

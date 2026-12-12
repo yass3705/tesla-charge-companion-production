@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
+    ap.add_argument("--collections-root", type=pathlib.Path)
     ap.add_argument("--renew-reve", action="store_true")
     ap.add_argument("--lbb-collection", type=pathlib.Path)
     ap.add_argument("--irve-collection", type=pathlib.Path)
@@ -65,6 +66,13 @@ def main():
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
+    if a.collections_root:
+        from refresh_v9_sources import directory
+        a.irve_collection = directory(a.collections_root, "FR:irve_national")
+        a.dotnl_collection = directory(a.collections_root, "NL:dotnl")
+        a.preview_evgo_collection = directory(a.collections_root, "MA:evgo")
+        a.lbb_collection = directory(a.collections_root, "FR:labornebleue_direct")
+
 
     stable=pathlib.Path(a.stable)
     dl=pathlib.Path(a.datalab)
@@ -694,11 +702,22 @@ def main():
     uk_recent_candidate=(str(cfg.get("snapshotId", ""))[:10]>="2026-10-12"
                          and cfg.get("snapshotId")!="2026-10-12-nl-dotnl-validated"
                          and cfg.get("ukDirectBatch", True) is not False)
+    from refresh_v9_sources import final_format_root
     uk=overlays/"UK"
+    uk_final_sources = {}
+    for source in ("GB:blink_pcpr", "GB:gridserve_pcpr"):
+        selected = final_format_root(a.collections_root, source, dl)
+        if selected != dl:
+            from qualify_v9_ocpi_collection import inputs
+            data_file, audit_file = inputs(source)
+            uk_final_sources[source] = (selected, data_file, audit_file)
     copy_file(national/"uk_validated_open_feeds.json.gz", uk/"all.json.gz")
     for p in national.glob("uk_*"):
         if p.is_file() and p.name not in {"uk_validated_open_feeds.json.gz","uk_gridserve_pcpr_locations.json.gz","uk_gridserve_pcpr_tariffs.json.gz","uk_source_ev_pcpr.json.gz"}:
             copy_file(p,uk/"sources"/p.name)
+    for selected, data_file, audit_file in uk_final_sources.values():
+        copy_file(selected/data_file, uk/"sources"/pathlib.Path(data_file).name)
+        copy_file(selected/audit_file, uk/"reports"/pathlib.Path(audit_file).name)
     for name in ("fastned_direct_stations_uk.json.gz","ionity_direct_stations_uk.json.gz"):
         p=national/name
         if p.exists(): copy_file(p,uk/"sources"/name)
@@ -864,7 +883,9 @@ def main():
     # Gridserve: only activate the exact, independently audited public subset.
     # Never expose the raw PCPR locations (which include depots, testing and retired sites).
     grid_data=uk/"sources/uk_gridserve_v9.json.gz"
-    grid_report=dl/"reports/uk/gridserve-v9-integration-latest.json"
+    grid_report=uk/"reports/gridserve-v9-integration-latest.json"
+    if not grid_report.exists():
+        grid_report=dl/"reports/uk/gridserve-v9-integration-latest.json"
     if grid_data.exists() and grid_report.exists():
         with gzip.open(grid_data,"rt",encoding="utf-8") as f: grid_payload=json.load(f)
         verified=load_json(grid_report)
@@ -953,7 +974,9 @@ def main():
     # Blink: require independent Data Lab report and strict public exact connector
     # integrity; fail closed on missing tariff, wrong CPO or wrong VAT basis.
     blink_data=uk/"sources/uk_blink_pcpr_v9.json.gz"
-    blink_report=dl/"reports/uk/blink-pcpr-validation-latest.json"
+    blink_report=uk/"reports/blink-pcpr-validation-latest.json"
+    if not blink_report.exists():
+        blink_report=dl/"reports/uk/blink-pcpr-validation-latest.json"
     if blink_data.exists() and blink_report.exists():
         with gzip.open(blink_data,"rt",encoding="utf-8") as f:
             blink_payload=json.load(f)
@@ -1564,6 +1587,27 @@ def main():
         contract["datasets"].pop("BE")
     if nl_cfg.get("primarySource")!="dataLab":
         contract["datasets"]["NL"]={"kind":"static-tiles","manifest":"runtime/data/non_tesla_netherlands/manifest.json","coverage":"complete"}
+    if a.collections_root:
+        from refresh_v9_sources import runtime_dispositions
+        receipts = {
+            "france-national": "FR/irve-renewal.json",
+            "netherlands-dotnl-national": "NL/source-receipt.json",
+            "morocco-evgo-native": "MA/evgo-refresh-receipt.json",
+            "france-labornebleue-live": "FR/labornebleue-renewal.json",
+            "spain-reve-offers": "ES/reve-renewal.json",
+        }
+        proofs = {key: load_json(overlays/value) for key,value in receipts.items()
+                  if (overlays/value).is_file()}
+        for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
+            if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
+                proofs[key]["state"] = "accepted"
+        from refresh_v9_sources import ROUTES
+        for source, (selected, _, _) in uk_final_sources.items():
+            proofs[ROUTES[source]] = {"state":"accepted", **load_json(selected/"source-receipt.json")}
+        report = runtime_dispositions(load_json(registry),
+                                      load_json(a.collections_root/"collection-renewals.json"), proofs)
+        contract["runtimeIntegration"]["sourceRenewals"] = "snapshot-inputs/source-renewals.json"
+        write_json(overlays/"source-renewals.json", report)
     write_json(out/"runtime-contract.json",contract)
 
     files=[]
