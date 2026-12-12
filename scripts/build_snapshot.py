@@ -705,7 +705,7 @@ def main():
               "id":energyvision_id,
               "label":"EnergyVision Belgium official direct CPO",
               "adapter":"energyvision-be-v1",
-              "path":"snapshot-inputs/BE/energyvision-official.json.gz",
+              "path":"../snapshot-inputs/BE/energyvision-official.json.gz",
               "countries":["BE"],
               "capabilities":["inventory","connectors","status","tariff"],
               "priority":{"identity":90,"connectors":90,"status":80,"tariff":125},
