@@ -413,9 +413,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if test -f datalab/reports/uk/source_ev-pcpr-validation-latest.json; then
+          selected=$(PYTHONPATH=production/scripts python -c 'from pathlib import Path; from refresh_v9_sources import final_format_root; print(final_format_root(Path("current-collections"), "GB:source_ev_pcpr", Path("datalab")))')
+          if test -f "$selected/reports/uk/source_ev-pcpr-validation-latest.json"; then
             node production/tests/uk-source-ev-integration.test.mjs \
-              datalab/data/national/uk_source_ev_pcpr_v9.json.gz \
+              "$selected/data/national/uk_source_ev_pcpr_v9.json.gz" \
               dist/v9-global-preview/snapshot-inputs/UK/sources/uk_source_ev_pcpr_v9.json.gz
             python - <<'PY'
           import json

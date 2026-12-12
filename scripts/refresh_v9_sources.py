@@ -8,7 +8,8 @@ import urllib.request
 from pathlib import Path
 
 from stage_v9_collection import FR, LBB, latest_candidates, sha, stage_available, utc
-from qualify_v9_ocpi_collection import FORMATS, inputs, prepare
+from qualify_v9_ocpi_collection import FORMATS, input_paths, inputs, prepare
+import qualify_v9_belgium_collection as belgium
 
 NL = "NL:dotnl"
 MA = "MA:evgo"
@@ -19,6 +20,10 @@ ROUTES = {
     LBB: "france-labornebleue-live",
     "GB:blink_pcpr": "uk-blink-pcpr-direct",
     "GB:gridserve_pcpr": "uk-gridserve-pcpr-direct",
+    "GB:allego_uk_pcpr": "allego-uk-pcpr-direct",
+    "GB:source_ev_pcpr": "uk-source-ev-pcpr-direct",
+    belgium.NAP: "belgium-nap-national",
+    belgium.ENERGYVISION: "energyvision-be-official",
 }
 BOUNDARY_URL = (
     "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/"
@@ -45,6 +50,8 @@ def qualification_inputs(source, datalab):
         return {"dotnl_boundary": boundary}
     if source in FORMATS:
         return {"prepare": partial(prepare, source)}
+    if source in (belgium.NAP, belgium.ENERGYVISION):
+        return {"prepare": partial(belgium.prepare, source)}
     return {}
 
 
@@ -69,21 +76,36 @@ def stage_all(datalab, out, *, qualify=qualification_inputs, candidates=latest_c
     return report
 
 
-def final_format_root(root, source, baseline):
+def collection_root(root, source):
     if not root:
-        return baseline
+        return None
     path = directory(root, source)
     receipt_file = path / "source-receipt.json"
     if not receipt_file.is_file():
-        return baseline
+        return None
     try:
         receipt = json.loads(receipt_file.read_bytes())
-        data_file, audit_file = inputs(source)
         if receipt["source"] != source or receipt["publication"] is not False:
             raise ValueError("Invalid final-format receipt")
-        for name in (data_file, audit_file):
-            if sha((path / name).read_bytes()) != receipt["files"][name]:
+        files = receipt["files"]
+        if not files or (source in FORMATS and set(files) != set(input_paths(source))):
+            raise ValueError("Invalid final-format file list")
+        for name, digest in files.items():
+            file = (path / name).resolve()
+            if not file.is_relative_to(path.resolve()) or sha(file.read_bytes()) != digest:
                 raise ValueError("Changed final-format runtime file")
+    except (OSError, EOFError, KeyError, TypeError, ValueError):
+        return None
+    return path
+
+
+def final_format_root(root, source, baseline):
+    path = collection_root(root, source)
+    if path is None:
+        return baseline
+    try:
+        receipt = json.loads((path / "source-receipt.json").read_bytes())
+        _, audit_file = inputs(source)
         incumbent = baseline / audit_file
         if incumbent.exists() and utc(json.loads(incumbent.read_bytes())["collectedAt"]) > utc(receipt["sourceRetrievedAt"]):
             return baseline
