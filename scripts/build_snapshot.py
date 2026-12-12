@@ -1497,6 +1497,7 @@ def main():
     if a.collections_root:
         from build_reviewed_izivia_direct import SOURCE as IZIVIA_REVIEWED, compile_offers as compile_izivia
         from build_spie_metropolis_direct_offers import SOURCE as METROPOLIS, GRID_FILE
+        import build_driveco_public_offers as driveco
         from refresh_v9_sources import collection_root
         national_path = out/"runtime/data/v9/france-static/all.json.gz"
         try:
@@ -1512,6 +1513,24 @@ def main():
                 entry = next(row for row in reg["sources"] if row["id"] == IZIVIA_REVIEWED)
                 entry.update(active=True, optional=True, refresh="verified operator evidence; national EVSE rechecked")
                 write_json(registry, reg)
+        driveco_root = collection_root(a.collections_root, driveco.SOURCE)
+        if driveco_root:
+            try:
+                prices = driveco.compile_offers(driveco_root/driveco.DATA, national_path)
+                if not prices["directOffers"]:
+                    raise ValueError("No admissible DRIVECO direct energy quote")
+            except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+                france_exact_receipts[driveco.RUNTIME_SOURCE] = {"state":"unavailable", "reason":type(error).__name__}
+            else:
+                write_json(fr_direct/"driveco-direct.json", prices)
+                reg = load_json(registry)
+                reg["sources"].append({"id":driveco.RUNTIME_SOURCE,"kind":"operator-direct",
+                                       "adapter":"direct-offer-json","path":"../snapshot-inputs/FR/direct/driveco-direct.json",
+                                       "active":True,"optional":True,"countries":["FR"]})
+                write_json(registry,reg)
+                receipt = load_json(driveco_root/"source-receipt.json")
+                france_exact_receipts[driveco.RUNTIME_SOURCE] = {"state":"partial", **receipt,
+                                                               "directOffers":len(prices["directOffers"])}
 
     # Scope the provider's current tariff grid to reviewed exact IDs in the
     # national base the application will actually use.

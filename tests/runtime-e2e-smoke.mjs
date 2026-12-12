@@ -66,6 +66,8 @@ if(energyvisionActive)wanted.add('energyvision-be-official');
 const iziviaReviewed=registry.sources.find(s=>s.id==='france-izivia-fast-direct-exact'&&
   s.active===true&&s.refresh==='verified operator evidence; national EVSE rechecked');
 if(iziviaReviewed)wanted.add(iziviaReviewed.id);
+const driveco=registry.sources.find(source=>source.id==='france-driveco-exact-direct'&&source.active===true);
+if(driveco)wanted.add(driveco.id);
 const subRegistry={...registry,sources:(registry.sources||[]).filter(s=>wanted.has(s.id))};
 
 extension.install({
@@ -285,6 +287,24 @@ if(iziviaReviewed){
     assert.equal(pricing.evaluateOffer(offer,{...session,startAt:'2026-12-12T11:00:00+01:00'}).totalEur,3.85);
     assert.equal(pricing.evaluateOffer(offer,{...session,energyKwh:100,durationMinutes:200,chargingMinutes:200}).totalEur,50);
   }
+}
+if(driveco){
+  const compiled=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/driveco-direct.json')));
+  const sample=compiled.directOffers[0];
+  assert.ok(sample?.evseIds.length===1);
+  const national=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(runtime,'data/v9/france-static/all.json.gz'))));
+  const station=national.find(row=>row[0]===sample.stationIds[0]);
+  assert.ok(station);
+  const area=await engine.queryArea({countryCode:'FR',origin:{lat:station[3],lon:station[4]},radiusKm:2,routingBudget:20});
+  assert.equal(area.diagnostics.sources[driveco.id]?.loaded,true);
+  const result=area.stations.find(item=>item.id===`FR:national:${station[0]}`);
+  const offer=result?.offers.find(item=>item.id===sample.id);
+  assert.ok(offer?.evseIds.includes(sample.evseIds[0]));
+  assert.equal(offer.pricing.postChargeFeeUnknown,sample.pricing.postChargeFeeUnknown);
+  const pricing=require(path.join(runtime,'assets/v9/pricing-engine.js'));
+  const base=pricing.evaluateOffer(offer,{energyKwh:10,durationMinutes:30});
+  const rule=sample.pricing.rules[0];
+  assert.equal(base.totalEur,Math.max(sample.pricing.minimumTotalEur,10*rule.pricePerKwh+rule.sessionFeeEur));
 }
 if(spieDirectActive){
   const spiePayload=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_direct_offers.json'),'utf8'));
