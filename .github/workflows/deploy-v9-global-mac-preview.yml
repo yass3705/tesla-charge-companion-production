@@ -67,6 +67,8 @@ on:
       - "scripts/validate_stable_parity.py"
       - "scripts/v9_evgo_refresh.py"
       - "scripts/stage_v9_collection.py"
+      - "scripts/reve_partial_runtime.py"
+      - "tests/test_stage_v9_collection.py"
       - "tests/test_v9_evgo_refresh.py"
       - "tests/test_tesla_tariff_priority.py"
       - "data/tesla_mac_country_updates.json"
@@ -108,6 +110,8 @@ on:
       - "scripts/validate_stable_parity.py"
       - "scripts/v9_evgo_refresh.py"
       - "scripts/stage_v9_collection.py"
+      - "scripts/reve_partial_runtime.py"
+      - "tests/test_stage_v9_collection.py"
       - "tests/test_v9_evgo_refresh.py"
       - "tests/test_tesla_tariff_priority.py"
       - "docs/tesla-mac-suc-comparison-2026-10-07.json"
@@ -196,9 +200,22 @@ jobs:
         with:
           path: production
           ref: ${{ steps.deployed.outputs.sha || github.sha }}
+      - name: Check out the current data-only REVE compiler
+        if: steps.deployed.outputs.sha != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: renewal-compiler
+          sparse-checkout: scripts/reve_partial_runtime.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Apply the reviewed REVE data compiler to the pinned engine
+        if: steps.deployed.outputs.sha != ''
+        run: cp renewal-compiler/scripts/reve_partial_runtime.py production/scripts/reve_partial_runtime.py
       - name: Verify Pages publication gates
         run: |
           python3 production/tests/test_v9_pages_publish_gate.py
+          python3 -m unittest discover -s production/tests -p test_stage_v9_collection.py
           python3 -m unittest discover -s production/tests -p 'test_germany_ionity_supplement_provenance.py'
           python3 -m unittest discover -s production/tests -p 'test_uk_geniepoint_tariff_choice.py'
           python3 -m unittest discover -s production/tests -p 'test_uk_direct_source_isolation.py'

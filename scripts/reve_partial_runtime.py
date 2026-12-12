@@ -5,6 +5,7 @@ import gzip
 import io
 import json
 import math
+import re
 import zipfile
 from datetime import time, timedelta
 from pathlib import Path
@@ -23,17 +24,34 @@ FILES = (
 DIMENSIONS = {
     "ENERGY": ("pricePerKwh", "energyStepWh", 1),
     "TIME": ("chargingTimePerMinuteEur", "chargingTimeStepSeconds", 60),
-    "PARKING_TIME": ("connectedTimePerMinuteEur", "connectedTimeStepSeconds", 60),
+    "PARKING_TIME": ("idlePerMinute", "parkingTimeStepSeconds", 60),
     "FLAT": ("sessionFeeEur", None, 1),
 }
 RESTRICTIONS = {
-    "start_time": ("startTime", 1), "end_time": ("endTime", 1),
     "min_power": ("minPowerKw", 1), "max_power": ("maxPowerKw", 1),
     "min_kwh": ("minEnergyKwh", 1), "max_kwh": ("maxEnergyKwh", 1),
     "min_duration": ("minDurationMinutes", 60), "max_duration": ("maxDurationMinutes", 60),
-    "reservation": ("reservationState", 1), "day_of_week": ("daysOfWeek", 1),
+    "reservation": ("reservationState", 1),
     "start_date": ("validFromDate", 1), "end_date": ("validThroughDate", 1),
 }
+
+
+DAYS = {day: number for number, day in enumerate(
+    ("SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY")
+)}
+CLOCK = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+CALENDAR = {"start_time", "end_time", "day_of_week", "start_date", "end_date"}
+
+
+def tariff_zone(tile):
+    south, north, west, east = (tile.get(key) for key in ("minLat", "maxLat", "minLon", "maxLon"))
+    if None in (south, north, west, east):
+        return None
+    if 27 <= south <= north <= 30 and -19 <= west <= east <= -12:
+        return "Atlantic/Canary"
+    if 34 <= south <= north <= 44 and -11 <= west <= east <= 5:
+        return "Europe/Madrid"
+    return None
 
 
 def verify_checkpoint(data, artifact):
@@ -71,14 +89,16 @@ def verify_checkpoint(data, artifact):
                    "archiveSha256": sha(data), "complete": state["complete"]}
 
 
-def convert(tariff, retrieved_at):
+def convert(tariff, retrieved_at, time_zone=None):
     if tariff.get("currency") != "EUR" or tariff.get("min_price") or tariff.get("max_price"):
         return None
-    local_zone = ZoneInfo("Europe/Madrid")
+    local_zone = ZoneInfo(time_zone) if time_zone else None
     validity = {}
     for key, field in (("start_date_time", "validFrom"), ("end_date_time", "validThrough")):
         if not tariff.get(key):
             continue
+        if not local_zone:
+            return None
         stamp = utc(tariff[key])
         if (field == "validFrom" and stamp > retrieved_at) or (field == "validThrough" and stamp <= retrieved_at):
             return None
@@ -90,10 +110,26 @@ def convert(tariff, retrieved_at):
     groups = collections.defaultdict(list)
     for element in tariff.get("elements", ()):
         restrictions = element.get("restrictions") or {}
-        if set(restrictions) - RESTRICTIONS.keys():
+        if set(restrictions) - RESTRICTIONS.keys() - CALENDAR:
+            return None
+        if not local_zone and CALENDAR.intersection(restrictions):
             return None
         base = {field: restrictions[key] if unit == 1 else restrictions[key] / unit
                 for key, (field, unit) in RESTRICTIONS.items() if key in restrictions}
+        base["scope"] = "allDay"
+        if "start_time" in restrictions or "end_time" in restrictions:
+            start, end = restrictions.get("start_time", "00:00"), restrictions.get("end_time", "24:00")
+            if not CLOCK.fullmatch(start) or not (CLOCK.fullmatch(end) or end == "24:00") or start == end:
+                return None
+            if (start, end) != ("00:00", "24:00"):
+                base.update(scope="timeWindow", start=start, end=end)
+        if "day_of_week" in restrictions:
+            days = restrictions["day_of_week"]
+            if not isinstance(days, list) or not days or any(day not in DAYS for day in days):
+                return None
+            numbers = sorted({DAYS[day] for day in days})
+            if len(numbers) != 7:
+                base["daysOfWeek"] = numbers
         for component in element.get("price_components", ()):
             kind = component["type"]
             price, vat, step = component["price"], component.get("vat", 0), component.get("step_size", 0)
@@ -107,9 +143,15 @@ def convert(tariff, retrieved_at):
             groups[kind].append(rule)
     if not groups:
         return None
-    return {**validity, "pricing": {"type": "component_groups", "componentGroups": [
+    pricing = {"type": "component_groups", "componentGroups": [
         {"kind": kind, "rules": rules} for kind, rules in groups.items()
-    ]}}
+    ]}
+    if time_zone:
+        pricing["timeZone"] = time_zone
+    if any(rule.get("scope") == "timeWindow" or rule.get("daysOfWeek")
+           for rules in groups.values() for rule in rules):
+        pricing["ocpiFirstMatch"] = True
+    return {**validity, "pricing": pricing}
 
 
 def refresh_offers(directory, tariffs, statuses, receipt):
@@ -127,6 +169,7 @@ def refresh_offers(directory, tariffs, statuses, receipt):
             raise ValueError("REVE baseline offer tile checksum mismatch")
         payload = json.loads(gzip.decompress(data))
         renewed = []
+        time_zone = tariff_zone(tile)
         for offer in payload["directOffers"]:
             connector_id = offer["metadata"]["reveConnectorId"]
             row = tariffs.get(connector_id)
@@ -140,7 +183,7 @@ def refresh_offers(directory, tariffs, statuses, receipt):
                 counts["identity_review"] += 1
                 continue
             try:
-                price = convert(row["tariffs"][0], retrieved) if len(row["tariffs"]) == 1 else None
+                price = convert(row["tariffs"][0], retrieved, time_zone) if len(row["tariffs"]) == 1 else None
             except (KeyError, TypeError, ValueError, OverflowError):
                 price = None
             if price is None:
