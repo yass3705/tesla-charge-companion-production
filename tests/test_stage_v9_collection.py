@@ -2,6 +2,7 @@ import gzip
 import io
 import json
 import sys
+import subprocess
 import unittest
 import zipfile
 from tempfile import TemporaryDirectory
@@ -11,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import stage_v9_collection as stage
-from reve_partial_runtime import refresh_offers
+from reve_partial_runtime import convert, refresh_offers, tariff_zone
 
 
 class StageTests(unittest.TestCase):
@@ -128,6 +129,38 @@ class StageTests(unittest.TestCase):
         self.assertAlmostEqual(offer["pricing"]["componentGroups"][0]["rules"][0]["pricePerKwh"], 0.363)
         self.assertEqual(report["excludedPriorOffers"], {"not_yet_extracted": 1, "identity_review": 1})
         self.assertFalse(json.loads(files["manifest.json"])["collectionComplete"])
+
+    def test_reve_tariff_preserves_calendar_and_bills_only_post_charge_parking(self):
+        tile = {"minLat": 40.1, "maxLat": 40.8, "minLon": -4, "maxLon": -3}
+        canary = {"minLat": 28.1, "maxLat": 28.8, "minLon": -17, "maxLon": -16}
+        self.assertEqual(tariff_zone(tile), "Europe/Madrid")
+        self.assertEqual(tariff_zone(canary), "Atlantic/Canary")
+        tariff = {"currency": "EUR", "elements": [{
+            "restrictions": {"day_of_week": ["FRIDAY"], "start_time": "08:00", "end_time": "10:00"},
+            "price_components": [{"type": "ENERGY", "price": 0.39, "step_size": 1},
+                                 {"type": "PARKING_TIME", "price": 6, "step_size": 60}],
+        }]}
+        retrieved = stage.utc("2026-12-12T20:05:51Z")
+        self.assertIsNone(convert(tariff, retrieved))
+        converted = convert(tariff, retrieved, tariff_zone(tile))
+        engine = Path(__file__).resolve().parents[1] / "runtime-overrides/assets/v9/pricing-engine.js"
+        js = """
+            const price = require(process.argv[1]);
+            const offer = JSON.parse(process.argv[2]);
+            const morning = {energyKwh: 45, durationMinutes: 50, chargingMinutes: 40, postChargeMinutes: 10,
+                startAt: '2026-12-11T07:15:00Z'};
+            console.log(JSON.stringify([
+                price.evaluateOffer(offer, morning),
+                price.evaluateOffer(offer, {...morning, startAt: '2026-12-12T07:15:00Z'}),
+                price.evaluateOffer(offer, {...morning, startAt: '2026-12-11T10:15:00Z'}),
+            ]));
+        """
+        matched, wrong_day, wrong_hour = json.loads(subprocess.check_output(
+            ["node", "-e", js, str(engine), json.dumps(converted)], text=True))
+        self.assertTrue(matched["complete"])
+        self.assertEqual(matched["totalEur"], 18.55)
+        self.assertFalse(wrong_day["complete"])
+        self.assertFalse(wrong_hour["complete"])
 
     def test_batch_isolates_a_missing_source_and_accounts_for_runtime_references(self):
         from refresh_v9_sources import ROUTES, runtime_dispositions, stage_all
