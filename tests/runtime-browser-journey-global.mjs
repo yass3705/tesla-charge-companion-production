@@ -1,8 +1,63 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+async function checkDole(page){
+  await page.locator('#simOrigin').fill('47.10925, 5.51027');
+  await page.locator('#simMaxDistance').fill('1');
+  const result=await page.evaluate(async()=>{
+    const area=await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const site=station=>station?.id?.startsWith('FR:national:FROTHPOTHR686');
+    const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.includes('9 RUE LEON BEL'));
+    const points=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]);
+    return {cards:cards.length,map:(area.mapStations.length?area.mapStations:area.mapRankingRows.map(row=>row.station)).filter(site).length,
+      ids:points.map(el=>el.querySelector('summary').textContent),
+      states:points.map(el=>el.querySelector('[data-v9-lane-label="Electra"]')?.dataset.v9TariffState)};
+  });
+  console.error('Intermarché Dole',JSON.stringify(result));
+  assert.equal(result.cards,1);
+  assert.equal(result.map,1);
+  assert.equal(new Set(result.ids).size,10);
+  assert.equal(result.states.length,10);
+  assert.ok(result.states.every(state=>state==='missing'));
+  return result;
+}
+
+async function checkBois(page){
+  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
+  await page.locator('#v9AllNetworks').click();
+  for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-12',simTime:'09:45'}))
+    await page.locator('#'+id).fill(value);
+  const proof=await page.evaluate(async()=>{
+    const area=await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const quotes={};
+    for(const evse of ['FRIZFEFAST40411','FRIZFEFAST40413','FRIZFEFAST40412','FRELCE2EV6']){
+      const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary').textContent.includes(evse));
+      quotes[evse]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(el=>({
+        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),platform:el.textContent.includes('electra-platform:')}));
+    }
+    return {quotes,country:area?.query?.countryCode,ids:(area?.stations||[]).map(s=>s.id).slice(0,12)};
+  });
+  console.log('Bois-d’Arcy',JSON.stringify(proof));
+  for(const [id,rows] of Object.entries(proof.quotes)){
+    const izivia=id.startsWith('FRIZ');
+    for(const label of izivia?['Direct']:['Direct','Electra']){
+      const row=rows.find(r=>r.label===label&&(label!=='Electra'||r.platform));
+      // 75 kWh × 60% plus the mocked 2.5 km approach at 15 kWh / 100 km.
+      const kwh=45+2.5*.15;
+      const base=izivia?Math.ceil(kwh)*.30:kwh*.49;
+      if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>base);
+      else assert.equal(Number(row?.total),Number(base.toFixed(6)),id+' '+label);
+      if(!izivia)assert.ok(row.days);
+    }
+  }
+  return proof;
+}
+
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-const page=await browser.newPage({serviceWorkers:'block'});
+const page=await browser.newPage({timezoneId:'Europe/Paris',serviceWorkers:'block'});
 await page.addInitScript(()=>{localStorage.setItem('tccDefaultOrigin','47.61764, 9.2688');localStorage.setItem('tccMaxDistanceKm','100');});
 const failures=[],mockCalls={reverse:0,route:0},consoleMessages=[],requestFailures=[];
 page.on('pageerror',e=>failures.push(e.message));
@@ -176,6 +231,8 @@ try{
   assert.equal(result.diagnostics[0]?.outcome,'v9-ok',result);
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
+  await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){

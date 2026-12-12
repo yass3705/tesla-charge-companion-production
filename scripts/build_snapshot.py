@@ -1350,6 +1350,21 @@ def main():
         reg=load_json(registry)
         for src in reg.get("sources",[]):
             if src.get("id")=="france-electra-platform":
+                if electra_source_archive:
+                    try:
+                        with gzip.open(electra_platform/"source-locations.json.gz", "rt") as stream:
+                            archive = json.load(stream)
+                        src["tariffCollectedAt"] = archive.get("generatedAt")
+                        # A zero FLAT fee says nothing about the energy price.
+                        src["verifiedZeroEnergyLocations"] = [
+                            location["id"] for location in archive["locations"]
+                            if len(location.get("chargeTariffs") or []) == 1
+                            and any(part.get("type") == "ENERGY" and part.get("price") == 0
+                                    for element in location["chargeTariffs"][0].get("elements") or []
+                                    for part in element.get("priceComponents") or [])]
+                        del archive
+                    except (OSError, EOFError, KeyError, TypeError, ValueError):
+                        src["verifiedZeroEnergyLocations"] = []
                 src["active"]=True
                 src["optional"]=False
                 src.pop("disabledReason",None)
@@ -1533,6 +1548,11 @@ def main():
         except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
             france_exact_receipts[IZIVIA_REVIEWED] = {"state":"unavailable", "reason":type(error).__name__}
         else:
+            from build_reviewed_izivia_direct import add_catalogue
+            try:
+                add_catalogue(izivia, izivia_receipt, dl/"data/operator_direct", national_path)
+            except (OSError, EOFError, KeyError, TypeError, ValueError, IndexError) as error:
+                izivia_receipt["catalogueError"] = type(error).__name__
             france_exact_receipts[IZIVIA_REVIEWED] = izivia_receipt
             if izivia["directOffers"]:
                 write_json(fr_direct/"izivia_fast_direct_offers.json", izivia)
