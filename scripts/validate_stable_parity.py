@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import gzip
 import hashlib
+import json
 import pathlib
 import sys
 
@@ -47,8 +49,6 @@ def main():
     if "--allow-reviewed-spain" in sys.argv[3:]:
         proof=pathlib.Path(sys.argv[2])/"snapshot-inputs/ES/reve-source.json"
         if proof.exists():
-            import gzip
-            import json
             national=snap/"data/v9/spain-static"
             info=json.loads((national/"manifest.json").read_text())
             assert sha(national/info["allFile"])==info["allSha256"]
@@ -57,6 +57,32 @@ def main():
                 with gzip.open(national/tile["file"],"rt") as stream:
                     assert len(json.load(stream))==tile["count"]
             critical=[rel for rel in critical if not rel.startswith("data/v9/spain-static/")]
+    if "--allow-reviewed-switzerland" in sys.argv[3:]:
+        receipt_path=pathlib.Path(sys.argv[2])/"snapshot-inputs/CH/national-renewal.json"
+        if receipt_path.is_file():
+            receipt=json.loads(receipt_path.read_text())
+            national=snap/"data/v9/switzerland-static"
+            manifest_path=national/"manifest.json"
+            info=json.loads(manifest_path.read_text())
+            assert receipt["state"]=="accepted" and receipt["source"]=="CH:national"
+            assert receipt["artifactId"] and receipt["runId"]
+            assert sha(manifest_path)==receipt["runtimeManifestSha256"]
+            assert info["country"]=="CH" and info["generatedAt"]==receipt["sourceRetrievedAt"]
+            assert set(receipt["runtimeTiles"])=={tile["file"] for tile in info["tiles"]}=={
+                path.name for path in national.glob("*.json.gz")
+            }
+            station_count, evse_count = 0, 0
+            for tile in info["tiles"]:
+                tile_path=national/tile["file"]
+                assert sha(tile_path)==receipt["runtimeTiles"][tile["file"]]
+                with gzip.open(tile_path,"rt") as stream:
+                    stations=json.load(stream)
+                assert len(stations)==tile["stationCount"]
+                station_count+=len(stations)
+                evse_count+=sum(len(station[8]) for station in stations)
+            assert station_count==info["stationCount"]==receipt["stationCount"]
+            assert evse_count==info["evseCount"]==receipt["evseCount"]
+            critical.remove("data/v9/switzerland-static/manifest.json")
     if allow_country_tesla_priority:
         root=pathlib.Path(sys.argv[2])
         assert (root/"snapshot-inputs/TESLA/tariff-selection.json").exists(), "Tesla tariff selection report missing"
@@ -64,7 +90,6 @@ def main():
         assert (root/"snapshot-inputs/TESLA/suc-tracker-metadata.json").exists(), "SuC metadata missing"
     if allow_pinned_mac_handoff:
         root=pathlib.Path(sys.argv[2])
-        import json
         proof=json.loads((root/"snapshot-inputs/TESLA/mac-source.json").read_text())
         raw=root/"snapshot-inputs/TESLA/mac-stations.json"
         assert sha(raw)==proof["catalogueSha256"], "Pinned Mac handoff digest mismatch"

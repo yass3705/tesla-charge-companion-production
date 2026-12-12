@@ -159,7 +159,8 @@ def collect_national(feed):
         uniq[(oid,eid)]=(oid,on,eid,rec)
     return list(uniq.values())
 
-def build_static(records):
+def build_static(records, generated_at=None):
+    generated_at = generated_at or datetime.now(timezone.utc).isoformat()
     groups=defaultdict(list)
     for oid,on,eid,rec in records:
         if oid in ("CH*TES","CH*TSL"):
@@ -186,7 +187,7 @@ def build_static(records):
         status=text(sample.get("EvseStatus") or sample.get("Status") or "UNKNOWN").upper()
         network=text(sample.get("SubOperatorName") or sample.get("SuboperatorName") or items[0][0])
         station_id=f"{oid}:{sid}"
-        rows.append([station_id,station_name,addr(sample),lat,lon,items[0][0],len(configs),access,configs,datetime.now(timezone.utc).isoformat(),status,network])
+        rows.append([station_id,station_name,addr(sample),lat,lon,items[0][0],len(configs),access,configs,generated_at,status,network])
     tiles=defaultdict(list)
     for row in rows:
         key=(math.floor(row[3]),math.floor(row[4]))
@@ -198,7 +199,7 @@ def build_static(records):
         raw=json.dumps(rs,ensure_ascii=False,separators=(",",":")).encode("utf-8")
         with gzip.open(OUT_DIR/fn,"wb",compresslevel=9) as f:f.write(raw)
         tile_meta.append({"file":fn,"minLat":la,"maxLat":la+1,"minLon":lo,"maxLon":lo+1,"stationCount":len(rs)})
-    manifest={"schemaVersion":4,"country":"CH","generatedAt":datetime.now(timezone.utc).isoformat(),"source":NATIONAL_URL,
+    manifest={"schemaVersion":4,"country":"CH","generatedAt":generated_at,"source":NATIONAL_URL,
               "stationCount":len(rows),"evseCount":sum(len(r[8]) for r in rows),"tiles":tile_meta}
     (OUT_DIR/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     return manifest
