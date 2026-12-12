@@ -27,6 +27,24 @@
     if(raw.pricePerKwh!=null)return{type:'kwh',pricePerKwh:Number(raw.pricePerKwh||0)};
     return{type:'unknown'};
   }
+  function offerPrice(raw,country){
+    const rules=pricing(raw),currency=text(raw.currency||raw.pricing?.currency||'EUR').toUpperCase();
+    const metadata=raw.metadata||{},fx=Number(metadata.fxChfPerEur);
+    if(country!=='CH'||currency!=='EUR'||metadata.originalCurrency!=='CHF'||
+      !Number.isFinite(fx)||fx<=0||!/^\d{4}-\d{2}-\d{2}$/.test(metadata.fxDate||'')||rules.type!=='rules')
+      return{currency,pricing:rules};
+    // The historical Swiss compiler divided these native amounts by this rate.
+    // Restore the source currency before the runtime compares other currencies.
+    const rates=['pricePerKwh','pricePerMinute','sessionFeeEur','connectedTimePerMinuteAfterFreeEur'];
+    const knownFields=new Set(['scope','connectedTimeFreeMinutes',...rates]);
+    if(!Array.isArray(rules.rules)||!rules.rules.length||rules.rules.some(rule=>
+      Object.keys(rule).some(field=>!knownFields.has(field))||rates.some(key=>
+        Object.hasOwn(rule,key)&&!Number.isFinite(rule[key]))))return{currency,pricing:rules};
+    for(const rule of rules.rules){
+      for(const field of rates)if(Object.hasOwn(rule,field))rule[field]=Math.round(rule[field]*fx*1e6)/1e6;
+    }
+    return{currency:'CHF',pricing:rules};
+  }
 
   function common(raw,country){
     const physicalOnly=raw.directOperatorOnly===true;
@@ -39,7 +57,7 @@
       stationIds:ids(raw.stationIds||[],raw.stationId,raw.sourceStationId),
       evseIds:exactEvses,
       connectorKinds:connectorKinds(raw),countries:countries(raw,country),
-      currency:text(raw.currency||raw.pricing?.currency||'EUR').toUpperCase(),pricing:pricing(raw),
+      ...offerPrice(raw,country),
       validFrom:text(raw.validFrom)||null,validThrough:text(raw.validThrough)||null,validityBasis:text(raw.validityBasis)||null,
       minPowerKw:exactEvseScope?undefined:(raw.minPowerKw==null?undefined:raw.minPowerKw),maxPowerKw:exactEvseScope?undefined:(raw.maxPowerKw==null?undefined:raw.maxPowerKw),
       directOperatorOnly:physicalOnly,priority:Number(raw.priority??95),sourceId:text(raw.sourceId||raw.source)||'direct-offers',

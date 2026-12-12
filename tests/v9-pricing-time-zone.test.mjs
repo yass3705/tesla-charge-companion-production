@@ -70,4 +70,11 @@ assert.equal(tierPrice.components.connectionFee,undefined,'the fourth minute tar
 assert.equal(tierPrice.components.powerMinute.estimatedFromChargeCurve,true);
 assert.equal(pricing.evaluateOffer(moroccoOffer,{...charge,chargeTimeline:[]}).complete,false);
 assert.equal(pricing.evaluateOffer(moroccoOffer,{...charge,chargeTimeline:charge.chargeTimeline.slice(1)}).complete,false);
+
+const direct=require('../runtime-overrides/assets/v9/adapters/direct-offers.js');
+const saascharge=direct.directRule({currency:'EUR',metadata:{originalCurrency:'CHF',fxChfPerEur:.932306,fxDate:'2026-10-14'},
+  pricing:{type:'rules',rules:[{scope:'allDay',pricePerKwh:.5363046,pricePerMinute:.05363046}]}},'CH');
+assert.equal(saascharge.currency,'CHF');
+assert.equal(pricing.evaluateOffer(saascharge,{energyKwh:45,durationMinutes:240}).totalEur,34.5,
+  'apply the native Swiss rates of CHF 0.50 per kWh and CHF 0.05 per connected minute');
 console.log('V9 pricing time zones, DST and midnight: pass');
