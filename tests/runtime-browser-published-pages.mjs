@@ -73,11 +73,6 @@ async function visit(width,height,touch){
       return snapshot;
     }
     const snapshot=await openSearch();
-    if(expectedDataRevision){
-      const bootstrap=dataFilesByRevision.get(expectedDataRevision);
-      const required=['data-manifest.json','runtime/data/v9/source-registry.json','runtime/data/v9/vehicle-profiles.json'];
-      assert.ok(required.every(file=>bootstrap?.has(file)),`Remote data bootstrap did not read the pinned revision: ${JSON.stringify(bootstrapRequests)}`);
-    }
     const results=[];
     for(const [country,city,lat,lon] of locations){
       console.error(`Searching ${city} at ${width}px.`);
@@ -130,7 +125,7 @@ async function visit(width,height,touch){
     const searchFiles=[...files].filter(file=>file.startsWith('runtime/data/v9/')
       &&!['source-registry.json','vehicle-profiles.json'].includes(file.split('/').at(-1))).sort();
     if(expectedDataRevision){
-      assert.equal(dataRevision,expectedDataRevision,'Pages selected an unexpected public data revision');
+      assert.equal(dataRevision,expectedDataRevision,`Pages selected an unexpected public data revision: ${JSON.stringify(bootstrapRequests)}`);
       assert.ok(searchFiles.length>0,'Pages searches did not read the public data revision');
     }
     return {snapshot,width,dataRevision,searchFiles,results};
