@@ -85,7 +85,8 @@
   }
   function tariffRuleHasPositivePrice(rule){
     const fields=['pricePerKwh','pricePerMinute','chargePerMinute','chargingTimePerMinuteEur','connectedTimePerMinuteEur','idlePerMinute','connectionFee','connectedTimeBlockEur','connectedTimeComponentEur','sessionFeeEur','minimumSessionEur','congestionTimePerMinute'];
-    return fields.some(key=>(num(rule?.[key])??0)>0)||(Array.isArray(rule?.ocpiDurationBands)&&rule.ocpiDurationBands.some(b=>(num(b?.[3])??0)>0));
+    return fields.some(key=>(num(rule?.[key])??0)>0)||(Array.isArray(rule?.ocpiDurationBands)&&rule.ocpiDurationBands.some(b=>(num(b?.[3])??0)>0))||
+      (Array.isArray(rule?.powerBands)&&rule.powerBands.some(band=>(num(band?.ratePerMinute)??0)>0));
   }
   function zeroAllDayPlaceholder(rule){
     if(rule?.scope!=='allDay')return false;
@@ -227,9 +228,50 @@
       postChargeMinutes:span.postChargeMinutes,stepSeconds:step??null,
       durationBands:bands.length, included:true,totalEur:money(cost)};
   }
+  function evaluatePowerMinute(rule,session){
+    const bands=Array.isArray(rule.powerBands)?rule.powerBands.map(band=>({
+      min:num(band?.minKw),max:num(band?.maxKw),rate:num(band?.ratePerMinute)
+    })).sort((a,b)=>a.min-b.min):[];
+    if(!bands.length||bands.some(({min,max,rate},index)=>min==null||max==null||rate==null||min<0||max<=min||rate<0||
+      (index>0&&min<bands[index-1].max)))return{complete:false,reason:'invalid_power_minute_bands'};
+    if(['pricePerKwh','pricePerMinute','chargePerMinute','chargingTimePerMinuteEur'].some(key=>(num(rule[key])??0)!==0))
+      return{complete:false,reason:'ambiguous_power_minute_charging_components'};
+    const duration=num(session.chargingMinutes);
+    const hasMeasuredPower=Array.isArray(session.powerSegments)&&session.powerSegments.length>0;
+    const timeline=hasMeasuredPower?session.powerSegments:Array.isArray(session.chargeTimeline)?session.chargeTimeline:[];
+    if(duration==null||duration<0||duration>0&&!timeline.length)
+      return{complete:false,reason:'power_minute_requires_charge_timeline'};
+    const efficiency=hasMeasuredPower?1:Math.max(.01,Math.min(1,num(session.chargeEfficiency)??.92));
+    let end=0,total=0;
+    const segments=[];
+    for(const segment of timeline){
+      const start=num(segment.startMin??segment.offsetMinutes),power=num(segment.powerKw);
+      const minutes=num(segment.durationMinutes)??(num(segment.endMin)==null?null:Number(segment.endMin)-start);
+      if(start==null||minutes==null||minutes<=0||power==null||power<=0||Math.abs(start-end)>0.00001)
+        return{complete:false,reason:'power_minute_timeline_gap_or_overlap'};
+      const deliveredKw=money(power/efficiency),final=bands.at(-1);
+      const band=bands.find(({min,max})=>deliveredKw>=min&&(deliveredKw<max||(max===final.max&&deliveredKw===max)));
+      if(!band)return{complete:false,reason:'power_minute_delivered_power_outside_bands'};
+      total+=minutes*band.rate;
+      const last=segments.at(-1);
+      if(last?.ratePerMinute===band.rate&&last?.minKw===band.min&&last?.maxKw===band.max){
+        last.durationMinutes+=minutes;
+      }else segments.push({minKw:band.min,maxKw:band.max,ratePerMinute:band.rate,durationMinutes:minutes});
+      end=start+minutes;
+    }
+    if(Math.abs(end-duration)>0.00001)return{complete:false,reason:'power_minute_timeline_duration_mismatch'};
+    return{complete:true,costEur:money(total),segments:segments.map(segment=>({...segment,durationMinutes:money(segment.durationMinutes)})),
+      estimatedFromChargeCurve:!hasMeasuredPower};
+  }
   function evaluateRule(rule,session={}){
     const {energyKwh=0,durationMinutes=0,chargingMinutes=null,tariffDurationMinutes=durationMinutes,postChargeMinutes=0,includeOneTimeFees=true}=session;
     const energy=Math.max(0,num(energyKwh)??0),duration=Math.max(0,num(durationMinutes)??0),charging=Math.max(0,Math.min(duration,num(chargingMinutes)??duration)),components={};let total=0;
+    if(rule?.billing==='powerMinute'){
+      const billed=evaluatePowerMinute(rule,session);
+      if(!billed.complete)return billed;
+      components.powerMinute=billed;
+      total+=billed.costEur;
+    }
     const perKwh=durationBandRate(rule,'ENERGY',num(rule?.pricePerKwh),tariffDurationMinutes);
     if(perKwh!=null){
       const stepWh=num(rule?.energyStepWh);const billedEnergy=stepWh>0&&energy>0?Math.ceil((energy*1000)/stepWh)*stepWh/1000:rule?.energyRounding==='started_kwh'&&energy>0?Math.ceil(energy):energy;
@@ -278,6 +320,7 @@
   }
   function segmentableRule(rule,wholeSessionMinutes=null){
     if(!rule)return false;
+    if(rule.billing==='powerMinute')return false;
     // Weekday-dependent OCPI time windows are segmentable: the evaluator
     // already splits at local midnight and calls ruleDayMatches again.
     // A weekday list (including seven days) must not make a valid

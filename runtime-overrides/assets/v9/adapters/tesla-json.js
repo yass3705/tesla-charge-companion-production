@@ -15,6 +15,21 @@
     const currencies=[...new Set((pricing?.rules||[]).map(rule=>text(rule?.currency).toUpperCase()).filter(Boolean))];
     return currencies.length===1?currencies[0]:null;
   }
+  function configurationPricing(config,raw){
+    const pricing=clone(config?.pricing||raw?.pricing);
+    const books=raw?.teslaRawPricebooks;
+    const book=Array.isArray(books)&&books.length===1?books[0]:null;
+    if(!book||book.uom!=='min'||book.isTou!==false||book.rateBase!==0)return pricing;
+    for(const rule of pricing?.rules||[]){
+      if(rule?.billing!=='powerMinute'||rule.scope!=='allDay'||rule.currency!==book.currencyCode)continue;
+      const bands=rule.powerBands;
+      if(!Array.isArray(bands)||bands.length!==4||!bands.every((band,i)=>band.ratePerMinute===book[`rateMinTier${i+1}`]))continue;
+      // The publisher's minute book has four rate tiers and no flat charge.
+      // Some legacy normalized records also copied the fourth tier to connectionFee.
+      if(rule.connectionFee===book.rateMinTier4)delete rule.connectionFee;
+    }
+    return pricing;
+  }
   function potentialCongestionFee(raw,currency){
     const amount=Number(raw?.teslaCongestionFeePerMinute);
     if(!Number.isFinite(amount)||amount<=0)return null;
@@ -37,11 +52,11 @@
         connectors:[{id:`${evseId}:connector`,kind:text(cfg?.kind||raw?.kind||'DC').toUpperCase(),powerKw:Number(cfg?.powerKw||raw?.powerKw||0)}]
       });
       if(cfg?.pricing||raw?.pricing){
-        const pricing=cfg?.pricing||raw?.pricing,currency=pricingCurrency(pricing),potentialFee=potentialCongestionFee(raw,currency);
+        const pricing=configurationPricing(cfg,raw),currency=pricingCurrency(pricing),potentialFee=potentialCongestionFee(raw,currency);
         offers.push({
         id:`tesla-direct:${evseId}`,
         provider:'Tesla',kind:'direct',subscriptionId:null,countries:[text(raw?.countryCode).toUpperCase()||'*'],currency:currency||'EUR',
-        evseIds:[evseId],pricing:clone(pricing),priority:100,
+        evseIds:[evseId],pricing,priority:100,
         metadata:{source:'Tesla canonical catalogue',sourceUpdatedAt:raw.lastUpdated||null,
           ...(potentialFee?{potentialCongestionFee:potentialFee}:{}),
           ...(currency?{}:{incompletePricingReason:'tesla_source_currency_ambiguous'})}
