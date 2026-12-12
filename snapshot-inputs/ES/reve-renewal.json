@@ -11,11 +11,11 @@
   "sourceRetrievedAt": "2026-12-12T20:05:51.673319Z",
   "archiveSha256": "2f4f82ddf84a20aabab0a0ea2e37e1c8b851f33b2c6ac9f6a7b38d3b5d6be9f7",
   "complete": false,
-  "directOffers": 15379,
+  "directOffers": 15326,
   "excludedPriorOffers": {
     "identity_review": 18484,
     "not_yet_extracted": 9064,
-    "tariff_review": 1354
+    "tariff_review": 1407
   },
   "rejectedNewerArchives": []
 }
