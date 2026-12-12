@@ -229,22 +229,22 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 49013204030,
+        "runId": 49020052475,
         "head": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
         "state": "partial",
-        "parentRunId": 49006901062,
-        "parentGeneration": "9449c1165bfbff0ccd6cf6fdd6fde12e5f7ac9f77fd6bd2573fa4df4bbebeeb5",
-        "generation": "2f13069f19080c4f440a34e01c88b448abf6bb17ffc76c5ceb46bada26099965",
+        "parentRunId": 49013204030,
+        "parentGeneration": "2f13069f19080c4f440a34e01c88b448abf6bb17ffc76c5ceb46bada26099965",
+        "generation": "b371ea555abe8d233904863f5242992c5e3b67bf4ca5dae91699d72da43c6dff",
         "published": false,
-        "artifactId": 16632703244,
-        "sourceRetrievedAt": "2026-12-12T18:58:59.305809Z",
-        "archiveSha256": "24249ca82fa5130c3279ae33b1295375a91d6f1f4e19e54bbe283fd8017d5e3d",
+        "artifactId": 16636382601,
+        "sourceRetrievedAt": "2026-12-12T20:05:51.673319Z",
+        "archiveSha256": "2f4f82ddf84a20aabab0a0ea2e37e1c8b851f33b2c6ac9f6a7b38d3b5d6be9f7",
         "complete": false,
-        "directOffers": 15146,
+        "directOffers": 15379,
         "excludedPriorOffers": {
-          "identity_review": 18474,
-          "not_yet_extracted": 9328,
-          "tariff_review": 1333
+          "identity_review": 18484,
+          "not_yet_extracted": 9064,
+          "tariff_review": 1354
         },
         "rejectedNewerArchives": []
       },
@@ -572,8 +572,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-12T19:02:49Z",
-          "sha256": "d89b148a3ce31acda049b6623c7b377487d63d61933717686f0b19ce4b1011a8",
+          "snapshotAt": "2026-12-12T20:30:40Z",
+          "sha256": "5c86e4d008686e174801ce260ab82806efc42065166b1e185bb9fcf1ac3d16dd",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 88155,
           "held": 32
