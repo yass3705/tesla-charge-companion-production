@@ -545,6 +545,27 @@ def main():
     for src,dst in pairs:
         if src.exists(): copy_file(src,dst)
 
+    import refresh_swiss_national as swiss
+    from refresh_v9_sources import collection_root
+    swiss_proofs = {}
+    swiss_staged = collection_root(a.collections_root, swiss.SOURCE)
+    if swiss_staged:
+        data_root = out/"runtime/data/v9"
+        with tempfile.TemporaryDirectory() as work:
+            prepared = pathlib.Path(work)
+            try:
+                inventory, rates = swiss.compile_inventory(swiss_staged, data_root/"switzerland-static",
+                                                          data_root/"switzerland-offers.json", prepared)
+            except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+                swiss_proofs["switzerland-national"] = {"state":"preserved_last_good", "reason":type(error).__name__,
+                    "sourceRetrievedAt":load_json(data_root/"switzerland-static/manifest.json").get("generatedAt")}
+            else:
+                shutil.rmtree(data_root/"switzerland-static")
+                shutil.move(prepared/"switzerland-static", data_root/"switzerland-static")
+                for file in ("switzerland-offers.json", "switzerland-tariff-review.json.gz"):
+                    copy_file(prepared/file, data_root/file)
+                swiss_proofs={"switzerland-national":inventory,"switzerland-verified-offers":rates}
+
     # Persist country progress ledgers beside their data so every snapshot is
     # self-describing and auditable.
     ledger_pairs=[
@@ -1669,6 +1690,7 @@ def main():
                   if (overlays/value).is_file()}
         proofs.update(belgium_receipts)
         proofs.update(france_exact_receipts)
+        proofs.update(swiss_proofs)
         for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
             if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
                 proofs[key]["state"] = "accepted"

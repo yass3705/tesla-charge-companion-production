@@ -12,6 +12,7 @@ from qualify_v9_ocpi_collection import FORMATS, input_paths, inputs, prepare
 import qualify_v9_belgium_collection as belgium
 from build_spie_metropolis_direct_offers import SOURCE as METROPOLIS, stage_grid
 import build_driveco_public_offers as driveco
+import refresh_swiss_national as swiss
 
 NL = "NL:dotnl"
 MA = "MA:evgo"
@@ -28,6 +29,7 @@ ROUTES = {
     belgium.ENERGYVISION: "energyvision-be-official",
     METROPOLIS: "france-spie-metropolis-direct-exact",
     driveco.SOURCE: driveco.RUNTIME_SOURCE,
+    swiss.SOURCE: "switzerland-national",
 }
 BOUNDARY_URL = (
     "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/"
@@ -60,10 +62,16 @@ def qualification_inputs(source, datalab):
         return {"prepare": stage_grid}
     if source == driveco.SOURCE:
         return {"prepare": driveco.prepare}
+    if source == swiss.SOURCE:
+        return {"prepare": swiss.prepare}
     return {}
 
 
-def stage_all(datalab, out, *, qualify=qualification_inputs, candidates=latest_candidates, stage=stage_available):
+def registered_candidates(source):
+    return latest_candidates(source, artifact_name=swiss.ARTIFACT if source == swiss.SOURCE else None)
+
+
+def stage_all(datalab, out, *, qualify=qualification_inputs, candidates=registered_candidates, stage=stage_available):
     out.mkdir(parents=True, exist_ok=True)
 
     def stage_one(source):
