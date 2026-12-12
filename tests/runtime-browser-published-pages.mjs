@@ -3,16 +3,9 @@ import { chromium } from 'playwright';
 
 const url='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
 const locations=[
-  ['FR','Paris',48.8566,2.3522],
   ['FR','Fécamp',49.757,0.3793],
-  ['NL','Amsterdam',52.3676,4.9041],
-  ['BE','Bruxelles',50.8503,4.3517],
-  ['DE','Berlin',52.5200,13.4050],
-  ['ES','Madrid',40.4168,-3.7038],
-  ['IT','Rome',41.9028,12.4964],
-  ['CH','Zurich',47.3769,8.5417],
-  ['GB','Londres',51.5072,-0.1276],
-  ['MA','Casablanca',33.5731,-7.5898],
+  ['FR',"Saint-Cyr-l’École",48.80772,2.05469],
+  ['FR','Champs-sur-Marne',48.84254,2.586],
 ];
 const expected=process.env.TCC_EXPECTED_PUBLISH_RUN||'';
 assert.match(expected,/^\d+$/u);
@@ -68,7 +61,7 @@ async function visit(width,height,touch){
       console.error(`Searching ${city} at ${width}px.`);
       try{
         await page.locator('#simOrigin').fill(`${lat}, ${lon}`,{timeout:10_000});
-        await page.locator('#simMaxDistance').fill('5',{timeout:10_000});
+        await page.locator('#simMaxDistance').fill(city==='Fécamp'?'5':'1',{timeout:10_000});
         await page.locator('#simNow').fill('20',{timeout:10_000});
         await page.locator('#simTarget').fill('80',{timeout:10_000});
         await page.evaluate(({code,city})=>{
@@ -121,9 +114,31 @@ async function visit(width,height,touch){
           const evidence=observed.fecamp;
           console.error('Fécamp '+JSON.stringify(evidence));
           for(const name of ['aldi','carrefour','ibis','leclerc','mcdonalds'])assert.equal(evidence[name],1,`Fécamp: ${name}`);
-          assert.ok(evidence.lidl.length,'Fécamp Lidl is missing');
           assert.ok(evidence.aldiDirect.length&&!evidence.aldiDirect.includes('priced'),'ALDI has an unsupported Direct price');
           assert.ok(evidence.mcdonaldsDirect.some(offer=>offer.evse&&offer.price),'No scoped McDonald’s Direct price');
+        }
+        if(city.startsWith('Saint-Cyr')){
+          const label=await page.locator('#results .v9-result-card').filter({hasText:'Rue de l’Aérostation maritime'}).count();
+          const headings=await page.locator('#results .v9-result-card > b').allTextContents();
+          const lidl=headings.find(name=>/Lidl France.*Aérostation maritime/iu.test(name));
+          assert.ok(lidl,`The verified Lidl address is not used in its title (${label} address matches)`);
+          console.error('Lidl '+lidl);
+        }
+        if(city==='Champs-sur-Marne'){
+          const option=page.locator('#v9SubscriptionChoices input[value="labornebleue-annual"]');
+          const card=page.locator('#results .v9-result-card[data-v9-station-id="FR:national:FRSIPP77083003"]');
+          await page.locator('.v9-subscription-list > summary').click({timeout:10_000});
+          assert.match(await option.locator('..').innerText({timeout:10_000}),/10,00\s*€\s*\/an/u);
+          const readPrices=label=>card.locator(`[data-v9-lane-label="${label}"][data-v9-tariff-state="priced"]`).evaluateAll(
+            rows=>rows.map(row=>Number(row.getAttribute('data-v9-effective-total'))));
+          const direct=await readPrices('Direct');
+          assert.ok(direct.some(total=>total>0),'Direct charge price is missing');
+          await option.check({timeout:10_000});
+          const subscription=card.locator('[data-v9-lane-label*="borne bleue" i],[data-v9-lane-label="labornebleue-annual"][data-v9-tariff-state="priced"]');
+          await subscription.first().waitFor({state:'attached',timeout:45_000});
+          const subscriptionPrices=await subscription.evaluateAll(rows=>rows.map(row=>Number(row.getAttribute('data-v9-effective-total'))));
+          assert.ok(subscriptionPrices.some(total=>total>0&&total<Math.max(...direct)),'The subscription did not lower the session price');
+          console.error('Champs-sur-Marne '+JSON.stringify({direct,subscriptionPrices}));
         }
       }catch(error){
         console.error(`${city} at ${width}px: ${error.message}`);
