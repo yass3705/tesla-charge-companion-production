@@ -1146,7 +1146,7 @@
       const detail=displayedOffer&&station?.offers?.find(offer=>text(offer?.id||offer?.offerId)===text(displayedOffer.offerId));
       const rateLabels=detail?appliedTariffRateLabels(item,detail):[];
       const label=names.join(', ')+(state.status==='priced'&&rateLabels.length?' · '+rateLabels.join(' · '):'');
-      const fullLabels=detail?.metadata?.incompletePricingReason==='energy_price_not_published'?['Prix de l’énergie non publié. La gratuité n’est pas confirmée.']:detail?tariffRateLabels(detail):[];
+      const fullLabels=displayedOffer?.incompletePricingReason==='energy_price_not_published'?['Prix de l’énergie non publié. La gratuité n’est pas confirmée.']:detail?tariffRateLabels(detail):[];
       const source=text(detail?.metadata?.source||detail?.source||detail?.sourceId);
       const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.collectedAt||detail?.metadata?.validatedAt||detail?.generatedAt);
       const billed=item?.result?.components||{};

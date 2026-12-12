@@ -220,7 +220,13 @@
         ?PricingEngine.evaluateOffer(offer,{...currentSession,includeCongestionFees:false}):null;
       const currency=text(result.currency||offer.currency||'EUR').toUpperCase();
       const rate=result.complete?fxRate(currency,targetCurrency,fxRates):null;
-      const pricingWarning=text(offer?.metadata?.incompletePricingReason);
+      // A normalized all-zero grid can represent only a waived connection fee.
+      // Keep it for location/EVSE evidence, never as a free energy quote.
+      const absentEnergy=offer.metadata?.electraLocationId&&offer.metadata.verifiedZeroEnergy!==true&&
+        result.totalEur===0&&num(currentSession.energyKwh)>0&&
+        !(offer.pricing?.rules||[]).some(rule=>rule.pricePerKwh>0||rule.chargePerMinute>0||
+          rule.pricePerMinute>0||rule.connectionFee>0||rule.idlePerMinute>0);
+      const pricingWarning=absentEnergy?'energy_price_not_published':text(offer?.metadata?.incompletePricingReason);
       const comparable=result.complete===true&&!pricingWarning&&rate!=null&&num(result.totalEur)!=null;
       const normalizedTotal=comparable?money(result.totalEur*rate):null;
       const totalWithoutCongestion=withoutCongestion?.complete&&comparable?money(withoutCongestion.totalEur*rate):null;

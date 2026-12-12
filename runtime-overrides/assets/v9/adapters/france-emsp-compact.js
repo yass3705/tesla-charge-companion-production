@@ -55,14 +55,12 @@
     return rules;
   }
   function offerRulesFromPlatformOffers(offers,source={}){
-    const unpriced=new Set(source.unpricedLocations||[]);
+    const free=new Set(source.verifiedZeroEnergyLocations||[]);
     function evidence(offer){
       const location=offer.metadata?.electraLocationId;
       if(!location)return {};
-      const unknown=unpriced.has(location)||source.zeroProofUnavailable&&
-        !(offer.pricing.rules||[]).some(r=>r.pricePerKwh>0||r.chargePerMinute>0||r.connectionFee>0);
       return {...(source.tariffCollectedAt?{collectedAt:source.tariffCollectedAt}:{}),
-        ...(unknown?{incompletePricingReason:'energy_price_not_published'}:{})};
+        verifiedZeroEnergy:free.has(location)};
     }
     const allowedProviders=new Set((source.providers||source.providerKinds||[]).map(normProvider).filter(Boolean));
     return(offers||[]).filter(offer=>{
