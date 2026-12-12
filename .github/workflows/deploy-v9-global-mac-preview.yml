@@ -18,6 +18,8 @@ on:
       - "tests/test_electra_direct_ocpi.py"
       - "tests/france-direct-offer-kind.test.mjs"
       - "tests/v9-electra-plus-direct.test.mjs"
+      - "tests/v9-offer-evse-scope.test.mjs"
+      - "runtime-owned/assets/v9/offer-engine.js"
       - "tests/v9-tesla-global-layout.test.mjs"
       - "runtime-overrides/assets/v9/adapters/direct-offers.js"
       - "runtime-overrides/assets/v9/adapters/national-compact.js"
@@ -222,6 +224,7 @@ jobs:
           node production/tests/belgium-nap-safe-pricing.test.mjs
           node production/tests/france-direct-offer-kind.test.mjs
           node production/tests/v9-electra-plus-direct.test.mjs
+          node production/tests/v9-offer-evse-scope.test.mjs
           node production/tests/v9-tesla-global-layout.test.mjs
       - uses: actions/checkout@v4
         with:

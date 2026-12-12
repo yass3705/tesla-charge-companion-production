@@ -51,15 +51,26 @@
   function semanticKey(raw,countryCode){
     const offer=materializeOffer(raw,countryCode)||clone(raw)||{};
     const cc=country(countryCode||offer.countryCode);
-    if(text(offer.equivalenceKey))return `explicit|${text(offer.equivalenceKey)}|${cc}`;
+    // Identical rate schedules can be attached to different connectors.
+    // Keep their identities and validity windows through station-level deduplication.
+    const scope=stableStringify({
+      stationIds:uniq((offer.stationIds||[]).map(text)).sort(),
+      evseIds:uniq((offer.evseIds||[]).map(text)).sort(),
+      connectorIds:uniq((offer.connectorIds||[]).map(text)).sort(),
+      plugNames:uniq((offer.plugNames||[]).map(text)).sort(),
+      minPowerKw:text(offer.minPowerKw),maxPowerKw:text(offer.maxPowerKw),
+      validFrom:text(offer.validFrom),validThrough:text(offer.validThrough),validityBasis:text(offer.validityBasis),
+      currency:country(offer.currency||offer.pricing?.currency||'EUR')
+    });
+    if(text(offer.equivalenceKey))return `explicit|${text(offer.equivalenceKey)}|${cc}|${scope}`;
     const subscriptionId=text(offer.subscriptionId);
     const connectorKinds=uniq((offer.connectorKinds||[]).map(v=>text(v).toUpperCase())).sort();
     const operatorIds=uniq((offer.operatorIds||[]).map(providerId)).sort();
-    if(subscriptionId)return ['subscription',providerId(offer.provider),subscriptionId,connectorKinds.join(','),cc].join('|');
+    if(subscriptionId)return ['subscription',providerId(offer.provider),subscriptionId,connectorKinds.join(','),cc,scope].join('|');
     const discriminator=text(offer.tariffId||offer.planId||offer.pricingModelId);
     return [
       'offer',text(offer.kind)||'unknown',providerId(offer.provider),operatorIds.join(','),connectorKinds.join(','),
-      discriminator,stableStringify(offer.pricing||{}),cc
+      discriminator,stableStringify(offer.pricing||{}),cc,scope
     ].join('|');
   }
 
