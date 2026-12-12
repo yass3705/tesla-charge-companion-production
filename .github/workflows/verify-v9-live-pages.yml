@@ -7,6 +7,10 @@ on:
         description: GitHub Actions run ID of the deployed Pages application
         type: string
         required: true
+      data_revision:
+        description: Expected immutable public data commit served by the Pages application
+        type: string
+        required: false
   workflow_run:
     workflows: ['Deploy V9 global Mac preview']
     branches: [main]
@@ -51,6 +55,7 @@ jobs:
       - name: Search the nine countries on the live Pages site
         env:
           TCC_EXPECTED_PUBLISH_RUN: ${{ needs.confirm-publication.outputs.run_id }}
+          TCC_EXPECTED_DATA_REVISION: ${{ inputs.data_revision }}
         run: |
           set -o pipefail
           node tests/runtime-browser-published-pages.mjs | tee pages-browser-proof.json

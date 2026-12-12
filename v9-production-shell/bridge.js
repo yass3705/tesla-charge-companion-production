@@ -202,12 +202,12 @@
     }
     return [...options.values()].sort((a,b)=>subscriptionLabel(a).localeCompare(subscriptionLabel(b),'fr'));
   }
-  async function loadSubscriptionCatalogue(w,cfg){
+  async function loadSubscriptionCatalogue(w,cfg,fetchData=w.fetch.bind(w)){
     if(cfg.preproductionCandidateBase)return[];
     const base=String(cfg.runtimeBase||'.').replace(/\/$/,'');
     const files=['france-direct-offers.json','electra-direct-france.json'];
     const results=await Promise.all(files.map(async file=>{
-      try{const response=await w.fetch(`${base}/data/v9/${file}`,{cache:'no-cache'});if(!response.ok)return[];
+      try{const response=await fetchData(`${base}/data/v9/${file}`,{cache:'no-cache'});if(!response.ok)return[];
         const payload=await response.json();return Array.isArray(payload.subscriptionOffers)?payload.subscriptionOffers:[];
       }catch(_){return[];}
     }));
@@ -374,13 +374,12 @@
     const digest=async bytes=>Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256',bytes)),
       b=>b.toString(16).padStart(2,'0')).join('');
     try{
-      const timeout=w.AbortSignal?.timeout?.(4500);
-      const pointerResult=await w.fetch(repository+'v9-public-data/current.json',{cache:'no-store',signal:timeout});
+      const pointerResult=await w.fetch(repository+'v9-public-data/current.json',{cache:'no-store',signal:w.AbortSignal?.timeout?.(4500)});
       if(!pointerResult.ok)return null;
       const pointer=await pointerResult.json();
       if(pointer.schemaVersion!==1||!/^[a-f0-9]{40}$/u.test(pointer.revision)||!hex.test(pointer.manifestSha256))return null;
       const immutable=repository+pointer.revision+'/';
-      const manifestResult=await w.fetch(immutable+'data-manifest.json',{signal:timeout});
+      const manifestResult=await w.fetch(immutable+'data-manifest.json',{signal:w.AbortSignal?.timeout?.(4500)});
       if(!manifestResult.ok)return null;
       const encoded=await manifestResult.arrayBuffer();
       if(await digest(encoded)!==pointer.manifestSha256)return null;
@@ -398,18 +397,19 @@
         if(await digest(bytes)!==expected)throw new Error('Données TCC corrompues pour '+file);
         return new Response(bytes);
       };
-      const registry=await fetchData(base+'/data/v9/source-registry.json',{signal:timeout});
-      const profiles=await fetchData(base+'/data/v9/vehicle-profiles.json',{signal:timeout});
+      const [registry,profiles]=await Promise.all([
+        fetchData(base+'/data/v9/source-registry.json'),
+        fetchData(base+'/data/v9/vehicle-profiles.json')
+      ]);
       if(!registry.ok||!profiles.ok)return null;
-      return {fetchData,registry:await registry.json(),profiles:await profiles.json()};
+      return {fetchData,registry:await registry.json(),profiles:await profiles.json(),snapshotId:manifest.snapshotId};
     }catch(_){
       return null;
     }
   }
-  async function createEngine(w,cfg){
+  async function createEngine(w,cfg,remote){
     if(!w.TCCV9RuntimeEngine||!w.TCCV9BrowserLoaders||!w.TCCV9BrowserRouting)throw new Error('V9 runtime dependency missing');
     const base=String(cfg.runtimeBase||'.').replace(/\/$/,'');
-    const remote=await loadVerifiedPublicData(w,cfg,base);
     const fetchData=remote?.fetchData||w.fetch.bind(w);
     const [historicalRegistry,vehicleProfiles]=remote?[remote.registry,remote.profiles]:await Promise.all([
       fetchData(`${base}/data/v9/source-registry.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(`registry ${r.status}`);return r.json();}),
@@ -1869,7 +1869,7 @@
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
       '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande.</p>'+
-      '<h3>6. Fraîcheur des données</h3><p>En bas de page, consulte la dernière date fournie par les métadonnées de chaque base. Si la source ne donne pas de date, la page indique la date de révision du snapshot épinglé.</p>'+
+      '<h3>6. Fraîcheur des données</h3><p>En bas de page, consulte la date d’extraction et les limites signalées pour les sources de la version utilisée.</p>'+
       '<p class="small">Les états de disponibilité en temps réel ne sont pas utilisés. Les tarifs non validés ou non comparables restent signalés comme indisponibles.</p></div>';
     main.appendChild(panel);
     button.addEventListener('click',()=>{
@@ -1922,12 +1922,38 @@
     });
   }
 
-  function installBaseUpdatesFooter(w,cfg){
+  function installBaseUpdatesFooter(w,cfg,publicData){
     const d=w.document;if(d.getElementById('v9BaseUpdates'))return;
     const footer=d.createElement('footer');footer.id='v9BaseUpdates';footer.className='card small';
     footer.style.cssText='max-width:720px;margin:18px auto 24px;padding:12px 16px;box-sizing:border-box';
     footer.innerHTML='<details><summary><b>Dates de mise à jour des bases TCC</b></summary><p>Chargement des dates des sources…</p></details>';
     (d.querySelector('main')||d.body).appendChild(footer);
+    if(cfg?.publicDataEngine){
+      publicData.then(async remote=>{
+        const url=new URL('../snapshot-inputs/source-renewals.json',w.location.href).href;
+        const fetchData=remote?.fetchData||w.fetch.bind(w);
+        const response=await fetchData(url,{cache:'no-store'});
+        if(!response.ok)throw new Error('sources '+response.status);
+        const report=await response.json();
+        if(!Array.isArray(report.sources))throw new Error('invalid source report');
+        const rows=report.sources.filter(row=>row.disposition!=='disabled').map(row=>{
+          const date=new Date(row.served?.sourceRetrievedAt||'');
+          const hasDate=Number.isFinite(date.getTime());
+          const fallback=row.served?.rejectedNewerArchives?.length>0;
+          const notes=[];
+          if(!hasDate)notes.push('Date d’extraction non attestée');
+          if(row.disposition==='partial')notes.push('Extraction partielle');
+          if(fallback)notes.push('Extraction précédente après un échec');
+          if(row.disposition==='unavailable')notes.push('Source indisponible');
+          if(row.selection?.disposition==='no_admissible_archive')notes.push('Dernier renouvellement indisponible');
+          const observed=hasDate?date.toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'—';
+          return '<tr><th scope="row">'+esc(row.served?.source||row.id)+'</th><td>'+esc((row.countries||[]).join(', '))+'</td><td>'+esc(observed)+'</td><td>'+esc(notes.join(' · ')||'Vérifiée')+'</td></tr>';
+        }).join('');
+        const version=remote?.snapshotId||cfg.snapshotId;
+        footer.querySelector('details').innerHTML='<summary><b>Dates de mise à jour des bases TCC</b></summary><p>Version '+esc(version)+(remote?'':' · données embarquées dans le site')+'</p><div style="overflow:auto"><table><thead><tr><th>Source</th><th>Pays</th><th>Extraction (heure de Paris)</th><th>État</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+      }).catch(()=>{footer.querySelector('details').innerHTML='<summary><b>Dates de mise à jour des bases TCC</b></summary><p>Le relevé des dates de la version utilisée est indisponible.</p>';});
+      return;
+    }
     const base=String(cfg?.runtimeBase||'runtime');
     w.fetch(base+'/data/v9/base-dates.json',{cache:'no-store'}).then(response=>{if(!response.ok)throw new Error('dates '+response.status);return response.json();}).then(data=>{
       const rows=(data?.bases||[]).map(item=>{
@@ -2298,12 +2324,13 @@
     normalizeLegacyChrome(w);
     installV9MobileLayout(w);
     const legacyCompare=w.compare;
-    const enginePromise=createEngine(w,cfg);
-    const subscriptionCataloguePromise=loadSubscriptionCatalogue(w,cfg);
+    const publicData=loadVerifiedPublicData(w,cfg,String(cfg.runtimeBase||'.').replace(/\/$/,''));
+    const enginePromise=publicData.then(remote=>createEngine(w,cfg,remote));
+    const subscriptionCataloguePromise=publicData.then(remote=>loadSubscriptionCatalogue(w,cfg,remote?.fetchData));
     installCurrentPositionButton(w);
     installUsageHelpTab(w);
     installPreviewValidation(w,cfg);
-    installBaseUpdatesFooter(w,cfg);
+    installBaseUpdatesFooter(w,cfg,publicData);
     installPowerTypeFilter(w);
     installRankingOption(w,cfg);
     installProgressiveSearchForm(w);
