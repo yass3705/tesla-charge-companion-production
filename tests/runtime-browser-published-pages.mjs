@@ -128,13 +128,22 @@ async function visit(width,height,touch){
               let more=document.querySelector('.v9-more-stations');
               while(more){more.click();more=document.querySelector('.v9-more-stations');}
               const offerId='es:reve:direct:dba7f385-6b8d-4498-a177-83feb7d70941';
-              const cards=[...document.querySelectorAll('#results .v9-result-card')];
-              const card=cards.find(row=>/Telpark.*Serrano 41/iu.test(row.querySelector(':scope > b')?.textContent||''));
-              const rows=[...card?.querySelectorAll('[data-v9-lane-label="Direct"][data-v9-tariff-state="priced"]')||[]];
-              const row=rows.find(item=>item.querySelector('.v9-tariff-detail')?.textContent.includes(offerId));
-              reveNew={foundCard:!!card,foundExactOffer:!!row,total:Number(row?.dataset.v9EffectiveTotal),
+              const targetId='ES:national:db498c11-3b1e-406b-87b9-6abca4467b81';
+              const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(row=>
+                row.dataset.v9StationId===targetId||/Telpark.*Serrano 41/iu.test(row.querySelector(':scope > b')?.textContent||''));
+              const rows=cards.flatMap(card=>[...card.querySelectorAll('[data-v9-lane-label="Direct"]')]);
+              const row=rows.find(item=>item.dataset.v9TariffState==='priced'&&item.querySelector('.v9-tariff-detail')?.textContent.includes(offerId));
+              const station=stations.find(item=>item.id===targetId||item.offers?.some(offer=>offer.id===offerId));
+              const offer=station?.offers?.find(item=>item.id===offerId);
+              const evaluation=area.sessionEvaluations?.[station?.id];
+              const choices=[evaluation?.best,...evaluation?.alternatives||[],...evaluation?.incomplete||[]].filter(Boolean);
+              const quote=choices.find(item=>item.offerId===offerId);
+              reveNew={foundCard:cards.length>0,foundExactOffer:!!row,total:Number(row?.dataset.v9EffectiveTotal),
                 pdc:row?.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
-                detail:row?.querySelector('.v9-pdc-detail')?.textContent};
+                station:station?.id,offer:offer&&{id:offer.id,pricing:offer.pricing},
+                quote:quote&&{total:quote.total,reason:quote.result?.reason},
+                rows:rows.map(item=>({state:item.dataset.v9TariffState,total:item.dataset.v9EffectiveTotal,pdc:item.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
+                  offer:item.querySelector('.v9-tariff-detail > div:last-child')?.textContent})).slice(0,8)};
             }
             window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,platforms,reveNew,
               cards:document.querySelectorAll('#results .v9-result-card').length,
