@@ -13,6 +13,7 @@ import qualify_v9_belgium_collection as belgium
 from build_spie_metropolis_direct_offers import SOURCE as METROPOLIS, stage_grid
 import build_driveco_public_offers as driveco
 import refresh_swiss_national as swiss
+import refresh_uk_open_feeds as uk
 
 NL = "NL:dotnl"
 MA = "MA:evgo"
@@ -30,6 +31,7 @@ ROUTES = {
     METROPOLIS: "france-spie-metropolis-direct-exact",
     driveco.SOURCE: driveco.RUNTIME_SOURCE,
     swiss.SOURCE: "switzerland-national",
+    uk.SOURCE: "uk-production-open-feeds",
 }
 BOUNDARY_URL = (
     "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/"
@@ -64,6 +66,8 @@ def qualification_inputs(source, datalab):
         return {"prepare": driveco.prepare}
     if source == swiss.SOURCE:
         return {"prepare": swiss.prepare}
+    if source == uk.SOURCE:
+        return {"prepare": uk.prepare}
     return {}
 
 

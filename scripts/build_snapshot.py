@@ -755,7 +755,12 @@ def main():
         if selected != dl:
             data_file, audit_file = inputs(source)
             uk_final_sources[source] = (selected, data_file, audit_file)
-    copy_file(national/"uk_validated_open_feeds.json.gz", uk/"all.json.gz")
+    import refresh_uk_open_feeds as open_feeds
+    open_feeds_staged = collection_root(a.collections_root, open_feeds.SOURCE)
+    copy_file((open_feeds_staged or dl)/open_feeds.DATA, uk/"all.json.gz")
+    open_feeds_proof = load_json(open_feeds_staged/"source-receipt.json") if open_feeds_staged else None
+    if open_feeds_staged:
+        copy_file(open_feeds_staged/open_feeds.AUDIT, uk/"reports"/"validated-open-feeds-latest.json")
     for p in national.glob("uk_*"):
         if p.is_file() and p.name not in {"uk_validated_open_feeds.json.gz","uk_gridserve_pcpr_locations.json.gz","uk_gridserve_pcpr_tariffs.json.gz","uk_source_ev_pcpr.json.gz"}:
             copy_file(p,uk/"sources"/p.name)
@@ -1691,6 +1696,8 @@ def main():
         proofs.update(belgium_receipts)
         proofs.update(france_exact_receipts)
         proofs.update(swiss_proofs)
+        if open_feeds_proof:
+            proofs["uk-production-open-feeds"] = open_feeds_proof
         for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
             if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
                 proofs[key]["state"] = "accepted"
