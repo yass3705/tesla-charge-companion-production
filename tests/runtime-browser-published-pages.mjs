@@ -89,6 +89,7 @@ async function visit(width,height,touch){
             }).find(item=>item.evseIds.length);
             window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
               cards:document.querySelectorAll('#results .v9-result-card').length,
+              sources:area?.diagnostics?.sources||{},sourceErrors:area?.diagnostics?.errors||[],
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
         },country);
