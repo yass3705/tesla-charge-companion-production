@@ -229,22 +229,22 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 49020052475,
+        "runId": 49026337366,
         "head": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
         "state": "partial",
-        "parentRunId": 49013204030,
-        "parentGeneration": "2f13069f19080c4f440a34e01c88b448abf6bb17ffc76c5ceb46bada26099965",
-        "generation": "b371ea555abe8d233904863f5242992c5e3b67bf4ca5dae91699d72da43c6dff",
+        "parentRunId": 49020052475,
+        "parentGeneration": "b371ea555abe8d233904863f5242992c5e3b67bf4ca5dae91699d72da43c6dff",
+        "generation": "317577633fbf923e7f71855037ff5c98c56ddefdf991e641a604a7851ffc0097",
         "published": false,
-        "artifactId": 16636382601,
-        "sourceRetrievedAt": "2026-12-12T20:05:51.673319Z",
-        "archiveSha256": "2f4f82ddf84a20aabab0a0ea2e37e1c8b851f33b2c6ac9f6a7b38d3b5d6be9f7",
+        "artifactId": 16638742791,
+        "sourceRetrievedAt": "2026-12-12T21:07:41.101121Z",
+        "archiveSha256": "7af94c581d9f7d7c7e66d4ffd4965c93909663fc9b6b13f3028ee2043c759ab8",
         "complete": false,
-        "directOffers": 15326,
+        "directOffers": 15550,
         "excludedPriorOffers": {
-          "identity_review": 18484,
-          "not_yet_extracted": 9064,
-          "tariff_review": 1407
+          "identity_review": 18503,
+          "not_yet_extracted": 8808,
+          "tariff_review": 1420
         },
         "rejectedNewerArchives": []
       },
@@ -297,18 +297,18 @@
         "evseCount": 19636,
         "runtimeManifestSha256": "c63537b268d18167c46306cf74ace9c726eff8c155a97f50ae03c7a5170db733",
         "runtimeTiles": {
-          "tile_45_8.json.gz": "8e09c27d27b7559b3808e6824c0101246507dd7c55923a91566f6168ca88f8c4",
-          "tile_45_9.json.gz": "486c7512943016ac6be10b9cb941b024dc9f5d67df724ee4603bcaa14f92a313",
-          "tile_46_5.json.gz": "4a1d2fb1d9bc12d06ae7e3cc1023f39ce60aa8ee267fa9c9b350bfcece84c1d0",
-          "tile_46_6.json.gz": "2a2891b8aa5206a81c55197e381e637c0eb8a5796fd3e084c0a4c66414173f0e",
-          "tile_46_7.json.gz": "885afa4594d482671ad668c10b6542c2c35899239b5fd1133377ef138a67563d",
-          "tile_46_8.json.gz": "5a543e12feb8c306fbe053e3a023a38c5642ee3b6d1c6c9f964fa97729236c06",
-          "tile_46_9.json.gz": "f7839e1715caae0721582f45acabb57ac07a478f5eec841426f31d0934d95b93",
-          "tile_46_10.json.gz": "bf97f673b74b2d4e2d8e8892058e0d8b627f92952773ba1b3e4666c237150819",
-          "tile_47_6.json.gz": "3166775e6683f13d43d2c651ec2929cd6e19d264adef289bba866430b50e7537",
-          "tile_47_7.json.gz": "e7dff3e3ded030ec122051ddbae77e8e41973b7a73c32a2c2ef13a486594046a",
-          "tile_47_8.json.gz": "682d6319fa6c713d8b69103bb19e3cbd33b2a2db0989769e77080109c62dbb3c",
-          "tile_47_9.json.gz": "069976bb7f20a30a6302b85c2bc2174b3dff3fea594ac61030c9ea0d76455ff6"
+          "tile_45_8.json.gz": "5e64b37a69b647c783de53b405f3c2ba69bfe750fdccdad381c4c1c6ba6720a3",
+          "tile_45_9.json.gz": "496406500784692f1b95936b22979cb205ccdf38f6eb01ef2ce68dde536984b2",
+          "tile_46_5.json.gz": "7fd7150ef95568b5543b16f4e1ba5a2bdc40be81f64963359bb224c5eede0ead",
+          "tile_46_6.json.gz": "26fa86812dea81f5c18b3b02c8ffd9921d8d7edffc677636ac769257afb58ca7",
+          "tile_46_7.json.gz": "6f58cc974966d0c892dcbb5a1df7dccd4acbd856a7dcfcc70e6287c5b96ade28",
+          "tile_46_8.json.gz": "55b4d5501b8e37747cb42af740b9fd97ec8406b6cdc96b6c729e34cb8873684a",
+          "tile_46_9.json.gz": "8ca58db27f5566bd6a51209a850f7cf2056507b144c8e6d5251a4eb269a34c74",
+          "tile_46_10.json.gz": "2cccc6a8e3cd2edcb381003d69bdfcecdb46bc562e5278b56d0bdb0c508eb493",
+          "tile_47_6.json.gz": "08c951b0213222c19d6ce561083f7f1890e0362facccd4f82caa47effd5a66a2",
+          "tile_47_7.json.gz": "c3c314cd6c704df670e70c530b62f3958d60343fdfde376567830e5dce618c55",
+          "tile_47_8.json.gz": "f345316a0e973b30dc970ec6f163199143df03eff4d70837def4dc7faab06bcb",
+          "tile_47_9.json.gz": "9ce5dc40ac611eb3042d92d992175c607efdeb3d9d4dceefa6ae14441c946c5b"
         }
       },
       "disposition": "accepted"
@@ -749,8 +749,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-12T21:01:26Z",
-          "sha256": "40699f19b12d3ca25d6f64a81733b5e1ae3afa8e73c92a0776652f829fb72ff2",
+          "snapshotAt": "2026-12-12T21:12:20Z",
+          "sha256": "e928393d893b27d069ac6d7b2421308286441849f0fcf8d8151eabb58ea651e9",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 88155,
           "held": 32
@@ -828,22 +828,22 @@
         "collection": "BE:energyvision",
         "runtimeSource": "energyvision-be-official",
         "disposition": "staged",
-        "runId": 48889367736,
-        "artifactId": 16575149644,
-        "sourceRetrievedAt": "2026-12-11T22:29:29.158612+00:00",
+        "runId": 49026259699,
+        "artifactId": 16638931641,
+        "sourceRetrievedAt": "2026-12-12T21:06:54.806806+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "BE:energyvision",
-        "runId": 48889367736,
-        "sourceCommit": "fc58215a038bffa6eb0f778626ce332c536a72d5",
-        "artifactId": 16575149644,
-        "sourceRetrievedAt": "2026-12-11T22:29:29.158612+00:00",
+        "runId": 49026259699,
+        "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+        "artifactId": 16638931641,
+        "sourceRetrievedAt": "2026-12-12T21:06:54.806806+00:00",
         "dateBasis": "operator_collected_at",
-        "archiveSha256": "4f63cefb388e96e26131bd22e91b3c0645b75b5d32151ec33b4b3bb2bf2412d0",
+        "archiveSha256": "88c8696114cf3da74d2efedf7b9e56ea9f3d8e40dc12bd10ba4567f08eeead54",
         "files": {
-          "data/belgium/energyvision-official-2026-10-13.json.gz": "50340e83064bd23b79f1c460f9274c9e9bd8365db04b9a1eaa7c12521320fc49"
+          "data/belgium/energyvision-official-2026-10-13.json.gz": "d759944e9a8fce85dab0c7a322abfa1c7e44510e5404e36c6156ced379e045b4"
         },
         "publication": false,
         "rejectedNewerArchives": []
