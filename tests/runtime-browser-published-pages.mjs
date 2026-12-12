@@ -16,6 +16,28 @@ if(expectedDataRevision)assert.match(expectedDataRevision,/^[a-f0-9]{40}$/u);
 const dataRepository='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 
+async function checkDole(page){
+  await page.locator('#simOrigin').fill('47.10925, 5.51027');
+  await page.locator('#simMaxDistance').fill('1');
+  const result=await page.evaluate(async()=>{
+    const area=await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const site=station=>station?.id?.startsWith('FR:national:FROTHPOTHR686');
+    const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.includes('9 RUE LEON BEL'));
+    const points=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]);
+    return {cards:cards.length,map:area.mapStations.filter(site).length,
+      ids:points.map(el=>el.querySelector('summary').textContent),
+      states:points.map(el=>el.querySelector('[data-v9-lane-label="Electra"]')?.dataset.v9TariffState)};
+  });
+  console.error('Intermarché Dole',JSON.stringify(result));
+  assert.equal(result.cards,1);
+  assert.equal(result.map,1);
+  assert.equal(new Set(result.ids).size,10);
+  assert.equal(result.states.length,10);
+  assert.ok(result.states.every(state=>state==='missing'));
+  return result;
+}
+
 async function checkBois(page,date,time,dc,energy){
   assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
@@ -66,6 +88,7 @@ async function visit(width,height,touch){
     await page.route('https://router.project-osrm.org/**',route=>route.abort());
     await page.route('https://nominatim.openstreetmap.org/**',route=>route.abort());
     await page.addInitScript(cities=>{
+      sessionStorage.setItem('tcc-v9-country:47.109,5.510','FR');
       sessionStorage.setItem('tcc-v9-country:48.799,2.035','FR');
       for(const [country,,lat,lon] of cities){
         sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
@@ -249,6 +272,7 @@ async function visit(width,height,touch){
       const bois=await checkBois(page,...args);
       results.push({city:'Bois-d’Arcy',args,bois});
     }
+    results.push({city:'Dole',dole:await checkDole(page)});
     const publicData=[...dataFilesByRevision].filter(([,files])=>files.has('data-manifest.json')
       &&files.has('runtime/data/v9/source-registry.json')
       &&files.has('runtime/data/v9/vehicle-profiles.json'));
