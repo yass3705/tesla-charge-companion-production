@@ -117,9 +117,9 @@ async function visit(width,height,touch){
           console.error('Fécamp '+JSON.stringify(evidence));
           for(const name of ['aldi','carrefour','ibis','leclerc','mcdonalds'])assert.equal(evidence[name],1,`Fécamp: ${name}`);
           assert.ok(evidence.aldiDirect.length&&!evidence.aldiDirect.includes('priced'),'ALDI has an unsupported Direct price');
-          const scoped=Array.from(new Set(evidence.mcdonaldsDirect.flatMap(offer=>offer.evse?.match(/FRIZFEFAST971[123]/gu)||[]))).sort();
+          const scoped=Array.from(new Set(evidence.mcdonaldsDirect.flatMap(offer=>[offer.pdc,offer.evse].join(' ').match(/FRIZFEFAST971[123]/gu)||[]))).sort();
           assert.deepEqual(scoped,['FRIZFEFAST9711','FRIZFEFAST9713']);
-          assert.ok(evidence.mcdonaldsDirect.every(offer=>offer.total>0&&offer.total<=50&&
+          assert.ok(evidence.mcdonaldsDirect.every(offer=>[13.5,15.75].includes(offer.total)&&
             /150 kW/u.test(offer.pdc||'')&&/€/u.test(offer.price||'')),'McDonald’s price should be displayed for the 150 kW CCS connectors');
         }
         if(city.startsWith('Saint-Cyr')){
