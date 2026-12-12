@@ -66,6 +66,7 @@ async function visit(width,height,touch){
     await page.route('https://router.project-osrm.org/**',route=>route.abort());
     await page.route('https://nominatim.openstreetmap.org/**',route=>route.abort());
     await page.addInitScript(cities=>{
+      sessionStorage.setItem('tcc-v9-country:48.799,2.035','FR');
       for(const [country,,lat,lon] of cities){
         sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
       }
