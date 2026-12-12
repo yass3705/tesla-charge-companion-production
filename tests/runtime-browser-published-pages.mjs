@@ -15,12 +15,25 @@ const locations=[
 ];
 const expected=process.env.TCC_EXPECTED_PUBLISH_RUN||'';
 assert.match(expected,/^\d+$/u);
+const expectedDataRevision=process.env.TCC_EXPECTED_DATA_REVISION||'';
+if(expectedDataRevision)assert.match(expectedDataRevision,/^[a-f0-9]{40}$/u);
+const dataRepository='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 
 async function visit(width,height,touch){
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,serviceWorkers:'block'});
   try{
     const page=await context.newPage();
+    const dataFilesByRevision=new Map();
+    page.on('response',response=>{
+      if(!response.ok()||!response.url().startsWith(dataRepository))return;
+      const path=response.url().slice(dataRepository.length).split('?')[0];
+      const match=/^([a-f0-9]{40})\/(.+)$/u.exec(path);
+      if(!match)return;
+      const [,revision,file]=match;
+      if(!dataFilesByRevision.has(revision))dataFilesByRevision.set(revision,new Set());
+      dataFilesByRevision.get(revision).add(file);
+    });
     // The test uses known coordinates and checks the published search/data path.
     // Avoid sending repeat routing batches to public OSRM from CI.
     await page.route('https://router.project-osrm.org/**',route=>route.abort());
@@ -66,8 +79,20 @@ async function visit(width,height,touch){
       assert.ok(observed.stations>0&&observed.cards>0,`No local results in ${city}`);
       assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
       results.push({city,...observed});
+      console.error(`Verified ${city} at ${width}px (${observed.stations} stations).`);
     }
-    return {snapshot,width,results};
+    const publicData=[...dataFilesByRevision].filter(([,files])=>files.has('data-manifest.json')
+      &&files.has('runtime/data/v9/source-registry.json')
+      &&files.has('runtime/data/v9/vehicle-profiles.json'));
+    assert.ok(publicData.length<=1,'Search mixed immutable public data revisions');
+    const [dataRevision,files]=publicData[0]||[null,new Set()];
+    const searchFiles=[...files].filter(file=>file.startsWith('runtime/data/v9/')
+      &&!['source-registry.json','vehicle-profiles.json'].includes(file.split('/').at(-1))).sort();
+    if(expectedDataRevision){
+      assert.equal(dataRevision,expectedDataRevision,'Pages selected an unexpected public data revision');
+      assert.ok(searchFiles.length>0,'Pages searches did not read the public data revision');
+    }
+    return {snapshot,width,dataRevision,searchFiles,results};
   }finally{
     await context.close();
   }
