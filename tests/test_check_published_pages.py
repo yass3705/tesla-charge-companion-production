@@ -38,6 +38,12 @@ class PublishedPagesCheckTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "snapshot ID"):
             module.verify(manifest, "other", bodies.__getitem__)
 
+    def test_only_the_deployed_run_is_expected(self):
+        manifest = {"snapshotId": "2026-12-12-r48989154135"}
+        self.assertEqual(module.deployed_snapshot(manifest, "48989154135"), manifest["snapshotId"])
+        with self.assertRaisesRegex(ValueError, "deployment run"):
+            module.deployed_snapshot(manifest, "48989052413")
+
 
 if __name__ == "__main__":
     unittest.main()
