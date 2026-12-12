@@ -133,7 +133,8 @@ async function visit(width,height,touch){
                 row.dataset.v9StationId===targetId||/Telpark.*Serrano 41/iu.test(row.querySelector(':scope > b')?.textContent||''));
               const rows=cards.flatMap(card=>[...card.querySelectorAll('[data-v9-lane-label="Direct"]')]);
               const row=rows.find(item=>item.dataset.v9TariffState==='priced'&&item.querySelector('.v9-tariff-detail')?.textContent.includes(offerId));
-              const station=stations.find(item=>item.id===targetId||item.offers?.some(offer=>offer.id===offerId));
+              const variants=stations.filter(item=>item.id===targetId||item.offers?.some(offer=>offer.id===offerId));
+              const station=variants.find(item=>item.offers?.some(offer=>offer.id===offerId))||variants[0];
               const offer=station?.offers?.find(item=>item.id===offerId);
               const evaluation=area.sessionEvaluations?.[station?.id];
               const choices=[evaluation?.best,...evaluation?.alternatives||[],...evaluation?.incomplete||[]].filter(Boolean);
@@ -141,6 +142,9 @@ async function visit(width,height,touch){
               reveNew={foundCard:cards.length>0,foundExactOffer:!!row,total:Number(row?.dataset.v9EffectiveTotal),
                 pdc:row?.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
                 station:station?.id,offer:offer&&{id:offer.id,pricing:offer.pricing},
+                provider:area.diagnostics?.sources?.['spain-reve-offers'],
+                errors:area.diagnostics?.errors||[],
+                variants:variants.map(item=>({ids:(item.evses||[]).map(evse=>evse.id),offers:(item.offers||[]).map(offer=>offer.id)})).slice(0,20),
                 quote:quote&&{total:quote.total,reason:quote.result?.reason},
                 rows:rows.map(item=>({state:item.dataset.v9TariffState,total:item.dataset.v9EffectiveTotal,pdc:item.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
                   offer:item.querySelector('.v9-tariff-detail > div:last-child')?.textContent})).slice(0,8)};
