@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
+    ap.add_argument("--renew-reve", action="store_true")
     ap.add_argument("--irve-collection", type=pathlib.Path)
     ap.add_argument("--dotnl-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
@@ -168,6 +169,36 @@ def main():
         write_json(out/"snapshot-inputs/ES/reve-source.json",{
             "owner":"dataLab", "dataLabSha":cfg["sources"][source_key]["sha"],
             "path":str(relative), **proof})
+    if a.renew_reve:
+        from reve_partial_runtime import stage as stage_reve
+        from stage_v9_collection import utc
+        es_root = out/"runtime/data/v9"
+        durable = dl/"data/reve_v2/validated_runtime"
+        es_proof = out/"snapshot-inputs/ES/reve-renewal.json"
+        try:
+            if (durable/"spain-static/manifest.json").is_file() and utc(
+                    load_json(durable/"spain-static/manifest.json")["generatedAt"]
+                ) > utc(load_json(es_root/"spain-static/manifest.json")["generatedAt"]):
+                proof = verify_spain_reve_bundle(durable)
+                for name in ("spain-static", "spain-reve-offers"):
+                    copy_tree(durable/name, es_root/name)
+                write_json(out/"snapshot-inputs/ES/reve-source.json",
+                           {"owner":"dataLab", "dataLabSha":cfg["sources"]["dataLab"]["sha"], **proof})
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            print("REVE national reference preserved:", type(error).__name__)
+        offers = es_root/"spain-reve-offers"
+        with tempfile.TemporaryDirectory() as work:
+            fresh = pathlib.Path(work)/"offers"
+            try:
+                renewed = stage_reve(offers, fresh)
+            except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+                write_json(es_proof, {"state":"preserved_last_good", "reason":type(error).__name__,
+                                     "sourceRetrievedAt":load_json(offers/"manifest.json")["generatedAt"]})
+            else:
+                for file in fresh.iterdir():
+                    if file.name != "source-receipt.json":
+                        copy_file(file, offers/file.name)
+                write_json(es_proof, renewed)
     zewatt_cfg=cfg.get("franceZeWattDataLabOffers")
     if zewatt_cfg:
         source=dl/zewatt_cfg["path"]
@@ -1484,6 +1515,11 @@ def main():
         "BE":{"kind":"national-nap","manifest":"snapshot-inputs/BE/manifest.json","pages":"snapshot-inputs/BE/pages","coverage":"partial-selected-cpo"}
       }
     }
+    if a.renew_reve:
+        contract["datasets"]["ES"]["offersReceipt"] = "snapshot-inputs/ES/reve-renewal.json"
+        proof = load_json(out/contract["datasets"]["ES"]["offersReceipt"])
+        contract["datasets"]["ES"]["offersCoverage"] = "complete" if proof.get("complete") else (
+            "verified-last-good" if proof["state"] == "preserved_last_good" else "partial")
     if energyvision_cfg:
         contract["datasets"]["BE"]["energyvisionOfficialCpo"]="snapshot-inputs/BE/energyvision-official.json.gz"
         contract["datasets"]["BE"]["coverage"]="selected-NAP-plus-independent-EnergyVision-CPO"

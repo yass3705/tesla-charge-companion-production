@@ -41,8 +41,8 @@ def utc(value):
     return dt
 
 
-def candidates(records, source, run):
-    name = "tcc-v9-collection-" + source.replace(":", "_")
+def candidates(records, source, run, *, artifact_name=None):
+    name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     ordered = sorted(records, key=lambda a: (utc(a["created_at"]), a["id"]), reverse=True)
     for artifact in ordered:
         ref = artifact.get("workflow_run") or {}
@@ -146,8 +146,8 @@ def download(artifact_id):
             raise ValueError("Temporary artifact storage unavailable") from None
 
 
-def latest_candidates(source):
-    name = "tcc-v9-collection-" + source.replace(":", "_")
+def latest_candidates(source, *, artifact_name=None):
+    name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     records, seen = [], set()
     for page in range(1, 21):
         listing = api("/artifacts?" + urllib.parse.urlencode({"name": name, "per_page": 100, "page": page}))
@@ -163,10 +163,10 @@ def latest_candidates(source):
             raise ValueError("Incomplete artifact listing; retry")
     else:
         raise ValueError("Artifact listing exceeded its safety bound")
-    return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"))
+    return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"), artifact_name=artifact_name)
 
 
-def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None, dotnl_boundary=None):
+def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None, dotnl_boundary=None, prepare=None):
     """Select the most recent admissible receipt within a bounded search.
 
     An invalid archive is not allowed to force a fallback to the much older
@@ -184,6 +184,11 @@ def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None,
             rejected.append({"artifactId": ident, "reason": "archive_unavailable"})
         else:
             try:
+                if prepare:
+                    payload, receipt = prepare(raw, artifact)
+                    receipt["rejectedNewerArchives"] = list(rejected)
+                    write_candidate(out, payload, receipt)
+                    return receipt
                 return materialize(raw, source, artifact, out, rejected=rejected,
                                    evgo_baseline=evgo_baseline, dotnl_boundary=dotnl_boundary)
             except (zipfile.BadZipFile, EOFError, KeyError, TypeError, ValueError) as error:
