@@ -300,6 +300,13 @@ jobs:
           if ! python3 production/scripts/stage_v9_collection.py --output current-irve; then
             echo '::warning::IRVE renewal was unavailable; the current verified national reference remains available.'
           fi
+      - name: Stage La Borne Bleue independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! python3 production/scripts/stage_v9_collection.py --source FR:labornebleue_direct --output current-lbb; then
+            echo '::warning::La Borne Bleue could not be renewed.'
+          fi
       - name: Build and validate current global preview
         shell: bash
         env:
@@ -334,7 +341,7 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo --dotnl-collection current-dotnl --irve-collection current-irve --renew-reve \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --preview-evgo-collection preview-evgo --dotnl-collection current-dotnl --irve-collection current-irve --lbb-collection current-lbb --renew-reve \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
           python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
@@ -349,7 +356,7 @@ jobs:
       - name: Report national and partial REVE renewals
         run: |
           root=dist/v9-global-preview/snapshot-inputs
-          cat "$root/FR/irve-renewal.json" "$root/ES/reve-renewal.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat "$root/FR/irve-renewal.json" "$root/FR/labornebleue-renewal.json" "$root/ES/reve-renewal.json" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -f "$root/FR/irve-source-review.json.gz" ]]; then
             gzip -dc "$root/FR/irve-source-review.json.gz" | \
               jq 'del(.platforms[].review)' | tee -a "$GITHUB_STEP_SUMMARY"

@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
     ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
     ap.add_argument("--renew-reve", action="store_true")
+    ap.add_argument("--lbb-collection", type=pathlib.Path)
     ap.add_argument("--irve-collection", type=pathlib.Path)
     ap.add_argument("--dotnl-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
@@ -1469,6 +1470,38 @@ def main():
             write_json(registry, reg)
             write_json(out/"snapshot-inputs/FR/irve-renewal.json", {"state":"accepted", **receipt})
 
+    if a.lbb_collection:
+        from assemble_v9_live_fr_preview import direct_rules
+        from qualify_v9_france_lbb import left_join
+        from stage_v9_collection import LBB, LBB_REL
+        try:
+            receipt = load_json(a.lbb_collection/"source-receipt.json")
+            data = a.lbb_collection/LBB_REL
+            if receipt["source"] != LBB or sha256(data) != receipt["dataSha256"]:
+                raise ValueError("Invalid La Borne Bleue receipt")
+            with gzip.open(data, "rt") as stream:
+                provider = json.load(stream)
+            with gzip.open(out/"runtime/data/v9/france-static/all.json.gz", "rt") as stream:
+                stations, held, total = left_join(provider, json.load(stream))
+            direct, subscriptions, unsupported = direct_rules(stations, provider["scope"].get("subscriptionAnnualFeeEur"))
+            if not direct or len(direct) + len(subscriptions) + sum(held.values()) + unsupported != total:
+                raise ValueError("La Borne Bleue rules do not reconcile")
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            write_json(out/"snapshot-inputs/FR/labornebleue-renewal.json",
+                       {"state":"unavailable", "reason":type(error).__name__})
+        else:
+            location = "snapshot-inputs/FR/direct/labornebleue-direct.json"
+            write_json(out/location, {"country":"FR", "generatedAt":receipt["sourceRetrievedAt"],
+                                      "directOffers":direct, "subscriptionOffers":subscriptions})
+            reg = load_json(registry)
+            reg["sources"].append({"id":"france-labornebleue-live", "kind":"operator-direct",
+                                   "adapter":"direct-offer-json", "path":"../"+location,
+                                   "active":True, "optional":True, "countries":["FR"]})
+            write_json(registry, reg)
+            write_json(out/"snapshot-inputs/FR/labornebleue-renewal.json",
+                       {"state":"accepted", **receipt, "directOffers":len(direct), "subscriptions":len(subscriptions),
+                        "heldConfigurations":dict(held), "unsupportedRules":unsupported})
+
     # One common route table for the Worker/R2 runtime. This preserves existing
     # validated country formats while giving the frontend one stable discovery contract.
     contract={
@@ -1518,8 +1551,11 @@ def main():
     if a.renew_reve:
         contract["datasets"]["ES"]["offersReceipt"] = "snapshot-inputs/ES/reve-renewal.json"
         proof = load_json(out/contract["datasets"]["ES"]["offersReceipt"])
-        contract["datasets"]["ES"]["offersCoverage"] = "complete" if proof.get("complete") else (
-            "verified-last-good" if proof["state"] == "preserved_last_good" else "partial")
+        if proof["state"] == "preserved_last_good":
+            coverage = "verified-last-good"
+        else:
+            coverage = "complete" if proof.get("complete") and not proof["excludedPriorOffers"] else "partial"
+        contract["datasets"]["ES"]["offersCoverage"] = coverage
     if energyvision_cfg:
         contract["datasets"]["BE"]["energyvisionOfficialCpo"]="snapshot-inputs/BE/energyvision-official.json.gz"
         contract["datasets"]["BE"]["coverage"]="selected-NAP-plus-independent-EnergyVision-CPO"

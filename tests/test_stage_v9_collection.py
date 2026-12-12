@@ -1,3 +1,4 @@
+import gzip
 import io
 import json
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import stage_v9_collection as stage
+from reve_partial_runtime import refresh_offers
 
 
 class StageTests(unittest.TestCase):
@@ -101,6 +103,31 @@ class StageTests(unittest.TestCase):
                 stage.stage_available(stage.candidates(rows, stage.FR, self.run_metadata),
                                       stage.FR, Path("unused"), fetch=lambda _: b"")
         self.assertEqual(validate.call_count, stage.MAX_ARCHIVE_ATTEMPTS)
+
+    def test_partial_reve_uses_proven_evse_and_keeps_source_tariff_components(self):
+        names = ["received", "not-yet", "moved"]
+        offers = [{"id": name, "evseIds": ["ES*V9*E1"], "metadata": {"reveConnectorId": name}}
+                  for name in names]
+        received = {"connector_id": "received", "evse_id": "internal", "tariffs": [{
+            "currency": "EUR", "elements": [{"price_components": [
+                {"type": "ENERGY", "price": 0.30, "vat": 21, "step_size": 1}
+            ]}]
+        }]}
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            data = gzip.compress(json.dumps({"directOffers": offers}).encode())
+            name = "offers_40_-4.json.gz"
+            (folder / name).write_bytes(data)
+            (folder / "manifest.json").write_text(json.dumps({"tiles": [{"file": name, "sha256": stage.sha(data)}]}))
+            files, report = refresh_offers(folder, {
+                "received": received, "moved": {**received, "connector_id": "moved", "evse_id": "other"}
+            }, {"internal": {"id": "internal", "evse_id": "ES*V9*E1"}},
+                {"sourceRetrievedAt": "2026-12-12T09:00:00Z", "complete": False})
+        [offer] = json.loads(gzip.decompress(files[name]))["directOffers"]
+        self.assertEqual(offer["id"], "received")
+        self.assertAlmostEqual(offer["pricing"]["componentGroups"][0]["rules"][0]["pricePerKwh"], 0.363)
+        self.assertEqual(report["excludedPriorOffers"], {"not_yet_extracted": 1, "identity_review": 1})
+        self.assertFalse(json.loads(files["manifest.json"])["collectionComplete"])
 
     def _args(self, options):
         data, artifact = self.archive(**options)
