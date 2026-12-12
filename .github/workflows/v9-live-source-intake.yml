@@ -1,0 +1,161 @@
+name: V9 live source intake
+on:
+  pull_request:
+    paths:
+      - "scripts/stage_v9_collection.py"
+      - "scripts/qualify_v9_france_lbb.py"
+      - "tests/test_qualify_v9_france_lbb.py"
+      - "tests/test_stage_v9_collection.py"
+      - "scripts/qualify_v9_dotnl.py"
+      - "tests/test_qualify_v9_dotnl.py"
+      - "scripts/qualify_v9_france_refresh.py"
+      - "tests/test_qualify_v9_france_refresh.py"
+      - ".github/workflows/v9-live-source-intake.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  guard-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_stage_v9_collection.py -v
+          python3 -m unittest discover -s tests -p test_qualify_v9_france_refresh.py -v
+          python3 -m unittest discover -s tests -p test_qualify_v9_dotnl.py -v
+          python3 -m unittest discover -s tests -p test_qualify_v9_france_lbb.py -v
+  france-irve-national:
+    # Keep the real data replay on same-repository qualification branches.
+    # No repository secrets or write permissions are needed.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'qualify/v9-live-'))
+    needs: guard-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the newest approved France IRVE collection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/stage_v9_collection.py --output candidate-source
+      - name: Verify the canonical runtime format and checksums
+        run: |
+          python3 scripts/import_france_irve_from_datalab.py --datalab candidate-source --output candidate-runtime/france-static
+          cp candidate-source/source-receipt.json candidate-runtime/
+          python3 - <<'PYTHON'
+          import hashlib, json
+          from pathlib import Path
+          receipt = json.loads(Path("candidate-source/source-receipt.json").read_text())
+          manifest = json.loads(Path("candidate-runtime/france-static/manifest.json").read_text())
+          actual = hashlib.sha256(Path("candidate-runtime/france-static/all.json.gz").read_bytes()).hexdigest()
+          if actual != receipt["allSha256"] or any(manifest[k] != receipt[k] for k in ("stationCount", "pdcCount", "sourceRetrievedAt")):
+              raise SystemExit("Built France data differs from verified extraction")
+          PYTHON
+          cat candidate-source/source-receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-source-intake-france-irve
+          path: candidate-runtime/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Pin the independent identity comparison inputs
+        id: join-refs
+        run: |
+          set -euo pipefail
+          stable="$(git ls-remote https://github.com/yass3705/tesla-charge-companion-stable.git refs/heads/main | cut -f1)"
+          source="$(python3 -c 'import json; print(json.load(open("candidate-source/source-receipt.json"))["sourceCommit"])')"
+          [[ "$stable" =~ ^[0-9a-f]{40}$ && "$source" =~ ^[0-9a-f]{40}$ ]]
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-stable
+          ref: ${{ steps.join-refs.outputs.stable }}
+          path: stable-fr
+          persist-credentials: false
+          sparse-checkout: v9-production-runtime/data/v9/france-static
+      - uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: ${{ steps.join-refs.outputs.source }}
+          path: datalab-tariffs
+          persist-credentials: false
+          sparse-checkout: |
+            data/platforms/electra/france
+            data/platforms/electroverse/france-evse
+      - name: Qualify each tariff identity handoff independently
+        run: |
+          python3 scripts/qualify_v9_france_refresh.py \
+            --receipt candidate-runtime/source-receipt.json \
+            --current stable-fr/v9-production-runtime/data/v9/france-static \
+            --proposed candidate-runtime/france-static \
+            --datalab datalab-tariffs --output france-identity-qualification.json
+          jq 'del(.platforms[].review)' france-identity-qualification.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-france-identity-qualification
+          path: france-identity-qualification.json
+          if-no-files-found: error
+          retention-days: 7
+  netherlands-dotnl:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'qualify/v9-live-'))
+    needs: guard-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the latest DOT-NL runtime and country evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/stage_v9_collection.py --source NL:dotnl --output dotnl-qualification
+          cat dotnl-qualification/source-receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-dotnl-qualification
+          path: dotnl-qualification/source-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+  france-lbb-direct:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'qualify/v9-live-'))
+    needs: guard-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and join the newest IRVE and La Borne Bleue extractions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/stage_v9_collection.py --output candidate-source
+          python3 scripts/stage_v9_collection.py --source FR:labornebleue_direct --output candidate-lbb
+          python3 scripts/qualify_v9_france_lbb.py --france candidate-source --lbb candidate-lbb --out lbb-joined
+          cat lbb-joined/report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v9-live-france-labornebleue-qualified
+          path: lbb-joined/
+          if-no-files-found: error
+          retention-days: 7

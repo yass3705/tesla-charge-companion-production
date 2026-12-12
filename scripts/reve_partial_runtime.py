@@ -1,0 +1,183 @@
+"""Consume verified REVE checkpoints and update the existing Spain offer format."""
+
+import collections
+import gzip
+import io
+import json
+import math
+import zipfile
+from datetime import time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from stage_v9_collection import CAP, HEX, download, latest_candidates, sha, stage_available, utc, write_candidate
+
+SOURCE = "ES:reve_stream"
+NAME = "tcc-v9-REVE-generation"
+FILES = (
+    "reve_connector_tariffs_raw.json.gz",
+    "reve_operational_status_raw.json.gz",
+    "tariff_status_stream_state.json",
+    "tariff_status_stream_last_run.json",
+)
+DIMENSIONS = {
+    "ENERGY": ("pricePerKwh", "energyStepWh", 1),
+    "TIME": ("chargingTimePerMinuteEur", "chargingTimeStepSeconds", 60),
+    "PARKING_TIME": ("connectedTimePerMinuteEur", "connectedTimeStepSeconds", 60),
+    "FLAT": ("sessionFeeEur", None, 1),
+}
+RESTRICTIONS = {
+    "start_time": ("startTime", 1), "end_time": ("endTime", 1),
+    "min_power": ("minPowerKw", 1), "max_power": ("maxPowerKw", 1),
+    "min_kwh": ("minEnergyKwh", 1), "max_kwh": ("maxEnergyKwh", 1),
+    "min_duration": ("minDurationMinutes", 60), "max_duration": ("maxDurationMinutes", 60),
+    "reservation": ("reservationState", 1), "day_of_week": ("daysOfWeek", 1),
+    "start_date": ("validFromDate", 1), "end_date": ("validThroughDate", 1),
+}
+
+
+def verify_checkpoint(data, artifact):
+    if len(data) != artifact["size_in_bytes"] or "sha256:" + sha(data) != artifact["digest"]:
+        raise ValueError("REVE archive checksum mismatch")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        if sum(item.file_size for item in entries) > 4 * CAP or len(entries) != len(FILES) + 2:
+            raise ValueError("Unexpected REVE archive size or member count")
+        receipt = json.loads(archive.read("receipt.json"))
+        pointer = json.loads(archive.read("current.json"))
+        generation = pointer["generation"]
+        if not HEX.fullmatch(generation) or receipt["generation"] != generation:
+            raise ValueError("Invalid REVE generation")
+        prefix = f"generations/{generation}/"
+        if set(archive.namelist()) != {"receipt.json", "current.json", *(prefix + name for name in FILES)}:
+            raise ValueError("Unexpected REVE members")
+        ref = artifact["workflow_run"]
+        if (receipt["source"] != SOURCE or receipt["runId"] != ref["id"] or receipt["head"] != ref["head_sha"]
+                or receipt["published"] is not False or receipt["state"] not in
+                {"partial", "quota", "complete", "already_complete"}):
+            raise ValueError("Unusable REVE collection receipt")
+        blobs = {name: archive.read(prefix + name) for name in FILES}
+        if any(sha(body) != pointer["sha256"][name] for name, body in blobs.items()):
+            raise ValueError("Invalid REVE checkpoint checksums")
+    state = json.loads(blobs[FILES[2]])
+    if state["country"] != "ES" or utc(state["updatedAt"]) > utc(artifact["created_at"]):
+        raise ValueError("Invalid REVE country or extraction date")
+    for stream, name in (("tariff", FILES[0]), ("status", FILES[1])):
+        store = json.loads(gzip.decompress(blobs[name]))
+        if (len(store) != state[f"{stream}RowsStored"]
+                or state[f"{stream}PagesCollected"] != list(range(1, state[f"next{stream.title()}Page"]))):
+            raise ValueError("REVE pages or row count do not reconcile")
+    return blobs, {**receipt, "artifactId": artifact["id"], "sourceRetrievedAt": state["updatedAt"],
+                   "archiveSha256": sha(data), "complete": state["complete"]}
+
+
+def convert(tariff, retrieved_at):
+    if tariff.get("currency") != "EUR" or tariff.get("min_price") or tariff.get("max_price"):
+        return None
+    local_zone = ZoneInfo("Europe/Madrid")
+    validity = {}
+    for key, field in (("start_date_time", "validFrom"), ("end_date_time", "validThrough")):
+        if not tariff.get(key):
+            continue
+        stamp = utc(tariff[key])
+        if (field == "validFrom" and stamp > retrieved_at) or (field == "validThrough" and stamp <= retrieved_at):
+            return None
+        local = stamp.astimezone(local_zone)
+        # Compare whole Madrid dates; leave partial boundary days unpriced.
+        delta = (local.time() != time.min) if field == "validFrom" else -1
+        validity[field] = (local.date() + timedelta(days=delta)).isoformat()
+
+    groups = collections.defaultdict(list)
+    for element in tariff.get("elements", ()):
+        restrictions = element.get("restrictions") or {}
+        if set(restrictions) - RESTRICTIONS.keys():
+            return None
+        base = {field: restrictions[key] if unit == 1 else restrictions[key] / unit
+                for key, (field, unit) in RESTRICTIONS.items() if key in restrictions}
+        for component in element.get("price_components", ()):
+            kind = component["type"]
+            price, vat, step = component["price"], component.get("vat", 0), component.get("step_size", 0)
+            if (kind not in DIMENSIONS or not all(type(v) in (float, int) and math.isfinite(v) and v >= 0
+                                                 for v in (price, vat, step))):
+                return None
+            field, step_field, unit = DIMENSIONS[kind]
+            rule = {**base, field: price * (1 + vat / 100) / unit}
+            if step_field and step:
+                rule[step_field] = step
+            groups[kind].append(rule)
+    if not groups:
+        return None
+    return {**validity, "pricing": {"type": "component_groups", "componentGroups": [
+        {"kind": kind, "rules": rules} for kind, rules in groups.items()
+    ]}}
+
+
+def refresh_offers(directory, tariffs, statuses, receipt):
+    manifest = json.loads((directory / "manifest.json").read_bytes())
+    joined = {row["id"]: row["evse_id"] for row in statuses.values() if row.get("id") and row.get("evse_id")}
+    connector_counts = collections.Counter(row["evse_id"] for row in tariffs.values())
+    retrieved = utc(receipt["sourceRetrievedAt"])
+    output, tiles, counts = {}, [], collections.Counter()
+    for tile in manifest["tiles"]:
+        name = tile["file"]
+        if Path(name).name != name:
+            raise ValueError("Unexpected REVE tile filename")
+        data = (directory / name).read_bytes()
+        if sha(data) != tile["sha256"]:
+            raise ValueError("REVE baseline offer tile checksum mismatch")
+        payload = json.loads(gzip.decompress(data))
+        renewed = []
+        for offer in payload["directOffers"]:
+            connector_id = offer["metadata"]["reveConnectorId"]
+            row = tariffs.get(connector_id)
+            if row is None:
+                counts["not_yet_extracted"] += 1
+                continue
+            internal = row["evse_id"]
+            national = joined.get(internal, internal)
+            if (row["connector_id"] != connector_id or offer["evseIds"] != [national]
+                    or connector_counts[internal] != 1):
+                counts["identity_review"] += 1
+                continue
+            try:
+                price = convert(row["tariffs"][0], retrieved) if len(row["tariffs"]) == 1 else None
+            except (KeyError, TypeError, ValueError, OverflowError):
+                price = None
+            if price is None:
+                counts["tariff_review"] += 1
+                continue
+            renewed.append({**offer, **price, "metadata": {
+                **offer["metadata"], "sourceRetrievedAt": receipt["sourceRetrievedAt"],
+                "sourceTariffUpdatedAt": row.get("last_tariff_updated"),
+            }})
+        body = gzip.compress(json.dumps({**payload, "directOffers": renewed}).encode(), mtime=0)
+        output[name] = body
+        tiles.append({**tile, "count": len(renewed), "sha256": sha(body)})
+    count = sum(tile["count"] for tile in tiles)
+    if not count:
+        raise ValueError("No exact REVE offer can be renewed")
+    output["manifest.json"] = json.dumps({**manifest, "generatedAt": receipt["sourceRetrievedAt"],
+                                          "offerCount": count, "tiles": tiles,
+                                          "collectionComplete": receipt["complete"]}).encode()
+    return output, {**receipt, "directOffers": count, "excludedPriorOffers": dict(counts)}
+
+
+def stage(directory, target):
+    # Source qualification includes the exact price/EVSE joins so a rejected
+    # newest checkpoint gets the same bounded fallback as other collections.
+    def prepare(data, artifact):
+        blobs, receipt = verify_checkpoint(data, artifact)
+        tariffs, statuses = (json.loads(gzip.decompress(blobs[name])) for name in FILES[:2])
+        return refresh_offers(directory, tariffs, statuses, receipt)
+
+    return stage_available(latest_candidates(SOURCE, artifact_name=NAME), SOURCE, target, fetch=download,
+                           prepare=prepare)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    print(json.dumps(stage(args.baseline, args.output), indent=2))

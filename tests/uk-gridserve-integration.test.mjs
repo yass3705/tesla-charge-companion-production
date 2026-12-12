@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const adapter=require('../runtime-overrides/assets/v9/adapters/uk-open-feeds.js');
 const mapEngine=require('../runtime-overrides/assets/v9/map-price-engine.js');
+const pricingEngine=require('../runtime-overrides/assets/v9/pricing-engine.js');
 const [input, built] = process.argv.slice(2);
 assert.ok(input,'Provide Data Lab Gridserve validated dataset');
 function load(path){return JSON.parse(gunzipSync(readFileSync(path)));}
@@ -39,6 +40,29 @@ for(const loc of source.locations){
     }
   }
 }
+const vatWitness=structuredClone(payload);
+vatWitness.sources[0].locations=vatWitness.sources[0].locations.slice(0,1);
+const [vatLocation]=vatWitness.sources[0].locations;
+const vatEvse=vatLocation.evses.find(item=>item.connectors.length);
+const vatConnector=vatEvse.connectors[0];
+vatLocation.evses=[{...vatEvse,connectors:[{...vatConnector,tariff_ids:['vat-witness']}]}];
+vatWitness.sources[0].tariffs=[{id:'vat-witness',currency:'GBP',elements:[{
+  price_components:[{type:'ENERGY',price:0.7083,vat:20,step_size:1}]
+}]}];
+const [vatOffer]=adapter.normalizePayload(vatWitness,{sourceId:'uk-gridserve-pcpr-direct'})[0].offers;
+const vatTotal=pricingEngine.evaluateOffer(vatOffer,{energyKwh:10,durationMinutes:60,
+  startAt:'2026-12-11T13:00:00Z',timeZone:'Europe/London'});
+assert.equal(vatTotal.complete,true);
+assert.equal(vatTotal.currency,'GBP');
+assert.ok(Math.abs(vatTotal.totalEur-8.4996)<1e-8,'Gridserve adds declared VAT once');
+const [grossTariff]=vatWitness.sources[0].tariffs;
+grossTariff.tccPriceBasis='GBP_including_public_UK_VAT';
+grossTariff.elements[0].price_components[0].price=0.85;
+const [grossOffer]=adapter.normalizePayload(vatWitness,{sourceId:'uk-gridserve-pcpr-direct'})[0].offers;
+const grossTotal=pricingEngine.evaluateOffer(grossOffer,{energyKwh:10,durationMinutes:60,
+  startAt:'2026-12-11T13:00:00Z',timeZone:'Europe/London'});
+assert.equal(grossTotal.totalEur,8.5,'Gridserve keeps explicitly gross prices unchanged');
+
 const result=adapter.normalizePayload(payload,{sourceId:'uk-gridserve-pcpr-direct'});
 assert.equal(result.length,source.locations.length);
 let actual=0;

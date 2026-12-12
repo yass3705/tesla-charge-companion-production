@@ -10,5 +10,6 @@ assert.deepEqual(rankRows(rows,'price').map(x=>x.station.id),['estimated','cheap
 assert.deepEqual(rankRows(rows,'distance').map(x=>x.station.id),['near-expensive','fast','cheap-far','estimated','no-price']);
 assert.deepEqual(rankRows(rows,'totalTime').map(x=>x.station.id),['estimated','fast','cheap-far','near-expensive','no-price']);
 assert.deepEqual(rankRows(rows,'costPerKm').map(x=>x.station.id),['estimated','cheap-far','fast','near-expensive','no-price']);
+assert.deepEqual(rankRows(rows),rankRows(rows,'costPerKm'));
 assert.equal(rankRows(rows,'balanced')[4].station.id,'no-price');
 console.log(JSON.stringify({ok:true,sorts:['price','distance','totalTime','costPerKm'],unpricedLast:true}));

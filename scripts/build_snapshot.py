@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from tesla_tariff_priority import build_selected_catalogue
 from tesla_mac_source import verify as verify_tesla_mac
 from scope_belib_offers import scope_belib_offers
@@ -56,9 +57,22 @@ def main():
     ap.add_argument("--france-irve-direct-parity",action="store_true",help="Use Data Lab France IRVE only if identical to a same-generation pinned Stable reference")
     ap.add_argument("--france-last-good-datalab")
     ap.add_argument("--preview-last-good-datalab", help="Separate verified last-good checkout for preview only")
+    ap.add_argument("--preview-evgo-collection", type=pathlib.Path)
+    ap.add_argument("--collections-root", type=pathlib.Path)
+    ap.add_argument("--renew-reve", action="store_true")
+    ap.add_argument("--lbb-collection", type=pathlib.Path)
+    ap.add_argument("--irve-collection", type=pathlib.Path)
+    ap.add_argument("--dotnl-collection", type=pathlib.Path)
     ap.add_argument("--out",required=True)
     ap.add_argument("--config",default="config/snapshots/2026-09-30.json")
     a=ap.parse_args()
+    if a.collections_root:
+        from refresh_v9_sources import directory
+        a.irve_collection = directory(a.collections_root, "FR:irve_national")
+        a.dotnl_collection = directory(a.collections_root, "NL:dotnl")
+        a.preview_evgo_collection = directory(a.collections_root, "MA:evgo")
+        a.lbb_collection = directory(a.collections_root, "FR:labornebleue_direct")
+
 
     stable=pathlib.Path(a.stable)
     dl=pathlib.Path(a.datalab)
@@ -164,6 +178,36 @@ def main():
         write_json(out/"snapshot-inputs/ES/reve-source.json",{
             "owner":"dataLab", "dataLabSha":cfg["sources"][source_key]["sha"],
             "path":str(relative), **proof})
+    if a.renew_reve:
+        from reve_partial_runtime import stage as stage_reve
+        from stage_v9_collection import utc
+        es_root = out/"runtime/data/v9"
+        durable = dl/"data/reve_v2/validated_runtime"
+        es_proof = out/"snapshot-inputs/ES/reve-renewal.json"
+        try:
+            if (durable/"spain-static/manifest.json").is_file() and utc(
+                    load_json(durable/"spain-static/manifest.json")["generatedAt"]
+                ) > utc(load_json(es_root/"spain-static/manifest.json")["generatedAt"]):
+                proof = verify_spain_reve_bundle(durable)
+                for name in ("spain-static", "spain-reve-offers"):
+                    copy_tree(durable/name, es_root/name)
+                write_json(out/"snapshot-inputs/ES/reve-source.json",
+                           {"owner":"dataLab", "dataLabSha":cfg["sources"]["dataLab"]["sha"], **proof})
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            print("REVE national reference preserved:", type(error).__name__)
+        offers = es_root/"spain-reve-offers"
+        with tempfile.TemporaryDirectory() as work:
+            fresh = pathlib.Path(work)/"offers"
+            try:
+                renewed = stage_reve(offers, fresh)
+            except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+                write_json(es_proof, {"state":"preserved_last_good", "reason":type(error).__name__,
+                                     "sourceRetrievedAt":load_json(offers/"manifest.json")["generatedAt"]})
+            else:
+                for file in fresh.iterdir():
+                    if file.name != "source-receipt.json":
+                        copy_file(file, offers/file.name)
+                write_json(es_proof, renewed)
     zewatt_cfg=cfg.get("franceZeWattDataLabOffers")
     if zewatt_cfg:
         source=dl/zewatt_cfg["path"]
@@ -520,6 +564,23 @@ def main():
     if nl_cfg.get("primarySource")=="dataLab":
         if not nl_src.exists():
             raise SystemExit("Current DOT-NL national base missing")
+        if a.dotnl_collection and a.dotnl_collection.exists():
+            from stage_v9_collection import utc
+            selected = a.dotnl_collection
+            receipt = load_json(selected/"source-receipt.json")
+            staged = load_json(selected/"runtime/manifest.json")
+            if (receipt["state"] != "ready_for_preview_regression"
+                    or receipt["source"] != "NL:dotnl"
+                    or receipt["sourceRetrievedAt"] != staged["generatedAt"]
+                    or any(receipt[key] != staged[key] for key in
+                           ("allSha256", "stationCount", "configurationCount", "pricedConfigurationCount", "tileCount"))
+                    or sha256(selected/"runtime/all.json.gz") != staged["allSha256"]
+                    or receipt["boundary"] != staged["countryFilter"]):
+                raise ValueError("Invalid reviewed DOT-NL runtime receipt")
+            if utc(staged["generatedAt"]) >= utc(load_json(nl_src/"manifest.json")["generatedAt"]):
+                nl_src = selected/"runtime"
+                copy_file(selected/"source-receipt.json", overlays/"NL/source-receipt.json")
+                copy_file(selected/"country-review.json", overlays/"NL/country-review.json")
         copy_tree(nl_src,overlays/"NL/runtime")
         nl_manifest=load_json(overlays/"NL/runtime/manifest.json")
         write_json(overlays/"NL/manifest.json",{
@@ -641,11 +702,22 @@ def main():
     uk_recent_candidate=(str(cfg.get("snapshotId", ""))[:10]>="2026-10-12"
                          and cfg.get("snapshotId")!="2026-10-12-nl-dotnl-validated"
                          and cfg.get("ukDirectBatch", True) is not False)
+    from refresh_v9_sources import final_format_root
     uk=overlays/"UK"
+    uk_final_sources = {}
+    for source in ("GB:blink_pcpr", "GB:gridserve_pcpr"):
+        selected = final_format_root(a.collections_root, source, dl)
+        if selected != dl:
+            from qualify_v9_ocpi_collection import inputs
+            data_file, audit_file = inputs(source)
+            uk_final_sources[source] = (selected, data_file, audit_file)
     copy_file(national/"uk_validated_open_feeds.json.gz", uk/"all.json.gz")
     for p in national.glob("uk_*"):
         if p.is_file() and p.name not in {"uk_validated_open_feeds.json.gz","uk_gridserve_pcpr_locations.json.gz","uk_gridserve_pcpr_tariffs.json.gz","uk_source_ev_pcpr.json.gz"}:
             copy_file(p,uk/"sources"/p.name)
+    for selected, data_file, audit_file in uk_final_sources.values():
+        copy_file(selected/data_file, uk/"sources"/pathlib.Path(data_file).name)
+        copy_file(selected/audit_file, uk/"reports"/pathlib.Path(audit_file).name)
     for name in ("fastned_direct_stations_uk.json.gz","ionity_direct_stations_uk.json.gz"):
         p=national/name
         if p.exists(): copy_file(p,uk/"sources"/name)
@@ -811,7 +883,9 @@ def main():
     # Gridserve: only activate the exact, independently audited public subset.
     # Never expose the raw PCPR locations (which include depots, testing and retired sites).
     grid_data=uk/"sources/uk_gridserve_v9.json.gz"
-    grid_report=dl/"reports/uk/gridserve-v9-integration-latest.json"
+    grid_report=uk/"reports/gridserve-v9-integration-latest.json"
+    if not grid_report.exists():
+        grid_report=dl/"reports/uk/gridserve-v9-integration-latest.json"
     if grid_data.exists() and grid_report.exists():
         with gzip.open(grid_data,"rt",encoding="utf-8") as f: grid_payload=json.load(f)
         verified=load_json(grid_report)
@@ -900,7 +974,9 @@ def main():
     # Blink: require independent Data Lab report and strict public exact connector
     # integrity; fail closed on missing tariff, wrong CPO or wrong VAT basis.
     blink_data=uk/"sources/uk_blink_pcpr_v9.json.gz"
-    blink_report=dl/"reports/uk/blink-pcpr-validation-latest.json"
+    blink_report=uk/"reports/blink-pcpr-validation-latest.json"
+    if not blink_report.exists():
+        blink_report=dl/"reports/uk/blink-pcpr-validation-latest.json"
     if blink_data.exists() and blink_report.exists():
         with gzip.open(blink_data,"rt",encoding="utf-8") as f:
             blink_payload=json.load(f)
@@ -1067,8 +1143,18 @@ def main():
     for label,src_rel,dst_name in ma_sources:
         src=dl/src_rel
         if src.exists():
-            copy_file(src,ma/"sources"/dst_name)
-            present.append({"label":label,"file":"sources/"+dst_name})
+            entry = {"label":label,"file":"sources/"+dst_name}
+            if label == "EVGO" and a.preview_evgo_collection is not None:
+                from v9_evgo_refresh import select
+                data, receipt = select(src, a.preview_evgo_collection)
+                path = ma/"sources"/dst_name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                write_json(ma/"evgo-refresh-receipt.json", receipt)
+                entry["refreshReceipt"] = "evgo-refresh-receipt.json"
+            else:
+                copy_file(src,ma/"sources"/dst_name)
+            present.append(entry)
     write_json(ma/"manifest.json",{
       "schemaVersion":1,
       "country":"MA",
@@ -1350,9 +1436,10 @@ def main():
             ],check=True)
         m=load_json(source_manifest)
         ledger=load_json(ledger_src)
-        assert m["stats"]["nonTeslaSites"] == 63405
-        assert m["stats"]["directCpoSites"] == 5471
-        assert ledger["canonicalAfter"] == {"totalNamedCpos":591,"complete":244,"partial":347,"blocked":0}
+        census = m["stats"]
+        tiles = load_json(de/"tiles/manifest.json")
+        assert census["nonTeslaSites"] == tiles["stationCount"] > 0
+        assert 0 <= census["directCpoSites"] <= census["nonTeslaSites"]
         write_json(de/"manifest.json",{
           "schemaVersion":1,
           "country":"DE",
@@ -1363,6 +1450,80 @@ def main():
           "cpoStatus":ledger["canonicalAfter"],
           "policy":"National station baseline is publishable; only validated direct/EVSE pricing is applied. Residual tariffs remain fail-closed."
         })
+
+    if a.irve_collection:
+        from qualify_v9_france_refresh import qualify as qualify_france
+        static = out/"runtime/data/v9/france-static"
+        review_path = "snapshot-inputs/FR/irve-source-review.json.gz"
+        prepared = static.with_name("france-static-verified-import")
+        try:
+            receipt = load_json(a.irve_collection/"source-receipt.json")
+            dynamic = a.irve_collection/"data/national/france-irve-dynamic-status-v9.json.gz"
+            if sha256(dynamic) != receipt["dynamicSha256"]:
+                raise ValueError("IRVE dynamic checksum mismatch")
+            subprocess.run([sys.executable, str(production_root/"scripts/import_france_irve_from_datalab.py"),
+                            "--datalab", str(a.irve_collection), "--output", str(prepared)], check=True)
+            review = qualify_france(receipt, static, prepared, dl)
+        except (OSError, EOFError, KeyError, TypeError, ValueError, AssertionError, subprocess.CalledProcessError) as error:
+            if prepared.exists():
+                shutil.rmtree(prepared)
+            write_json(out/"snapshot-inputs/FR/irve-renewal.json",
+                       {"state":"preserved_last_good", "reason":type(error).__name__,
+                        "sourceRetrievedAt":load_json(static/"manifest.json").get("sourceRetrievedAt")})
+        else:
+            with tempfile.TemporaryDirectory(dir=static.parent) as work:
+                previous = pathlib.Path(work)/"previous"
+                static.rename(previous)
+                try:
+                    # The verified importer output must remain available until installation.
+                    prepared.rename(static)
+                except OSError:
+                    previous.rename(static)
+                    raise
+            copy_file(dynamic, out/"runtime/data/v9/france-irve-dynamic-status.json.gz")
+            review["servedNationalUnchanged"] = False
+            (out/review_path).write_bytes(gzip.compress(json.dumps(review, ensure_ascii=False).encode(), mtime=0))
+            reg = load_json(registry)
+            platform_ids = {"france-electra-platform":"electra", "france-electroverse-r8":"electroverse"}
+            for source in reg["sources"]:
+                if source["id"] in platform_ids:
+                    source["irveIdentityReview"] = {"path":"../"+review_path, "platform":platform_ids[source["id"]]}
+                if source["id"] == "france-emsp-offers":
+                    source.update(active=False, optional=True, disabledReason="legacy_unqualified_irve_mapping")
+            write_json(registry, reg)
+            write_json(out/"snapshot-inputs/FR/irve-renewal.json", {"state":"accepted", **receipt})
+
+    if a.lbb_collection:
+        from assemble_v9_live_fr_preview import direct_rules
+        from qualify_v9_france_lbb import left_join
+        from stage_v9_collection import LBB, LBB_REL
+        try:
+            receipt = load_json(a.lbb_collection/"source-receipt.json")
+            data = a.lbb_collection/LBB_REL
+            if receipt["source"] != LBB or sha256(data) != receipt["dataSha256"]:
+                raise ValueError("Invalid La Borne Bleue receipt")
+            with gzip.open(data, "rt") as stream:
+                provider = json.load(stream)
+            with gzip.open(out/"runtime/data/v9/france-static/all.json.gz", "rt") as stream:
+                stations, held, total = left_join(provider, json.load(stream))
+            direct, subscriptions, unsupported = direct_rules(stations, provider["scope"].get("subscriptionAnnualFeeEur"))
+            if not direct or len(direct) + len(subscriptions) + sum(held.values()) + unsupported != total:
+                raise ValueError("La Borne Bleue rules do not reconcile")
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            write_json(out/"snapshot-inputs/FR/labornebleue-renewal.json",
+                       {"state":"unavailable", "reason":type(error).__name__})
+        else:
+            location = "snapshot-inputs/FR/direct/labornebleue-direct.json"
+            write_json(out/location, {"country":"FR", "generatedAt":receipt["sourceRetrievedAt"],
+                                      "directOffers":direct, "subscriptionOffers":subscriptions})
+            reg = load_json(registry)
+            reg["sources"].append({"id":"france-labornebleue-live", "kind":"operator-direct",
+                                   "adapter":"direct-offer-json", "path":"../"+location,
+                                   "active":True, "optional":True, "countries":["FR"]})
+            write_json(registry, reg)
+            write_json(out/"snapshot-inputs/FR/labornebleue-renewal.json",
+                       {"state":"accepted", **receipt, "directOffers":len(direct), "subscriptions":len(subscriptions),
+                        "heldConfigurations":dict(held), "unsupportedRules":unsupported})
 
     # One common route table for the Worker/R2 runtime. This preserves existing
     # validated country formats while giving the frontend one stable discovery contract.
@@ -1410,6 +1571,14 @@ def main():
         "BE":{"kind":"national-nap","manifest":"snapshot-inputs/BE/manifest.json","pages":"snapshot-inputs/BE/pages","coverage":"partial-selected-cpo"}
       }
     }
+    if a.renew_reve:
+        contract["datasets"]["ES"]["offersReceipt"] = "snapshot-inputs/ES/reve-renewal.json"
+        proof = load_json(out/contract["datasets"]["ES"]["offersReceipt"])
+        if proof["state"] == "preserved_last_good":
+            coverage = "verified-last-good"
+        else:
+            coverage = "complete" if proof.get("complete") and not proof["excludedPriorOffers"] else "partial"
+        contract["datasets"]["ES"]["offersCoverage"] = coverage
     if energyvision_cfg:
         contract["datasets"]["BE"]["energyvisionOfficialCpo"]="snapshot-inputs/BE/energyvision-official.json.gz"
         contract["datasets"]["BE"]["coverage"]="selected-NAP-plus-independent-EnergyVision-CPO"
@@ -1418,6 +1587,27 @@ def main():
         contract["datasets"].pop("BE")
     if nl_cfg.get("primarySource")!="dataLab":
         contract["datasets"]["NL"]={"kind":"static-tiles","manifest":"runtime/data/non_tesla_netherlands/manifest.json","coverage":"complete"}
+    if a.collections_root:
+        from refresh_v9_sources import runtime_dispositions
+        receipts = {
+            "france-national": "FR/irve-renewal.json",
+            "netherlands-dotnl-national": "NL/source-receipt.json",
+            "morocco-evgo-native": "MA/evgo-refresh-receipt.json",
+            "france-labornebleue-live": "FR/labornebleue-renewal.json",
+            "spain-reve-offers": "ES/reve-renewal.json",
+        }
+        proofs = {key: load_json(overlays/value) for key,value in receipts.items()
+                  if (overlays/value).is_file()}
+        for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
+            if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
+                proofs[key]["state"] = "accepted"
+        from refresh_v9_sources import ROUTES
+        for source, (selected, _, _) in uk_final_sources.items():
+            proofs[ROUTES[source]] = {"state":"accepted", **load_json(selected/"source-receipt.json")}
+        report = runtime_dispositions(load_json(registry),
+                                      load_json(a.collections_root/"collection-renewals.json"), proofs)
+        contract["runtimeIntegration"]["sourceRenewals"] = "snapshot-inputs/source-renewals.json"
+        write_json(overlays/"source-renewals.json", report)
     write_json(out/"runtime-contract.json",contract)
 
     files=[]

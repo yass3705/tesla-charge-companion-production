@@ -1,0 +1,29 @@
+name: V9 IRVE refresh probe (5 min, no deploy)
+on:
+  pull_request:
+    paths:
+      - "scripts/probe_v9_irve_refresh.py"
+      - ".github/workflows/v9-irve-refresh-probe.yml"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v9-irve-refresh-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  timed-probe:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'qualify/v9-live-')
+    timeout-minutes: 16
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Observe two five-minute checks on a fixed internal address
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/probe_v9_irve_refresh.py | tee -a "$GITHUB_STEP_SUMMARY"

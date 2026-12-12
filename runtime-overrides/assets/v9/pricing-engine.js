@@ -584,8 +584,45 @@
         sourcePriceBasis:'GBP including VAT, user screenshot and exact guest socket tariff'
       }};
   }
+  // The documented local 08:00/20:00 windows survive DST. The overnight
+  // cap applies to each continuous night window, not the whole session.
+  function evaluateCappedMinutes(pricing,session,timeZone){
+    const from=session.startAt==null?NaN:new Date(session.startAt).getTime(), duration=num(session.durationMinutes);
+    const rules=pricing.rules, invalid={complete:false,reason:'invalid_capped_time_tariff'};
+    if(timeZone!=='Europe/Paris'||!Number.isFinite(from)||duration==null||duration<0||duration>10080||
+       !Array.isArray(rules)||rules.length!==2||rules[0].start!=='08:00'||rules[0].end!=='20:00'||
+       rules[1].start!=='20:00'||rules[1].end!=='08:00'||
+       rules.some(r=>!(num(r.pricePerMinute)>0)||(r.capEur!=null&&!(num(r.capEur)>0))))return invalid;
+    const end=from+duration*60000, segments=[];
+    const which=ts=>{const m=minuteOfDay(ts===null?null:new Date(ts),timeZone);return m==null?-1:m>=480&&m<1200?0:1;};
+    let pos=from,total=0;
+    while(pos<end){
+      const index=which(pos); if(index<0)return invalid;
+      let boundary=end,lo=pos;
+      // Scanning in elapsed time cannot skip a 12-hour tariff window.
+      for(let probe=Math.min(end,pos+1800000);;probe=Math.min(end,probe+1800000)){
+        const signal=which(probe);
+        if(signal<0)return invalid;
+        if(signal!==index){
+          let hi=Math.ceil(probe);
+          while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if(which(mid)===index)lo=mid;else hi=mid;}
+          boundary=Math.min(end,hi);break;
+        }
+        if(probe===end)break;lo=probe;
+      }
+      const rule=rules[index],span=(boundary-pos)/60000,raw=span*Number(rule.pricePerMinute);
+      const cost=Math.min(raw,num(rule.capEur)??Infinity);
+      segments.push({startAt:new Date(pos).toISOString(),durationMinutes:money(span),totalEur:money(cost),rule});
+      total+=cost;pos=boundary;
+    }
+    return{complete:true,totalEur:money(total),components:{segmentedPricing:{segments,totalEur:money(total)}},segmented:segments.length>1};
+  }
   function evaluateOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=offerTimeZone(offer,session);
+    if(pricing.type==='capped_local_minutes'){
+      const base=evaluateCappedMinutes(pricing,session,timeZone);
+      return{...base,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
+    }
     if(pricing.type==='connected_kerb_midhope_guest_verified')return evaluateVerifiedMidhope(offer,session);
     const rules=[...(pricing.rules||[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])];
     const needsLocalTime=rules.some(rule=>rule.scope==='timeWindow'||rule.daysOfWeek!=null||rule.days!=null||rule.holidayOnly===true||rule.excludeHolidays===true||rule.validFromDate!=null||rule.validThroughDate!=null);

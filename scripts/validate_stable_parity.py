@@ -44,6 +44,19 @@ def main():
         runtime=snap/"data/tesla_stations.json"
         assert mac.exists() and runtime.exists(), "Mac Tesla catalogue missing"
         assert sha(mac)==sha(runtime), "Mac Tesla catalogue differs from pinned Stable"
+    if "--allow-reviewed-spain" in sys.argv[3:]:
+        proof=pathlib.Path(sys.argv[2])/"snapshot-inputs/ES/reve-source.json"
+        if proof.exists():
+            import gzip
+            import json
+            national=snap/"data/v9/spain-static"
+            info=json.loads((national/"manifest.json").read_text())
+            assert sha(national/info["allFile"])==info["allSha256"]
+            for tile in info["tiles"]:
+                assert sha(national/tile["file"])==tile["sha256"]
+                with gzip.open(national/tile["file"],"rt") as stream:
+                    assert len(json.load(stream))==tile["count"]
+            critical=[rel for rel in critical if not rel.startswith("data/v9/spain-static/")]
     if allow_country_tesla_priority:
         root=pathlib.Path(sys.argv[2])
         assert (root/"snapshot-inputs/TESLA/tariff-selection.json").exists(), "Tesla tariff selection report missing"
