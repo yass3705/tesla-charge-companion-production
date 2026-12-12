@@ -1,0 +1,35 @@
+name: Verify the deployed TCC V9 site
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_run:
+        description: GitHub Actions run ID of the deployed Pages application
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - name: Search the nine countries on the live Pages site
+        env:
+          TCC_EXPECTED_PUBLISH_RUN: ${{ inputs.publish_run }}
+        run: |
+          set -o pipefail
+          node tests/runtime-browser-published-pages.mjs | tee pages-browser-proof.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-browser-proof
+          path: pages-browser-proof.json
+          retention-days: 7
