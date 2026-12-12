@@ -1,12 +1,12 @@
 {
   "provider": "Allego UK",
   "country": "GB",
-  "collectedAt": "2026-10-19T09:06:11.491952+00:00",
+  "collectedAt": "2026-12-12T18:26:05.020126+00:00",
   "publicLocations": 77,
-  "publicConnectors": 240,
-  "exactPricedConnectors": 240,
+  "publicConnectors": 244,
+  "exactPricedConnectors": 244,
   "unpricedPublicConnectors": 0,
-  "distinctTariffs": 39,
+  "distinctTariffs": 3,
   "operators": {
     "Allego": 77
   },

@@ -1,0 +1,77 @@
+{
+  "country": "FR",
+  "directOffers": [
+    {
+      "id": "izivia-fast-reviewed:FRIZFEFAST9711",
+      "provider": "IZIVIA FAST direct",
+      "countries": [
+        "FR"
+      ],
+      "currency": "EUR",
+      "source": "https://izivia.com/carte-bornes-de-recharge-izivia",
+      "sourceId": "france-izivia-fast-direct-exact",
+      "stationIds": [
+        "FRIZFPFAST97"
+      ],
+      "evseIds": [
+        "FRIZFEFAST9711"
+      ],
+      "connectorKinds": [
+        "DC"
+      ],
+      "directOperatorOnly": true,
+      "operatorIds": [
+        "IZIVIA"
+      ],
+      "verifiedScope": "exact_evse_power",
+      "minPowerKw": 150,
+      "maxPowerKw": 150,
+      "pricing": {
+        "type": "izivia_fast_fecamp_exact_20261205",
+        "proofSha256": "ff2ace1eeb4a33f54ea0e0f11c3f46863af70b078c9c9846576cf133cae9c420"
+      },
+      "metadata": {
+        "verified": true,
+        "sourceUpdatedAt": "2026-12-05T17:36:00.186184+00:00",
+        "timeZone": "Europe/Paris",
+        "verifiedStationId": "FRIZFPFAST97"
+      }
+    },
+    {
+      "id": "izivia-fast-reviewed:FRIZFEFAST9713",
+      "provider": "IZIVIA FAST direct",
+      "countries": [
+        "FR"
+      ],
+      "currency": "EUR",
+      "source": "https://izivia.com/carte-bornes-de-recharge-izivia",
+      "sourceId": "france-izivia-fast-direct-exact",
+      "stationIds": [
+        "FRIZFPFAST97"
+      ],
+      "evseIds": [
+        "FRIZFEFAST9713"
+      ],
+      "connectorKinds": [
+        "DC"
+      ],
+      "directOperatorOnly": true,
+      "operatorIds": [
+        "IZIVIA"
+      ],
+      "verifiedScope": "exact_evse_power",
+      "minPowerKw": 150,
+      "maxPowerKw": 150,
+      "pricing": {
+        "type": "izivia_fast_fecamp_exact_20261205",
+        "proofSha256": "ff2ace1eeb4a33f54ea0e0f11c3f46863af70b078c9c9846576cf133cae9c420"
+      },
+      "metadata": {
+        "verified": true,
+        "sourceUpdatedAt": "2026-12-05T17:36:00.186184+00:00",
+        "timeZone": "Europe/Paris",
+        "verifiedStationId": "FRIZFPFAST97"
+      }
+    }
+  ]
+}

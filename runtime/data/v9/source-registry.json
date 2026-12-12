@@ -1706,8 +1706,8 @@
       "priority": {
         "tariff": 125
       },
-      "refresh": "immutable-production-snapshot",
-      "active": false,
+      "refresh": "verified operator evidence; national EVSE rechecked",
+      "active": true,
       "optional": true,
       "policy": "Exact national FAST station IDs and connector kind/power only. No inferred tariff from nearby sites; never mix eMSP and direct offers."
     },
@@ -1745,7 +1745,7 @@
         "tariff": 130
       },
       "refresh": "immutable-production-snapshot",
-      "active": false,
+      "active": true,
       "optional": true,
       "policy": "Only exact national Metropolis EVSE with matching SPIE station/operator/power and complete official public post-charge terms. Special Neuilly time windows excluded."
     },
@@ -1831,6 +1831,41 @@
       "policy": "Only exact E55C EVSE: 07-23 and 23-07 charging prices, one fixed fee, parking after charge completion; nationally sole E55C ROAMING_EMPS tariff accepted only with pinned full-census proof."
     },
     {
+      "id": "energyvision-be-official",
+      "label": "EnergyVision Belgium official direct CPO",
+      "adapter": "energyvision-be-v1",
+      "path": "../snapshot-inputs/BE/energyvision-official.json.gz",
+      "countries": [
+        "BE"
+      ],
+      "capabilities": [
+        "inventory",
+        "connectors",
+        "status",
+        "tariff"
+      ],
+      "priority": {
+        "identity": 90,
+        "connectors": 90,
+        "status": 80,
+        "tariff": 125
+      },
+      "refresh": "verified Data Lab archive",
+      "active": true,
+      "optional": false
+    },
+    {
+      "id": "france-driveco-exact-direct",
+      "kind": "operator-direct",
+      "adapter": "direct-offer-json",
+      "path": "../snapshot-inputs/FR/direct/driveco-direct.json",
+      "active": true,
+      "optional": true,
+      "countries": [
+        "FR"
+      ]
+    },
+    {
       "id": "france-labornebleue-live",
       "kind": "operator-direct",
       "adapter": "direct-offer-json",
@@ -1860,6 +1895,7 @@
       "italy-ionity-r8",
       "netherlands-dotnl-national",
       "belgium-nap-national",
+      "energyvision-be-official",
       "allego-uk-pcpr-direct",
       "uk-connected-kerb-guest-direct",
       "uk-connected-kerb-midhope-guest-verified",
@@ -1867,7 +1903,8 @@
       "uk-blink-pcpr-direct",
       "uk-source-ev-pcpr-direct",
       "france-electra-platform",
-      "france-electra-direct-exact"
+      "france-electra-direct-exact",
+      "france-spie-metropolis-direct-exact"
     ],
     "remainingExternalSources": [],
     "policy": "Snapshot-local sources are required wherever an exact validated r8 artifact exists. No Morocco runtime source depends on Data Lab main; stale dynamic status fails closed while inventory and validated tariff evidence remain available."
