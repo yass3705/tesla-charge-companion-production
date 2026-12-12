@@ -28,6 +28,7 @@ assert.match(html,/Electra\+ Essentiel|electra-plus-essential/);
 assert.match(html,/11,70/);
 assert.match(html,/data-v9-lane-label="Direct"/);
 assert.match(html,/data-v9-lane-label="Electra"/);
+assert.ok(html.includes('data-v9-lane-label="Electra+ Essentiel"'));
 if(process.argv[2]){
   const sessionEngine=require(path.resolve(process.argv[2],'runtime/assets/v9/session-engine.js'));
   const pricedBase={...base,pricing:{...base.pricing,componentGroups:[base.pricing.componentGroups[0]]}};

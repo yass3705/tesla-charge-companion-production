@@ -1116,7 +1116,7 @@
     const subscriptionNames=new Map(evaluated.filter(item=>text(item.subscriptionId)).map(item=>[text(item.subscriptionId),text(item.provider)||text(item.subscriptionId)]));
     const categories=[
       {id:'direct',label:'Direct',color:'#f4a64a'},
-      ...subs.map(id=>({id:'subscription:'+id,label:subscriptionNames.get(id)||id,color:'#f5d6a1',subscription:true})),
+      ...subs.map(id=>({id:'subscription:'+id,label:ELECTRA_PLUS_PLANS.find(plan=>plan.id===id)?.label||subscriptionNames.get(id)||id,color:'#f5d6a1',subscription:true})),
       {id:'electra',label:'Electra',color:'#74d7ec'},
       {id:'electroverse',label:'Electroverse',color:'#c9b3f4'}
     ];
@@ -1592,7 +1592,7 @@
   function renderStationCard(card,index,area){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
-    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
+    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
         [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?'Tarif incalculable':'Prix non disponible';
     const powerHtml=card.powerGroups.map(group=>{
