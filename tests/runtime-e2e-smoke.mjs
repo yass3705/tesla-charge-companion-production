@@ -304,7 +304,7 @@ if(driveco){
   const pricing=require(path.join(runtime,'assets/v9/pricing-engine.js'));
   const base=pricing.evaluateOffer(offer,{energyKwh:10,durationMinutes:30});
   const rule=sample.pricing.rules[0];
-  assert.equal(base.totalEur,Math.max(sample.pricing.minimumTotalEur,10*rule.pricePerKwh+rule.sessionFeeEur));
+  assert.equal(base.totalEur,Number(Math.max(sample.pricing.minimumTotalEur,10*rule.pricePerKwh+rule.sessionFeeEur).toFixed(6)));
 }
 if(spieDirectActive){
   const spiePayload=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_direct_offers.json'),'utf8'));
