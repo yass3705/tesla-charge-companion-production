@@ -31,7 +31,7 @@ async function checkBois(page,date,time,dc,energy){
     for(const evse of ['FRIZFEFAST40411','FRIZFEFAST40413','FRIZFEFAST40412','FRELCE2EV6']){
       const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary').textContent.includes(evse));
       quotes[evse]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(el=>({
-        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),detail:el.innerText.slice(0,100)}));
+        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),platform:el.textContent.includes('electra-platform:')}));
     }
     return {quotes,country:area?.query?.countryCode,ids:(area?.stations||[]).map(s=>s.id).slice(0,12)};
   });
@@ -39,7 +39,7 @@ async function checkBois(page,date,time,dc,energy){
   for(const [id,rows] of Object.entries(proof.quotes)){
     const izivia=id.startsWith('FRIZ');
     for(const label of izivia?['Direct']:['Direct','Electra']){
-      const row=rows.find(r=>r.label===label);
+      const row=rows.find(r=>r.label===label&&(label!=='Electra'||r.platform));
       if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>13.5);else assert.equal(Number(row?.total),izivia?dc:energy,id+' '+label);
       if(!izivia)assert.ok(row.days);
     }
