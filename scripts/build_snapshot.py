@@ -1350,6 +1350,23 @@ def main():
         reg=load_json(registry)
         for src in reg.get("sources",[]):
             if src.get("id")=="france-electra-platform":
+                if electra_source_archive:
+                    try:
+                        with gzip.open(electra_platform/"source-locations.json.gz", "rt") as stream:
+                            archive = json.load(stream)
+                        src["tariffCollectedAt"] = archive.get("generatedAt")
+                        # A zero FLAT fee says nothing about the energy price.
+                        src["unpricedLocations"] = [
+                            location["id"] for location in archive["locations"]
+                            if not any(tariff.get("currentPricePerKwh") is not None
+                                       or any(part.get("type") == "ENERGY" and part.get("price") is not None
+                                              or part.get("price", 0) > 0
+                                              for element in tariff.get("elements") or []
+                                              for part in element.get("priceComponents") or [])
+                                       for tariff in location.get("chargeTariffs") or [])]
+                        del archive
+                    except (OSError, EOFError, KeyError, TypeError, ValueError):
+                        src["zeroProofUnavailable"] = True
                 src["active"]=True
                 src["optional"]=False
                 src.pop("disabledReason",None)

@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+async function checkDole(page){
+  await page.locator('#simOrigin').fill('47.10925, 5.51027');
+  await page.locator('#simMaxDistance').fill('1');
+  const result=await page.evaluate(async()=>{
+    const area=await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const site=station=>station?.id?.startsWith('FR:national:FROTHPOTHR686');
+    const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.includes('9 RUE LEON BEL'));
+    const points=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]);
+    return {cards:cards.length,map:(area.mapStations.length?area.mapStations:area.mapRankingRows.map(row=>row.station)).filter(site).length,
+      ids:points.map(el=>el.querySelector('summary').textContent),
+      states:points.map(el=>el.querySelector('[data-v9-lane-label="Electra"]')?.dataset.v9TariffState)};
+  });
+  console.error('Intermarché Dole',JSON.stringify(result));
+  assert.equal(result.cards,1);
+  assert.equal(result.map,1);
+  assert.equal(new Set(result.ids).size,10);
+  assert.equal(result.states.length,10);
+  assert.ok(result.states.every(state=>state==='missing'));
+  return result;
+}
+
 async function checkBois(page){
   assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
@@ -210,7 +232,7 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1')await checkBois(page);
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){

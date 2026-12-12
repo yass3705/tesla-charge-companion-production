@@ -55,6 +55,15 @@
     return rules;
   }
   function offerRulesFromPlatformOffers(offers,source={}){
+    const unpriced=new Set(source.unpricedLocations||[]);
+    function evidence(offer){
+      const location=offer.metadata?.electraLocationId;
+      if(!location)return {};
+      const unknown=unpriced.has(location)||source.zeroProofUnavailable&&
+        !(offer.pricing.rules||[]).some(r=>r.pricePerKwh>0||r.chargePerMinute>0||r.connectionFee>0);
+      return {...(source.tariffCollectedAt?{collectedAt:source.tariffCollectedAt}:{}),
+        ...(unknown?{incompletePricingReason:'energy_price_not_published'}:{})};
+    }
     const allowedProviders=new Set((source.providers||source.providerKinds||[]).map(normProvider).filter(Boolean));
     return(offers||[]).filter(offer=>{
       const provider=providerKind(offer?.provider),evseIds=uniq(offer?.evseIds||[]);
@@ -66,7 +75,7 @@
       id:text(offer.id),provider:providerKind(offer.provider)==='electra'?'Electra':'Electroverse',offerKind:'roaming',
       subscriptionId:null,countries:uniq(offer.countries||['FR']),currency:text(offer.currency||'EUR').toUpperCase(),
       evseIds:uniq(offer.evseIds),connectorKinds:[],pricing:clone(offer.pricing),priority:Number(offer.priority)||Number(source?.priority?.tariff)||80,
-      metadata:{...(clone(offer.metadata)||{}),platformOfferId:text(offer.id),source:'electra-platform-snapshot'}
+      metadata:{...(clone(offer.metadata)||{}),...evidence(offer),platformOfferId:text(offer.id),source:'electra-platform-snapshot'}
     }));
   }
   async function fetchJson(url,fetchImpl){

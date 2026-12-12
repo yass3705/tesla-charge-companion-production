@@ -56,3 +56,18 @@ for(const [prefix,provenanceOnly] of [['old-',false],['new-',true]]){
   assert.equal(bridge.reviewedPhysicalSite({...c.station,physicalOperator:{id:'other',name:'other'}}),null);
 }
 console.log('Pass: IRVE real Fécamp fixtures, regenerated canonical IDs, source aliases, no cross-site merge, retain original tariff scope.');
+
+// Separate national rows sharing an independently verified eMSP location.
+const mock={TCCV9SessionPlannerEngine:{planStation:()=>({effectiveSession:{}})},
+ TCCV9SessionEngine:{evaluateStation:()=>null,offerMatchesChargingKind:()=>true},
+ TCCV9StationScoreEngine:{scoreStation:()=>({})}};
+const split=(id,location='common',address='9 rue Léon Bel 39100 Dole')=>({station:{
+ id,name:'INTERMARCHE - DOLE',address,latitude:47.10925,longitude:5.51027,countryCode:'FR',
+ provenance:[{sourceId:'france-national',sourceStationId:id}],physicalOperator:{name:'IZIVIA'},
+ evses:[{id,pdcIds:[id],connectors:[{id,kind:'AC',powerKw:22}]}],
+ offers:[{id,evseIds:[id],metadata:{verified:true,identityMode:'exact_national_irve_evse',electraLocationId:location}}]}});
+const grouped=bridge.stationCards(bridge.variantsByPower(mock,[split('A'),split('B'),split('C','other'),
+ split('D','common','11 rue Léon Bel'),split('E',''),split('F','')],{}));
+assert.equal(grouped.length,5);
+assert.equal(grouped[0].pointCount,2);
+assert.deepEqual(grouped[0].variants.map(v=>v.station.offers.map(o=>o.id)),[['A'],['B']]);
