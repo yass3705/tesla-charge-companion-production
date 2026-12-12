@@ -25,7 +25,7 @@ async function checkDole(page){
     const site=station=>station?.id?.startsWith('FR:national:FROTHPOTHR686');
     const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.includes('9 RUE LEON BEL'));
     const points=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]);
-    return {cards:cards.length,map:area.mapStations.filter(site).length,
+    return {cards:cards.length,map:(area.mapStations.length?area.mapStations:area.mapRankingRows.map(row=>row.station)).filter(site).length,
       ids:points.map(el=>el.querySelector('summary').textContent),
       states:points.map(el=>el.querySelector('[data-v9-lane-label="Electra"]')?.dataset.v9TariffState)};
   });
