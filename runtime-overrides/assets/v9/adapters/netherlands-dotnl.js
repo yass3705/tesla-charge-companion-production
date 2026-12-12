@@ -10,7 +10,7 @@ function normalizeRow(row,{sourceId='netherlands-dotnl'}={}){
   const valid=parsed.filter(r=>r.pricePerKwh!=null||r.chargePerMinute||r.connectionFee||r.idlePerMinute);
   // Keep the station and connector when a price cannot be quoted in EUR.
   // A missing currency or a mixed-currency tariff must never become EUR by default.
-  if(currencyKnown&&valid.length)offers.push({id:sourceId+':'+id+':'+pid,provider:text(operator)||'DOT-NL',kind:'direct',subscriptionId:null,countries:['NL'],currency:valid[0].currency||'EUR',evseIds:[evseId],connectorKinds:[kind],pricing:{type:'rules',rules:valid},priority:125,metadata:{source:'DOT-NL compiled runtime',configurationId:pid}});
+  if(currencyKnown&&valid.length)offers.push({id:sourceId+':'+id+':'+pid,provider:text(operator)||'DOT-NL',kind:'direct',subscriptionId:null,countries:['NL'],currency:valid[0].currency||'EUR',evseIds:[evseId],connectorKinds:[kind],pricing:{type:'rules',timeZone:'Europe/Amsterdam',rules:valid},priority:125,metadata:{source:'DOT-NL compiled runtime',configurationId:pid}});
  }
  return{canonicalId:'NL:national:'+text(id),aliases:[text(id)],sourceStationId:text(id),countryCode:'NL',name:text(name)||text(operator)||'Station '+text(id),address:text(address),latitude:num(lat),longitude:num(lon),physicalOperator:{name:text(operator)||'Unknown'},networkBrand:text(operator),evses,access:{kind:'unknown',limited:false},status:{state:text(row[10]).toUpperCase()==='IN_SERVICE'?'available':'unknown',sourceId,updatedAt:text(row[9])},offers,updatedAt:text(row[9])};
 }

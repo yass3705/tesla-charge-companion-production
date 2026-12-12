@@ -123,6 +123,7 @@
     const rule=PricingEngine.matchingRule(pricing,session.startAt,timeZone);
     if(!rule)return{complete:false,reason:'no_matching_time_rule',offerId:text(offer?.id||offer?.offerId),timeZone};
     const base=PricingEngine.evaluateRule(rule,session);
+    if(base.complete===false)return{...base,offerId:text(offer?.id||offer?.offerId),timeZone};
     const finalized=PricingEngine.applyMinimumTotal(pricing,base.totalEur,base.components);
     return{
       complete:true,totalEur:finalized.totalEur,components:finalized.components,
@@ -157,8 +158,9 @@
 
   function evaluateTimelineOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=PricingEngine.offerTimeZone(offer,session);
-    if(pricing.type!=='rules'||pricing.priceSelectionBasis==='session_start_local_time'||!Array.isArray(session.chargeTimeline)||!session.chargeTimeline.length||!session.startAt)return null;
+    if(pricing.type!=='rules'||pricing.priceSelectionBasis==='session_start_local_time'||!timeZone||!Array.isArray(session.chargeTimeline)||!session.chargeTimeline.length||!session.startAt)return null;
     const rule=PricingEngine.matchingRule(pricing,session.startAt,timeZone);if(!rule)return null;
+    if(rule.billing==='powerMinute')return null;
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=PricingEngine.minutesUntilRuleBoundary(rule,session.startAt,timeZone);
     if(boundary==null||!Number.isFinite(boundary)||duration<=boundary+1e-9)return null;
     const threshold=num(pricing.longConnectionFee?.thresholdMinutes);if(threshold!=null&&duration>threshold)return null;

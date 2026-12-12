@@ -50,4 +50,42 @@ const station={id:'zone-station',timeZone:'Europe/London',evses:[{id:'evse',conn
 assert.equal(sessions.evaluateStation(station,{...localSession,startAt:'2026-03-29T01:30:00Z',targetCurrency:'GBP'}).best?.result?.timeZone,'Europe/London','station zone wins over session when source has none');
 const allDay=pricing.evaluateOffer({pricing:{type:'rules',rules:[{scope:'allDay',pricePerKwh:.3}]}},{energyKwh:10});
 assert.equal(allDay.complete,true,'an all-day price does not need a local time zone');
+
+const tesla=require('../runtime-overrides/assets/v9/adapters/tesla-json.js');
+const timeAndPower={type:'rules',rules:[{scope:'allDay',billing:'powerMinute',currency:'MAD',
+  pricePerKwh:0,chargePerMinute:0,connectionFee:6,powerBands:[
+    {minKw:0,maxKw:60,ratePerMinute:1.1},{minKw:60,maxKw:100,ratePerMinute:2.3},
+    {minKw:100,maxKw:180,ratePerMinute:3.5},{minKw:180,maxKw:1000,ratePerMinute:6}]}]};
+const morocco=tesla.normalizeStation({id:'tesla-casablanca-morocco',countryCode:'MA',powerKw:150,
+  pricing:timeAndPower,teslaRawPricebooks:[{uom:'min',currencyCode:'MAD',isTou:false,rateBase:0,
+    rateMinTier1:1.1,rateMinTier2:2.3,rateMinTier3:3.5,rateMinTier4:6}]});
+const charge={startAt:'2026-12-12T10:00:00Z',chargingMinutes:6,durationMinutes:9,chargeEfficiency:.92,
+  chargeTimeline:[{offsetMinutes:0,durationMinutes:2,powerKw:46},
+    {offsetMinutes:2,durationMinutes:4,powerKw:92}]};
+const moroccoOffer=morocco.offers[0];
+const tierPrice=pricing.evaluateOffer(moroccoOffer,charge);
+assert.equal(tierPrice.complete,true);
+assert.equal(tierPrice.totalEur,16.2,'MAD 1.10 for 2 minutes at 50 kW plus MAD 3.50 for 4 minutes at 100 kW');
+assert.equal(tierPrice.components.connectionFee,undefined,'the fourth minute tariff is not a flat fee');
+assert.equal(tierPrice.components.powerMinute.estimatedFromChargeCurve,true);
+assert.equal(pricing.evaluateOffer(moroccoOffer,{...charge,chargeTimeline:[]}).complete,false);
+assert.equal(pricing.evaluateOffer(moroccoOffer,{...charge,chargeTimeline:charge.chargeTimeline.slice(1)}).complete,false);
+
+const direct=require('../runtime-overrides/assets/v9/adapters/direct-offers.js');
+const saascharge=direct.directRule({currency:'EUR',metadata:{originalCurrency:'CHF',fxChfPerEur:.932306,fxDate:'2026-10-14'},
+  pricing:{type:'rules',rules:[{scope:'allDay',pricePerKwh:.5363046,pricePerMinute:.05363046}]}},'CH');
+assert.equal(saascharge.currency,'CHF');
+assert.equal(pricing.evaluateOffer(saascharge,{energyKwh:45,durationMinutes:240}).totalEur,34.5,
+  'apply the native Swiss rates of CHF 0.50 per kWh and CHF 0.05 per connected minute');
+
+const dotnl=require('../runtime-overrides/assets/v9/adapters/netherlands-dotnl.js');
+const amsterdam=dotnl.normalizeRow(['NL:UB2:951','Ubitricity','Amsterdam',52.37,4.90,'Ubitricity',null,null,[
+  ['dotnl-0-ac-22_0',null,'AC',22,1,[['timeWindow','09:00','17:00',null,'EUR',.34],
+    ['timeWindow','17:00','21:00',null,'EUR',.35]]]]]);
+const amsterdamQuote=pricing.evaluateOffer(amsterdam.offers[0],{startAt:'2026-12-12T15:30:00Z',timeZone:'UTC',
+  durationMinutes:60,chargingMinutes:60,energyKwh:10});
+assert.equal(amsterdamQuote.complete,true);
+assert.equal(amsterdamQuote.totalEur,3.45,'split equal energy at Amsterdam 17:00, even in a UTC browser');
+assert.equal(sessions.evaluateTimelineOffer(offer(null),{...timeline,timeZone:undefined}),null,
+  'an unknown time zone cannot fall back to the browser clock');
 console.log('V9 pricing time zones, DST and midnight: pass');
