@@ -1625,6 +1625,16 @@ def main():
       "bytes":sum(x["bytes"] for x in files),
       "files":files
     }
+    if a.collections_root:
+        from package_v9_public_data import engine_fingerprint
+        shell_cfg["publicDataEngine"] = engine_fingerprint(manifest)
+        config_file = out/"v9-production-shell/shell-config.json"
+        write_json(config_file, shell_cfg)
+        for item in files:
+            if item["path"] == "v9-production-shell/shell-config.json":
+                item.update(bytes=config_file.stat().st_size, sha256=sha256(config_file))
+                break
+        manifest["bytes"] = sum(row["bytes"] for row in files)
     write_json(out/"manifest.json",manifest)
     print(json.dumps({"snapshotId":cfg["snapshotId"],"fileCount":len(files),"bytes":manifest["bytes"]}))
 
