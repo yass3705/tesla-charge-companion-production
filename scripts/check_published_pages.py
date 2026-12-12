@@ -50,13 +50,21 @@ def verify(manifest, expected_snapshot, read):
     return {"snapshotId": expected_snapshot, "fileCount": len(files), "checkedAssets": len(CRITICAL)}
 
 
+def deployed_snapshot(manifest, publish_run):
+    snapshot = manifest.get("snapshotId", "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-r" + re.escape(publish_run), snapshot):
+        raise ValueError(f"Published snapshot ID differs from Pages deployment run {publish_run}")
+    return snapshot
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=BASE_URL)
     parser.add_argument("--policy", type=Path, default=Path("config/refresh-policy.json"))
+    parser.add_argument("--publish-run")
     args = parser.parse_args()
-    policy = json.loads(args.policy.read_text(encoding="utf-8"))
-    expected = policy["development"]["currentSnapshot"]
+    if args.publish_run and not args.publish_run.isdecimal():
+        parser.error("--publish-run must be a GitHub Actions run ID")
     base = args.base_url.rstrip("/") + "/"
     nonce = str(int(time.time()))
 
@@ -68,6 +76,11 @@ def main():
             return response.read()
 
     manifest = json.loads(read("manifest.json"))
+    if args.publish_run:
+        expected = deployed_snapshot(manifest, args.publish_run)
+    else:
+        policy = json.loads(args.policy.read_text(encoding="utf-8"))
+        expected = policy["development"]["currentSnapshot"]
     print(json.dumps(verify(manifest, expected, read), sort_keys=True))
 
 
