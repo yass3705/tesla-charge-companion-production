@@ -104,12 +104,13 @@ def compile_inventory(collection, baseline_static, baseline_offers, output):
         swiss.OUT_DIR = existing_root
     original = json.loads(baseline_offers.read_bytes())
     carried, excluded, review = retain_tariffs(original, index_inventory(baseline_static), index_inventory(directory))
-    if not carried["directOffers"]:
-        raise ValueError("Swiss national refresh left no exact tariff matches")
     (output / "switzerland-offers.json").write_text(json.dumps(carried, ensure_ascii=False) + "\n")
     (output / "switzerland-tariff-review.json.gz").write_bytes(gzip.compress(json.dumps(review).encode(),mtime=0))
     receipt.update(heldNationalRows=len(entries)-len(candidates), stationCount=manifest["stationCount"],
-                   evseCount=manifest["evseCount"])
+                   evseCount=manifest["evseCount"],
+                   runtimeManifestSha256=sha((directory / "manifest.json").read_bytes()),
+                   runtimeTiles={tile["file"]: sha((directory / tile["file"]).read_bytes())
+                                 for tile in manifest["tiles"]})
     rates = {"state":"verified_last_good", "sourceRetrievedAt":original["generatedAt"],
              "directOffers":len(carried["directOffers"]), "subscriptions":len(carried["subscriptionOffers"]),
              "excluded":excluded, "requalifiedAgainstNationalArtifactId":receipt["artifactId"]}

@@ -564,6 +564,7 @@ def main():
                 shutil.move(prepared/"switzerland-static", data_root/"switzerland-static")
                 for file in ("switzerland-offers.json", "switzerland-tariff-review.json.gz"):
                     copy_file(prepared/file, data_root/file)
+                write_json(overlays/"CH/national-renewal.json", inventory)
                 swiss_proofs={"switzerland-national":inventory,"switzerland-verified-offers":rates}
 
     # Persist country progress ledgers beside their data so every snapshot is
