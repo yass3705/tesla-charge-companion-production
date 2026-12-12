@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -599,14 +600,21 @@ def main():
     # Belgium Eco-Movement NAP selected-CPO pages. The source manifest keeps
     # the complete first-pass inventory and the runtime adapter normalizes each
     # page on demand; unresolved operator tariffs stay fail-closed.
-    be_manifest_src=dl/"data/belgium/nap-belgium-manifest.json"
+    from refresh_v9_sources import collection_root
+    from qualify_v9_belgium_collection import ENERGYVISION, ENERGYVISION_DATA, NAP, NAP_MANIFEST, nap_evse_ids
+    belgium_receipts = {}
+    be_staged=collection_root(a.collections_root, NAP)
+    be_root=be_staged or dl
+    be_manifest_src=be_root/NAP_MANIFEST
     be=overlays/"BE"
     if any(d.get("id")=="BE" for d in cfg.get("datasets",[])):
         if not be_manifest_src.exists():
             raise SystemExit("Current Belgium NAP baseline missing")
         copy_file(be_manifest_src,be/"manifest.json")
-        for page in sorted((dl/"data/belgium/pages").glob("nap-belgium-*.json.gz")):
+        for page in sorted((be_root/"data/belgium/pages").glob("nap-belgium-*.json.gz")):
             copy_file(page,be/"pages"/page.name)
+        if be_staged:
+            belgium_receipts["belgium-nap-national"] = {"state":"accepted", **load_json(be_staged/"source-receipt.json")}
         be_progress=dl/"docs/belgium-cpo-progress-2026-09.json"
         be_gap=dl/"reports/belgium/belgium-final-gap-reconciliation-2026-09-28.json"
         if be_progress.exists(): copy_file(be_progress,be/"cpo-ledger.json")
@@ -629,7 +637,22 @@ def main():
     # immutable candidate may activate it. The adapter applies complete
     # single-component direct rules; complex DATEX station rates stay unpriced.
     energyvision_cfg=cfg.get("belgiumEnergyvisionOfficial")
-    if energyvision_cfg:
+    energyvision_staged=collection_root(a.collections_root, ENERGYVISION)
+    if energyvision_staged and be_manifest_src.is_file():
+        energyvision_path=energyvision_staged/ENERGYVISION_DATA
+        with gzip.open(energyvision_path,"rt",encoding="utf-8") as handle:
+            energyvision_latest=json.load(handle)
+        normalize_evse=lambda value: re.sub(r"[^A-Z0-9]", "", str(value).upper())
+        national_evse={normalize_evse(value) for value in nap_evse_ids(be_root)}
+        evse_ids={normalize_evse(point["externalEvseId"]) for site in energyvision_latest["sites"]
+                  for station in site["stations"] for point in station["pdc"]}
+        if "" in evse_ids or evse_ids & national_evse:
+            belgium_receipts["energyvision-be-official"]={"state":"unavailable", "reason":"national_evse_overlap"}
+            energyvision_staged=None
+        else:
+            copy_file(energyvision_path,be/"energyvision-official.json.gz")
+            belgium_receipts["energyvision-be-official"]={"state":"accepted", **load_json(energyvision_staged/"source-receipt.json")}
+    if energyvision_cfg and not energyvision_staged:
         if not any(d.get("id")=="BE" for d in cfg.get("datasets",[])):
             raise AssertionError("EnergyVision cannot be enabled without BE NAP baseline")
         source_path=dl/energyvision_cfg.get("sourcePath","")
@@ -674,7 +697,7 @@ def main():
         for identifier in ("netherlands-dotnl-national","belgium-nap-national"):
             if next((a for a in current_registry.get("sources",[]) if a.get("id")==identifier and a.get("active")),None) and identifier not in local:
                 local.append(identifier)
-        if energyvision_cfg:
+        if energyvision_cfg or energyvision_staged:
             energyvision_id="energyvision-be-official"
             if any(e.get("id")==energyvision_id for e in current_registry.get("sources",[])):
                 raise AssertionError("EnergyVision source id already present")
@@ -682,11 +705,11 @@ def main():
               "id":energyvision_id,
               "label":"EnergyVision Belgium official direct CPO",
               "adapter":"energyvision-be-v1",
-              "path":"snapshot-inputs/BE/energyvision-official.json.gz",
+              "path":"../snapshot-inputs/BE/energyvision-official.json.gz",
               "countries":["BE"],
               "capabilities":["inventory","connectors","status","tariff"],
               "priority":{"identity":90,"connectors":90,"status":80,"tariff":125},
-              "refresh":"immutable Data Lab exact pin",
+              "refresh":"verified Data Lab archive" if energyvision_staged else "immutable Data Lab exact pin",
               "active":True,"optional":False
             })
             if energyvision_id not in local:local.append(energyvision_id)
@@ -703,12 +726,12 @@ def main():
                          and cfg.get("snapshotId")!="2026-10-12-nl-dotnl-validated"
                          and cfg.get("ukDirectBatch", True) is not False)
     from refresh_v9_sources import final_format_root
+    from qualify_v9_ocpi_collection import FORMATS, inputs
     uk=overlays/"UK"
     uk_final_sources = {}
-    for source in ("GB:blink_pcpr", "GB:gridserve_pcpr"):
+    for source in FORMATS:
         selected = final_format_root(a.collections_root, source, dl)
         if selected != dl:
-            from qualify_v9_ocpi_collection import inputs
             data_file, audit_file = inputs(source)
             uk_final_sources[source] = (selected, data_file, audit_file)
     copy_file(national/"uk_validated_open_feeds.json.gz", uk/"all.json.gz")
@@ -736,15 +759,17 @@ def main():
         else:
             compile_uk_direct_batch(uk)
     allego_data=uk/"sources/uk_allego_uk_pcpr_v9.json.gz"
-    allego_report=dl/"reports/uk/allego_uk-pcpr-validation-latest.json"
+    allego_root=uk_final_sources.get("GB:allego_uk_pcpr",(dl,))[0]
+    allego_report=allego_root/"reports/uk/allego_uk-pcpr-validation-latest.json"
     if uk_recent_candidate and allego_data.exists() and allego_report.exists():
         with gzip.open(allego_data,"rt",encoding="utf-8") as f: allego_payload=json.load(f)
         allego_audit=load_json(allego_report)
         if (allego_payload.get("collectedAt")!=allego_audit.get("collectedAt")
             or allego_audit.get("validatedForV9") is not True
             or allego_audit.get("sourceId")!="allego-uk-pcpr-direct"
-            or allego_audit.get("publicLocations")!=77
-            or allego_audit.get("exactPricedConnectors")!=240):
+            or allego_audit.get("publicLocations")!=len(allego_payload["sources"][0]["locations"])
+            or not allego_audit.get("exactPricedConnectors")
+            or allego_audit.get("publicConnectors")!=allego_audit.get("exactPricedConnectors")):
             raise AssertionError("Allego UK pinned source/audit mismatch")
         audit_target=uk/"reports/allego_uk-pcpr-validation-latest.json"
         copy_file(allego_report,audit_target)
@@ -1039,8 +1064,9 @@ def main():
     # A staged daily collection is not sufficient: only a matching independent
     # audit may activate Source EV in this immutable candidate.
     source_ev_data=uk/"sources/uk_source_ev_pcpr_v9.json.gz"
-    source_ev_report=dl/"reports/uk/source_ev-pcpr-latest.json"
-    source_ev_audit=dl/"reports/uk/source_ev-pcpr-validation-latest.json"
+    source_ev_root=uk_final_sources.get("GB:source_ev_pcpr",(dl,))[0]
+    source_ev_report=source_ev_root/"reports/uk/source_ev-pcpr-latest.json"
+    source_ev_audit=source_ev_root/"reports/uk/source_ev-pcpr-validation-latest.json"
     if source_ev_audit.exists():
         if not source_ev_data.exists() or not source_ev_report.exists():
             raise AssertionError("Source EV audit without collection source/report")
@@ -1579,7 +1605,7 @@ def main():
         else:
             coverage = "complete" if proof.get("complete") and not proof["excludedPriorOffers"] else "partial"
         contract["datasets"]["ES"]["offersCoverage"] = coverage
-    if energyvision_cfg:
+    if energyvision_cfg or energyvision_staged:
         contract["datasets"]["BE"]["energyvisionOfficialCpo"]="snapshot-inputs/BE/energyvision-official.json.gz"
         contract["datasets"]["BE"]["coverage"]="selected-NAP-plus-independent-EnergyVision-CPO"
     if not any(d.get("id")=="BE" for d in cfg.get("datasets",[])):
@@ -1598,6 +1624,7 @@ def main():
         }
         proofs = {key: load_json(overlays/value) for key,value in receipts.items()
                   if (overlays/value).is_file()}
+        proofs.update(belgium_receipts)
         for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
             if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
                 proofs[key]["state"] = "accepted"

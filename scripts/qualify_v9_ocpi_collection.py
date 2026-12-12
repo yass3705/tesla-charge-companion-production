@@ -18,12 +18,34 @@ FORMATS = {
         "gridserve-pcpr-direct", "validated_public_connector_exact",
         "distinctExactTariffIds", None,
     ),
+    "GB:allego_uk_pcpr": (
+        "uk_allego_uk_pcpr_v9.json.gz", "allego_uk-pcpr-validation-latest.json",
+        "allego-uk-pcpr-direct", "validated_public_exact_connector",
+        "distinctTariffs", "GBP_including_public_UK_VAT",
+    ),
+    "GB:source_ev_pcpr": (
+        "uk_source_ev_pcpr_v9.json.gz", "source_ev-pcpr-validation-latest.json",
+        "source-ev-uk-pcpr-direct", "validated_public_exact_connector",
+        "distinctTariffs", "GBP_including_public_UK_VAT",
+    ),
 }
+
+CPO = {
+    "GB:blink_pcpr": (None, "blink"),
+    "GB:gridserve_pcpr": ("GRD", None),
+    "GB:allego_uk_pcpr": ("ALL", "allego"),
+    "GB:source_ev_pcpr": ("SGB", "sourceev"),
+}
+SOURCE_EV_REPORT = "reports/uk/source_ev-pcpr-latest.json"
 
 
 def inputs(source):
     data, audit, *_ = FORMATS[source]
     return "data/national/" + data, "reports/uk/" + audit
+
+
+def input_paths(source):
+    return (*inputs(source), SOURCE_EV_REPORT) if source == "GB:source_ev_pcpr" else inputs(source)
 
 
 def prepare(source, data, artifact):
@@ -33,6 +55,13 @@ def prepare(source, data, artifact):
     _, _, identity, status, tariff_count_key, price_basis = FORMATS[source]
     [payload] = raw["sources"]
     date = raw["collectedAt"]
+    party, operator = CPO[source]
+    if source == "GB:source_ev_pcpr":
+        report = json.loads(files[SOURCE_EV_REPORT])
+        run = str(artifact["workflow_run"]["id"])
+        if (audit.get("sourceSha256") != sha(files[data_file]) or audit.get("collectionRunId") != run
+                or report.get("workflowRunId") != run or report.get("collectedAt") != date):
+            raise ValueError("Source EV audit differs from the original collection")
     if (raw["country"] != source[:2] or payload["id"] != identity or audit["collectedAt"] != date
             or utc(date) > utc(archive["created_at"]) or audit["validatedForV9"] is not True
             or audit["status"] != status or audit.get("publicUnmappedTariffReferences")):
@@ -49,9 +78,8 @@ def prepare(source, data, artifact):
     for location in locations:
         if location["publish"] is not True or location["country_code"] != source[:2]:
             raise ValueError("OCPI private or foreign site")
-        if price_basis and "blink" not in (location.get("operator") or {}).get("name", "").lower():
-            raise ValueError("OCPI operator mismatch")
-        if not price_basis and location.get("party_id") != "GRD":
+        name = "".join(c for c in (location.get("operator") or {}).get("name", "").lower() if c.isalnum())
+        if (party and location.get("party_id") != party) or (operator and operator not in name):
             raise ValueError("OCPI operator mismatch")
         for evse in location["evses"]:
             if evse.get("status", "").upper() == "REMOVED":
@@ -71,5 +99,5 @@ def prepare(source, data, artifact):
     ref = artifact["workflow_run"]
     receipt = {"source": source, "runId": ref["id"], "sourceCommit": ref["head_sha"],
                "artifactId": artifact["id"], "sourceRetrievedAt": date, "archiveSha256": sha(data),
-               "files": {name: sha(files[name]) for name in (data_file, audit_file)}, "publication": False}
+               "files": {name: sha(files[name]) for name in input_paths(source)}, "publication": False}
     return {name: files[name] for name in receipt["files"]}, receipt

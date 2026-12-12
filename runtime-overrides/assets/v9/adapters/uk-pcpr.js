@@ -10,14 +10,35 @@
   const reject=reason=>{throw new Error('Allego V9 PCPR rejected: '+reason);};
   const COMPONENTS=new Set(['ENERGY','TIME','PARKING_TIME','FLAT']);
 
+  function energyWithUnresolvedParking(elements){
+    const energy=elements.filter(element=>!Object.keys(element?.restrictions||{}).length&&
+      element?.price_components?.length===1&&element.price_components[0].type==='ENERGY');
+    const parking=elements.filter(element=>!energy.includes(element));
+    if(energy.length!==1||!parking.length||!parking.every(element=>{
+      const restriction=element?.restrictions,component=element?.price_components?.[0];
+      return restriction&&Object.keys(restriction).join(',')==='min_duration'&&
+        Number.isInteger(restriction.min_duration)&&restriction.min_duration>=0&&
+        element.price_components.length===1&&component?.type==='PARKING_TIME'&&
+        (num(component.price)??-1)>=0&&Number.isInteger(component.step_size)&&component.step_size>0&&component.vat==null;
+    }))return null;
+    const bands=parking.map(element=>element.restrictions.min_duration);
+    if(new Set(bands).size!==bands.length)return null;
+    return energy;
+  }
+
   function pricingFromTariff(t){
     if(!t||t.country_code!=='GB'||t.currency!=='GBP'||t.tccPriceBasis!=='GBP_including_public_UK_VAT')return null;
     if(['start_date_time','end_date_time'].some(k=>t[k]))return null;
     if(!Array.isArray(t.elements)||!t.elements.length)return null;
+    // Keep an independently priced energy component when graduated parking
+    // has rounding that the comparator cannot yet apply to those intervals.
+    const baseOnly=t.elements.some(el=>el?.price_components?.some(c=>c.type==='PARKING_TIME'&&num(c.step_size)!==1));
+    const elements=baseOnly?energyWithUnresolvedParking(t.elements):t.elements;
+    if(!elements)return null;
     const r={scope:'allDay',currency:'GBP'};
     let components=0;
     const stepValues={};
-    for(const element of t.elements){
+    for(const element of elements){
       if(!element||!Array.isArray(element.price_components)||!element.price_components.length)return null;
       const restrictions=element.restrictions||{},keys=Object.keys(restrictions);
       if(keys.some(k=>!['start_date','min_duration'].includes(k)))return null;
@@ -49,7 +70,7 @@
     if(!components)return null;
     if(stepValues.ENERGY>1)r.energyStepWh=stepValues.ENERGY;
     if(stepValues.TIME>1)r.chargingTimeStepSeconds=stepValues.TIME;
-    return{type:'rules',rules:[r]};
+    return{type:'rules',rules:[r],...(baseOnly?{postChargeFeeUnknown:true}:{})};
   }
 
   function tariffValidFrom(t){

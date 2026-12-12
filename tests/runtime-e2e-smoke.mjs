@@ -25,6 +25,7 @@ const franceIonityExact=require(path.join(runtime,'assets/v9/adapters/france-ion
 const atlanteItalyExact=require(path.join(runtime,'assets/v9/adapters/atlante-italy-exact.js'));
 const netherlandsDotnl=require(path.join(runtime,'assets/v9/adapters/netherlands-dotnl.js'));
 const belgiumNap=require(path.join(runtime,'assets/v9/adapters/belgium-nap.js'));
+const energyvisionBelgium=require(path.join(runtime,'assets/v9/adapters/energyvision-belgium.js'));
 const extension=require(path.join(runtime,'assets/v9/production-loader-extension.js'));
 
 function fileFetch(baseRoot){
@@ -60,11 +61,13 @@ const ckGuestActive=registry.sources.some(s=>s.id==='uk-connected-kerb-guest-dir
 if(ckGuestActive)wanted.add('uk-connected-kerb-guest-direct');
 const spieDirectActive=registry.sources.some(s=>s.id==='france-spie-metropolis-direct-exact'&&s.active===true);
 if(spieDirectActive)wanted.add('france-spie-metropolis-direct-exact');
+const energyvisionActive=registry.sources.some(s=>s.id==='energyvision-be-official'&&s.active===true);
+if(energyvisionActive)wanted.add('energyvision-be-official');
 const subRegistry={...registry,sources:(registry.sources||[]).filter(s=>wanted.has(s.id))};
 
 extension.install({
   baseLoaders:browserLoaders,
-  adapters:{germanyNational:de,ukOpenFeeds:uk,ukPcpr,moroccoPublic:ma,nationalCompact,directOffers,legacyDirectStations,switzerlandAvia,italyIonityExact,franceIonityExact,atlanteItalyExact,netherlandsDotnl,belgiumNap}
+  adapters:{germanyNational:de,ukOpenFeeds:uk,ukPcpr,moroccoPublic:ma,nationalCompact,directOffers,legacyDirectStations,switzerlandAvia,italyIonityExact,franceIonityExact,atlanteItalyExact,netherlandsDotnl,belgiumNap,energyvisionBelgium}
 });
 
 const loaders=browserLoaders.createRegistryLoaders({
@@ -80,8 +83,9 @@ if(sourceEvActive)assert.equal(typeof loaders['uk-source-ev-pcpr-direct'],'funct
 if(allegoActive){
   assert.equal(typeof loaders['allego-uk-pcpr-direct'],'function');
   const allegoRows=await loaders['allego-uk-pcpr-direct']();
-  assert.equal(allegoRows.stations.length,77);
-  assert.equal(allegoRows.stations.reduce((n,s)=>n+s.offers.length,0),240);
+  const audit=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/UK/reports/allego_uk-pcpr-validation-latest.json')));
+  assert.equal(allegoRows.stations.length,audit.publicLocations);
+  assert.equal(allegoRows.stations.reduce((n,s)=>n+s.offers.length,0),audit.exactPricedConnectors);
 }
 if(ckGuestActive)assert.equal(typeof loaders['uk-connected-kerb-guest-direct'],'function');
 assert.equal(typeof loaders['morocco-evgo-native'],'function');
@@ -184,9 +188,13 @@ assert.ok(gbPriced.length>0,'GB returned no priced stations from exact tariff jo
 assert.ok(gbResult.diagnostics.sources['uk-production-open-feeds']?.loaded===true);
 let sourceEvStations=0;
 if(sourceEvActive){
-  const sourceEvResult=await engine.queryArea({countryCode:'GB',origin:{lat:56.114716,lon:-3.770529},radiusKm:2,routingBudget:20});
+  const sourceEvRaw=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'snapshot-inputs/UK/sources/uk_source_ev_pcpr_v9.json.gz'))));
+  const testedLocation=sourceEvRaw.sources[0].locations.find(loc=>loc.evses.some(evse=>evse.connectors.some(c=>c.tariff_ids?.length)));
+  assert.ok(testedLocation,'Source EV archive has no deterministically scoped tariff');
+  const origin={lat:Number(testedLocation.coordinates.latitude),lon:Number(testedLocation.coordinates.longitude)};
+  const sourceEvResult=await engine.queryArea({countryCode:'GB',origin,radiusKm:2,routingBudget:20});
   assert.ok(sourceEvResult.diagnostics.sources['uk-source-ev-pcpr-direct']?.loaded===true,'Source EV runtime source did not load');
-  const exact=sourceEvResult.stations.filter(s=>s.physicalOperator?.name==='Source EV'&&(s.offers||[]).some(o=>o.provider==='Source EV'&&o.connectorIds?.length===1));
+  const exact=sourceEvResult.stations.filter(s=>s.physicalOperator?.name==='Source EV'&&(s.offers||[]).some(o=>o.provider==='Source EV'&&o.connectorIds?.length===1&&o.stationIds?.includes(testedLocation.id)));
   assert.ok(exact.length>0,'Source EV exact connector offers missing near a verified site');
   sourceEvStations=exact.length;
 }
@@ -247,6 +255,16 @@ if(beActive){
   assert.ok(beResult.diagnostics.sources['belgium-nap-national']?.loaded===true,'BE NAP source not loaded');
   bePriced=beResult.stations.filter(s=>(s.offers||[]).some(o=>o.kind==='direct'&&o.currency==='EUR'));
   assert.ok(bePriced.length>0,'BE NAP exact gross EUR offers missing near Brussels');
+}
+if(energyvisionActive){
+  const file=path.join(root,'snapshot-inputs/BE/energyvision-official.json.gz');
+  const raw=JSON.parse(zlib.gunzipSync(fs.readFileSync(file)));
+  const site=energyvisionBelgium.normalizePayload(raw).find(row=>row.offers.length);
+  assert.ok(site,'EnergyVision has no exact price on a qualified EVSE');
+  const area=await engine.queryArea({countryCode:'BE',origin:{lat:site.latitude,lon:site.longitude},radiusKm:2,routingBudget:20});
+  assert.equal(area.diagnostics.sources['energyvision-be-official']?.loaded,true);
+  const matched=area.stations.find(row=>row.id===site.canonicalId&&row.provenance.some(proof=>proof.sourceId==='energyvision-be-official'&&proof.sourceStationId===site.sourceStationId));
+  assert.ok(matched?.offers.some(offer=>offer.id===site.offers[0].id&&offer.evseIds.length===1));
 }
 
 const frResult=await engine.queryArea({countryCode:'FR',origin:{lat:48.8566,lon:2.3522},radiusKm:25,routingBudget:20});

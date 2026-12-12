@@ -189,7 +189,7 @@
  }
  function normalizePayload(payload,{sourceId='energyvision-be-official',bounds=null}={}){
    if(payload?.provider!=='EnergyVision'||payload?.country!=='BE'||payload?.v9PublicationReady!==false||
-      payload?.v9PricedPDC!==0||payload?.counts?.distinctExternalEvseIds<3500||
+      payload?.v9PricedPDC!==0||!(payload?.counts?.distinctExternalEvseIds>0)||
       payload?.counts?.sourcePDC!==payload?.counts?.distinctExternalEvseIds||
       payload?.napCrosswalk?.unmatchedIds!==payload?.counts?.sourcePDC||
       !/^[a-f0-9]{64}$/.test(text(payload.sourceSha256)))throw new Error('Unverified EnergyVision CPO source');
