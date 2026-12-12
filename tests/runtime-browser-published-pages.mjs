@@ -7,6 +7,7 @@ const locations=[
   ['FR','Paris',48.85485,2.35053],
   ['FR',"Saint-Cyr-l’École",48.80772,2.05469],
   ['FR','Champs-sur-Marne',48.84254,2.586],
+  ['ES','Madrid — Telpark Serrano',40.4283301,-3.6875494],
 ];
 const expected=process.env.TCC_EXPECTED_PUBLISH_RUN||'';
 assert.match(expected,/^\d+$/u);
@@ -122,7 +123,20 @@ async function visit(width,height,touch){
                   ||{pricedRows:rows.length,firstRow:rows[0]?.textContent?.trim().slice(0,350)};
               }
             }
-            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,platforms,
+            let reveNew=null;
+            if(code==='ES'){
+              let more=document.querySelector('.v9-more-stations');
+              while(more){more.click();more=document.querySelector('.v9-more-stations');}
+              const offerId='es:reve:direct:dba7f385-6b8d-4498-a177-83feb7d70941';
+              const cards=[...document.querySelectorAll('#results .v9-result-card')];
+              const card=cards.find(row=>/Telpark.*Serrano 41/iu.test(row.querySelector(':scope > b')?.textContent||''));
+              const rows=[...card?.querySelectorAll('[data-v9-lane-label="Direct"][data-v9-tariff-state="priced"]')||[]];
+              const row=rows.find(item=>item.querySelector('.v9-tariff-detail')?.textContent.includes(offerId));
+              reveNew={foundCard:!!card,foundExactOffer:!!row,total:Number(row?.dataset.v9EffectiveTotal),
+                pdc:row?.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
+                detail:row?.querySelector('.v9-pdc-detail')?.textContent};
+            }
+            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,platforms,reveNew,
               cards:document.querySelectorAll('#results .v9-result-card').length,
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
@@ -149,6 +163,11 @@ async function visit(width,height,touch){
           for(const label of ['Electra','Electroverse']){
             assert.ok(observed.platforms[label]?.offerId,`Missing scoped ${label} price on the Paris results`);
           }
+        }
+        if(country==='ES'){
+          assert.ok(observed.reveNew?.foundExactOffer,JSON.stringify(observed.reveNew));
+          assert.match(observed.reveNew.pdc,/22 kW/u);
+          assert.equal(Math.round(observed.reveNew.total*100),1755);
         }
         if(city.startsWith('Saint-Cyr')){
           const label=await page.locator('#results .v9-result-card').filter({hasText:'Rue de l’Aérostation maritime'}).count();
