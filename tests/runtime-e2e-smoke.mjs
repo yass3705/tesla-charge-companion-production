@@ -263,7 +263,7 @@ if(energyvisionActive){
   assert.ok(site,'EnergyVision has no exact price on a qualified EVSE');
   const area=await engine.queryArea({countryCode:'BE',origin:{lat:site.latitude,lon:site.longitude},radiusKm:2,routingBudget:20});
   assert.equal(area.diagnostics.sources['energyvision-be-official']?.loaded,true);
-  const matched=area.stations.find(row=>row.sourceStationId===site.sourceStationId);
+  const matched=area.stations.find(row=>row.id===site.canonicalId&&row.provenance.some(proof=>proof.sourceId==='energyvision-be-official'&&proof.sourceStationId===site.sourceStationId));
   assert.ok(matched?.offers.some(offer=>offer.id===site.offers[0].id&&offer.evseIds.length===1));
 }
 
