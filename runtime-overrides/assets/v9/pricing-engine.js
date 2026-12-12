@@ -559,6 +559,10 @@
       total+=evaluated.totalEur;
       components.componentGroups.push({kind:group.kind||null,matched:true,costEur:evaluated.totalEur,components:evaluated.components,rule,segmented:mustSegment});
     }
+    if(pricing.priceSelectionBasis==='session_start_local_time'&&groups.some(group=>group.rules?.some(rule=>num(rule.pricePerKwh)!=null))){
+      const energy=components.componentGroups.filter(group=>group.matched&&num(group.rule?.pricePerKwh)!=null);
+      if(energy.length!==1)return{complete:false,reason:energy.length?'ambiguous_start_energy_price':'missing_start_energy_price'};
+    }
     if(matchedGroups===0)return{complete:false,reason:'no_matching_tariff_component',components};
     return{complete:true,totalEur:money(total),components};
   }

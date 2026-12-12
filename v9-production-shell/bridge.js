@@ -510,7 +510,11 @@
       }
       const days=(rule?.daysOfWeek??rule?.days??[]).map(d=>['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][d]).filter(Boolean);
       const window=(days.length?' '+days.join(', '):'')+(rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')');
-      add(rule?.pricePerKwh,'kWh',currency,window);
+      add(rule?.pricePerKwh,'kWh',currency,(rule?.energyRounding==='started_kwh'?' entamé':'')+window);
+      if(num(rule?.connectedTimeFreeMinutes)!=null){
+        add(rule.connectedTimePerMinuteAfterFreeEur,'min',currency,
+          (rule.connectedTimeAfterFreeStepSeconds===60?' entamée':'')+' après '+rule.connectedTimeFreeMinutes+' min de connexion');
+      }
       add(rule?.pricePerMinute,'min',currency,' connecté'+window);
       add(rule?.chargePerMinute??rule?.chargingTimePerMinuteEur,'min',currency,' charge'+window);
       add(rule?.connectedTimePerMinuteEur,'min',currency,' connecté'+window);

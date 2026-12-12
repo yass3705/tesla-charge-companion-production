@@ -89,3 +89,15 @@ assert.equal(amsterdamQuote.totalEur,3.45,'split equal energy at Amsterdam 17:00
 assert.equal(sessions.evaluateTimelineOffer(offer(null),{...timeline,timeZone:undefined}),null,
   'an unknown time zone cannot fall back to the browser clock');
 console.log('V9 pricing time zones, DST and midnight: pass');
+
+// Electra keeps the local start price when the charge crosses a tariff boundary.
+const startGrid=rules=>({currency:'EUR',pricing:{type:'component_groups',timeZone:'Europe/Paris',
+  priceSelectionBasis:'session_start_local_time',componentGroups:rules.map(rule=>({rules:[rule]}))}});
+const morning={scope:'timeWindow',days:[2,3],start:'06:00',end:'12:00',pricePerKwh:.49};
+const peak={...morning,start:'12:00',end:'20:00',pricePerKwh:.61};
+const idle={scope:'allDay',congestionTimePerMinute:0};
+const tuesday={startAt:'2026-12-15T10:50:00Z',durationMinutes:30,chargingMinutes:30,energyKwh:45};
+assert.equal(pricing.evaluateOffer(startGrid([morning,peak,idle]),tuesday).totalEur,22.05);
+assert.equal(pricing.evaluateOffer(startGrid([morning,peak,idle]),{...tuesday,startAt:'2026-12-15T11:00:00Z'}).totalEur,27.45);
+assert.equal(pricing.evaluateOffer(startGrid([peak,idle]),tuesday).complete,false);
+assert.equal(pricing.evaluateOffer(startGrid([morning,morning,idle]),tuesday).complete,false);

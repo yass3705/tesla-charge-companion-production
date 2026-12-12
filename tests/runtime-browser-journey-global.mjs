@@ -14,7 +14,7 @@ async function checkBois(page){
     for(const evse of ['FRIZFEFAST40411','FRIZFEFAST40413','FRIZFEFAST40412','FRELCE2EV6']){
       const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary').textContent.includes(evse));
       quotes[evse]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(el=>({
-        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),detail:el.innerText.slice(0,100)}));
+        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),platform:el.textContent.includes('electra-platform:')}));
     }
     return {quotes,country:area?.query?.countryCode,ids:(area?.stations||[]).map(s=>s.id).slice(0,12)};
   });
@@ -22,8 +22,12 @@ async function checkBois(page){
   for(const [id,rows] of Object.entries(proof.quotes)){
     const izivia=id.startsWith('FRIZ');
     for(const label of izivia?['Direct']:['Direct','Electra']){
-      const row=rows.find(r=>r.label===label);
-      if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>13.5);else assert.equal(Number(row?.total),izivia?13.5:22.05,id+' '+label);
+      const row=rows.find(r=>r.label===label&&(label!=='Electra'||r.platform));
+      // 75 kWh × 60% plus the mocked 2.5 km approach at 15 kWh / 100 km.
+      const kwh=45+2.5*.15;
+      const base=izivia?Math.ceil(kwh)*.30:kwh*.49;
+      if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>base);
+      else assert.equal(Number(row?.total),Number(base.toFixed(6)),id+' '+label);
       if(!izivia)assert.ok(row.days);
     }
   }
@@ -31,7 +35,7 @@ async function checkBois(page){
 }
 
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-const page=await browser.newPage({serviceWorkers:'block'});
+const page=await browser.newPage({timezoneId:'Europe/Paris',serviceWorkers:'block'});
 await page.addInitScript(()=>{localStorage.setItem('tccDefaultOrigin','47.61764, 9.2688');localStorage.setItem('tccMaxDistanceKm','100');});
 const failures=[],mockCalls={reverse:0,route:0},consoleMessages=[],requestFailures=[];
 page.on('pageerror',e=>failures.push(e.message));
@@ -206,7 +210,7 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  await checkBois(page);
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1')await checkBois(page);
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
