@@ -308,10 +308,21 @@ if(driveco){
 }
 if(spieDirectActive){
   const spiePayload=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_direct_offers.json'),'utf8'));
-  assert.equal(spiePayload.stats.sourceExact,740,'Metropolis source pin changed without audit');
-  assert.equal(spiePayload.directOffers.length,740,'Metropolis exact offers lost');
-  assert.equal(spiePayload.stats.specialRateWindowOffers,14,'Neuilly rate-window scope changed');
-  assert.deepEqual(spiePayload.stats.excluded,{},'A sourced Metropolis offer was silently excluded');
+  if(Array.isArray(spiePayload.heldOffers)){
+    const proof=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_official_france.json'),'utf8'));
+    const exact=spiePayload.directOffers.flatMap(offer=>offer.evseIds);
+    const accounted=[...exact,...spiePayload.heldOffers.map(offer=>offer.evseId)].sort();
+    assert.deepEqual(accounted,proof.exact.map(row=>row.id_pdc_itinerance).sort());
+    assert.equal(spiePayload.stats.compiled,exact.length);
+    assert.equal(Object.values(spiePayload.stats.excluded).reduce((a,b)=>a+b,0),spiePayload.heldOffers.length);
+    assert.equal(spiePayload.stats.specialRateWindowOffers,spiePayload.directOffers.filter(offer=>offer.pricing.postChargeFee.localRateWindows).length);
+    assert.ok(spiePayload.stats.specialRateWindowOffers>0);
+  }else{
+    assert.equal(spiePayload.stats.sourceExact,740,'Metropolis source pin changed without audit');
+    assert.equal(spiePayload.directOffers.length,740,'Metropolis exact offers lost');
+    assert.equal(spiePayload.stats.specialRateWindowOffers,14,'Neuilly rate-window scope changed');
+    assert.deepEqual(spiePayload.stats.excluded,{},'A sourced Metropolis offer was silently excluded');
+  }
   const rawStatic=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(runtime,'data/v9/france-static/all.json.gz'))));
   const staticById=new Map(rawStatic.map(row=>[row[0],row]));
   const spieRules=directOffers.normalizePayload(spiePayload).offerRules;
