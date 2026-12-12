@@ -43,43 +43,67 @@ async function visit(width,height,touch){
         sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
       }
     },locations);
-    const response=await page.goto(url,{waitUntil:'domcontentloaded'});
-    assert.equal(response?.status(),200);
-    await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:120_000});
-    const snapshot=await page.evaluate(()=>window.__TCC_V9_SHELL_CONFIG__?.snapshotId);
-    assert.ok(snapshot?.endsWith('-r'+expected),`Pages serves unexpected snapshot ${snapshot}`);
-    await page.evaluate(()=>{
-      document.querySelector('nav button[data-tab="compare"]')?.click();
-      document.getElementById('compare')?.classList.add('active');
-      document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;});
-    });
-    assert.equal(await page.locator('#simRanking').inputValue(),'costPerKm');
-    assert.equal(await page.evaluate(()=>document.querySelector('#simOrigin')?.parentElement?.nextElementSibling
-      ===document.querySelector('#simMaxDistance')?.parentElement),true);
+    async function openSearch(){
+      const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45_000});
+      assert.equal(response?.status(),200);
+      await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready||window.__TCC_V9_SHELL__?.error,null,{timeout:120_000});
+      const {snapshot,error}=await page.evaluate(()=>({snapshot:window.__TCC_V9_SHELL_CONFIG__?.snapshotId,
+        error:window.__TCC_V9_SHELL__?.error}));
+      assert.equal(error,undefined,'The deployed comparison could not start');
+      assert.ok(snapshot?.endsWith('-r'+expected),`Pages serves unexpected snapshot ${snapshot}`);
+      await page.evaluate(()=>{
+        document.querySelector('nav button[data-tab="compare"]')?.click();
+        document.getElementById('compare')?.classList.add('active');
+        document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;});
+      });
+      assert.equal(await page.locator('#simRanking').inputValue({timeout:10_000}),'costPerKm');
+      assert.equal(await page.evaluate(()=>document.querySelector('#simOrigin')?.parentElement?.nextElementSibling
+        ===document.querySelector('#simMaxDistance')?.parentElement),true);
+      return snapshot;
+    }
+    const snapshot=await openSearch();
     const results=[];
     for(const [country,city,lat,lon] of locations){
-      await page.locator('#simOrigin').fill(`${lat}, ${lon}`);
-      await page.locator('#simMaxDistance').fill('12');
-      const observed=await page.evaluate(async code=>{
-        const area=await window.compare();
-        const stations=(area?.stations||[]).filter(station=>station.countryCode===code);
-        const sample=stations.flatMap(station=>{
-          const best=area.sessionEvaluations?.[station.id]?.best;
-          if(!best||!Number.isFinite(best.total)||!best.result?.complete)return[];
-          const offer=(station.offers||[]).find(item=>item.id===best.offerId);
-          return [{stationId:station.id,offerId:best.offerId,provider:best.provider||offer?.provider,
-            total:best.total,currency:best.currency||best.result.currency,
-            evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[]}];
-        }).find(item=>item.evseIds.length);
-        return {country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
-          cards:document.querySelectorAll('#results .v9-result-card').length,
-          overflow:document.documentElement.scrollWidth>innerWidth};
-      },country);
-      assert.equal(observed.country,country,`Search failed in ${city}`);
-      assert.ok(observed.stations>0&&observed.cards>0,`No local results in ${city}`);
-      assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
-      results.push({city,...observed});
-      console.error(`Verified ${city} at ${width}px (${observed.stations} stations).`);
+      console.error(`Searching ${city} at ${width}px.`);
+      try{
+        await page.locator('#simOrigin').fill(`${lat}, ${lon}`,{timeout:10_000});
+        await page.locator('#simMaxDistance').fill('5',{timeout:10_000});
+        await page.locator('#simNow').fill('20',{timeout:10_000});
+        await page.locator('#simTarget').fill('80',{timeout:10_000});
+        await page.evaluate(code=>{
+          window.__TCC_LIVE_PROOF__=null;
+          window.compare().then(area=>{
+            const stations=(area?.stations||[]).filter(station=>station.countryCode===code);
+            const sample=stations.flatMap(station=>{
+              const evaluation=area.sessionEvaluations?.[station.id];
+              const best=evaluation?.best;
+              if(!best||!Number.isFinite(best.total)||!best.result?.complete)return[];
+              const offer=(station.offers||[]).find(item=>item.id===best.offerId);
+              return [{stationId:station.id,sourceStationId:station.sourceStationId,offerId:best.offerId,
+                provider:best.provider||offer?.provider,kind:best.kind,
+                total:best.total,currency:best.targetCurrency,sourceTotal:best.result.totalEur,
+                sourceCurrency:best.currency,billedEnergyKwh:evaluation.billedEnergyKwh,
+                evseId:best.evseId,connectorId:best.connectorId,powerKw:best.connectorPowerKw,
+                evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[],
+                components:best.result.components}];
+            }).find(item=>item.evseIds.length);
+            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
+              cards:document.querySelectorAll('#results .v9-result-card').length,
+              overflow:document.documentElement.scrollWidth>innerWidth};
+          }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
+        },country);
+        const observed=await page.waitForFunction(()=>window.__TCC_LIVE_PROOF__,null,{timeout:75_000})
+          .then(result=>result.jsonValue());
+        assert.equal(observed.error,undefined);
+        assert.equal(observed.country,country,`Search failed in ${city}`);
+        assert.ok(observed.stations>0&&observed.cards>0,`No local results in ${city}`);
+        assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
+        results.push({city,...observed});
+      }catch(error){
+        console.error(`${city} at ${width}px: ${error.message}`);
+        results.push({city,country,error:error.message});
+        await openSearch();
+      }
     }
     const publicData=[...dataFilesByRevision].filter(([,files])=>files.has('data-manifest.json')
       &&files.has('runtime/data/v9/source-registry.json')
@@ -104,6 +128,7 @@ try{
     result.push(await visit(...viewport));
   }
   console.log(JSON.stringify({url,routing:'public routing calls disabled',viewports:result},null,2));
+  assert.ok(result.every(view=>view.results.every(search=>!search.error)),'At least one live search failed');
 }finally{
   await browser.close();
 }
