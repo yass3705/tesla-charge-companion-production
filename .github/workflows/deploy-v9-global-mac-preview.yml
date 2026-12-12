@@ -242,12 +242,13 @@ jobs:
           connectors=[c for l in locations for e in l["evses"] for c in e["connectors"]]
           priced=sum(bool(c.get("tariff_ids")) for c in connectors)
           assert len(locations)==audit["publicLocations"],"Blink location coverage mismatch"
-          assert len(connectors)==audit["publicConnectors"]==collection["publicConnectors"],"Blink public connector coverage mismatch"
+          assert len(connectors)==audit["publicConnectors"],"Blink public connector coverage mismatch"
           assert priced==audit["exactPricedConnectors"],"Blink exact priced connector coverage mismatch"
           assert priced+audit["unpricedPublicConnectors"]==len(connectors),"Blink connector accounting mismatch"
           assert audit["distinctTariffs"]==len(doc["sources"][0]["tariffs"]),"Blink tariff catalogue mismatch"
           if root == Path("datalab"):
               assert doc["collectedAt"]==collection["collectedAt"]
+              assert len(connectors)==collection["publicConnectors"]
               assert len(locations)==collection["publicBlinkLocations"]
               assert priced==collection["pricedExactConnectors"]
               assert audit["unpricedPublicConnectors"]==collection["unpricedPublicConnectors"]
