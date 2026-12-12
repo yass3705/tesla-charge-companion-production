@@ -324,6 +324,18 @@ if(electric55ExactActive){
   assert.equal(lons.stations.filter(s=>(s.offers||[]).some(o=>o.id===direct[0].id)).length,1,
     'the exact site offer must not spread to nearby Electric 55 stations');
 }
+const irveReviewPath=path.join(root,'snapshot-inputs/FR/irve-source-review.json.gz');
+if(fs.existsSync(irveReviewPath)){
+  const review=JSON.parse(zlib.gunzipSync(fs.readFileSync(irveReviewPath)));
+  assert.equal(frStaticManifest.sourceRetrievedAt,review.candidateReceipt.sourceRetrievedAt);
+  assert.equal(frStaticManifest.allSha256,review.candidateReceipt.allSha256);
+  const held=new Set(Object.values(review.platforms).flatMap(platform=>(platform.review||[]).map(row=>row.offerId)));
+  for(const station of frResult.stations){
+    for(const offer of station.offers||[]){
+      assert.ok(!held.has(offer.id),'An eMSP offer needing station/EVSE requalification reached the runtime');
+    }
+  }
+}
 const frPriced=frResult.stations.filter(s=>(s.offers||[]).length>0);
 const frElectroverse=frResult.stations.filter(s=>(s.offers||[]).some(o=>o.provider==='Electroverse'));
 const frElectra=frResult.stations.filter(s=>(s.offers||[]).some(o=>o.provider==='Electra'));
