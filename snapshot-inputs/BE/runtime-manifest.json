@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "country": "BE",
+  "coverage": "partial-selected-cpo",
+  "primaryFile": "manifest.json",
+  "locations": 17057,
+  "evses": 73717,
+  "operatorsSeen": 71,
+  "cpoStatusCounts": {
+    "complete": 62,
+    "partial": 9,
+    "blocked": 0,
+    "total": 71
+  },
+  "policy": "Eco-Movement selected-CPO NAP baseline with exact tariff records; missing operators and unresolved prices remain fail-closed."
+}

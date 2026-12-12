@@ -1,0 +1,12 @@
+{
+  "state": "accepted_preview",
+  "source": "MA:evgo",
+  "runId": 48970917215,
+  "artifactId": 16614474833,
+  "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+  "archiveSha256": "8c67c065638a1b10507f95d8bd440eb978e8943141ab76e33ae9aade30935d51",
+  "sourceRetrievedAt": "2026-12-12T11:52:38.234925+00:00",
+  "dataSha256": "0aa4a404df637ab5ec909e932a77e91292f2108518f56ea668eed2d2ec983458",
+  "publication": false,
+  "rejectedNewerArchives": []
+}

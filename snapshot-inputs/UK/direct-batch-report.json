@@ -1,0 +1,296 @@
+{
+  "Be.EV": {
+    "locations": 600,
+    "connectors": 2539,
+    "tariffs": 2539,
+    "status": "complete",
+    "sourceAudit": {
+      "sourceFile": "uk_beev_public_map.json.gz",
+      "sourceSha256": "9c7cd79d0e66fd5b4f9edc17c267738327704dea7e303e418307a28c4738d127",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Applegreen Fast Charge": {
+    "locations": 261,
+    "connectors": 534,
+    "tariffs": 534,
+    "status": "complete",
+    "sourceAudit": {
+      "sourceFile": "uk_applegreen_public_stations.json.gz",
+      "sourceSha256": "36793fa341a7485aaf358f8833aa348cefe49da8939a22da1e035e3405dc6f9f",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Wenea": {
+    "locations": 209,
+    "connectors": 630,
+    "tariffs": 630,
+    "status": "complete",
+    "sourceAudit": {
+      "sourceFile": "uk_wenea_direct_priced.json.gz",
+      "sourceSha256": "47f9979a8f0e9d5712c4cb36d73499c28ca47a20b205d1a938d3d9be381d3b08",
+      "excludedDuplicateConnectors": 1,
+      "excludedEmptyTestLocations": 1,
+      "retainedEmptyPublicLocations": 2,
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "IONITY": {
+    "locations": 83,
+    "connectors": 872,
+    "tariffs": 872,
+    "status": "complete",
+    "sourceAudit": {
+      "sourceFile": "ionity_direct_stations_uk.json.gz",
+      "sourceSha256": "189ac55822585ae848556919781e229ca6e8fd910bec77f0cf6e7a7686454f61",
+      "renewal": {
+        "status": "preserved_last_good",
+        "reason": "source_invariant_failed",
+        "candidateSha256": {
+          "ionity_direct_stations_uk.json.gz": "85e82e973aeb05f1c56ba24028854bc7b6f9bfa003596b7ef2e5b7b4a6abfe5f"
+        }
+      }
+    }
+  },
+  "Zest": {
+    "locations": 1987,
+    "connectors": 3469,
+    "tariffs": 2797,
+    "status": "complete_with_fail_closed_residual",
+    "sourceAudit": {
+      "sourceFile": "uk_zest_public_map.json.gz",
+      "sourceSha256": "862eec5307f8ecfa4a00cbbc9b39a5d8c245086f4715df0c8cde89bd0d8928f9",
+      "unpricedDayNightIdleWindow": 642,
+      "unpricedAbsentPrice": 31,
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "RAW Charging": {
+    "locations": 250,
+    "connectors": 500,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_raw_official_ocpi.json.gz",
+      "sourceSha256": "68814f8cfa3dcf6cf68d4cf473c8411dbd5c3ef14651ffd951820ee33fe90eaf",
+      "tariffQuarantineReason": "OCPI VAT field and consumer gross price not independently reconciled",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "JOLT": {
+    "locations": 71,
+    "connectors": 155,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_jolt_pcpr.json.gz",
+      "sourceSha256": "21f38a793f1fd773194a612f8fc5ef784064a54cce102b67e2c9d47898c68b12",
+      "tariffQuarantineReason": "station prices absent in PCPR; first 7 kWh, session fee and minimum depend on payment channel",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "3ti Energy Hubs": {
+    "locations": 7,
+    "connectors": 78,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_3ti_fuuse.json.gz",
+      "sourceSha256": "1540683f9203d4a6f3f73b465e3b42baa90f45f1b5af29873214bf1f2e3e14ee",
+      "tariffQuarantineReason": "OCPI min_kwh restriction and VAT basis not supported by current runtime",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Shell Recharge": {
+    "locations": 32,
+    "connectors": 206,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_shell_ev_public_locations.json.gz",
+      "sourceSha256": "5f7ba9539d73ed04aa219b63a57b77506800dc883351825bb677407306ffe3b8",
+      "unknownPowerConnectors": 18,
+      "tariffQuarantineReason": "Shell_RP_2 units/VAT not reconciled with gross guest price",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "TotalEnergies": {
+    "locations": 1439,
+    "connectors": 3263,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_totalenergies_chargeplus_locations.json.gz",
+      "sourceSha256": "49475475e708dd90f92728b074d6b999095f4bbefee9c2391100f4c24fba5f37",
+      "tariffQuarantineReason": "official PAYG has local time windows, idle/parking fees, minimum energy and dated site promotions; current compiler cannot quote full session cost",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Qwello": {
+    "locations": 96,
+    "connectors": 359,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_qwello_public_evses.json.gz",
+      "sourceSha256": "e07f121712f3c94c9ab16b97c8d209460c9aa56413f83a5b3b44bca6dfa599f7",
+      "tariffQuarantineReason": "minute charges, day/night windows, caps and reservation fee require a complete supported pricing model",
+      "unknownPowerConnectors": 359,
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Osprey Charging": {
+    "locations": 407,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "uk_osprey_public_map_priced.json.gz",
+      "sourceSha256": "6c70220dfb2c39abf093187f1f6f4831b770d8fe2320c5ba8f3f6cd0048a9059",
+      "connectorQuarantineReason": "public map groups connectors by count/type without stable connector or EVSE identities",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Fastned": {
+    "locations": 42,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "fastned_direct_stations_uk.json.gz",
+      "sourceSha256": "9b846dc6b5084b23c77686338416e7ebfe76ba21e75fdf7310ab29c580be3573",
+      "connectorQuarantineReason": "location page reports charging-point count and network rates, not exact connector identities",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Roam": {
+    "locations": 401,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "uk_roam_public_map.json.gz",
+      "sourceSha256": "dd1c0dae058a426a9d65a515760cbc29172e93d17c6c612b103526172699957e",
+      "connectorQuarantineReason": "public map has connector type/count and standard rate but no stable connector identities",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Lidl": {
+    "locations": 313,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "uk_lidl_public_ev_stores.json.gz",
+      "sourceSha256": "694c2c8113c46f290cf370ec8769ebbe209ec1c7a7e64dcfe3ec45881e2f91ee",
+      "connectorQuarantineReason": "official store locator confirms EV charging and network tariffs but publishes no EVSE IDs or powers",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Charge My Street": {
+    "locations": 106,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "uk_charge_my_street_map.json.gz",
+      "sourceSha256": "08acd53c2b77f75b6ad42abd239278fed50f3903c47b62d46fe698ce770b132b",
+      "connectorQuarantineReason": "public map and network price lack charger-level connector identity and power",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Believ": {
+    "locations": 854,
+    "connectors": 0,
+    "tariffs": 0,
+    "status": "station_only_charger_identity_missing",
+    "sourceAudit": {
+      "sourceFile": "uk_believ_public_labels.json",
+      "sourceSha256": "7736e990f0b7b76ac9b532f5fe5366e70c98169eb5a97c0dc3ca7f77bb6f213b",
+      "connectorQuarantineReason": "national labels resolve sites but daily official EVSE/tariff review covers only a subset; do not invent connector identities",
+      "nationalLabels": 1411,
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "ParkRecharge": {
+    "locations": 443,
+    "connectors": 811,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_parkrecharge_public_devices.json.gz",
+      "sourceSha256": "bee4968ba339799d862a86e998ad5d5a6054cbcfadd143ae9602a80e27866228",
+      "excludedInvalidCoordinateOrAccessText": 16,
+      "tariffQuarantineReason": "device fee fields and local parking charges not yet reconciled to a gross complete session price",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "GeniePoint": {
+    "locations": 306,
+    "connectors": 1138,
+    "tariffs": 281,
+    "status": "complete_with_fail_closed_residual",
+    "sourceAudit": {
+      "sourceFile": "uk_geniepoint_official_ocpi.json.gz",
+      "sourceSha256": "40c6a494a59f0b946614d2ef80920b9211d9bc7276dd9ac496a4744701106687",
+      "grossVatMethod": "OCPI 2.2 component price ex VAT multiplied by (1 + 20/100)",
+      "quarantinedConnectors": 857,
+      "quarantineReason": "ambiguous/missing tariff identity or nonzero time/parking fee requiring full session semantics",
+      "adHocPreference": "one AD_HOC_PAYMENT plus one REGULAR: use the walk-up tariff only when full fee components are calculable",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  },
+  "Monta": {
+    "locations": 1389,
+    "connectors": 1389,
+    "tariffs": 0,
+    "status": "inventory_only_tariff_unverified",
+    "sourceAudit": {
+      "sourceFile": "uk_monta_public_pricing.json.gz",
+      "sourceSha256": "4283366d80e94fe33cffa41c0954c69b5ec3e8fa037416575ff37e78e1e3ea77",
+      "excludedInvalidCoordinates": 49,
+      "tariffQuarantineReason": "public pricing table has additional fee columns and unverified gross basis on some exact rows",
+      "locationSourceFile": "uk_monta_mon_locations.json.gz",
+      "locationSourceSha256": "abca17a60fa6035e0d24a76865981af2f816c5b6c73a8e6566100ef30462aeca",
+      "renewal": {
+        "status": "accepted"
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "provider": "GRIDSERVE",
+  "country": "GB",
+  "status": "validated_public_connector_exact",
+  "collectedAt": "2026-12-11T19:46:20.249086+00:00",
+  "sourceSnapshotAt": "2026-12-11T19:46:20.249086+00:00",
+  "inputLocations": 240,
+  "inputEvses": 2824,
+  "inputConnectors": 3041,
+  "publicLocations": 207,
+  "publicEvses": 2403,
+  "publicConnectors": 2612,
+  "exactPricedConnectors": 2612,
+  "unpricedPublicConnectors": 0,
+  "distinctExactTariffIds": 4,
+  "exactTariffConnectorCounts": {
+    "GS12": 612,
+    "GS13": 157,
+    "GS22": 1660,
+    "GS5": 183
+  },
+  "excludedCounts": {
+    "known_nonpublic_or_retired_location": 9,
+    "not_explicitly_published": 24
+  },
+  "unpricedReasons": {},
+  "publicUnmappedTariffReferences": [],
+  "crosswalkPath": "reports/uk/gridserve-v9-connector-crosswalk.json.gz",
+  "runtimePath": "data/national/uk_gridserve_v9.json.gz",
+  "tariffPolicy": "direct CPO OCPI tariff_ids only; exact connector; GBP; ambiguous remain unpriced",
+  "accessPolicy": "explicitly published UK only; known depots, rail fleets, internal tests, headquarters, retired and explicitly restricted access excluded",
+  "validatedForV9": true
+}

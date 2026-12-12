@@ -1,0 +1,5 @@
+{
+  "dataset": "Electra France complete source overlay",
+  "policy": "All compatible source locations and EVSEs are retained; compiled tiles are LEFT JOIN tariff enrichments.",
+  "sourceArchive": "source-locations.json.gz"
+}

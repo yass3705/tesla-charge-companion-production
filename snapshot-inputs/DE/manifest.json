@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "country": "DE",
+  "coverage": "partial",
+  "primaryFile": "all.json.gz",
+  "stationCount": 63405,
+  "directCpoPricedSites": 5471,
+  "cpoStatus": {
+    "totalNamedCpos": 591,
+    "complete": 244,
+    "partial": 347,
+    "blocked": 0
+  },
+  "policy": "National station baseline is publishable; only validated direct/EVSE pricing is applied. Residual tariffs remain fail-closed."
+}

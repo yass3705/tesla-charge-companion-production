@@ -1,0 +1,638 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "tesla-global",
+      "countries": [
+        "*"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-national",
+      "countries": [
+        "FR"
+      ],
+      "selection": {
+        "collection": "FR:irve_national",
+        "runtimeSource": "france-national",
+        "disposition": "staged",
+        "runId": 48844964109,
+        "artifactId": 16554849382,
+        "sourceRetrievedAt": "2026-12-11T18:14:17.135645Z",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "state": "accepted",
+        "source": "FR:irve_national",
+        "runId": 48844964109,
+        "artifactId": 16554849382,
+        "sourceCommit": "fc58215a038bffa6eb0f778626ce332c536a72d5",
+        "archiveSha256": "1c19a96048e85a0531544242114948f5e7a7eaac7ab772cb328673eeb97bc1fa",
+        "sourceRetrievedAt": "2026-12-11T18:14:17.135645Z",
+        "allSha256": "88db4d3978456cd0509477174e304342e6772f63dbaf3354e216a2f377d21822",
+        "dynamicSha256": "968c37234e6f8ba264e106512672e41ec37c3d8ca2f184b537ea77c15226d1e1",
+        "stationCount": 53574,
+        "pdcCount": 175279,
+        "dynamicMatchedPdc": 117313,
+        "publication": false,
+        "rejectedNewerArchives": []
+      },
+      "disposition": "accepted"
+    },
+    {
+      "id": "france-crosswalk",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-provider-crosswalk",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-irve-dynamic",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-canonical-direct-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-belib-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-e55c-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-etotem-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-qovoltis-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-freshmile-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-bump-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-izivia-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-loadmotion-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-zewatt-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-zephyre-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-emsp-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": "legacy_unqualified_irve_mapping"
+    },
+    {
+      "id": "france-ionity-offers",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "ionity-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": "Replaced by France exact EVSE-scoped IONITY public adhoc runtime snapshot."
+    },
+    {
+      "id": "atlante-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "powerdot-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "belib-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "e55c-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "etotem-direct-france",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "netherlands-dotnl",
+      "countries": [
+        "NL"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "netherlands-direct-offers",
+      "countries": [
+        "NL"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "spain-reve",
+      "countries": [
+        "ES"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "spain-reve-offers",
+      "countries": [
+        "ES"
+      ],
+      "served": {
+        "source": "ES:reve_stream",
+        "runId": 48987047689,
+        "head": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+        "state": "partial",
+        "parentRunId": 48980813010,
+        "parentGeneration": "1608f8037c1f294346e7785f8bf43a1b23360b35d429f2118e17929d726da721",
+        "generation": "3f5cc047457540ee80c5d75f4586612d434ccdd9ba1afe15f2d9d4694ee959f7",
+        "published": false,
+        "artifactId": 16622187074,
+        "sourceRetrievedAt": "2026-12-12T14:44:03.523951Z",
+        "archiveSha256": "d621390c745734e5e18bf5f8387457a9beec9eb23762828c799ec5a76778f823",
+        "complete": false,
+        "directOffers": 14245,
+        "excludedPriorOffers": {
+          "identity_review": 18386,
+          "not_yet_extracted": 10390,
+          "tariff_review": 1260
+        },
+        "rejectedNewerArchives": []
+      },
+      "disposition": "partial"
+    },
+    {
+      "id": "italy-pun",
+      "countries": [
+        "IT"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "italy-verified-offers",
+      "countries": [
+        "IT"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "switzerland-national",
+      "countries": [
+        "CH"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "switzerland-verified-offers",
+      "countries": [
+        "CH"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "morocco-evgo-native",
+      "countries": [
+        "MA"
+      ],
+      "selection": {
+        "collection": "MA:evgo",
+        "runtimeSource": "morocco-evgo-native",
+        "disposition": "staged",
+        "runId": 48970917215,
+        "artifactId": 16614474833,
+        "sourceRetrievedAt": "2026-12-12T11:52:38.234925+00:00",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "state": "accepted",
+        "source": "MA:evgo",
+        "runId": 48970917215,
+        "artifactId": 16614474833,
+        "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+        "archiveSha256": "8c67c065638a1b10507f95d8bd440eb978e8943141ab76e33ae9aade30935d51",
+        "sourceRetrievedAt": "2026-12-12T11:52:38.234925+00:00",
+        "dataSha256": "0aa4a404df637ab5ec909e932a77e91292f2108518f56ea668eed2d2ec983458",
+        "publication": false,
+        "rejectedNewerArchives": []
+      },
+      "disposition": "accepted"
+    },
+    {
+      "id": "morocco-fastvolt-public",
+      "countries": [
+        "MA"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "morocco-kilowatt-public",
+      "countries": [
+        "MA"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "morocco-totalenergies-hosts",
+      "countries": [
+        "MA"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "allego-uk-pcpr-direct",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "user-stations",
+      "countries": [
+        "*"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "morocco-shell-al-jazira",
+      "countries": [
+        "MA"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "germany-production-snapshot",
+      "countries": [
+        "DE"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "germany-ionity-isolated-r8",
+      "countries": [
+        "DE"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "uk-production-open-feeds",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "uk-gridserve-pcpr-direct",
+      "countries": [
+        "GB"
+      ],
+      "selection": {
+        "collection": "GB:gridserve_pcpr",
+        "runtimeSource": "uk-gridserve-pcpr-direct",
+        "disposition": "staged",
+        "runId": 48861627635,
+        "artifactId": 16564180531,
+        "sourceRetrievedAt": "2026-12-11T19:46:20.249086+00:00",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "state": "accepted",
+        "source": "GB:gridserve_pcpr",
+        "runId": 48861627635,
+        "sourceCommit": "fc58215a038bffa6eb0f778626ce332c536a72d5",
+        "artifactId": 16564180531,
+        "sourceRetrievedAt": "2026-12-11T19:46:20.249086+00:00",
+        "archiveSha256": "082a8b0db7cff7403f0dac0becd53bca2679ca1eab2ff6129f7fa6d16944871e",
+        "files": {
+          "data/national/uk_gridserve_v9.json.gz": "a89949095a9180e0596ed8fca4cd27512a70c0695321fccc0bd6f2a531d8c6bb",
+          "reports/uk/gridserve-v9-integration-latest.json": "0aa52ca99c0e49dda3f5132bf1d79710c6115a42c3981a0d1442aa69a582d3f9"
+        },
+        "publication": false,
+        "rejectedNewerArchives": []
+      },
+      "disposition": "accepted"
+    },
+    {
+      "id": "uk-ubitricity-pcpr-payg",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "uk-connected-kerb-guest-direct",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "uk-connected-kerb-midhope-guest-verified",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "uk-eco-movement-pcpr-cpo-direct",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "uk-blink-pcpr-direct",
+      "countries": [
+        "GB"
+      ],
+      "selection": {
+        "collection": "GB:blink_pcpr",
+        "runtimeSource": "uk-blink-pcpr-direct",
+        "disposition": "staged",
+        "runId": 48861627635,
+        "artifactId": 16563275866,
+        "sourceRetrievedAt": "2026-12-11T19:46:22.890208+00:00",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "state": "accepted",
+        "source": "GB:blink_pcpr",
+        "runId": 48861627635,
+        "sourceCommit": "fc58215a038bffa6eb0f778626ce332c536a72d5",
+        "artifactId": 16563275866,
+        "sourceRetrievedAt": "2026-12-11T19:46:22.890208+00:00",
+        "archiveSha256": "64fc42fcccd389035feabe0e001d6ce1934ba9f8712dbb91576aa72cf15cb285",
+        "files": {
+          "data/national/uk_blink_pcpr_v9.json.gz": "fecd81b4f5bd0816977a7f458ebc9ed1986d3ade43678e3ca2c0b607ea868d73",
+          "reports/uk/blink-pcpr-validation-latest.json": "477c810a641110d196d02b9d33138127e425506296828c048a1616ff35f975e7"
+        },
+        "publication": false,
+        "rejectedNewerArchives": []
+      },
+      "disposition": "accepted"
+    },
+    {
+      "id": "uk-source-ev-pcpr-direct",
+      "countries": [
+        "GB"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-electra-platform",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-electroverse-r8",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-ionity-r8",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "italy-atlante-r8",
+      "countries": [
+        "IT"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "italy-ionity-r8",
+      "countries": [
+        "IT"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "switzerland-avia-r8",
+      "countries": [
+        "CH"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-izivia-fast-connector-correction",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "france-izivia-fast-direct-exact",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "france-electra-direct-exact",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-spie-metropolis-direct-exact",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "disabled",
+      "reason": null
+    },
+    {
+      "id": "netherlands-dotnl-national",
+      "countries": [
+        "NL"
+      ],
+      "selection": {
+        "collection": "NL:dotnl",
+        "runtimeSource": "netherlands-dotnl-national",
+        "disposition": "staged",
+        "runId": 48861627635,
+        "artifactId": 16562952922,
+        "sourceRetrievedAt": "2026-12-11T19:46:49.772823+00:00",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "source": "NL:dotnl",
+        "sourceRetrievedAt": "2026-12-11T19:46:49.772823+00:00",
+        "effectiveTariffDate": "2026-12-11",
+        "allSha256": "4e54f43e402a744d4b846020399cb4cefbbdc0994da16ebff0a1db634d752389",
+        "stationCount": 87387,
+        "configurationCount": 98382,
+        "pricedConfigurationCount": 86367,
+        "tileCount": 36,
+        "countryFindings": {
+          "conflictingCountryEvidence": 10,
+          "declaredOutsideNL": 8
+        },
+        "state": "accepted",
+        "publication": false,
+        "boundary": {
+          "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
+          "snapshotAt": "2026-12-12T15:04:23Z",
+          "sha256": "1440f1cdbf4f2d212af2a7923d7aaf7aa5d7b76059b7793cca552e202da14feb",
+          "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
+          "rawStationCount": 87420,
+          "held": 33
+        },
+        "runId": 48861627635,
+        "artifactId": 16562952922,
+        "sourceCommit": "fc58215a038bffa6eb0f778626ce332c536a72d5",
+        "archiveSha256": "5dafb0983ab0adf5a7704f8404036ea7f477d8dd0f4c09a889a7c3d6fe089578",
+        "rejectedNewerArchives": []
+      },
+      "disposition": "accepted"
+    },
+    {
+      "id": "belgium-nap-national",
+      "countries": [
+        "BE"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-e55c-exact",
+      "countries": [
+        "FR"
+      ],
+      "disposition": "runtime_reference_without_current_receipt"
+    },
+    {
+      "id": "france-labornebleue-live",
+      "countries": [
+        "FR"
+      ],
+      "selection": {
+        "collection": "FR:labornebleue_direct",
+        "runtimeSource": "france-labornebleue-live",
+        "disposition": "staged",
+        "runId": 48925046608,
+        "artifactId": 16595441496,
+        "sourceRetrievedAt": "2026-12-12T03:26:35.145739Z",
+        "rejectedNewerArchives": []
+      },
+      "served": {
+        "state": "accepted",
+        "source": "FR:labornebleue_direct",
+        "runId": 48925046608,
+        "artifactId": 16595441496,
+        "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+        "archiveSha256": "d5d37aa310330be76549a791c0fd444dfb5c71ba1a1a45cfd9177aec8acd8868",
+        "sourceRetrievedAt": "2026-12-12T03:26:35.145739Z",
+        "dataSha256": "52ea783d85f0792d0d85d3ffe006403a83460df906f3ce6b0f6016cc8e7faf80",
+        "publication": false,
+        "rejectedNewerArchives": [],
+        "directOffers": 231,
+        "subscriptions": 231,
+        "heldConfigurations": {
+          "missing_or_ambiguous_evse": 406
+        },
+        "unsupportedRules": 6
+      },
+      "disposition": "accepted"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "country": "MA",
+  "coverage": "partial-cpo-consolidated",
+  "sources": [
+    {
+      "label": "EVGO",
+      "file": "sources/evgo-production.json",
+      "refreshReceipt": "evgo-refresh-receipt.json"
+    },
+    {
+      "label": "FastVolt",
+      "file": "sources/fastvolt-public-map.json"
+    },
+    {
+      "label": "FastVolt tariff",
+      "file": "sources/fastvolt-tariff-policy.json"
+    },
+    {
+      "label": "Kilowatt inventory",
+      "file": "sources/kilowatt-public-station-inventory.json"
+    },
+    {
+      "label": "Kilowatt native",
+      "file": "sources/kilowatt-native-tariffs.json"
+    },
+    {
+      "label": "Kilowatt overlay",
+      "file": "sources/kilowatt-tariff-overlay.json"
+    },
+    {
+      "label": "EVOne policy",
+      "file": "sources/evone-status-policy.json"
+    },
+    {
+      "label": "TotalEnergies native",
+      "file": "sources/totalenergies-native-overlay.json"
+    }
+  ],
+  "knownSourceCounts": {
+    "EVGO": {
+      "stations": 17,
+      "evses": 43
+    },
+    "FastVolt": {
+      "productionCandidates": 97
+    },
+    "Kilowatt": {
+      "productionStations": 43,
+      "tariffResolvedStations": 43
+    },
+    "TotalEnergies": {
+      "stations": 18,
+      "connectors": 38,
+      "pricedConnectors": 38,
+      "liveStatusConnectors": 38
+    }
+  },
+  "deduplication": "Do not sum source station counts. Canonical identity reconciliation is required across CPO/access-network overlaps.",
+  "policy": "Publish validated CPO stations and exact tariffs only; unresolved operators and tariff components remain fail-closed."
+}

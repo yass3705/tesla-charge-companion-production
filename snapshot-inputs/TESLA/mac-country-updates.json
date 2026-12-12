@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "timeZone": "Europe/Paris",
+  "countries": {
+    "FR": {
+      "updatedOn": "2026-10-07",
+      "updaterRunId": 37608715078
+    },
+    "PT": {
+      "updatedOn": "2026-10-07",
+      "updaterRunId": 37610877886
+    },
+    "MA": {
+      "updatedOn": "2026-10-07",
+      "updaterRunId": 37610877886
+    },
+    "ES": {
+      "updatedOn": "2026-10-08",
+      "updaterRunId": 37814262432
+    },
+    "IT": {
+      "updatedOn": "2026-10-09",
+      "updaterRunId": 37837919298
+    },
+    "CH": {
+      "updatedOn": "2026-10-09",
+      "updaterRunId": 37837919298
+    },
+    "GB": {
+      "updatedOn": "2026-10-09",
+      "updaterRunId": 37918119049
+    },
+    "DE": {
+      "updatedOn": "2026-10-10",
+      "updaterRunId": 37962729987
+    }
+  }
+}

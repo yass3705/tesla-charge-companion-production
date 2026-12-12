@@ -1,0 +1,18 @@
+{
+  "state": "accepted",
+  "source": "FR:labornebleue_direct",
+  "runId": 48925046608,
+  "artifactId": 16595441496,
+  "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+  "archiveSha256": "d5d37aa310330be76549a791c0fd444dfb5c71ba1a1a45cfd9177aec8acd8868",
+  "sourceRetrievedAt": "2026-12-12T03:26:35.145739Z",
+  "dataSha256": "52ea783d85f0792d0d85d3ffe006403a83460df906f3ce6b0f6016cc8e7faf80",
+  "publication": false,
+  "rejectedNewerArchives": [],
+  "directOffers": 231,
+  "subscriptions": 231,
+  "heldConfigurations": {
+    "missing_or_ambiguous_evse": 406
+  },
+  "unsupportedRules": 6
+}

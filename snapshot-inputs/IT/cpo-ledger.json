@@ -1,0 +1,3758 @@
+{
+  "schemaVersion": 2,
+  "country": "IT",
+  "asOf": "2026-09-30",
+  "inventoryStatus": "fresh_pun_92_of_92_nominatively_reconciled_first_pass_classified",
+  "inventoryComplete": false,
+  "policy": {
+    "failClosed": true,
+    "priorityOrder": [
+      "network-wide",
+      "class-wide",
+      "station-level"
+    ],
+    "atlante": "integrated-partial; published-flow complete, canonical perimeter residual",
+    "noExtrapolation": true,
+    "directVsRoamingStrict": true
+  },
+  "inventoryBaselines": {
+    "pun2026-09-20": {
+      "uniqueEvse": 75738,
+      "stations": 30675,
+      "operatorLabels": 115,
+      "uniquePartyIds": 92,
+      "failedDetailBatches": 0
+    },
+    "pun2026-08-28": {
+      "uniqueEvse": 75025,
+      "stations": 29696,
+      "operatorLabels": 112
+    }
+  },
+  "counters": {
+    "currentPunPartyIds": 92,
+    "currentPunNamedInCanonical": 92,
+    "historicalNonCurrentNamed": 2,
+    "canonicalNamedEntries": 94,
+    "treated": 26,
+    "partialCurrent": 66,
+    "partialHistoricalNonCurrent": 2,
+    "partial": 68,
+    "setAside": 0,
+    "active": 0,
+    "supersededAlias": 0,
+    "unreconciledCurrentPunPartyIds": 0,
+    "arithmeticCheckCurrentPun": true
+  },
+  "remainingByPriority": {
+    "unreconciledCurrentPunPartyIds": 0,
+    "knownNetworkOrClassWidePartial": [
+      "SEM",
+      "UOC"
+    ],
+    "knownStationLevelPartial": [
+      "185",
+      "220",
+      "666",
+      "844",
+      "AFE",
+      "AM1",
+      "ARP",
+      "ASS",
+      "ATE",
+      "AXS",
+      "B2B",
+      "BEY",
+      "BPA",
+      "CAR",
+      "CGS",
+      "CLE",
+      "CNR",
+      "CPO",
+      "DAE",
+      "DRW",
+      "ECM",
+      "EDN",
+      "ELS",
+      "EM1",
+      "EMO",
+      "EMV",
+      "ENR",
+      "ES1",
+      "ES2",
+      "ES3",
+      "ES4",
+      "ES5",
+      "ESH",
+      "GAS",
+      "GES",
+      "GMT",
+      "HER",
+      "ISE",
+      "JOI",
+      "KIW",
+      "KOS",
+      "LVR",
+      "MIA",
+      "MWT",
+      "NRG",
+      "P27",
+      "P62",
+      "PGC",
+      "PIT",
+      "SAG",
+      "SDI",
+      "SMT",
+      "T9K",
+      "TAP",
+      "TCA",
+      "TDM",
+      "TEX",
+      "TSL",
+      "UCA",
+      "UFC",
+      "UTX",
+      "VCS",
+      "WRM",
+      "YFL"
+    ],
+    "setAsideStationLevel": [],
+    "activeIdentityReconciled": []
+  },
+  "operators": [
+    {
+      "partyId": "A2M",
+      "canonicalName": "A2A E-Mobility",
+      "status": "treated",
+      "priority": "network-wide",
+      "coverage": {
+        "rankableEvse": 5618,
+        "punEvseHistorical": 5741
+      },
+      "confidence": "high",
+      "inventory": {
+        "evse": 4769,
+        "stations": 1262,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "BEC",
+      "canonicalName": "Be Charge / Plenitude On The Road",
+      "status": "treated",
+      "priority": "network-wide",
+      "coverage": {
+        "rankableEvse": 18360,
+        "punEvseHistorical": 19722,
+        "excludedOfficialOffer": 1362
+      },
+      "confidence": "high",
+      "inventory": {
+        "evse": 19738,
+        "stations": 5757,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "DUF",
+      "canonicalName": "Duferco Energia",
+      "status": "treated",
+      "priority": "network-wide",
+      "coverage": {
+        "rankableEvse": 1648,
+        "punEvseHistorical": 1648,
+        "stationsHistorical": 698
+      },
+      "confidence": "high",
+      "inventory": {
+        "evse": 1645,
+        "stations": 698,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "EWI",
+      "canonicalName": "Ewiva",
+      "status": "treated",
+      "priority": "network-wide",
+      "evidenceState": "direct candidate previously published; do not restart without new/contradictory evidence",
+      "confidence": "high",
+      "inventory": {
+        "evse": 1767,
+        "stations": 896,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "ASM",
+      "canonicalName": "Neogy / Alperia",
+      "aliases": [
+        "Neogy",
+        "Alperia"
+      ],
+      "status": "treated",
+      "priority": "network-wide",
+      "evidenceState": "direct candidate previously published",
+      "confidence": "high",
+      "inventory": {
+        "evse": 1564,
+        "stations": 724,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "REP",
+      "canonicalName": "Repower",
+      "status": "treated",
+      "priority": "network-wide",
+      "evidenceState": "direct candidate previously published",
+      "confidence": "high",
+      "inventory": {
+        "evse": 2333,
+        "stations": 2094,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "F2X",
+      "canonicalName": "Free To X",
+      "status": "treated",
+      "priority": "class-wide",
+      "tariffModel": "direct coverage exists; unresolved EVSE fail-closed where DC/HPC separation is unproven",
+      "confidence": "high",
+      "inventory": {
+        "evse": 901,
+        "stations": 115,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "ACE",
+      "canonicalName": "ACEA / Acea Innovation",
+      "aliases": [
+        "Acea e-mobility"
+      ],
+      "status": "treated",
+      "priority": "station-level",
+      "tariffModel": "legacy direct service stopped; legacy prices prohibited without current proof",
+      "confidence": "high",
+      "inventory": {
+        "evse": 1650,
+        "stations": 652,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "VFS",
+      "canonicalName": "VIAFAST",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 167,
+        "stations": 84,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.6
+        },
+        {
+          "class": "DC Fast 60 kW / Ultrafast 90-180 kW",
+          "eurPerKwh": 0.85
+        }
+      ],
+      "fees": {
+        "occupation": "0.25 EUR/min after 5-minute grace, 24/7"
+      },
+      "coverage": {
+        "rankableEvse": 167,
+        "failClosedEvse": 0
+      },
+      "confidence": "high"
+    },
+    {
+      "partyId": "ENH",
+      "canonicalName": "Enerhub",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 139,
+        "stations": 69,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffChannel": "direct CPO; EnerApp and guest/ad-hoc separated",
+      "tariffs": [
+        {
+          "channel": "EnerApp",
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.6
+        },
+        {
+          "channel": "EnerApp",
+          "class": "DC <=400 kW",
+          "eurPerKwh": 0.79
+        },
+        {
+          "channel": "Guest",
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.65
+        },
+        {
+          "channel": "Guest",
+          "class": "DC <=400 kW",
+          "eurPerKwh": 0.95
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 139,
+        "failClosedEvse": 0
+      },
+      "confidence": "high"
+    },
+    {
+      "partyId": "A22",
+      "canonicalName": "Autostrada del Brennero S.p.A.",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 79,
+        "stations": 17,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "class": "AC 22 kW",
+          "eurPerKwh": 0.33
+        },
+        {
+          "class": "rapid 50 kW",
+          "eurPerKwh": 0.38
+        },
+        {
+          "class": "ultra-rapid",
+          "eurPerKwh": 0.43
+        }
+      ],
+      "officialReferences": [
+        "https://www.autobrennero.it/it/in-viaggio/sosta-e-servizi/colonnine-elettriche-per-auto/",
+        "https://www.autobrennero.it/it/in-viaggio/revcharge/"
+      ],
+      "coverage": {
+        "rankableEvse": 79,
+        "failClosedEvse": 0
+      },
+      "confidence": "high",
+      "lastChanged": "2026-09-20"
+    },
+    {
+      "partyId": "CVG",
+      "canonicalName": "Convergenze EVO",
+      "status": "treated",
+      "priority": "network-wide",
+      "inventory": {
+        "evse": 91,
+        "stations": 44,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "scope": "EVO network Type 2 22 kW",
+          "eurPerKwh": 0.6,
+          "vatIncluded": true
+        }
+      ],
+      "payment": [
+        "credit card",
+        "PayPal",
+        "EVO Card"
+      ],
+      "coverage": {
+        "rankableEvse": 91,
+        "failClosedEvse": 0
+      },
+      "confidence": "high",
+      "lastChanged": "2026-09-20"
+    },
+    {
+      "partyId": "ELC",
+      "canonicalName": "Electra",
+      "status": "treated",
+      "priority": "network-wide",
+      "inventory": {
+        "evse": 522,
+        "stations": 82,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffChannel": "direct Electra; app/Autocharge and bank-card terminal separated",
+      "tariffs": [
+        {
+          "channel": "Electra app / Autocharge",
+          "class": "AC-DC",
+          "eurPerKwh": 0.69,
+          "vatIncluded": true
+        },
+        {
+          "channel": "bank card at terminal",
+          "class": "AC-DC",
+          "eurPerKwh": 0.79,
+          "vatIncluded": true
+        }
+      ],
+      "officialReferences": [
+        "https://intercom.help/go-electra/it/articles/7987274-le-nostre-tariffe-di-ricarica"
+      ],
+      "coverage": {
+        "rankableEvse": 522,
+        "failClosedEvse": 0
+      },
+      "confidence": "high",
+      "lastInvestigated": "2026-09-20",
+      "lastChanged": "2026-09-20"
+    },
+    {
+      "partyId": "ONS",
+      "canonicalName": "On Electric Charge Mobility / On Charge",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 718,
+        "stations": 342,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.65
+        },
+        {
+          "class": "DC <=50 kW",
+          "eurPerKwh": 0.85
+        },
+        {
+          "class": "DC ultrafast <=350 kW",
+          "eurPerKwh": 0.95
+        }
+      ],
+      "blockingCondition": "confirm exact current party scope/builder publication",
+      "confidence": "high",
+      "lastChanged": "2026-09-20",
+      "coverage": {
+        "rankableEvse": 716,
+        "failClosedEvse": 0
+      }
+    },
+    {
+      "partyId": "IPE",
+      "canonicalName": "IPlanet",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 564,
+        "stations": 192,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "class": "APP AC <=22 kW",
+          "eurPerKwh": 0.6
+        },
+        {
+          "class": "APP DC any power",
+          "eurPerKwh": 0.74
+        },
+        {
+          "class": "POS DC any power",
+          "eurPerKwh": 0.79
+        }
+      ],
+      "blockingCondition": "confirm exact current party scope/builder publication",
+      "confidence": "high",
+      "lastChanged": "2026-09-20",
+      "coverage": {
+        "rankableEvse": 547,
+        "failClosedEvse": 0
+      }
+    },
+    {
+      "partyId": "FWY",
+      "canonicalName": "FastWay",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 422,
+        "stations": 213,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "class": "AC Type2",
+          "eurPerKwh": 0.68
+        },
+        {
+          "class": "DC CCS2",
+          "eurPerKwh": 0.88
+        }
+      ],
+      "blockingCondition": "confirm exact current party scope/builder publication",
+      "confidence": "high",
+      "lastChanged": "2026-09-20",
+      "coverage": {
+        "rankableEvse": 421,
+        "failClosedEvse": 0
+      }
+    },
+    {
+      "partyId": "TSL",
+      "canonicalName": "Tesla Italia destination/public non-Supercharger scope",
+      "status": "partial",
+      "priority": "station-level",
+      "blockingCondition": "station-specific current direct tariff surface",
+      "confidence": "high",
+      "crossCountryReuse": {
+        "country": "FR",
+        "state": "scope_mismatch",
+        "evidence": [
+          "data/operator_direct/tesla_findus_exact_france.json"
+        ],
+        "reason": "France method resolves Superchargers; current Italy TSL partial is destination/public non-Supercharger scope."
+      },
+      "inventory": {
+        "evse": 2421,
+        "stations": 619,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "site-specific Tesla Destination Charging price exposed on each site pin; billed per kWh",
+      "tariffChannel": "Tesla app / vehicle touchscreen Destination Charging site pin",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 2421
+      },
+      "lastChanged": "2026-09-25",
+      "notes": "run303: Tesla first-party support confirms per-site Destination Charging prices in app/touchscreen, per-kWh billing, and possible idle fees. No deterministic PUN EVSE -> current site-pin price mapping yet; generic national tariff search bounded."
+    },
+    {
+      "partyId": "PWY",
+      "canonicalName": "Powy / TheF Charging",
+      "aliases": [
+        "TheF Charging"
+      ],
+      "status": "treated",
+      "priority": "class-wide",
+      "blockingCondition": null,
+      "confidence": "high",
+      "inventory": {
+        "evse": 1096,
+        "stations": 394,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "Official Powy June-2026 direct class grid: AC<=22 0.72; DC23-60 0.88; DC+61-149 0.92; HPC>=150 0.97 EUR/kWh. Direct Payment/POS adds 0.40 EUR/session; Powy Charge does not. Occupancy: AC 0.09 EUR/min (23:00-07:00 exempt), DC and DC+ 0.19 EUR/min after 60 min after charge end, HPC 0.29 EUR/min.",
+      "coverage": {
+        "canonicalPunEvse": 1096,
+        "powerClassMappedEvse": 1096,
+        "fullySpecifiedDirectEvse": 1096,
+        "failClosedEvse": 0
+      },
+      "lastInvestigated": "2026-09-28",
+      "lastChanged": "2026-09-28"
+    },
+    {
+      "partyId": "EMO",
+      "canonicalName": "EMOBITALY",
+      "status": "partial",
+      "priority": "station-level",
+      "coverage": {
+        "covered": "deterministic anchors including Rome E477-E484",
+        "uncovered": "remaining EVSE without exact mapping"
+      },
+      "confidence": "high",
+      "inventory": {
+        "evse": 853,
+        "stations": 297,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "lastInvestigated": "2026-09-30",
+      "blockingCondition": "Current EMOBITALY operator-price payload remains behind authenticated app/PWA session. Public PWA static and route probes found no unauthenticated station/tariff endpoint; resume only with a lawful first-party guest/pay-as-you-go connector payload, exact QR payload, or authenticated evidence explicitly provided for analysis.",
+      "notes": "2026-09-30: app.emobitaly.com public PWA inspected. Service worker/static assets expose connector/state UI classes but no public tariff API. index.php is login-gated; public GET route probing found no station/tariff endpoint. Generic/public static path is now bounded.",
+      "evidencePaths": [
+        "data/reports/emobitaly_public_pwa_discovery_latest.json",
+        "data/reports/emobitaly_pwa_route_probe_latest.json"
+      ]
+    },
+    {
+      "partyId": "EDN",
+      "canonicalName": "Edison Next",
+      "status": "partial",
+      "priority": "station-level",
+      "deduplication": "Route220 display on IT*EDN remains EDN; independent IT*220 is separate",
+      "blockingCondition": "Exact IT*EDN QR/POS/direct-payment or app/backend payload proving current direct CPO tariff; do not transpose Edison Plug&Go+ eMSP prices or Route220 branding.",
+      "confidence": "high",
+      "inventory": {
+        "evse": 826,
+        "stations": 378,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "lastInvestigated": "2026-09-27",
+      "lastChanged": "2026-09-27",
+      "notes": "run311: Edison Next direct infrastructure/payment role confirmed; Plug&Go+ is an eMSP layer spanning Edison and third-party stations. Exact IT*EDN samples still lack communicated direct tariffs; some IT*EDN surface under Route220 branding, retained as lineage only.",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 826
+      }
+    },
+    {
+      "partyId": "HER",
+      "canonicalName": "HERA Comm",
+      "aliases": [
+        "HRA historical canonical error"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "deduplication": "fresh PUN establishes HER as current partyId",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-27",
+      "blockingCondition": "Exact IT*HER EVSE/QR/payment/guest-backend evidence proving current direct/ad-hoc CPO tariff. Do not substitute Hera Ricarica Pubblica RFID/eMSP tariffs.",
+      "inventory": {
+        "evse": 1156,
+        "stations": 530,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffChannel": "Hera Ricarica Pubblica RFID/eMSP offer recorded separately; not promoted as direct CPO price",
+      "tariffModel": "Public first-party RFID/eMSP offer: AC 0.72 EUR/kWh on Hera and non-Hera stations; DC and higher 0.85 EUR/kWh on Hera and non-Hera; flat extra consumption 0.84 EUR/kWh. Not direct/ad-hoc proof for IT*HER.",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1156
+      },
+      "lastChanged": "2026-09-27",
+      "notes": "run309: official public Hera surfaces and live guest portal inspected. RFID/eMSP energy tariffs and official post-charge penalties recovered, but direct/ad-hoc IT*HER tariff remains unproven. Generic web search bounded; resume only with exact EVSE/QR/payment/backend or new first-party direct publication."
+    },
+    {
+      "partyId": "SAG",
+      "canonicalName": "Sagelio",
+      "status": "partial",
+      "priority": "station-level",
+      "tariffChannel": "direct QR/card; eMSP separated",
+      "blockingCondition": "EVSE to QR/payment/backend tariff mapping",
+      "confidence": "high",
+      "inventory": {
+        "evse": 405,
+        "stations": 316,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "UFC",
+      "canonicalName": "E.ON Drive Infrastructure Italy",
+      "aliases": [
+        "EDRI Italy"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "blockingCondition": "EVSE to QR/weblink/display direct tariff mapping",
+      "confidence": "high",
+      "inventory": {
+        "evse": 48,
+        "stations": 15,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "DRW",
+      "canonicalName": "Unoenergy Driwe",
+      "aliases": [
+        "DriWe",
+        "DriWeNet"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "blockingCondition": "Exact Unoenergy Driwe / NextCharge station-or-connector payload mapped to current IT*DRW EVSE, proving the direct host-defined tariff and transaction fee. Do not reuse historical third-party DriWe prices or generic NextCharge roaming prices.",
+      "confidence": "high",
+      "inventory": {
+        "evse": 288,
+        "stations": 104,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "lastInvestigated": "2026-09-28",
+      "tariffModel": "host/site-specific commercial policy; DriWe first-party permits infrastructure manager-defined commercial policies; transaction fees depend on payment mode",
+      "tariffChannel": "DriWe infrastructure surfaced through NextCharge; VISA/PayPal/coupon/card capabilities",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 288
+      },
+      "notes": "run313: first-party DriWe confirms NextCharge integration and host-configurable commercial policy. Historical third-party 0.41 EUR/kWh + 0.01 EUR/min is not current first-party proof and is rejected."
+    },
+    {
+      "partyId": "NRG",
+      "canonicalName": "NRG4YOU SRL",
+      "status": "partial",
+      "priority": "station-level",
+      "blockingCondition": "Extract exact station/connector payload from customer.restation.eu or its guest payment/backend flow and map to current IT*NRG EVSE. Do not infer tariff from unrelated ReStation deployments.",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-28",
+      "inventory": {
+        "evse": 136,
+        "stations": 76,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 136
+      },
+      "tariffChannel": "NRG4YOU-branded ReStation public portal with STATIONS and RECHARGE NOW"
+    },
+    {
+      "partyId": "TCA",
+      "canonicalName": "T-Carica",
+      "status": "partial",
+      "priority": "station-level",
+      "deduplication": "Electriease display relationship does not absorb independent BPA partyId",
+      "blockingCondition": "Current T-Carica first-party direct/ad-hoc price grid with exact applicability, or deterministic station/EVSE mapping.",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-23",
+      "inventory": {
+        "evse": 131,
+        "stations": 68,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      }
+    },
+    {
+      "partyId": "ENX",
+      "canonicalName": "Enel X Way Italia",
+      "status": "treated",
+      "priority": "station-level-bounded-residual",
+      "inventory": {
+        "evse": 23001,
+        "stations": 11221,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-29"
+      },
+      "tariffModel": "Exact station/EVSE direct-payment pricing from Enel public station-detail backend. directPaymenthPrice is the direct/ad-hoc energy field; app/eMSP price is a separate commercial surface and must not be substituted.",
+      "coverage": {
+        "rankableEvse": 21866,
+        "failClosedEvse": 1154,
+        "coveragePct": 95.06,
+        "rankableSource": "directPaymenthPrice with directPaymenthTypePrice=KWH",
+        "retryRecoveredEvse": 3,
+        "residualStationSerials": 606
+      },
+      "confidence": "high",
+      "tariffChannel": "direct/ad-hoc via Enel guest/direct-payment flow; exact EVSE/plug station-detail mapping",
+      "lastChanged": "2026-09-29",
+      "blockingCondition": "Residual-only maintenance: recover exact direct price for remaining 1,154 EVSE when deterministic station-detail evidence becomes available; treatment status does not authorize extrapolation.",
+      "lastInvestigated": "2026-09-29",
+      "evidence": [
+        "data/reports/italy_cpo_reconciliation_20260929_run326.json",
+        "data/reports/italy_cpo_reconciliation_20260929_run327.json"
+      ],
+      "currentDirectPaymentEvidence": {
+        "apkVersion": "4.3.67 (2102)",
+        "apkResearchRunId": 36550914728,
+        "stationProbeRunId": 36551103730,
+        "nationalWorkflowRunId": 36552155809,
+        "retryWorkflowRunId": 36553965843,
+        "currentPunEvse": 23001,
+        "currentPunStationSerials": 11221,
+        "rankableEvse": 21866,
+        "failClosedEvse": 1154,
+        "coveragePct": 95.06,
+        "observedDirectEnergyEurPerKwh": {
+          "ac": 0.69,
+          "dc": 0.74,
+          "hpc": 0.74
+        },
+        "observedAppPayPerUseEurPerKwh": {
+          "ac": 0.67,
+          "dc": 0.75,
+          "hpc": 0.82
+        },
+        "directPaymentType": "KWH",
+        "observedDirectPenaltyCandidateEurPerMin": {
+          "ac": 0.12,
+          "dc": 0.24,
+          "hpc": 0.24
+        },
+        "penaltyNote": "Current APK indicates a 60-minute post-charge idle window and plug-detail amount. Direct penalty remains modeled separately from energy; no unsupported overnight/time-window rule is extrapolated.",
+        "residualNote": "577 serials persist with Enel businessCode 12500 / evOs generic error after retry; other residual serials lack an exact current ENX PUN EVSE match."
+      },
+      "treatmentDecision": "Promoted to treated: 95.06% exact direct-payment coverage is production-useful at very large scale; 1,154 residual EVSE remain explicit fail-closed and are not assigned inferred tariffs."
+    },
+    {
+      "partyId": "GES",
+      "canonicalName": "Go Electric Stations",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2396,
+        "stations": 1132,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-29"
+      },
+      "tariffModel": "Exact connector-level first-party NextCharge tariff surface only where current PUN IT*GES EVSE is deterministically joined to NextCharge uidConnector. Components may include energy (per kWh), time/parking (per minute), and session/start fee; heterogeneous by host/connector.",
+      "coverage": {
+        "rankableEvse": 63,
+        "failClosedEvse": 2333,
+        "coveragePct": 2.63,
+        "matchedStations": 20,
+        "rankableSource": "PUN coordinate -> NextCharge stationsNear -> exact numeric EVSE suffix == uidConnector -> stationConnectors tariff"
+      },
+      "confidence": "high",
+      "tariffChannel": "Go Electric Stations / NextCharge first-party app/payment surface on exact IT*GES connectors; generic NextCharge roaming prices remain excluded.",
+      "lastChanged": "2026-09-29",
+      "blockingCondition": "Residual only: current PUN GES EVSE not among the 63 exact NextCharge uidConnector matches remain fail-closed. stationsNear, stationsGrid and APK-observed QR payload paths are now bounded; resume only with new first-party connector/QR/payment evidence or a new backend surface. Never extrapolate host/network tariffs.",
+      "lastInvestigated": "2026-09-29",
+      "evidenceState": "Run328: current PUN 2,396 GES EVSE / 1,132 stations. National NextCharge reconciliation scanned all stations and promoted 63 EVSE across 20 stations; every promoted row is 0.0 m from PUN and exact numeric EVSE suffix == NextCharge uidConnector. NextCharge terms identify Go Electric Stations as service/payment operator and connector-specific fees are shown before charging; roaming remains explicitly separated.",
+      "currentNextChargeEvidence": {
+        "apkVersion": "6.2.02",
+        "workflowRunId": 36615968742,
+        "artifactId": 11055876061,
+        "matchedEvse": 63,
+        "matchedStations": 20,
+        "allPromotedDistanceM": 0,
+        "matchMethod": "exact_numeric_suffix_uidConnector",
+        "providerCounts": {
+          "Loginet": 3,
+          "Blitz Power": 3,
+          "Sarni": 52,
+          "Ricarica ": 2,
+          "EG ITALIA S.p.A.": 3
+        },
+        "observedTariffComponents": [
+          {
+            "evseCount": 3,
+            "currency": "EUR",
+            "energyEurPerKwh": 0,
+            "paymentRequired": false
+          },
+          {
+            "evseCount": 2,
+            "currency": "EUR",
+            "energyEurPerKwh": 0.85,
+            "parkingEurPerMin": 0.1,
+            "timeEurPerMin": 0.01,
+            "paymentRequired": true
+          },
+          {
+            "evseCount": 1,
+            "currency": "EUR",
+            "energyEurPerKwh": 0.65,
+            "parkingEurPerMin": 0.1,
+            "timeEurPerMin": 0.01,
+            "paymentRequired": true
+          },
+          {
+            "evseCount": 52,
+            "currency": "EUR",
+            "energyEurPerKwh": 0.8,
+            "sessionEur": 0.3,
+            "paymentRequired": true
+          },
+          {
+            "evseCount": 2,
+            "currency": "EUR",
+            "energyEurPerKwh": 0.74,
+            "parkingEurPerMin": 0.1,
+            "timeEurPerMin": 0.01,
+            "paymentRequired": true
+          },
+          {
+            "evseCount": 3,
+            "currency": "EUR",
+            "energyEurPerKwh": 0.85,
+            "paymentRequired": true
+          }
+        ],
+        "unitsEvidence": "NextCharge 6.2.02 APK resources explicitly expose Cost per kWh, Cost per minute, and Cost to start labels.",
+        "officialTerms": "https://nextcharge.app/apps/map/apis/terms/v1.4/termsAndConditions.php?appearanceFontSize=medium&appearanceTheme=auto&lang=en",
+        "initialResearchWorkflowRunId": 36614177457,
+        "initialResearchArtifactId": 11053784396,
+        "reproducibility": "main run reproduced 2,396 EVSE, 63 exact/rankable, 2,333 fail-closed and identical tariff/provider distribution; PUN station grouping 1,132."
+      },
+      "residualInvestigation": {
+        "state": "bounded_after_nextcharge_map_grid_qr_second_pass",
+        "date": "2026-09-29",
+        "nationalSecondPassRunId": 36634848975,
+        "qrProbeRunId": 36635433068,
+        "findings": [
+          "stationsNear national pass: exact matches remain limited to 63 EVSE across 20 stations.",
+          "For residual stations, stationsGrid returned status OK on 1,109 calls but exposed only 71 candidate stations and produced zero additional exact uidConnector matches.",
+          "APK-observed QR route gesnextcharge://qr?evseid=... was tested through payloadQrCode; known and unresolved GES samples returned NG and did not unlock additional station data.",
+          "No radius-only or provider-only matches are accepted; residual EVSE remain fail-closed."
+        ],
+        "freshProbeSnapshot": {
+          "punEvseCount": 2397,
+          "punStationCount": 1132,
+          "note": "Fresh PUN probe observed one additional GES EVSE versus the canonical 2,396 snapshot. Canonical inventory count is intentionally not changed here without a full ledger recount."
+        }
+      }
+    },
+    {
+      "partyId": "ESH",
+      "canonicalName": "E-Shore / Uattzy lineage",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1018,
+        "stations": 343,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "Exact IT*ESH connector-level Uattzy app/backend payload or QR/POS direct-payment evidence including energy, activation and occupancy components.",
+      "confidence": "medium-high",
+      "lastChanged": "2026-09-27",
+      "lastInvestigated": "2026-09-27",
+      "notes": "run310: Uattzy first-party FAQ confirms connector-specific pre-session tariff display and possible activation/occupancy components; QR/POS direct paths exist on compatible chargers. Generic tariff search bounded; no promotion without exact connector payload.",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1018
+      }
+    },
+    {
+      "partyId": "220",
+      "canonicalName": "Route220",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 421,
+        "stations": 270,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "deduplication": "independent PUN partyId; do not merge into EDN",
+      "tariffModel": "platform lets site operators define selling prices",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-23",
+      "blockingCondition": "Obtain a deterministic station/EVSE -> direct CPO price surface (QR/POS/guest/backend) for IT*220, or an official current rule proving a network/class-wide tariff for the exact IT*220 perimeter."
+    },
+    {
+      "partyId": "IOY",
+      "canonicalName": "IONITY",
+      "status": "treated",
+      "priority": "station-level-bounded-residual",
+      "inventory": {
+        "evse": 322,
+        "stations": 44,
+        "recoverableStaticEvse": 313,
+        "recoverableStaticLocations": 41,
+        "staticInventoryAsOf": "2026-08-30T11:14:39.750794Z",
+        "liveIonityLocations": 42,
+        "liveIonityConnectors": 325,
+        "liveSnapshotAt": "2026-09-23",
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "current IONITY DIRECT price resolved per live connector; exact prices vary by station/connector",
+      "tariffChannel": "IONITY DIRECT public ad-hoc backend; subscriptions and eMSP roaming excluded",
+      "tariffs": [
+        {
+          "eurPerKwh": 0.55,
+          "rankableEvse": 3
+        },
+        {
+          "eurPerKwh": 0.61,
+          "rankableEvse": 15
+        },
+        {
+          "eurPerKwh": 0.85,
+          "rankableEvse": 241
+        },
+        {
+          "eurPerKwh": 0.91,
+          "rankableEvse": 41
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 309,
+        "failClosedEvse": 13,
+        "matchedStaticLocations": 40,
+        "unresolvedRecoverableStaticEvse": 13,
+        "canonicalEvseAbsentFromRecoverableStaticInventory": 9,
+        "liveApiOnlyConnectorsNotAssignedToCanonicalEvse": 25,
+        "liveUnpricedConnectors": 0,
+        "canonicalPunEvse": 322
+      },
+      "blockingCondition": "Residual-only maintenance: resolve the 13 named PUN EVSE when new deterministic IONITY Direct identity evidence appears.",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-27",
+      "lastChanged": "2026-09-27",
+      "crossCountryReuse": {
+        "country": "FR",
+        "state": "reused_successfully_partial",
+        "evidence": [
+          "data/operator_direct/ionity_exact_france.json",
+          "scripts/ionity_station_tariffs.py",
+          "data/national/ionity_direct_stations_italy_20260923.json.gz",
+          "data/reports/ionity_italy_exact_reconciliation_20260923.json",
+          "data/reports/italy_cpo_reconciliation_20260923_run271.json"
+        ],
+        "method": "PUN/TCC coordinates -> IONITY location UUID -> connector number -> adhocPrice; strict IONITY_CPO filter"
+      },
+      "treatmentDecision": "Promoted to treated with 309 exact PUN EVSE mappings and 13 explicit fail-closed residual EVSE; no tariff extrapolation."
+    },
+    {
+      "partyId": "GMT",
+      "canonicalName": "GMT / ZapGrid",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 325,
+        "stations": 132,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "owner/connector-specific; displayed in ZapGrid app at selected socket",
+      "confidence": "high",
+      "lastInvestigated": "2026-09-28",
+      "blockingCondition": "Exact ZapGrid app/backend connector payload mapped to current IT*GMT EVSE. ZapGrid first-party states each infrastructure owner independently chooses the tariff; no network-wide GMT/ZapGrid tariff may be inferred.",
+      "tariffChannel": "direct ZapGrid app payment; connector-level",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 325
+      },
+      "notes": "run313: first-party ZapGrid FAQ/app proves heterogeneous owner-defined pricing and connector-level price display. Generic tariff search bounded."
+    },
+    {
+      "partyId": "ASS",
+      "canonicalName": "AGSM AIM / Magis",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 257,
+        "stations": 135,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "Current first-party terms: VAT-included all-inclusive direct price is displayed on each public station detail; pay-per-use is kWh-based and may differ by connector/type. May-2026 Magis relaunch states AC/DC-dependent pricing. No public numeric direct grid proven.",
+      "blockingCondition": "Exact Magis E-Mobility / chargecloud station-or-connector payload for current IT*ASS EVSE, exposing the current direct Pay Per Use tariff shown before charging. Do not infer from subscription discounts or roaming prices.",
+      "confidence": "high",
+      "lastChanged": "2026-09-23",
+      "lastInvestigated": "2026-09-28",
+      "tariffChannel": "direct Magis Pay Per Use via Magis E-Mobility app; chargecloud backend identified; roaming explicitly separate",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 257
+      },
+      "notes": "run312: current Magis app package de.agsmaim.b2c identified as chargecloud GmbH. First-party current terms and FAQ confirm direct Pay Per Use, station/connector-detail pricing, and separation from roaming. Generic numeric-grid search bounded; resume via exact chargecloud guest/app/backend station payload mapped to IT*ASS EVSE."
+    },
+    {
+      "partyId": "GAS",
+      "canonicalName": "GASGAS / Uattzy lineage",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 277,
+        "stations": 131,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "deterministic IT*GAS EVSE/direct tariff mapping",
+      "confidence": "medium-high"
+    },
+    {
+      "partyId": "WRM",
+      "canonicalName": "WROOM",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 242,
+        "stations": 242,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "current station/EVSE tariff mapping",
+      "confidence": "medium"
+    },
+    {
+      "partyId": "CPO",
+      "canonicalName": "Nucleo / Special Concepts",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 160,
+        "stations": 41,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "current EVSE/host direct tariff mapping",
+      "confidence": "medium"
+    },
+    {
+      "partyId": "ENB",
+      "canonicalName": "ENERBROKER S.R.L. / R-ev",
+      "status": "treated",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 87,
+        "stations": 73,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "candidateTariffs": [
+        {
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.65
+        },
+        {
+          "class": "DC <=150 kW",
+          "eurPerKwh": 0.85
+        },
+        {
+          "class": "HPC >150 kW",
+          "eurPerKwh": 0.89
+        }
+      ],
+      "fees": {
+        "extraStay": "0.25 EUR/min; AC exception 23:00-07:00 subject to published rules; DC/HPC 24h"
+      },
+      "blockingCondition": "first-party proof current IT*ENB EVSE equal R-ev network scope or deterministic ENB mapping",
+      "confidence": "medium-high",
+      "tariffs": [
+        {
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.55,
+          "vatIncluded": true
+        },
+        {
+          "class": "DC <=150 kW",
+          "eurPerKwh": 0.75,
+          "vatIncluded": true
+        },
+        {
+          "class": "HPC >150 kW",
+          "eurPerKwh": 0.85,
+          "vatIncluded": true
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 87,
+        "failClosedEvse": 0
+      },
+      "lastChanged": "2026-09-22"
+    },
+    {
+      "partyId": "CGS",
+      "canonicalName": "Cogeser Energia",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 60,
+        "stations": 27,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffs": [
+        {
+          "scope": "Quick Cogeser Energia AC",
+          "eurPerKwh": 0.67,
+          "vatIncluded": true,
+          "validFrom": "2025-10-01"
+        },
+        {
+          "scope": "Cogeser network with bill debit",
+          "eurPerKwh": 0.49,
+          "vatIncluded": true,
+          "validFrom": "2025-10-01"
+        }
+      ],
+      "officialReferences": [
+        "https://www.cogeserenergia.it/it/punti-di-ricarica-ad-uso-pubblico"
+      ],
+      "blockingCondition": "Exact Cogeser Quick QR/ad-hoc price payload or first-party statement explicitly proving customer tariff applies to unauthenticated QR spot charging. PUN topology alone is insufficient.",
+      "confidence": "high",
+      "tariffModel": "Customer tariff and QR spot flow are distinct; no direct/ad-hoc tariff equivalence proven.",
+      "lastChanged": "2026-09-22",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 60,
+        "topology": {
+          "acType2": 59,
+          "dc25": 1
+        }
+      },
+      "lastInvestigated": "2026-09-28"
+    },
+    {
+      "partyId": "BPA",
+      "canonicalName": "ElectriEase",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 124,
+        "stations": 78,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "first-party BeaglePlug/ElectriEase tariff payload or deterministic IT*BPA EVSE-to-direct-price mapping",
+      "confidence": "high"
+    },
+    {
+      "partyId": "TDM",
+      "canonicalName": "T.D.M. S.R.L.",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 60,
+        "stations": 30,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "blockingCondition": "direct T.D.M. tariff publication, QR/payment payload, or deterministic station/EVSE tariff mapping",
+      "confidence": "medium-high"
+    },
+    {
+      "partyId": "ATE",
+      "canonicalName": "Atlante",
+      "aliases": [
+        "ATL historical canonical partyId",
+        "myAtlante",
+        "ITATE"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "punEvseBaseline": 1959,
+        "punAsOf": "2026-09-30",
+        "myAtlantePublishedStations": 472,
+        "myAtlantePublishedConnectors": 1842,
+        "myAtlanteUniqueEvse": 1842,
+        "snapshotAt": "2026-09-30T11:14:48.322974+00:00",
+        "evse": 1959,
+        "stations": 489,
+        "currentPunPresent": true
+      },
+      "blockingCondition": "Residual-only: resolve the 128 current PUN-only EVSE with exact first-party myAtlante identity/tariff evidence; do not extrapolate tariffs to unmatched EVSE.",
+      "confidence": "high for 1,831 exact PUN↔myAtlante EVSE matches and all 1,842 published connectors; partial for the 128-EVSE canonical residual",
+      "inventorySource": "PUN canonical baseline plus myAtlante national API snapshot",
+      "tariffModel": "direct myAtlante no-subscription ENERGY price per connector",
+      "tariffChannel": "myAtlante direct without subscription; Atlante Go and roaming excluded",
+      "tariffs": [
+        {
+          "eurPerKwh": 0.45,
+          "connectors": 4
+        },
+        {
+          "eurPerKwh": 0.47,
+          "connectors": 4
+        },
+        {
+          "eurPerKwh": 0.55,
+          "connectors": 662
+        },
+        {
+          "eurPerKwh": 0.57,
+          "connectors": 2
+        },
+        {
+          "eurPerKwh": 0.61,
+          "connectors": 4
+        },
+        {
+          "eurPerKwh": 0.69,
+          "connectors": 760
+        },
+        {
+          "eurPerKwh": 0.75,
+          "connectors": 406
+        }
+      ],
+      "coverage": {
+        "publishedFlowStations": 472,
+        "publishedFlowConnectors": 1842,
+        "rankableConnectors": 1842,
+        "rankableUniqueEvse": 1842,
+        "unpricedConnectors": 0,
+        "unmatchedTariffs": 0,
+        "canonicalPunResidualEvse": 128,
+        "exactPunMyAtlanteEvse": 1831,
+        "punOnlyEvse": 128,
+        "myAtlanteOnlyEvse": 11,
+        "livePunEvse": 1959,
+        "coveragePctExactPun": 93.47
+      },
+      "sourceDetails": {
+        "endpointFamily": "myAtlante app-backend /map-locations, /locations/{id}, /locations/{id}/tariffs",
+        "countryCode": "IT",
+        "partyId": "ATE",
+        "cpoFilter": "ITATE",
+        "mapRequests": 13,
+        "nationalClusters": 12,
+        "operatorNameMissingStations": 5,
+        "operatorVerification": "countryCode+partyId, consistent between map and detail; source name kept blank",
+        "priceField": "price.incl_vat",
+        "powerField": "max_electric_power already kW",
+        "tariffJoinKey": [
+          "evseId",
+          "connectorId"
+        ],
+        "dimensions": {
+          "ENERGY": 1842
+        }
+      },
+      "evidencePaths": [
+        "docs/atlante-extraction.md",
+        "docs/atlante-report-20260923.md",
+        "data/reports/atlante_italy_20260923_report.json",
+        "data/national/atlante_direct_stations_italy_20260923.json.gz",
+        "data/national/atlante_myatlante_raw_20260923.zip",
+        "scripts/atlante/extract_atlante.py",
+        "data/reports/italy_cpo_reconciliation_20260923_run269.json",
+        "data/reports/italy_cpo_reconciliation_20260925_run301.json",
+        "data/reports/atlante_italy_refresh_latest.json",
+        "data/national/atlante_direct_stations_italy_refresh_latest.json.gz",
+        ".github/workflows/atlante-italy-v9-refresh.yml"
+      ],
+      "lastInvestigated": "2026-09-30",
+      "lastChanged": "2026-09-30",
+      "crossCountryReuse": {
+        "country": "FR",
+        "state": "already_reused_and_integrated",
+        "evidence": [
+          "France V8 Atlante direct connector precedent",
+          "Italy run269"
+        ]
+      },
+      "notes": "2026-09-30 live refresh: PUN 1,959 ATE EVSE; myAtlante 1,842 unique EVSE/connectors across 472 stations; 1,831 exact EVSE matches, 128 PUN-only, 11 myAtlante-only; 1,842/1,842 connectors priced, zero extraction errors. Status remains partial; unmatched PUN EVSE fail closed."
+    },
+    {
+      "partyId": "UTZ",
+      "canonicalName": "Uattzy historical partyId",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "currentPunPresent": false
+      },
+      "evidenceState": "historical identity retained; excluded from current 92-party arithmetic",
+      "blockingCondition": "new current PUN/official EVSE identity evidence",
+      "confidence": "high"
+    },
+    {
+      "partyId": "KOS",
+      "canonicalName": "Kostner",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 54,
+        "stations": 18,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffModel": "0.67 EUR/kWh proven only for Kostner e-Charge Vahrn HYC 300 kW; remainder requires deterministic EVSE mapping",
+      "confidence": "high",
+      "lastChanged": "2026-09-20",
+      "coverage": {
+        "rankableEvse": 6,
+        "failClosedEvse": 48,
+        "rankableScope": "Vahrn/Varna HYC300: exact 3 chargers / 6 CCS EVSE at 300 kW"
+      },
+      "blockingCondition": "Exact first-party QR/backend/direct tariff mapping for the remaining 48 IT*KOS EVSE; do not extrapolate Vahrn HYC300 tariff.",
+      "lastInvestigated": "2026-09-28"
+    },
+    {
+      "partyId": "AXS",
+      "canonicalName": "Axpo Energy Solutions Italia S.p.A.",
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 88,
+        "stations": 20,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "evsePrefixesObserved": {
+          "AXS": 81,
+          "AXE": 7
+        }
+      },
+      "blockingCondition": "current Intercharge Direct/QR payload or deterministic IT*AXS EVSE mapping",
+      "confidence": "high",
+      "lastChanged": "2026-09-20",
+      "aliases": [
+        "AXP historical/EVSE research label",
+        "AXE observed EVSE prefix"
+      ],
+      "identityReconciliation": {
+        "punPartyId": "AXS",
+        "note": "Current PUN run192 has partyId AXS for all 88 Axpo EVSE. Later AXP research evidence is retained as lineage, not as a second current PUN CPO.",
+        "mergedEvidenceFromPartyId": "AXP"
+      },
+      "mergedEvidence": {
+        "from": "AXP",
+        "blockingCondition": "IT*AXP EVSE -> current Axpo direct/ad-hoc payment surface -> tariff",
+        "tariffModel": "current direct retail price not proven; stale historical values prohibited",
+        "coverage": {
+          "rankableEvse": 0
+        },
+        "lastChanged": "2026-09-22"
+      }
+    },
+    {
+      "partyId": "FLY",
+      "canonicalName": "FlyElectric srl",
+      "status": "treated",
+      "priority": "network-wide",
+      "inventory": {
+        "evse": 50,
+        "stations": 29,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffChannel": "direct FlyElectric app/CPO; roaming separated",
+      "tariffs": [
+        {
+          "scope": "own network 22/50 kW",
+          "eurPerKwh": 0.69
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 50,
+        "failClosedEvse": 0
+      },
+      "confidence": "high",
+      "lastChanged": "2026-09-20"
+    },
+    {
+      "partyId": "FAS",
+      "canonicalName": "Fastned Italia S.r.l.",
+      "status": "treated",
+      "priority": "network-wide",
+      "inventory": {
+        "evse": 14,
+        "stations": 3,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20"
+      },
+      "tariffChannel": "direct Fastned; third-party charge-card roaming separated",
+      "tariffs": [
+        {
+          "channel": "standard/direct",
+          "eurPerKwh": 0.83,
+          "taxIncluded": true
+        },
+        {
+          "channel": "Fastned app",
+          "discountPercent": 10
+        },
+        {
+          "channel": "Gold",
+          "eurPerKwh": 0.58,
+          "monthlyFeeEur": 5.99,
+          "promoValidThrough": "2026-09-30"
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 14,
+        "failClosedEvse": 0
+      },
+      "confidence": "high",
+      "lastChanged": "2026-09-20"
+    },
+    {
+      "partyId": "LEE",
+      "canonicalName": "Leitner Energy",
+      "status": "partial",
+      "priority": "station-level",
+      "tariffModel": "station-owner configured; no uniform direct retail price",
+      "coverage": {
+        "rankableEvse": 0
+      },
+      "blockingCondition": "IT*LEE EVSE -> owner/direct payment surface -> current price",
+      "confidence": "high",
+      "lastChanged": "2026-09-22",
+      "inventory": {
+        "currentPunPresent": false,
+        "punAsOf": "2026-09-20"
+      },
+      "identityReconciliation": {
+        "punPartyId": null,
+        "evsePrefix": "LEE",
+        "note": "Leitner/IT*LEE evidence is retained, but no Leitner operator label or LEE partyId occurs in the 2026-09-20 92-party PUN snapshot. Do not consume a current-PUN slot until fresher authoritative inventory proves it."
+      }
+    },
+    {
+      "partyId": "P62",
+      "canonicalName": "EUM Genossenschaft",
+      "status": "partial",
+      "priority": "station-level",
+      "tariffModel": "station/access-method dependent; electricity-supply member tariffs excluded",
+      "coverage": {
+        "rankableEvse": 0
+      },
+      "blockingCondition": "Charging-specific EUM direct tariff or deterministic station/EVSE payment surface.",
+      "confidence": "high",
+      "lastChanged": "2026-09-22",
+      "lastInvestigated": "2026-09-23",
+      "aliases": [
+        "EUM GENOSSENSCHAFT",
+        "EUM EVSE prefix",
+        "IT*EUM"
+      ],
+      "inventory": {
+        "evse": 12,
+        "stations": 6,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "evsePrefix": "EUM"
+      },
+      "identityReconciliation": {
+        "punPartyId": "P62",
+        "evsePrefix": "EUM",
+        "note": "PUN run192 groups the 12 EUM Genossenschaft EVSE under partyId P62; all 12 EVSE IDs use IT*EUM. Count once as P62 in current-PUN arithmetic."
+      }
+    },
+    {
+      "partyId": "AM1",
+      "canonicalName": "Alpha Mobility SRL",
+      "aliases": [
+        "ALPHA MOBILITY SRL",
+        "AM1"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 50,
+        "stations": 15,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high for 38/50 exact EVSE; fail-closed for 12 Rome EVSE",
+      "tariffChannel": "Alpha Mobility / RicaricaVeicolo public direct payment pages; virtual-card/package discounts separated",
+      "tariffModel": "station/device-specific public price; exact PUN EVSE base id maps directly to RicaricaVeicolo chargestation id where page exists",
+      "tariffs": [
+        {
+          "eurPerKwh": 0.45,
+          "rankableEvse": 1
+        },
+        {
+          "eurPerKwh": 0.61,
+          "rankableEvse": 6
+        },
+        {
+          "eurPerKwh": 0.65,
+          "rankableEvse": 31
+        }
+      ],
+      "fees": {
+        "minimumChargeEur": 2.5,
+        "preauthorizationEur": 100,
+        "preauthorizationNotSessionCost": true
+      },
+      "coverage": {
+        "rankableEvse": 38,
+        "failClosedEvse": 12,
+        "totalEvse": 50,
+        "successfulDeviceIds": 21,
+        "unresolvedDeviceIds": 6,
+        "unresolvedLocation": "Via Aristide Merloni 141, Roma"
+      },
+      "blockingCondition": "Six Rome device IDs in fresh PUN redirect to the RicaricaVeicolo homepage rather than a current station page. Obtain replacement/current station IDs or first-party backend mapping before ranking the remaining 12 EVSE.",
+      "sourceDetails": {
+        "baseUrl": "https://ricaricaveicolo.it/chargestation/<deviceId>?lang=it",
+        "successfulDevicePrices": {
+          "IT0721090032": 0.65,
+          "IT0721090061": 0.65,
+          "IT0721090067": 0.65,
+          "IT0721090075": 0.65,
+          "IT0721080092": 0.65,
+          "IT0721080090": 0.65,
+          "IT0721090029": 0.61,
+          "IT0721090010": 0.61,
+          "IT0721090041": 0.65,
+          "IT0721090056": 0.65,
+          "IT0721090094": 0.65,
+          "TEISON20070108": 0.45,
+          "IT0721090065": 0.61,
+          "IT0721090037": 0.65,
+          "IT0721090097": 0.65,
+          "IT0721090133": 0.65,
+          "IT0721090050": 0.65,
+          "IT0721090085": 0.65,
+          "IT0721090095": 0.65,
+          "IT0721090043": 0.65,
+          "IT0721090068": 0.65
+        },
+        "unresolvedDeviceIds": [
+          "IT0721090031",
+          "IT0721090084",
+          "IT0721090086",
+          "IT0721090054",
+          "IT0721090082",
+          "IT0721090060"
+        ]
+      },
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "YFL",
+      "canonicalName": "Y&F / Your Fill",
+      "aliases": [
+        "Y&F Srl",
+        "YFL"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 37,
+        "stations": 14,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "blockingCondition": "Concrete current Y&F-owned IT*YFL EVSE/QR/ad-hoc page or YF app/backend response exposing direct CPO tariff.",
+      "evidenceReplay": [
+        "run232",
+        "run245",
+        "run246",
+        "run285"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ALL",
+      "canonicalName": "Allego Italy S.r.l.",
+      "aliases": [
+        "Allego Italy S.r.l.",
+        "ALL"
+      ],
+      "status": "treated",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 28,
+        "stations": 8,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffChannel": "Allego direct/pay-as-you-go DXP public web client; roaming excluded",
+      "tariffModel": "exact current direct station/chargepoint price from DXP; all current PUN ALL EVSE map to own-network DXP chargepoints",
+      "tariffs": [
+        {
+          "eurPerKwh": 0.805,
+          "vatIncluded": true,
+          "rankableEvse": 28
+        }
+      ],
+      "fees": {
+        "hpcOverstay": {
+          "eurPerMinute": 0.253,
+          "vatIncluded": true,
+          "notBeforeSessionMinute": 45,
+          "onlyAfterChargingStops": true,
+          "scope": "all Allego-owned HPC in Italy"
+        }
+      },
+      "coverage": {
+        "rankableEvse": 28,
+        "failClosedEvse": 0,
+        "totalEvse": 28,
+        "stations": 8
+      },
+      "sourceDetails": {
+        "inventory": "PUN run192 / artifact 10597588294",
+        "exactDataset": "data/national/allego_direct_stations_italy_20260925.json.gz",
+        "report": "data/reports/allego_italy_exact_20260925.json",
+        "method": "PUN EVSE -> Allego DXP group chargepoint id -> priceInfoDirectPayment; isOwnNetwork required"
+      },
+      "officialReferences": [
+        "https://www.allego.eu/pricing/",
+        "https://www.allego.eu/overstay-fee/"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ES1",
+      "canonicalName": "Spesa Intelligente S.p.A.",
+      "aliases": [
+        "Spesa Intelligente Spa",
+        "ES1"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 25,
+        "stations": 13,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity",
+      "blockingCondition": "Map each IT*ES1 EVSE to actual direct CPO/QR/payment surface; do not infer tariff from Eurospin host identity or third-party CPO examples.",
+      "evidenceReplay": [
+        "run215",
+        "run241",
+        "run243",
+        "run258",
+        "run274",
+        "run284"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ERX",
+      "canonicalName": "ENERGETIX S.RL.",
+      "aliases": [
+        "ENERGETIX S.RL.",
+        "ERX"
+      ],
+      "status": "treated",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 23,
+        "stations": 5,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffChannel": "Energetix direct/guest charging surface hosted by ChargePoint; roaming eMSP excluded",
+      "tariffModel": "exact device/outlet stationPrice; heterogeneous by station/device",
+      "blockingCondition": null,
+      "officialReferences": [
+        "https://www.energetix.it/ricarica",
+        "data/reports/energetix_italy_chargepoint_exact_20260925.json"
+      ],
+      "positiveEvidence": [
+        "Energetix first-party charging page instructs drivers to use a credit card or the ChargePoint app and separately describes roaming through other MSPs.",
+        "All 23 current PUN ERX EVSE encode a ChargePoint deviceId*outlet identity that is present in the public station-info backend.",
+        "All 12 matched device responses explicitly report hostName ENERGETIX SRL and companyId 47545, expose stationPrice in EUR with VAT included, guestFee 0, and anonymous charging.",
+        "Exact current device prices are heterogeneous (0.67/0.73/0.79/0.85 EUR/kWh), so no power-only or national-price inference is used."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25",
+      "tariffs": [
+        {
+          "eurPerKwh": 0.67,
+          "rankableEvse": 6,
+          "vatIncluded": true
+        },
+        {
+          "eurPerKwh": 0.73,
+          "rankableEvse": 4,
+          "vatIncluded": true
+        },
+        {
+          "eurPerKwh": 0.79,
+          "rankableEvse": 8,
+          "vatIncluded": true
+        },
+        {
+          "eurPerKwh": 0.85,
+          "rankableEvse": 5,
+          "vatIncluded": true
+        }
+      ],
+      "fees": {
+        "guestSessionEur": 0
+      },
+      "payment": [
+        "anonymous/direct card or station guest flow",
+        "ChargePoint app",
+        "tap-to-charge on supported AC devices"
+      ],
+      "coverage": {
+        "rankableEvse": 23,
+        "failClosedEvse": 0,
+        "stations": 5,
+        "devices": 12
+      }
+    },
+    {
+      "partyId": "ES2",
+      "canonicalName": "Eurospin Tirrenica S.p.A.",
+      "aliases": [
+        "EUROSPIN TIRRENICA S.P.A.",
+        "ES2"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 22,
+        "stations": 11,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity",
+      "blockingCondition": "Map each IT*ES2 EVSE to actual direct CPO/QR/payment surface; regional Eurospin entities remain distinct and host-site third-party tariffs cannot be generalized.",
+      "evidenceReplay": [
+        "run215",
+        "run241",
+        "run243",
+        "run258",
+        "run274",
+        "run284"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ECM",
+      "canonicalName": "Enercom S.r.l.",
+      "aliases": [
+        "ENERCOM S.r.l.",
+        "ECM"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 14,
+        "stations": 7,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "blockingCondition": "Charging-specific first-party page, QR/guest payment surface or exact IT*ECM EVSE/backend tariff lead; retail electricity/PUN prices are out of scope.",
+      "evidenceReplay": [
+        "run211",
+        "run221",
+        "run234",
+        "run249",
+        "run260",
+        "run274"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ES3",
+      "canonicalName": "Eurospin Lazio S.p.A.",
+      "aliases": [
+        "EUROSPIN LAZIO SPA",
+        "ES3"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 14,
+        "stations": 7,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity",
+      "blockingCondition": "Map each IT*ES3 EVSE to actual direct CPO/QR/payment surface; regional Eurospin entities remain distinct and host-site third-party tariffs cannot be generalized.",
+      "evidenceReplay": [
+        "run215",
+        "run241",
+        "run243",
+        "run258",
+        "run274",
+        "run284"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "JOI",
+      "canonicalName": "GEWISS / JOINON",
+      "aliases": [
+        "GEWISS - S.P.A.",
+        "JOI"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 14,
+        "stations": 8,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; high station-specific model",
+      "blockingCondition": "Map current IT*JOI EVSE to JOINON Charge&Go station/connector displayed direct price via public/guest/QR/backend; no uniform grid proven.",
+      "evidenceReplay": [
+        "run274",
+        "run275",
+        "run276",
+        "run286"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "CLE",
+      "canonicalName": "Clean Energy srl",
+      "aliases": [
+        "Clean Energy srl",
+        "CLE"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 11,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; exact occupation fee; energy tariff unresolved",
+      "fees": {
+        "postChargeOccupation": "first 15 minutes free, then 0.50 EUR/min"
+      },
+      "blockingCondition": "Exact IT*CLE EVSE mapping plus direct ENERGY price from station QR/payment/backend/current first-party publication.",
+      "evidenceReplay": [
+        "run245",
+        "run261",
+        "run286"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ES5",
+      "canonicalName": "Eurospin Sicilia S.p.A.",
+      "aliases": [
+        "Eurospin Sicilia S.p.a. a Socio Unico",
+        "Eurospin Sicilia S.p.a.",
+        "ES5"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 10,
+        "stations": 5,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity",
+      "blockingCondition": "Map each IT*ES5 EVSE to actual direct CPO/QR/payment surface; regional Eurospin entities remain distinct and host-site third-party tariffs cannot be generalized.",
+      "evidenceReplay": [
+        "run215",
+        "run241",
+        "run243",
+        "run258",
+        "run274"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "PUT",
+      "canonicalName": "Port Utilities S.p.A.",
+      "aliases": [
+        "Port Utilities S.p.A.",
+        "PUT"
+      ],
+      "status": "treated",
+      "priority": "network-wide",
+      "inventory": {
+        "evse": 10,
+        "stations": 5,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffChannel": "Port Utilities direct payment vs contracted User Card; partner stations excluded",
+      "tariffModel": "five own Civitavecchia charging columns; deterministic channel tariff",
+      "tariffs": [
+        {
+          "channel": "Direct Payment credit card/PayPal",
+          "unit": "EUR/min",
+          "eurPerMinute": 0.12,
+          "vatIncluded": true,
+          "eligibility": "no contract; registration on payment page"
+        },
+        {
+          "channel": "User Card",
+          "unit": "EUR/kWh",
+          "eurPerKwh": 0.6,
+          "vatIncluded": true,
+          "eligibility": "Port Utilities RFID User Card contract"
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 10,
+        "failClosedEvse": 0,
+        "stations": 5
+      },
+      "officialReferences": [
+        "https://www.portutilities.it/servizi/servizio-ricarica"
+      ],
+      "positiveEvidence": [
+        "Current first-party page states Port Utilities owns five charging columns, each with Type 2 and Type 3A sockets.",
+        "Fresh PUN artifact has exactly five PUT stations / ten EVSE at Porto di Civitavecchia, each station exposing one Type 2 and one Type 3A EVSE.",
+        "First-party tariff table publishes 0.60 EUR/kWh for User Card and 0.12 EUR/min for Direct Payment by card/PayPal."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "TAP",
+      "canonicalName": "TANZI AURELIO PETROLI SPA",
+      "aliases": [
+        "TANZI AURELIO PETROLI SPA",
+        "TAP"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 10,
+        "stations": 4,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "tariffModel": "direct current EV tariff not published on first-party web surfaces",
+      "blockingCondition": "Exact TAP station QR/POS/backend or current first-party EV tariff. Do not reuse fuel-card/app pricing or infer from charger power.",
+      "officialReferences": [
+        "https://www.tanziaureliopetroli.it/colonnine-elettriche/",
+        "https://www.tanziaureliopetroli.it/tap-card/"
+      ],
+      "positiveEvidence": [
+        "First-party TAP page confirms current 50 kW Fast and 150 kW Ultrafast charging infrastructure.",
+        "Fresh PUN contains 10 TAP EVSE at four TAP sites with AC/DC powers 21/43/50/90 kW.",
+        "TAP app page documents fuel-card/fuel payment only and exposes no EV tariff."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ES4",
+      "canonicalName": "Eurospin Puglia S.p.A.",
+      "aliases": [
+        "Eurospin Puglia S.p.A.",
+        "ES4"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 8,
+        "stations": 4,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity",
+      "blockingCondition": "Map each IT*ES4 EVSE to actual direct CPO/QR/payment surface; regional Eurospin entities remain distinct and host-site third-party tariffs cannot be generalized.",
+      "evidenceReplay": [
+        "run215",
+        "run241",
+        "run243",
+        "run258",
+        "run274"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "844",
+      "canonicalName": "L'AUTO SPA",
+      "aliases": [
+        "L'AUTO SPA",
+        "844"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 7,
+        "stations": 7,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity/platform model; tariff unresolved",
+      "tariffChannel": "ZapGrid-managed charging surface; manager/site-specific direct pricing; roaming/eMSP prices separate",
+      "tariffModel": "ZapGrid explicitly preserves the individuality of each station manager and supports manager-specific commercial models; no L'AUTO-wide tariff proven",
+      "blockingCondition": "Map each current IT*844 / IT*GCE EVSE to its exact ZapGrid station detail/direct tariff. Third-party 0.50 EUR/kWh observations at Lipomo are corroboration only.",
+      "officialReferences": [
+        "https://zapgrid.net/"
+      ],
+      "positiveEvidence": [
+        "Current ZapGrid first-party site lists L'Auto among its customers/managed networks and describes a platform spanning different station managers while preserving each manager's individuality.",
+        "Fresh PUN identifies 7 L'AUTO SPA EVSE across 7 current stations; EVSE identifiers use IT*GCE.",
+        "Public discovery shows the Lipomo L'Auto station under ZapGrid, but no first-party numeric L'AUTO tariff was recovered."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "SEM",
+      "canonicalName": "ISCAT s.r.l. / SEMM by ISCAT",
+      "aliases": [
+        "ISCAT s.r.l.",
+        "SEM"
+      ],
+      "status": "partial",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 7,
+        "stations": 7,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity/default grid; rankable coverage pending station-detail verification",
+      "tariffChannel": "SEMM direct via THOR credit-card payment or named RFID card",
+      "tariffModel": "published default grid exists but first-party explicitly allows station-specific promotional/custom tariffs shown in THOR; exact current PUN stations must be checked before rankable promotion",
+      "candidateTariffs": [
+        {
+          "class": "AC <=22 kW",
+          "eurPerKwh": 0.55
+        },
+        {
+          "class": "DC <=90 kW",
+          "eurPerKwh": 0.65
+        }
+      ],
+      "fees": {
+        "candidateOccupation": "2.00 EUR/hour beyond effective charging, prorated"
+      },
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 7,
+        "totalEvse": 7
+      },
+      "blockingCondition": "Verify THOR Details prices for Monzambano and Volta Mantovana1-6. All current PUN SEM EVSE are 7.4 kW AC, but default 0.55 EUR/kWh cannot be assumed because ISCAT explicitly permits station-specific tariffs.",
+      "officialReferences": [
+        "https://iscat.com/circuito-di-ricarica-semm-by-iscat/",
+        "https://my.thor.tools/"
+      ],
+      "positiveEvidence": [
+        "ISCAT publishes default AC <=22 kW 0.55 EUR/kWh, DC <=90 kW 0.65 EUR/kWh and occupation 2 EUR/hour.",
+        "ISCAT explicitly lists Volta Mantovana1-6 in its THOR tutorial.",
+        "Fresh PUN SEM scope is seven 7.4 kW AC EVSE: six at Volta Mantovana and one at Monzambano.",
+        "THOR public map requires JavaScript and was not indexable; interactive browser attempt did not start because the automation wallet was unavailable, so no station exception was inferred."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "UOC",
+      "canonicalName": "UniOne / Unione Charging S.R.L.",
+      "aliases": [
+        "UNIONE CHARGING S.R.L.",
+        "UniOne"
+      ],
+      "status": "partial",
+      "priority": "class-wide",
+      "inventory": {
+        "evse": 7,
+        "stations": 3,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high for 6/7 mapped EVSE; fail-closed for the single 120 kW EVSE",
+      "tariffChannel": "UniOne direct credit-card POS; app/eMSP paths kept separate unless equivalence proven",
+      "tariffModel": "published normal tariffs cover 22 kW and 80 kW; exact PUN topology has five 22 kW EVSE, one 80 kW EVSE, and one 120 kW EVSE with no published matching class",
+      "tariffs": [
+        {
+          "class": "22 kW",
+          "eurPerKwh": 0.5,
+          "vatIncluded": null,
+          "rankableEvse": 5
+        },
+        {
+          "class": "80 kW",
+          "eurPerKwh": 0.7,
+          "vatIncluded": null,
+          "rankableEvse": 1
+        }
+      ],
+      "coverage": {
+        "rankableEvse": 6,
+        "failClosedEvse": 1,
+        "stations": 3,
+        "uncoveredClass": "120 kW (1 EVSE at SITE-14#1)"
+      },
+      "blockingCondition": "Obtain first-party UniOne tariff for the single 120 kW EVSE SITE-14#1 or its exact station price; do not extrapolate 80 kW price to 120 kW.",
+      "officialReferences": [
+        "https://www.uni-one.eu/tariffe/",
+        "https://www.uni-one.eu/azienda/"
+      ],
+      "positiveEvidence": [
+        "First-party UniOne tariff page publishes normal tariffs 22 kW = 0.50 EUR/kWh and 80 kW = 0.70 EUR/kWh and documents direct credit-card POS payment.",
+        "Exact PUN topology correction: SITE-11 = one 80 kW + one 22 kW EVSE; SITE-14 = one 120 kW + two 22 kW EVSE; SITE-15 = two 22 kW EVSE. Therefore five 22 kW and one 80 kW EVSE are rankable; only SITE-14#1 at 120 kW remains fail-closed.",
+        "First-party UniOne station configurations corroborate the three site power layouts; no first-party 120 kW tariff is published, so 80 kW is not extrapolated."
+      ],
+      "lastInvestigated": "2026-09-27",
+      "lastChanged": "2026-09-27"
+    },
+    {
+      "partyId": "VCS",
+      "canonicalName": "Valle Camonica Servizi Vendite S.p.A.",
+      "aliases": [
+        "VALLE CAMONICA SERVIZI VENDITE SPA",
+        "VCS"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 7,
+        "stations": 4,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; operator-role collision unresolved",
+      "blockingCondition": "Reconcile IT*VCS EVSE to the seven BeCharge-concession project stations or obtain an independent current direct tariff surface; do not globally alias without EVSE proof.",
+      "evidenceReplay": [
+        "run211",
+        "run244",
+        "run258",
+        "run287"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "TEX",
+      "canonicalName": "AECOS SRL",
+      "aliases": [
+        "AECOS SRL",
+        "TEX"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 6,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high current PUN identity; tariff unresolved",
+      "blockingCondition": "Exact current IT*TEX EVSE payment/QR/backend surface; no network-wide public tariff proven.",
+      "evidenceReplay": [
+        "run259"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "EMV",
+      "canonicalName": "Prestige Building srl",
+      "aliases": [
+        "Prestige Building srl",
+        "EMV"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 5,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "tariffModel": "two-site heterogeneous charging scope; no deterministic current direct tariff or public payment backend recovered",
+      "blockingCondition": "Exact IT*EMV station QR/POS/app/backend price for Monteforte Irpino and Pietrelcina; do not infer from infrastructure grants or partner/vendor references.",
+      "positiveEvidence": [
+        "Fresh PUN identifies 5 IT*EMV EVSE across two sites with materially different power classes (22/40/75/120 kW).",
+        "Public records corroborate Prestige Building activity around EV charging infrastructure, but no current direct retail tariff surface was found."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "B2B",
+      "canonicalName": "Emotion s.r.l.",
+      "aliases": [
+        "Emotion s.r.l.",
+        "B2B"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 4,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffChannel": "Emotion Spotlink / POS / coupons; roaming apps separated",
+      "tariffModel": "station-manager configurable; first-party states managers set and modify tariffs station by station",
+      "blockingCondition": "Extract current Spotlink/POS direct prices for the two exact IT*B2B PUN stations; no network-wide tariff can be inferred.",
+      "officialReferences": [
+        "https://emotion-team.com/it/ricarica/"
+      ],
+      "positiveEvidence": [
+        "Emotion first-party page explicitly says managers can set and modify charging tariffs station by station.",
+        "Emotion supports Spotlink, POS, coupons and other payment methods and exposes stations to many mobility apps.",
+        "Fresh PUN scope is 4 EVSE across two sites (22 kW and 60 kW classes)."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "CAR",
+      "canonicalName": "Greendata.solutions",
+      "aliases": [
+        "Greendata.solutions",
+        "CAR"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 4,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; CPO role/tariff scope unresolved",
+      "blockingCondition": "Exact IT*CAR EVSE direct-CPO identity plus first-party/QR/backend tariff mapping; platform/vendor role alone is insufficient.",
+      "evidenceReplay": [
+        "run287"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "KIW",
+      "canonicalName": "Kiwih srl",
+      "aliases": [
+        "Kiwih srl",
+        "KIW"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 4,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffChannel": "KiwihCharge own + eMSP/Hubject; third-party EMP tariffs explicitly separated",
+      "tariffModel": "own-station direct price not published on current public tariff page; published numeric tables are for partner EMP networks",
+      "blockingCondition": "Obtain exact KiwihCharge app/backend/QR direct price for the four current IT*KIW own EVSE at Offida and Spinetoli.",
+      "officialReferences": [
+        "https://www.kiwih.it/kiwih-charge/",
+        "https://www.kiwih.it/kiwihcharge-tariffe/"
+      ],
+      "positiveEvidence": [
+        "Kiwih first-party site distinguishes own charging stations from the broader KiwihCharge/Hubject roaming network.",
+        "Its public tariff page labels the numeric tables as EMP tariffs and lists EnelXWay, BeCharge, FreeToX, Duferco, Route220, A2A, Neogy and Ewiva, not a direct Kiwih own-network price.",
+        "Fresh PUN has 4 IT*KIW EVSE at two 22 kW sites."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "PGC",
+      "canonicalName": "Piergiorgio Cacco",
+      "aliases": [
+        "Piergiorgio Cacco",
+        "PGC"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 4,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 4,
+        "stations": 2
+      },
+      "positiveEvidence": [
+        "Fresh PUN: four 22 kW EVSE across Via Sant'Antonino 300 Treviso and Via Guaiane 146 Noventa di Piave; all expose direct card/PED capabilities but no numeric PUN tariff.",
+        "First-party Trattoria Le Guaiane page for the exact Via Guaiane 146 host confirms an EV charging point in its parking, but publishes no charging price.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic match to these PGC EVSE."
+      ],
+      "officialReferences": [
+        "https://www.guaiane.com/ristorante/"
+      ],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Capture the numeric direct card/PED tariff from the exact IT*PGC*176*2* and IT*PGC*179*2* terminal/QR/backend surfaces; host presence alone is not a tariff.",
+      "resumeCondition": "Inspect onsite/QR/PED/backend for either exact PGC station; map price by EVSE/station only.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "UCA",
+      "canonicalName": "UNION CARBURANTI SRL",
+      "aliases": [
+        "UNION CARBURANTI SRL",
+        "UCA"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 4,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity/direct channel; numeric tariff unresolved",
+      "tariffChannel": "direct credit-card terminal; no app required",
+      "tariffModel": "single current site with four 360 kW EVSE; exact direct price not published on first-party site",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 4,
+        "totalEvse": 4,
+        "stations": 1
+      },
+      "blockingCondition": "Capture the current on-terminal/QR/backend direct price for the Spirano 360 kW site.",
+      "officialReferences": [
+        "http://www.unioncarburanti.it/"
+      ],
+      "positiveEvidence": [
+        "Union Carburanti first-party site advertises four 360 kW Superfast charging columns with credit-card payment and explicitly no app.",
+        "Fresh PUN has exactly 4 IT*UCA Terra360 EVSE at the same Spirano address."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ARP",
+      "canonicalName": "A.R. PETROLI S.R.L.",
+      "aliases": [
+        "A.R. PETROLI S.R.L.",
+        "ARP"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 3,
+        "stations": 3,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "tariffModel": "three single-EVSE sites with mixed Type2/CCS/CHAdeMO connectors; no current deterministic direct tariff recovered",
+      "blockingCondition": "Exact QR/POS/app/backend price for each IT*ARP station at Palma Campania/Poggiomarino; no global tariff inference.",
+      "positiveEvidence": [
+        "Fresh PUN contains 3 IT*ARP EVSE at three current sites; targeted current direct-tariff searches produced no authoritative numeric retail price."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "EM1",
+      "canonicalName": "Energine SRL",
+      "aliases": [
+        "Energine SRL",
+        "EM1"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 3,
+        "stations": 2,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 3,
+        "stations": 2
+      },
+      "positiveEvidence": [
+        "Fresh PUN: three EVSE at two exact sites (Roma Via Aurelia Antica 415; Modica Via Nazionale Modica Ispica 1/1), all card-payable and with no numeric PUN tariff.",
+        "Current first-party Energine Mobility documentation states partners can set tariffs and access rules themselves and can change them; hotel/host tariffs can differ between guests and passers-by.",
+        "The 0.70 EUR/kWh shown in Energine calculators is explicitly an indicative simulation value, not a production tariff."
+      ],
+      "officialReferences": [
+        "https://mobility.energine.it/",
+        "https://mobility.energine.it/hospitality"
+      ],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Obtain the exact current Energine app/POS/Manager tariff payload for the two current PUN stationIds; do not promote the 0.70 EUR/kWh simulator example.",
+      "resumeCondition": "Inspect Energine Mobility app/backend or a direct QR/POS surface for either station and determine the station/connector price schema.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ENR",
+      "canonicalName": "Energo di Gianluca Giudici",
+      "aliases": [
+        "Energo di Gianluca Giudici",
+        "ENR"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 3,
+        "stations": 3,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "new_since_20260905_seed",
+        "seedBlob": null,
+        "historicalSeedStatus": null,
+        "note": "Identity is new in PUN run192 versus the 2026-09-05 88-party seed; no tariff conclusion inferred."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 3,
+        "stations": 3
+      },
+      "positiveEvidence": [
+        "Fresh PUN: Albavilla, Arosio and Inverigo each expose card/contactless capabilities, 22 kW AC, but no numeric PUN tariff.",
+        "Exact operator/address web searches did not expose a current first-party charging tariff or deterministic backend.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Resolve a current direct card/QR/payment backend for ALBAVILLA001-1, AROSIO001 or INVERIGO001-1 and capture the numeric tariff.",
+      "resumeCondition": "Use a concrete station QR/PED/deeplink or a newly indexed first-party operator surface.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "UTX",
+      "canonicalName": "Utexco di Sandiano Giovanni",
+      "aliases": [
+        "Utexco di Sandiano Giovanni",
+        "UTX"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 3,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 3,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: one Piazza Castello Moncalvo site with three EVSE and card/contactless/RFID capabilities; no numeric PUN tariff.",
+        "Current Utexco first-party site describes energy-efficiency, renewables, utilities and sustainable mobility but exposes no public charging tariff/payment surface for the Moncalvo station.",
+        "Nearby ChargePoint/Enel results were rejected because they do not match the exact UTX EVSE identifiers."
+      ],
+      "officialReferences": [
+        "https://utexco.com/"
+      ],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Obtain the exact Piazza Castello Utexco card/RFID/QR price. PUN connector power-unit anomalies must not be used to infer tariff classes.",
+      "resumeCondition": "Inspect the onsite payment surface or a Utexco station/backend deeplink for UTXMNCLV1USRVE01_1/_2/_3.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "185",
+      "canonicalName": "Speedy Power di Simone Palatresi",
+      "aliases": [
+        "Speedy Power di Simone Palatresi",
+        "185"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 2,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: IT185E018 and IT185E019 at Via S. Biagio 2, Figline e Incisa Valdarno; card/contactless supported; no numeric PUN tariff.",
+        "A public professional project reference confirms a Speedy Power EV charging installation at Figline e Incisa Valdarno, but no retail charging price is published.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Capture the exact current payment-terminal/QR tariff for IT185E018/IT185E019.",
+      "resumeCondition": "Inspect the station's direct card/QR/PED surface or a first-party Speedy Power backend.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "AFE",
+      "canonicalName": "A.F. Energia S.r.l.",
+      "aliases": [
+        "A.F. Energia S.r.l.",
+        "AFE"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "tariffModel": "single two-EVSE 180 kW site; no current public direct retail tariff recovered",
+      "blockingCondition": "Exact direct terminal/QR/backend price for the Occhiobello IT*AFE 180 kW site.",
+      "positiveEvidence": [
+        "Fresh PUN contains 2 IT*AFE EVSE at one 180 kW Occhiobello site; targeted current tariff search produced no authoritative charging price."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "BEY",
+      "canonicalName": "Beyfin S.p.A. Società Benefit",
+      "aliases": [
+        "Beyfin SpA Società Benefit",
+        "BEY"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "blockingCondition": "Exact IT*BEY EVSE/QR/ad-hoc mapping or current first-party station tariff; no network-wide grid proven.",
+      "evidenceReplay": [
+        "run212",
+        "run257",
+        "run283"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ISE",
+      "canonicalName": "ITI Service srl",
+      "aliases": [
+        "ISE",
+        "Itiservicesrl.it"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high identity; tariff unresolved",
+      "tariffModel": "single current 50 kW PUN site; direct charging tariff/payment surface not recovered",
+      "blockingCondition": "Inspect the exact IT*ISE Molfetta station QR/POS/backend price; do not infer from the company's electricity/green-energy activity.",
+      "positiveEvidence": [
+        "Fresh PUN locates the 2 IT*ISE EVSE at Via dei Metalmeccanici 26, Molfetta.",
+        "ITI Service's current public contact/site information uses the same exact address, resolving the historical Itiservicesrl.it identity ambiguity."
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "MWT",
+      "canonicalName": "Cool Energy Service SRL",
+      "aliases": [
+        "COOL ENERGY SERVICE SRL",
+        "MWT"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high current PUN identity; tariff unresolved",
+      "blockingCondition": "Current IT*MWT EVSE QR/payment endpoint or first-party station tariff; generic network-wide search exhausted.",
+      "evidenceReplay": [
+        "run259"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "P27",
+      "canonicalName": "Marco Piergrossi",
+      "aliases": [
+        "Marco Piergrossi",
+        "P27"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 2,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: two 22 kW EVSE at Via Cesira Fiori 2, Roma with chip/contactless/credit/debit-card and remote-start capabilities; no numeric PUN tariff.",
+        "The exact address is publicly identifiable as a hospitality host, but no current charging price is exposed on its public surface.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic EVSE match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Obtain the exact station POS/QR/backend tariff for IT*P27*E000001*1 and *2; do not infer a hotel/host charging price.",
+      "resumeCondition": "Inspect direct payment/deeplink/PED at the station or a first-party P27 backend.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "T9K",
+      "canonicalName": "Roberto Di Palma",
+      "aliases": [
+        "Roberto Di Palma",
+        "T9K"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 2,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 2,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: ITT9KE198*1 and *2 at Via Dante, Concorezzo, 11 kW AC with chip/contactless/credit/debit-card capabilities; no numeric PUN tariff.",
+        "Exact operator/EVSE/address searches did not expose a deterministic current tariff.",
+        "Exact-coordinate ChargePoint discovery produced no exact match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Capture the numeric direct card/QR/PED tariff for the Via Dante station.",
+      "resumeCondition": "Resume from a concrete station payment/deeplink/backend surface.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "666",
+      "canonicalName": "Priftan Srl",
+      "aliases": [
+        "Priftan Srl",
+        "666"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: one current EVSE IT*PFT*E00001 at Strada Cerca snc, Binasco under partyId 666 / operator Priftan Srl; credit-card payable; no numeric PUN tariff.",
+        "Generic exact EVSE/operator/address searches did not expose a first-party tariff.",
+        "Nearby IONITY is not the same EVSE and was explicitly rejected."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Resolve the Priftan/PFT station's direct card/QR/payment surface and numeric tariff; retain partyId 666 and EVSE prefix PFT as separate identity layers.",
+      "resumeCondition": "Inspect station terminal/QR or authoritative Priftan charging backend.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "CNR",
+      "canonicalName": "Stefano Cenere",
+      "aliases": [
+        "Stefano Cenere",
+        "CNR"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: ITCNRE191 at Viale delle Terme 169, Abano Terme with card/contactless capabilities; no numeric PUN tariff.",
+        "Exact-address discovery identifies the hospitality location, but neither the host nor operator search exposes a current charging tariff.",
+        "Nearby unrelated CPO records were rejected because EVSE identity does not match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Obtain the exact current card/QR/PED tariff for ITCNRE191 and authoritative charging-surface attribution.",
+      "resumeCondition": "Inspect the exact station payment surface; avoid generic personal-name search as an identity source.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "DAE",
+      "canonicalName": "Daemon srl",
+      "aliases": [
+        "Daemon srl",
+        "DAE"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: EVSE MAR at Via Marecchiese 314c, Rimini, 22 kW, with PED/contactless/RFID/remote capabilities; no numeric PUN tariff.",
+        "Current business-registry evidence matches Daemon srl to the exact address but exposes no charging tariff.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Capture the station's numeric PED/QR/backend tariff and its direct-CPO attribution.",
+      "resumeCondition": "Inspect exact EVSE MAR payment surface or a Daemon-specific charging backend.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "ELS",
+      "canonicalName": "Ecoloz s.r.l.s",
+      "aliases": [
+        "Ecoloz s.r.l.s",
+        "ELS"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: EVSE ELS at Via dello Sport 1, Peschiera Borromeo, 11 kW, card/contactless capable; no numeric PUN tariff.",
+        "Exact-address discovery identifies the Malaspina sporting complex, but no current charging price is published on the public host surface.",
+        "Exact-coordinate ChargePoint discovery produced no deterministic match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Capture the direct card/QR/PED tariff for EVSE ELS; host identification alone is insufficient.",
+      "resumeCondition": "Inspect the station's payment surface or an Ecoloz-specific backend.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "LVR",
+      "canonicalName": "Liverano Vito",
+      "aliases": [
+        "Liverano Vito",
+        "LVR"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "new_since_20260905_seed",
+        "seedBlob": null,
+        "historicalSeedStatus": null,
+        "note": "Identity is new in PUN run192 versus the 2026-09-05 88-party seed; no tariff conclusion inferred."
+      },
+      "confidence": "high first-pass classification / tariff unresolved",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: ITLVRE000002 at Contrada Caselle Seri, Crispiano with card/contactless/PED capabilities and no numeric PUN tariff.",
+        "PUN publication status is WAITING_VALIDATION_DATA, so metadata quality is lower and the reported 0.022 kW value is clearly not safe for tariff classification.",
+        "Exact operator/address and ChargePoint discovery did not expose an exact numeric tariff."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "Obtain authoritative validated station metadata plus the exact direct card/PED tariff for ITLVRE000002.",
+      "resumeCondition": "Resume from a validated PUN refresh or concrete station payment/QR surface.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "MIA",
+      "canonicalName": "R.C.Project S.r.l.",
+      "aliases": [
+        "R.C.Project S.r.l.",
+        "MIA"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high current PUN identity; tariff unresolved",
+      "blockingCondition": "Current IT*MIA EVSE direct QR/payment/backend tariff; single-point scope, no global tariff inference.",
+      "evidenceReplay": [
+        "run259"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "PIT",
+      "canonicalName": "PARCHEGGI ITALIA S.p.A.",
+      "aliases": [
+        "PARCHEGGI ITALIA S.p.A.",
+        "PIT"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high energy component / medium total-cost completeness",
+      "tariffChannel": "Parcheggi Italia-operated charging at Piazza Meda; third-party charging explicitly excluded",
+      "tariffModel": "exact site energy tariff published; total session cost remains fail-closed because parking applicability/current onsite charging notice is not machine-resolved",
+      "tariffs": [
+        {
+          "scope": "Parcheggi Italia-operated Standard Charger 11 kW AC at Piazza Meda",
+          "eurPerKwh": 0.49,
+          "vatIncluded": null,
+          "energyPriceRankable": true
+        }
+      ],
+      "fees": {
+        "parking": "separate parking fee applies; official page publishes short-stay/night/daily rates but two tariff columns are not semantically labelled enough for deterministic application",
+        "chargingNotice": "official page also states current charging tariffs are displayed onsite"
+      },
+      "coverage": {
+        "energyRateMappedEvse": 1,
+        "totalCostRankableEvse": 0,
+        "failClosedTotalCostEvse": 1,
+        "stations": 1
+      },
+      "officialReferences": [
+        "https://www.bestinparking.com/it/it/garage/parcheggio-piazza-meda-accesso-consentito-senza-permesso-ztl-quadrilatero"
+      ],
+      "positiveEvidence": [
+        "Fresh PUN current PIT inventory is one EVSE MPM1 at Piazza Meda 2/a, Milano.",
+        "Current official Best in Parking / Parcheggi Italia site for the exact address publishes 0.49 EUR/kWh for Standard Charger 11 kW AC and explicitly says that rate applies only to charging stations operated by Parcheggi Italia Spa.",
+        "The same official page identifies the charging operation as ENEL DISTRIBUZIONE SPA - PARCHEGGI ITALIA SPA."
+      ],
+      "negativePaths": [
+        "Do not assign nearby Enel/Uattzy/ChargePoint prices by proximity.",
+        "Do not infer which of the two parking-price columns applies; page semantics are insufficient.",
+        "Do not ignore the page statement that current charging tariffs are displayed onsite."
+      ],
+      "blockingCondition": "Resolve the exact current onsite charging notice and deterministic parking-tariff applicability for MPM1; until then only the 0.49 EUR/kWh energy component is rankable, not total session cost.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "SDI",
+      "canonicalName": "SRLS",
+      "aliases": [
+        "SRLS",
+        "SDI"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "new_since_20260905_seed",
+        "seedBlob": null,
+        "historicalSeedStatus": null,
+        "note": "Identity is new in PUN run192 versus the 2026-09-05 88-party seed; no tariff conclusion inferred."
+      },
+      "confidence": "medium identity / high fail-closed decision",
+      "tariffModel": "station/EVSE-specific direct price unresolved after first-pass evidence sweep",
+      "tariffChannel": "direct card/QR/PED/app/backend where evidenced; eMSP roaming excluded",
+      "coverage": {
+        "rankableEvse": 0,
+        "failClosedEvse": 1,
+        "stations": 1
+      },
+      "positiveEvidence": [
+        "Fresh PUN: ITSDIE19201 at Via Carlo Forti 14, L'Aquila, card/contactless capable, no numeric PUN tariff.",
+        "The PUN operator label is only 'SRLS', which is not a sufficiently specific legal/operator identity for a confident external tariff match.",
+        "Address searches and nearby CPO results did not provide a deterministic identity+tariff match."
+      ],
+      "officialReferences": [],
+      "negativePaths": [
+        "Fresh PUN contains no numeric tariff for the current EVSE scope.",
+        "No tariff is inferred from connector power, nearby stations, host identity, or roaming eMSP prices."
+      ],
+      "blockingCondition": "First resolve the full legal/CPO identity behind partyId SDI / EVSE ITSDIE19201, then obtain its exact card/QR tariff.",
+      "resumeCondition": "Use a station QR/PED/deeplink, a fresher authoritative PUN operator label, or a backend payload carrying the legal operator.",
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "SMT",
+      "canonicalName": "Smartbit srl / THOR-managed scope",
+      "aliases": [
+        "Smartbit srl",
+        "SMT"
+      ],
+      "status": "partial",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "recovered_from_20260905_nominative_seed",
+        "seedBlob": "6f14fe04d0190fe3170d117a94e870b1089c8938",
+        "historicalSeedStatus": "active",
+        "note": "Identity existed in the 88-party nominative seed and was lost from later canonical materialization; tariff status intentionally reset to active pending evidence replay."
+      },
+      "confidence": "high",
+      "tariffModel": "station-manager configurable via THOR; installations may be paid, free or RFID-only",
+      "blockingCondition": "Exact IT*SMT EVSE -> THOR public/guest/QR/payment surface or host-specific publication.",
+      "evidenceReplay": [
+        "run216",
+        "run257",
+        "run283"
+      ],
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    },
+    {
+      "partyId": "TAA",
+      "canonicalName": "Taac! / Marco Braghin",
+      "aliases": [
+        "Braghin Marco",
+        "TAA",
+        "Taac!",
+        "Marco Braghin — Ditta Individuale"
+      ],
+      "status": "treated",
+      "priority": "station-level",
+      "inventory": {
+        "evse": 1,
+        "stations": 1,
+        "currentPunPresent": true,
+        "punAsOf": "2026-09-20",
+        "source": "data/reports/italy_pun_inventory_reconciliation_20260920_run192.json"
+      },
+      "identityReconciliation": {
+        "state": "new_since_20260905_seed",
+        "seedBlob": null,
+        "historicalSeedStatus": null,
+        "note": "Identity is new in PUN run192 versus the 2026-09-05 88-party seed; no tariff conclusion inferred."
+      },
+      "confidence": "high",
+      "tariffChannel": "Taac! direct CPO guest/app/card channel; roaming stations in Taac! kept separate",
+      "tariffModel": "exact public connector card in Taac! PWA; connector-level price",
+      "tariffs": [
+        {
+          "evseId": "IT*TAA*E00001*1",
+          "station": "Via Solferino - Alassio",
+          "connector": "solferino-1",
+          "powerKw": 6,
+          "connectorType": "Type 2 AC",
+          "eurPerKwh": 0.69,
+          "vatIncluded": true
+        }
+      ],
+      "fees": {
+        "idle": {
+          "eurPerMinute": 0.05,
+          "start": "60 minutes after charging ends",
+          "suspendedWindow": "23:00-07:00"
+        }
+      },
+      "payment": [
+        "Taac! guest/direct card flow",
+        "Taac! app"
+      ],
+      "coverage": {
+        "rankableEvse": 1,
+        "failClosedEvse": 0,
+        "stations": 1
+      },
+      "officialReferences": [
+        "https://taac.app/#/stations/2",
+        "https://info.taac.app/it/terms-and-conditions",
+        "https://info.taac.app/it/come-funziona"
+      ],
+      "positiveEvidence": [
+        "Current Taac! terms identify Marco Braghin — Ditta Individuale as the service provider and state that the provider is registered with PUN as both CPO and eMSP.",
+        "Searching exact PUN EVSE IT*TAA*E00001*1 in the public Taac! PWA resolves Via Solferino - Alassio, 1 Via Solferino, Alassio, matching the current PUN station.",
+        "The exact public connector card labels the connector as Taac! network and exposes 0.69 EUR/kWh, VAT included by Taac! pricing policy.",
+        "The connector card exposes an idle fee of 0.05 EUR/min beginning 60 minutes after charging ends, suspended from 23:00 to 07:00.",
+        "No charging session was initiated during evidence collection."
+      ],
+      "blockingCondition": null,
+      "lastInvestigated": "2026-09-25",
+      "lastChanged": "2026-09-25"
+    }
+  ],
+  "coherence": {
+    "currentPunArithmetic": "26 treated + 66 partial + 0 setAside + 0 active + 0 supersededAlias = 92 current partyIds",
+    "aliasCorrections": [
+      "ATL->ATE",
+      "HRA->HER"
+    ],
+    "independentPartyCorrections": [
+      "Route220=220 independent from EDN",
+      "Electriease/BPA independent from TCA when partyId BPA"
+    ],
+    "noDoubleCount": true,
+    "lastAudit": "2026-09-29",
+    "atlanteDecision": "ATE is one CPO. Snapshot stations/connectors are coverage units, not CPOs. ATE setAside->partial; no partial->treated promotion.",
+    "identityAudit": "PASS: exact current canonical arithmetic 26 treated + 66 partial + 0 setAside + 0 active + 0 supersededAlias = 92; bounded Enel X Way and IONITY residual EVSE remain fail-closed.",
+    "identityCorrections": [
+      "P62 is the current PUN partyId for EUM Genossenschaft; IT*EUM is the EVSE prefix and is not a second current CPO.",
+      "AXS is the current PUN partyId for Axpo Energy Solutions Italia; AXP later-research evidence merged into AXS and AXE retained as observed EVSE prefix.",
+      "LEE retained as historical/EVSE-prefix evidence but excluded from current PUN arithmetic.",
+      "UTZ remains historical/non-current; absent from PUN run192."
+    ],
+    "firstPassCurrentPunComplete": true
+  },
+  "history": [
+    {
+      "date": "2026-09-19",
+      "change": "Created nominative canonical from committed evidence."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Fresh PUN established 75,738 EVSE / 30,675 stations / 115 labels / 92 unique partyIds; corrected prior label interpretation."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Corrected ATL->ATE and HRA->HER; restored Route220 220 and Electriease BPA independence."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "VIAFAST VFS and Enerhub ENH promoted treated with deterministic direct grids."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Merged run199: A22 treated; ENB partial."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Merged run200: CVG treated."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Merged run201: CGS, BPA and TDM partial."
+    },
+    {
+      "date": "2026-09-20",
+      "change": "Run202 corrected prior Electra classification using newer first-party Italy tariff table dated 1 July 2026; ELC promoted treated with 0.69 EUR/kWh app/Autocharge and 0.79 EUR/kWh bank-card terminal across AC-DC; +522 EVSE rankable."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Losslessly consolidated durable run203-268 deltas: KOS/AXS/FLY/FAS/LEE/EUM/AXP identities, ONS/FWY/IPE/ENB promotions, and station-level priority corrections."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Integrated Atlante ITATE national snapshot: 472 stations, 1,842 unique EVSE/connectors, 1,842 matched ENERGY tariffs; ATE setAside->partial because 116 PUN-baseline EVSE remain outside the published-flow snapshot."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Run270 cross-country audit checked all 29 current partial CPOs against France/Germany prior work. ATE already reused; IOY France exact station method reusable now; TSL France Supercharger method is out of scope. No exact Germany overlap proven. Counters unchanged."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Run271 reused the France IONITY Direct backend for Italy: 300/322 canonical IOY EVSE now rankable with exact connector prices (0.55/0.61/0.85/0.91 EUR/kWh); 22 remain fail-closed. IOY remains partial and counters are unchanged."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Run272 classified Route220 generic first-party path as exhausted: CPMS/POS capability proves configurable tariffs, not a uniform IT*220 direct price; status remains partial."
+    },
+    {
+      "date": "2026-09-23",
+      "change": "Run273 swept HER/NRG/TCA/EUM direct-tariff surfaces; no safe promotion. Persisted charging-specific blocking conditions and anti-repeat rules."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run289 repaired nominative identity materialization: current PUN intersection was 45/92, not 48/92. Recovered 46 missing current identities (42 from seed blob 6f14fe... and 4 new-since-seed IDs), merged P62/EUM and AXS/AXP identity layers, excluded LEE from current-PUN arithmetic. Identity ledger is now 92/92; no tariff promotion inferred."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run290 replayed current first-party evidence onto recovered identities: PUT promoted active->treated with exact five-station direct/User-Card tariff model (+10 EVSE rankable); UOC promoted active->partial with deterministic 22/80 kW classes (+4/7 EVSE rankable), 120 kW subset fail-closed."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run291 mapped Alpha Mobility AM1 via exact PUN device IDs to public RicaricaVeicolo direct-payment pages: 38/50 EVSE rankable at 0.45/0.61/0.65 EUR/kWh; 12 Rome EVSE fail-closed because six current PUN device IDs redirect to homepage."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run292 replayed durable pre-existing investigations after identity repair: 16 recovered current PUN identities moved active->partial without tariff promotion or rankable coverage inference."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run293 resolved Allego Italy ALL: exact DXP mapping covers 28/28 PUN EVSE at 0.805 EUR/kWh; official Italy HPC overstay 0.253 EUR/min after 45 minutes and only while not charging; active->treated."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run294 completed first-pass direct-tariff investigations for ERX, TAP and SEM: all active->partial; no unsafe tariff promotion. SEM retains official default grid as candidate only pending THOR station-detail exception checks."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run295 completed first-pass classification for 844/EMV/B2B/KIW/UCA/ISE/ARP/AFE: all moved active->partial with exact identity/channel/blocker evidence; no unsafe numeric tariff promotion."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run296 superseded ERX run294 blocker: ChargePoint public station-info now yields exact Energetix-hosted pricing for all 23/23 current PUN EVSE. ERX partial->treated; +23 rankable EVSE at 0.67/0.73/0.79/0.85 EUR/kWh, VAT included, guest fee 0. No power-based extrapolation."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run297 mapped PIT Piazza Meda exact official energy price 0.49 EUR/kWh for Parcheggi Italia-operated chargers; active->partial. Energy component is rankable for MPM1, but total cost remains fail-closed because onsite-current charging notice and parking tariff column applicability are unresolved."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run298 resolved TAA exactly: current PUN IT*TAA*E00001*1 maps to Taac! Via Solferino - Alassio station 2 / connector solferino-1, 6 kW Type2, 0.69 EUR/kWh VAT included, idle 0.05 EUR/min from 60 min after charging ends except 23:00-07:00. TAA active->treated."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run299 completed first-pass classification of the remaining 13 current PUN identities (185, 666, PGC, EM1, ENR, UTX, P27, T9K, CNR, DAE, ELS, LVR, SDI): all moved active->partial station-level after exact PUN/payment-capability review, exact-address/operator search and rejection of non-exact nearby/roaming matches. No numeric tariff promoted. Active queue is now 0."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run300 upgraded PWY/Powy to class-wide direct pricing: all 1,096 PUN EVSE map deterministically by maxPowerKw to the official June-2026 Powy grid. 822 EVSE have explicit energy and occupancy rules; 274 DC+ EVSE have exact energy pricing but occupancy remains fail-closed. No roaming tariff used."
+    },
+    {
+      "date": "2026-09-25",
+      "change": "Run301 canonicalized Atlante exact set reconciliation: 1,830 exact PUN↔myAtlante EVSE, 128 PUN-only across 38 stations, 12 myAtlante-only; ATE remains partial and no unmatched tariff is inferred."
+    },
+    {
+      "date": "2026-09-27",
+      "change": "Run305 corrected UOC topology without tariff extrapolation: exact PUN/site reconciliation is 5x22 kW + 1x80 kW + 1x120 kW, not 2x22 + 2x80 + 3x120. Rankable coverage increases 4/7 -> 6/7; only SITE-14#1 120 kW remains fail-closed. Status remains partial; counters unchanged."
+    },
+    {
+      "date": "2026-09-27",
+      "change": "Run306 reconciled EMO historical PUN-only rankability with newer first-party pricing evidence: PUN-derived numeric tariffs alone are not sufficient for current direct/ad-hoc rankability. EMO remains partial; resume only from deterministic EMOBITALY/Optimile connector-level guest/QR/backend pricing. See data/reports/italy_cpo_reconciliation_20260927_run306.json."
+    },
+    {
+      "date": "2026-09-27",
+      "change": "Run307 bounded GES/Go Electric Stations: NextCharge provides an exact IT*GES connector/QR path and current tariff/payment surface, but is also an interoperable eMSP. GES remains partial, 0/2,402 rankable; resume only from exact guest/app/backend connector payload or new direct-CPO evidence, never roaming pricing."
+    },
+    {
+      "date": "2026-09-27",
+      "change": "Run308 reconciled the 9-EVSE run271 delta as IONITY Vicolungo using the authoritative run192 PUN artifact plus the existing IONITY Direct snapshot. IOY coverage rises 300->309/322 rankable; 13 residual EVSE remain fail-closed. Status remains partial."
+    },
+    {
+      "date": "2026-09-28",
+      "change": "Run312 bounded ASS/AGSM AIM-Magis: current app is chargecloud-backed and first-party terms confirm station/connector-specific direct Pay Per Use with roaming separated. 0/257 promoted; resume only from exact Magis/chargecloud station payload mapped to IT*ASS."
+    },
+    {
+      "date": "2026-09-28",
+      "change": "Run313 bounded GMT/ZapGrid and DRW/Unoenergy Driwe without unsafe promotion. ZapGrid explicitly uses owner-defined connector tariffs; DriWe permits host-defined commercial policies and surfaces stations via NextCharge. Resume only from exact connector/backend payloads."
+    },
+    {
+      "date": "2026-09-28",
+      "change": "Run324 canonical catch-up: applied persisted run320 KOS/CGS correction and run321 NRG ReStation backend lineage. No status-count change; fail-closed preserved."
+    },
+    {
+      "date": "2026-09-29",
+      "change": "Run327 resolved ENX direct-payment semantics nationally: current APK 4.3.67 + public station-detail backend validate directPaymenthPrice as the direct/ad-hoc field, separate from app/eMSP price. Fresh PUN: 23,001 ENX EVSE / 11,221 serials. First pass + targeted retry yield 21,866 exact rankable EVSE (95.06%); 1,154 EVSE / 606 serials remain fail-closed. ENX remains partial; no class-wide extrapolation."
+    },
+    {
+      "date": "2026-09-29",
+      "change": "Run328 resolved an exact GES subset through the current NextCharge first-party connector surface: fresh PUN 2,396 EVSE / 1,132 stations; 63 EVSE across 20 stations are deterministic 0.0 m matches with exact numeric PUN suffix == NextCharge uidConnector and connector-specific tariff payloads. Coverage 63/2,396 (2.63%); 2,333 remain fail-closed. GES remains partial; no host/network extrapolation."
+    },
+    {
+      "at": "2026-09-30",
+      "change": "ENX partial->treated with bounded fail-closed residuals",
+      "reason": "21,866/23,001 current PUN EVSE have exact direct-payment pricing (95.06%); 1,154 residual EVSE remain fail-closed."
+    },
+    {
+      "at": "2026-09-30",
+      "change": "IOY partial->treated with bounded fail-closed residuals",
+      "reason": "309/322 current PUN EVSE exactly mapped to IONITY Direct; 13 remain explicit fail-closed."
+    }
+  ],
+  "evidenceReports": [
+    "data/reports/italy_cpo_reconciliation_20260920_run198.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run199.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run200.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run201.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run202.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run203.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run204.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run205.json",
+    "data/reports/italy_cpo_reconciliation_20260920_run207.json",
+    "data/reports/italy_cpo_reconciliation_20260922_run247.json",
+    "data/reports/italy_cpo_reconciliation_20260922_run248.json",
+    "data/reports/italy_cpo_reconciliation_20260922_run252.json",
+    "data/reports/italy_cpo_reconciliation_20260922_run256.json",
+    "data/reports/italy_cpo_reconciliation_20260923_run269.json",
+    "data/reports/italy_cpo_reconciliation_20260923_run270.json",
+    "data/reports/italy_cpo_reconciliation_20260923_run271.json",
+    "data/reports/italy_cpo_reconciliation_20260923_run272.json",
+    "data/reports/italy_cpo_reconciliation_20260923_run273.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run274.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run275.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run276.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run277.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run278.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run279.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run280.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run281.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run282.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run283.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run284.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run285.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run286.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run287.json",
+    "data/reports/italy_cpo_reconciliation_20260924_run288.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run289.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run290.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run291.json",
+    "data/reports/alpha_mobility_italy_exact_20260925.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run292.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run293.json",
+    "data/reports/allego_italy_exact_20260925.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run294.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run295.json",
+    "data/reports/energetix_italy_chargepoint_exact_20260925.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run296.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run297.json",
+    "data/reports/taac_taa_italy_exact_20260925.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run298.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run299.json",
+    "data/reports/italy_cpo_reconciliation_20260925_run301.json",
+    "data/reports/italy_cpo_reconciliation_20260927_run305.json",
+    "data/reports/italy_cpo_reconciliation_20260927_run307.json",
+    "data/reports/italy_cpo_reconciliation_20260927_run308.json",
+    "data/reports/italy_cpo_reconciliation_20260928_run312.json",
+    "data/reports/italy_cpo_reconciliation_20260928_run313.json",
+    "data/reports/italy_cpo_reconciliation_20260928_run320.json",
+    "data/reports/italy_cpo_reconciliation_20260928_run321.json",
+    "data/reports/italy_cpo_reconciliation_20260929_run326.json",
+    "data/reports/italy_cpo_reconciliation_20260929_run327.json",
+    "data/reports/italy_cpo_reconciliation_20260929_run328.json"
+  ],
+  "crossCountryReuseAudit": {
+    "auditedAt": "2026-09-23",
+    "scope": "all 29 current partial CPOs vs France and Germany prior work",
+    "report": "data/reports/italy_cpo_reconciliation_20260923_run270.json",
+    "franceProvenRelevant": [
+      "ATE",
+      "IOY",
+      "TSL"
+    ],
+    "franceImmediatelyActionable": [],
+    "franceReuseCompleted": [
+      "IOY"
+    ],
+    "franceAlreadyReused": [
+      "ATE"
+    ],
+    "franceScopeMismatch": [
+      "TSL"
+    ],
+    "germanyProvenRelevant": [],
+    "noStatusPromotionFromAudit": true,
+    "nextAction": "IONITY reuse completed in run271 with 300/322 canonical EVSE rankable. Continue Route220; resume IOY only from a fresher nominative PUN inventory for the 22 residual EVSE."
+  },
+  "identityInventoryComplete": true,
+  "emspTariffPolicy": {
+    "policy": "docs/emsp-tariff-exclusion-policy-2026-10-01.json",
+    "rule": "Provider/eMSP tariffs are excluded from canonical direct CPO pricing unless independently proven to be the CPO's own direct/ad-hoc tariff.",
+    "shellProviderIds": "Shell_RP_* is eMSP/driver pricing and must not be used to resolve CPO-direct tariffs."
+  }
+}

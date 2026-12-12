@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "country": "GB",
+  "coverage": "partial",
+  "primaryFile": "all.json.gz",
+  "canonicalCpoCount": 46,
+  "cpoStatusCounts": {
+    "complete": 33,
+    "partial": 1,
+    "setAside": 9,
+    "other": 3
+  },
+  "firstPassComplete": true,
+  "policy": "Validated open/operator feeds only. Missing operators or tariffs remain fail-closed.",
+  "sourceLedger": "cpo-ledger.json"
+}

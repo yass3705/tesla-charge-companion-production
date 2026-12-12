@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "country": "CH",
+  "cpo": "AVIA VOLT",
+  "operatorId": "CH*AVI",
+  "generatedAt": "2026-10-20T01:55:03.846102+00:00",
+  "nationalSource": "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/oicp/ch.bfe.ladestellen-elektromobilitaet.json",
+  "guestSource": "data/switzerland/avia-guest-direct-tariffs.json",
+  "policy": {
+    "exactEvseMatch": true,
+    "noTariffExtrapolation": true
+  },
+  "counts": {
+    "nationalEvseCount": 597,
+    "nationalStationCount": 173,
+    "guestPricedEvseCount": 597,
+    "guestPricedConnectorCount": 597,
+    "matchedNationalEvseCount": 597,
+    "missingNationalEvseCount": 0,
+    "guestOnlyEvseCount": 0,
+    "matchedNationalStationCount": 173,
+    "missingNationalStationCount": 0,
+    "collectorFailures": 1,
+    "collectorMapErrors": 0
+  },
+  "complete": true,
+  "missingNationalEvses": [],
+  "missingNationalStationIds": [],
+  "guestOnlyEvseIds": [],
+  "collectorFailures": [
+    {
+      "locationId": "419ba664-5dc1-59bb-a3be-9a9cd7578fa3",
+      "stage": "detail",
+      "error": "curl error /app-backend/v1/tenants/fdcb995a-8234-42ed-826f-3f2c7499d7f8/locations/419ba664-5dc1-59bb-a3be-9a9cd7578fa3 after 3 attempts: curl: (22) The requested URL returned error: 404\n"
+    }
+  ],
+  "collectorMapErrors": []
+}

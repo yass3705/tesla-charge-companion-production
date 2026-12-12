@@ -1,0 +1,6746 @@
+{
+  "schemaVersion": 1,
+  "dataset": "electra-france-platform-national-evse-overlay",
+  "generatedAt": "2026-10-19T10:55:36.584Z",
+  "source": {
+    "endpoint": "https://emsp.go-electra.com/graphql",
+    "globalTotalCount": 332356,
+    "totalPages": 3324
+  },
+  "country": "FR",
+  "tileSizeDegrees": 0.5,
+  "tileCount": 328,
+  "stats": {
+    "powerdotAcDcFamilyLocations": 212,
+    "powerdotAcDcFamilyEvse": 1173,
+    "powerdotAcDcFamilyExcludedStatuses": 221,
+    "franceCompatibleLocations": 41378,
+    "locationsWithNationalEvse": 35284,
+    "curatedLocationAssociations": 3804,
+    "manualAssociationConflicts": 51,
+    "publishedLocations": 30046,
+    "publishedEvseIds": 103994,
+    "publishedOffers": 104002,
+    "verifiedAppLocations": 2,
+    "verifiedAppEvseOffers": 5,
+    "sourceLocationCount": 41378,
+    "sourceEvseCount": 168074,
+    "retainedUnmatchedLocations": 11411
+  },
+  "rejected": {
+    "no_national_evse": 6092,
+    "tariff_attribution_missing_evse_evidence": 5230,
+    "powerdot_acdc_excluded_nonactive_evse": 79,
+    "no_tariff": 8,
+    "manual_irve_association_conflict": 2
+  },
+  "cpoSummary": {
+    "50five-S FR": {
+      "cpo": "50five-S FR",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 3,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 21,
+      "publishedLocations": 3,
+      "publishedEvseIds": 21,
+      "rejected": {}
+    },
+    "ADP Groupe": {
+      "cpo": "ADP Groupe",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 3,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 15,
+      "publishedLocations": 3,
+      "publishedEvseIds": 15,
+      "rejected": {}
+    },
+    "Aire C Samadet": {
+      "cpo": "Aire C Samadet",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Aire C Valence d'Agen": {
+      "cpo": "Aire C Valence d'Agen",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "ALDI Nord Charging Station": {
+      "cpo": "ALDI Nord Charging Station",
+      "totalCompatibleLocations": 90,
+      "locationsWithNationalEvse": 67,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 261,
+      "publishedLocations": 67,
+      "publishedEvseIds": 261,
+      "rejected": {
+        "no_national_evse": 23
+      }
+    },
+    "Alize": {
+      "cpo": "Alize",
+      "totalCompatibleLocations": 46,
+      "locationsWithNationalEvse": 20,
+      "curatedLocationAssociations": 20,
+      "matchedEvseIds": 64,
+      "publishedLocations": 20,
+      "publishedEvseIds": 64,
+      "rejected": {
+        "no_national_evse": 26
+      }
+    },
+    "Alizé Liberté": {
+      "cpo": "Alizé Liberté",
+      "totalCompatibleLocations": 343,
+      "locationsWithNationalEvse": 288,
+      "curatedLocationAssociations": 257,
+      "matchedEvseIds": 698,
+      "publishedLocations": 278,
+      "publishedEvseIds": 658,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 10,
+        "no_national_evse": 55
+      }
+    },
+    "Alizé Liberté Public 2": {
+      "cpo": "Alizé Liberté Public 2",
+      "totalCompatibleLocations": 14,
+      "locationsWithNationalEvse": 6,
+      "curatedLocationAssociations": 6,
+      "matchedEvseIds": 18,
+      "publishedLocations": 6,
+      "publishedEvseIds": 18,
+      "rejected": {
+        "no_national_evse": 8
+      }
+    },
+    "Allego": {
+      "cpo": "Allego",
+      "totalCompatibleLocations": 217,
+      "locationsWithNationalEvse": 215,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1478,
+      "publishedLocations": 110,
+      "publishedEvseIds": 442,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 97,
+        "no_tariff": 8,
+        "no_national_evse": 2
+      }
+    },
+    "Altensys": {
+      "cpo": "Altensys",
+      "totalCompatibleLocations": 8,
+      "locationsWithNationalEvse": 8,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 65,
+      "publishedLocations": 8,
+      "publishedEvseIds": 65,
+      "rejected": {}
+    },
+    "Alterna Énergie": {
+      "cpo": "Alterna Énergie",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "Atlante": {
+      "cpo": "Atlante",
+      "totalCompatibleLocations": 185,
+      "locationsWithNationalEvse": 185,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1548,
+      "publishedLocations": 185,
+      "publishedEvseIds": 1548,
+      "rejected": {}
+    },
+    "Avia": {
+      "cpo": "Avia",
+      "totalCompatibleLocations": 16,
+      "locationsWithNationalEvse": 16,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 92,
+      "publishedLocations": 16,
+      "publishedEvseIds": 92,
+      "rejected": {}
+    },
+    "Aviavolt Picoty": {
+      "cpo": "Aviavolt Picoty",
+      "totalCompatibleLocations": 33,
+      "locationsWithNationalEvse": 33,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 185,
+      "publishedLocations": 21,
+      "publishedEvseIds": 102,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 12
+      }
+    },
+    "Belib": {
+      "cpo": "Belib",
+      "totalCompatibleLocations": 6,
+      "locationsWithNationalEvse": 6,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 29,
+      "publishedLocations": 6,
+      "publishedEvseIds": 29,
+      "rejected": {}
+    },
+    "Borne-Elec.fr": {
+      "cpo": "Borne-Elec.fr",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 4,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 10,
+      "publishedLocations": 4,
+      "publishedEvseIds": 10,
+      "rejected": {}
+    },
+    "Borneco": {
+      "cpo": "Borneco",
+      "totalCompatibleLocations": 61,
+      "locationsWithNationalEvse": 60,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 154,
+      "publishedLocations": 46,
+      "publishedEvseIds": 118,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 14,
+        "no_national_evse": 1
+      }
+    },
+    "Bornes Solutions": {
+      "cpo": "Bornes Solutions",
+      "totalCompatibleLocations": 5,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 5
+      }
+    },
+    "Bornevo Connect": {
+      "cpo": "Bornevo Connect",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 4,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 22,
+      "publishedLocations": 4,
+      "publishedEvseIds": 22,
+      "rejected": {}
+    },
+    "Bougeard 24-24": {
+      "cpo": "Bougeard 24-24",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "BP pulse": {
+      "cpo": "BP pulse",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 2,
+      "publishedEvseIds": 3,
+      "rejected": {}
+    },
+    "Bump": {
+      "cpo": "Bump",
+      "totalCompatibleLocations": 246,
+      "locationsWithNationalEvse": 152,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 1432,
+      "publishedLocations": 87,
+      "publishedEvseIds": 701,
+      "rejected": {
+        "no_national_evse": 94,
+        "tariff_attribution_missing_evse_evidence": 65
+      }
+    },
+    "Car2plug": {
+      "cpo": "Car2plug",
+      "totalCompatibleLocations": 85,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 4,
+      "publishedLocations": 2,
+      "publishedEvseIds": 4,
+      "rejected": {
+        "no_national_evse": 83
+      }
+    },
+    "CARF - Bornes Publiques": {
+      "cpo": "CARF - Bornes Publiques",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 3,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 3,
+      "publishedEvseIds": 6,
+      "rejected": {}
+    },
+    "Carrefour": {
+      "cpo": "Carrefour",
+      "totalCompatibleLocations": 176,
+      "locationsWithNationalEvse": 171,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1395,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 171,
+        "no_national_evse": 5
+      }
+    },
+    "Carrefour Market Cugnaux": {
+      "cpo": "Carrefour Market Cugnaux",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "ChargeGuru": {
+      "cpo": "ChargeGuru",
+      "totalCompatibleLocations": 9,
+      "locationsWithNationalEvse": 9,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 15,
+      "publishedLocations": 6,
+      "publishedEvseIds": 8,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "Chargelec 36": {
+      "cpo": "Chargelec 36",
+      "totalCompatibleLocations": 105,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 105
+      }
+    },
+    "ChargePoint": {
+      "cpo": "ChargePoint",
+      "totalCompatibleLocations": 1194,
+      "locationsWithNationalEvse": 94,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 186,
+      "publishedLocations": 94,
+      "publishedEvseIds": 186,
+      "rejected": {
+        "no_national_evse": 1100
+      }
+    },
+    "ChargePoint Austria": {
+      "cpo": "ChargePoint Austria",
+      "totalCompatibleLocations": 3821,
+      "locationsWithNationalEvse": 3689,
+      "curatedLocationAssociations": 3,
+      "matchedEvseIds": 7163,
+      "publishedLocations": 3467,
+      "publishedEvseIds": 6637,
+      "rejected": {
+        "no_national_evse": 131,
+        "tariff_attribution_missing_evse_evidence": 222,
+        "manual_irve_association_conflict": 1
+      }
+    },
+    "CHM Mobility": {
+      "cpo": "CHM Mobility",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 1,
+      "publishedEvseIds": 4,
+      "rejected": {}
+    },
+    "Cityfmet": {
+      "cpo": "Cityfmet",
+      "totalCompatibleLocations": 41,
+      "locationsWithNationalEvse": 41,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 369,
+      "publishedLocations": 25,
+      "publishedEvseIds": 123,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 16
+      }
+    },
+    "Clem'": {
+      "cpo": "Clem'",
+      "totalCompatibleLocations": 168,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 168
+      }
+    },
+    "COCOON PADEL CLUB": {
+      "cpo": "COCOON PADEL CLUB",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 12,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "CPF Asset Management": {
+      "cpo": "CPF Asset Management",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "DKV-FR-CPO": {
+      "cpo": "DKV-FR-CPO",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "DRIVECO": {
+      "cpo": "DRIVECO",
+      "totalCompatibleLocations": 415,
+      "locationsWithNationalEvse": 415,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2032,
+      "publishedLocations": 29,
+      "publishedEvseIds": 128,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 386
+      }
+    },
+    "E-Flux": {
+      "cpo": "E-Flux",
+      "totalCompatibleLocations": 215,
+      "locationsWithNationalEvse": 207,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1159,
+      "publishedLocations": 172,
+      "publishedEvseIds": 539,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 35,
+        "no_national_evse": 8
+      }
+    },
+    "E-Flux by Road": {
+      "cpo": "E-Flux by Road",
+      "totalCompatibleLocations": 26,
+      "locationsWithNationalEvse": 23,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 49,
+      "publishedLocations": 19,
+      "publishedEvseIds": 36,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 4,
+        "no_national_evse": 3
+      }
+    },
+    "E-Totem": {
+      "cpo": "E-Totem",
+      "totalCompatibleLocations": 594,
+      "locationsWithNationalEvse": 455,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1816,
+      "publishedLocations": 267,
+      "publishedEvseIds": 1317,
+      "rejected": {
+        "no_national_evse": 138,
+        "tariff_attribution_missing_evse_evidence": 188,
+        "manual_irve_association_conflict": 1
+      }
+    },
+    "E.Leclerc": {
+      "cpo": "E.Leclerc",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "Easy Charge": {
+      "cpo": "Easy Charge",
+      "totalCompatibleLocations": 362,
+      "locationsWithNationalEvse": 361,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1423,
+      "publishedLocations": 342,
+      "publishedEvseIds": 1297,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 19,
+        "no_national_evse": 1
+      }
+    },
+    "eCarUp": {
+      "cpo": "eCarUp",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Ecocharge77": {
+      "cpo": "Ecocharge77",
+      "totalCompatibleLocations": 313,
+      "locationsWithNationalEvse": 221,
+      "curatedLocationAssociations": 221,
+      "matchedEvseIds": 446,
+      "publishedLocations": 221,
+      "publishedEvseIds": 446,
+      "rejected": {
+        "no_national_evse": 92
+      }
+    },
+    "EFFIA": {
+      "cpo": "EFFIA",
+      "totalCompatibleLocations": 263,
+      "locationsWithNationalEvse": 262,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1786,
+      "publishedLocations": 260,
+      "publishedEvseIds": 1753,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 2,
+        "no_national_evse": 1
+      }
+    },
+    "Electra": {
+      "cpo": "Electra",
+      "totalCompatibleLocations": 418,
+      "locationsWithNationalEvse": 418,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2797,
+      "publishedLocations": 226,
+      "publishedEvseIds": 1324,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 192
+      }
+    },
+    "Electric 55": {
+      "cpo": "Electric 55",
+      "totalCompatibleLocations": 651,
+      "locationsWithNationalEvse": 650,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1941,
+      "publishedLocations": 538,
+      "publishedEvseIds": 1318,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 112,
+        "no_national_evse": 1
+      }
+    },
+    "Electro Mobility Solutions": {
+      "cpo": "Electro Mobility Solutions",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "Electro-Mob": {
+      "cpo": "Electro-Mob",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 3,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 36,
+      "publishedLocations": 3,
+      "publishedEvseIds": 36,
+      "rejected": {}
+    },
+    "Electromaps": {
+      "cpo": "Electromaps",
+      "totalCompatibleLocations": 172,
+      "locationsWithNationalEvse": 17,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 48,
+      "publishedLocations": 15,
+      "publishedEvseIds": 35,
+      "rejected": {
+        "no_national_evse": 155,
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "ENERGIE Eure-et-Loir": {
+      "cpo": "ENERGIE Eure-et-Loir",
+      "totalCompatibleLocations": 115,
+      "locationsWithNationalEvse": 115,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 135,
+      "publishedLocations": 115,
+      "publishedEvseIds": 135,
+      "rejected": {}
+    },
+    "Enerstock": {
+      "cpo": "Enerstock",
+      "totalCompatibleLocations": 105,
+      "locationsWithNationalEvse": 105,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 791,
+      "publishedLocations": 91,
+      "publishedEvseIds": 723,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 14
+      }
+    },
+    "Engie tests": {
+      "cpo": "Engie tests",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "ENGIE Vianeo": {
+      "cpo": "ENGIE Vianeo",
+      "totalCompatibleLocations": 37,
+      "locationsWithNationalEvse": 37,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 264,
+      "publishedLocations": 28,
+      "publishedEvseIds": 174,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 9
+      }
+    },
+    "Eoliberty": {
+      "cpo": "Eoliberty",
+      "totalCompatibleLocations": 62,
+      "locationsWithNationalEvse": 56,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 194,
+      "publishedLocations": 47,
+      "publishedEvseIds": 159,
+      "rejected": {
+        "no_national_evse": 6,
+        "tariff_attribution_missing_evse_evidence": 9
+      }
+    },
+    "Eranovum": {
+      "cpo": "Eranovum",
+      "totalCompatibleLocations": 25,
+      "locationsWithNationalEvse": 23,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 130,
+      "publishedLocations": 6,
+      "publishedEvseIds": 20,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 17,
+        "no_national_evse": 2
+      }
+    },
+    "Esso Auto Saligny": {
+      "cpo": "Esso Auto Saligny",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 1,
+      "publishedEvseIds": 3,
+      "rejected": {}
+    },
+    "EV MAP": {
+      "cpo": "EV MAP",
+      "totalCompatibleLocations": 146,
+      "locationsWithNationalEvse": 20,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 24,
+      "publishedLocations": 19,
+      "publishedEvseIds": 23,
+      "rejected": {
+        "no_national_evse": 126,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "EVzen": {
+      "cpo": "EVzen",
+      "totalCompatibleLocations": 52,
+      "locationsWithNationalEvse": 52,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 242,
+      "publishedLocations": 30,
+      "publishedEvseIds": 147,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 22
+      }
+    },
+    "Evzen - bornes Opérateur": {
+      "cpo": "Evzen - bornes Opérateur",
+      "totalCompatibleLocations": 9,
+      "locationsWithNationalEvse": 9,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 23,
+      "publishedLocations": 9,
+      "publishedEvseIds": 23,
+      "rejected": {}
+    },
+    "Ewiva": {
+      "cpo": "Ewiva",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "EZ Charge": {
+      "cpo": "EZ Charge",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "EZdrive": {
+      "cpo": "EZdrive",
+      "totalCompatibleLocations": 70,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 70
+      }
+    },
+    "Fastned": {
+      "cpo": "Fastned",
+      "totalCompatibleLocations": 66,
+      "locationsWithNationalEvse": 66,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 505,
+      "publishedLocations": 66,
+      "publishedEvseIds": 505,
+      "rejected": {}
+    },
+    "Freshmile": {
+      "cpo": "Freshmile",
+      "totalCompatibleLocations": 4658,
+      "locationsWithNationalEvse": 4612,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 14943,
+      "publishedLocations": 4171,
+      "publishedEvseIds": 12762,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 441,
+        "no_national_evse": 46
+      }
+    },
+    "FUCLEM": {
+      "cpo": "FUCLEM",
+      "totalCompatibleLocations": 58,
+      "locationsWithNationalEvse": 57,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 122,
+      "publishedLocations": 57,
+      "publishedEvseIds": 122,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Garage Boo et Vanhee": {
+      "cpo": "Garage Boo et Vanhee",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Garage Cazenave": {
+      "cpo": "Garage Cazenave",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Garage LEPROUST": {
+      "cpo": "Garage LEPROUST",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Garage Leroyer": {
+      "cpo": "Garage Leroyer",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Garage Moderne Bona": {
+      "cpo": "Garage Moderne Bona",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "gmob": {
+      "cpo": "gmob",
+      "totalCompatibleLocations": 9,
+      "locationsWithNationalEvse": 6,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 29,
+      "publishedLocations": 3,
+      "publishedEvseIds": 21,
+      "rejected": {
+        "no_national_evse": 3,
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "Greenflux": {
+      "cpo": "Greenflux",
+      "totalCompatibleLocations": 2244,
+      "locationsWithNationalEvse": 2177,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 8873,
+      "publishedLocations": 1795,
+      "publishedEvseIds": 6510,
+      "rejected": {
+        "no_national_evse": 67,
+        "tariff_attribution_missing_evse_evidence": 382
+      }
+    },
+    "Greenspot": {
+      "cpo": "Greenspot",
+      "totalCompatibleLocations": 9,
+      "locationsWithNationalEvse": 9,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 36,
+      "publishedLocations": 7,
+      "publishedEvseIds": 27,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Greenspot Entreprise": {
+      "cpo": "Greenspot Entreprise",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Grenoble-Alpes Métropole": {
+      "cpo": "Grenoble-Alpes Métropole",
+      "totalCompatibleLocations": 103,
+      "locationsWithNationalEvse": 65,
+      "curatedLocationAssociations": 56,
+      "matchedEvseIds": 148,
+      "publishedLocations": 64,
+      "publishedEvseIds": 145,
+      "rejected": {
+        "no_national_evse": 38,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Groupement les mousquetaires": {
+      "cpo": "Groupement les mousquetaires",
+      "totalCompatibleLocations": 13,
+      "locationsWithNationalEvse": 12,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 20,
+      "publishedLocations": 12,
+      "publishedEvseIds": 20,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "IECharge": {
+      "cpo": "IECharge",
+      "totalCompatibleLocations": 160,
+      "locationsWithNationalEvse": 158,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 633,
+      "publishedLocations": 158,
+      "publishedEvseIds": 633,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "Ikea": {
+      "cpo": "Ikea",
+      "totalCompatibleLocations": 62,
+      "locationsWithNationalEvse": 62,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 912,
+      "publishedLocations": 62,
+      "publishedEvseIds": 912,
+      "rejected": {}
+    },
+    "In'Energies": {
+      "cpo": "In'Energies",
+      "totalCompatibleLocations": 110,
+      "locationsWithNationalEvse": 110,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 180,
+      "publishedLocations": 107,
+      "publishedEvseIds": 172,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "Indigo": {
+      "cpo": "Indigo",
+      "totalCompatibleLocations": 344,
+      "locationsWithNationalEvse": 326,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 7300,
+      "publishedLocations": 318,
+      "publishedEvseIds": 6906,
+      "rejected": {
+        "no_national_evse": 18,
+        "tariff_attribution_missing_evse_evidence": 8
+      }
+    },
+    "Inouid": {
+      "cpo": "Inouid",
+      "totalCompatibleLocations": 5,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 2,
+      "publishedLocations": 2,
+      "publishedEvseIds": 2,
+      "rejected": {
+        "no_national_evse": 3
+      }
+    },
+    "Intermarché Avord": {
+      "cpo": "Intermarché Avord",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "Intermarché Merville": {
+      "cpo": "Intermarché Merville",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Intermarché Privas": {
+      "cpo": "Intermarché Privas",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "Interparking France": {
+      "cpo": "Interparking France",
+      "totalCompatibleLocations": 38,
+      "locationsWithNationalEvse": 37,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 928,
+      "publishedLocations": 37,
+      "publishedEvseIds": 928,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Ionity": {
+      "cpo": "Ionity",
+      "totalCompatibleLocations": 181,
+      "locationsWithNationalEvse": 181,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1680,
+      "publishedLocations": 181,
+      "publishedEvseIds": 1680,
+      "rejected": {}
+    },
+    "Izivia": {
+      "cpo": "Izivia",
+      "totalCompatibleLocations": 2455,
+      "locationsWithNationalEvse": 2324,
+      "curatedLocationAssociations": 4,
+      "matchedEvseIds": 11403,
+      "publishedLocations": 2206,
+      "publishedEvseIds": 10207,
+      "rejected": {
+        "no_national_evse": 131,
+        "tariff_attribution_missing_evse_evidence": 118
+      }
+    },
+    "La borne bleue": {
+      "cpo": "La borne bleue",
+      "totalCompatibleLocations": 412,
+      "locationsWithNationalEvse": 340,
+      "curatedLocationAssociations": 337,
+      "matchedEvseIds": 1018,
+      "publishedLocations": 320,
+      "publishedEvseIds": 945,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 20,
+        "no_national_evse": 72
+      }
+    },
+    "larecharge": {
+      "cpo": "larecharge",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {
+        "no_national_evse": 3
+      }
+    },
+    "Le Plein Tarnais": {
+      "cpo": "Le Plein Tarnais",
+      "totalCompatibleLocations": 193,
+      "locationsWithNationalEvse": 192,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 673,
+      "publishedLocations": 139,
+      "publishedEvseIds": 501,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 53,
+        "no_national_evse": 1
+      }
+    },
+    "Le Relais de l'Oie": {
+      "cpo": "Le Relais de l'Oie",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Leclerc Vouziers": {
+      "cpo": "Leclerc Vouziers",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 1,
+      "publishedEvseIds": 4,
+      "rejected": {}
+    },
+    "LichtBlick": {
+      "cpo": "LichtBlick",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Lidl France": {
+      "cpo": "Lidl France",
+      "totalCompatibleLocations": 62,
+      "locationsWithNationalEvse": 8,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 19,
+      "publishedLocations": 8,
+      "publishedEvseIds": 19,
+      "rejected": {
+        "no_national_evse": 54
+      }
+    },
+    "Lidl France SNC": {
+      "cpo": "Lidl France SNC",
+      "totalCompatibleLocations": 5,
+      "locationsWithNationalEvse": 5,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 5,
+      "publishedLocations": 5,
+      "publishedEvseIds": 5,
+      "rejected": {}
+    },
+    "Lumin": {
+      "cpo": "Lumin",
+      "totalCompatibleLocations": 70,
+      "locationsWithNationalEvse": 68,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 192,
+      "publishedLocations": 68,
+      "publishedEvseIds": 192,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "Maxem": {
+      "cpo": "Maxem",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 3
+      }
+    },
+    "MEL (Lille)": {
+      "cpo": "MEL (Lille)",
+      "totalCompatibleLocations": 242,
+      "locationsWithNationalEvse": 228,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 673,
+      "publishedLocations": 169,
+      "publishedEvseIds": 474,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 59,
+        "no_national_evse": 14
+      }
+    },
+    "Métropole Rouen Normandie": {
+      "cpo": "Métropole Rouen Normandie",
+      "totalCompatibleLocations": 179,
+      "locationsWithNationalEvse": 160,
+      "curatedLocationAssociations": 159,
+      "matchedEvseIds": 338,
+      "publishedLocations": 160,
+      "publishedEvseIds": 338,
+      "rejected": {
+        "no_national_evse": 19
+      }
+    },
+    "Métropolis": {
+      "cpo": "Métropolis",
+      "totalCompatibleLocations": 215,
+      "locationsWithNationalEvse": 209,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1032,
+      "publishedLocations": 78,
+      "publishedEvseIds": 300,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 131,
+        "no_national_evse": 6
+      }
+    },
+    "MobilityPlus": {
+      "cpo": "MobilityPlus",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 4
+      }
+    },
+    "Mobilize": {
+      "cpo": "Mobilize",
+      "totalCompatibleLocations": 389,
+      "locationsWithNationalEvse": 212,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 303,
+      "publishedLocations": 210,
+      "publishedEvseIds": 297,
+      "rejected": {
+        "no_national_evse": 177,
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Mobilize Fast Charge France": {
+      "cpo": "Mobilize Fast Charge France",
+      "totalCompatibleLocations": 171,
+      "locationsWithNationalEvse": 168,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 462,
+      "publishedLocations": 168,
+      "publishedEvseIds": 462,
+      "rejected": {
+        "no_national_evse": 3
+      }
+    },
+    "Mobive": {
+      "cpo": "Mobive",
+      "totalCompatibleLocations": 1165,
+      "locationsWithNationalEvse": 1162,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2369,
+      "publishedLocations": 801,
+      "publishedEvseIds": 1615,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 361,
+        "no_national_evse": 3
+      }
+    },
+    "MODULO": {
+      "cpo": "MODULO",
+      "totalCompatibleLocations": 380,
+      "locationsWithNationalEvse": 379,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 783,
+      "publishedLocations": 375,
+      "publishedEvseIds": 771,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 4,
+        "no_national_evse": 1
+      }
+    },
+    "Monta": {
+      "cpo": "Monta",
+      "totalCompatibleLocations": 250,
+      "locationsWithNationalEvse": 19,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 50,
+      "publishedLocations": 18,
+      "publishedEvseIds": 48,
+      "rejected": {
+        "no_national_evse": 231,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "MULTI-ENERGIES-SOMME": {
+      "cpo": "MULTI-ENERGIES-SOMME",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "MY KITCHEN": {
+      "cpo": "MY KITCHEN",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Nexteneo": {
+      "cpo": "Nexteneo",
+      "totalCompatibleLocations": 53,
+      "locationsWithNationalEvse": 51,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 275,
+      "publishedLocations": 50,
+      "publishedEvseIds": 263,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1,
+        "no_national_evse": 2
+      }
+    },
+    "NGE ENERGIES SOLUTIONS": {
+      "cpo": "NGE ENERGIES SOLUTIONS",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 17,
+      "publishedLocations": 1,
+      "publishedEvseIds": 17,
+      "rejected": {}
+    },
+    "Nice Airport": {
+      "cpo": "Nice Airport",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 4,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 107,
+      "publishedLocations": 4,
+      "publishedEvseIds": 107,
+      "rejected": {}
+    },
+    "Novaborne": {
+      "cpo": "Novaborne",
+      "totalCompatibleLocations": 101,
+      "locationsWithNationalEvse": 33,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 116,
+      "publishedLocations": 33,
+      "publishedEvseIds": 116,
+      "rejected": {
+        "no_national_evse": 68
+      }
+    },
+    "NP Automobiles": {
+      "cpo": "NP Automobiles",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "NVH": {
+      "cpo": "NVH",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Optimile": {
+      "cpo": "Optimile",
+      "totalCompatibleLocations": 53,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 53
+      }
+    },
+    "Oreve": {
+      "cpo": "Oreve",
+      "totalCompatibleLocations": 12,
+      "locationsWithNationalEvse": 12,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 109,
+      "publishedLocations": 12,
+      "publishedEvseIds": 109,
+      "rejected": {}
+    },
+    "Ouest charge": {
+      "cpo": "Ouest charge",
+      "totalCompatibleLocations": 25,
+      "locationsWithNationalEvse": 6,
+      "curatedLocationAssociations": 6,
+      "matchedEvseIds": 10,
+      "publishedLocations": 6,
+      "publishedEvseIds": 10,
+      "rejected": {
+        "no_national_evse": 19
+      }
+    },
+    "Oya Énergies": {
+      "cpo": "Oya Énergies",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Paris Aéroport": {
+      "cpo": "Paris Aéroport",
+      "totalCompatibleLocations": 28,
+      "locationsWithNationalEvse": 18,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 89,
+      "publishedLocations": 14,
+      "publishedEvseIds": 71,
+      "rejected": {
+        "no_national_evse": 10,
+        "tariff_attribution_missing_evse_evidence": 4
+      }
+    },
+    "Partage Ma Borne": {
+      "cpo": "Partage Ma Borne",
+      "totalCompatibleLocations": 5,
+      "locationsWithNationalEvse": 5,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 12,
+      "publishedLocations": 4,
+      "publishedEvseIds": 9,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Pass pass": {
+      "cpo": "Pass pass",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 4,
+      "publishedLocations": 2,
+      "publishedEvseIds": 4,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "pass pass électrique": {
+      "cpo": "pass pass électrique",
+      "totalCompatibleLocations": 739,
+      "locationsWithNationalEvse": 659,
+      "curatedLocationAssociations": 630,
+      "matchedEvseIds": 1398,
+      "publishedLocations": 640,
+      "publishedEvseIds": 1364,
+      "rejected": {
+        "no_national_evse": 80,
+        "tariff_attribution_missing_evse_evidence": 19
+      }
+    },
+    "Plenitude On The Road": {
+      "cpo": "Plenitude On The Road",
+      "totalCompatibleLocations": 96,
+      "locationsWithNationalEvse": 96,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 513,
+      "publishedLocations": 89,
+      "publishedEvseIds": 470,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 7
+      }
+    },
+    "Plug Inn fast charge": {
+      "cpo": "Plug Inn fast charge",
+      "totalCompatibleLocations": 10,
+      "locationsWithNationalEvse": 9,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 32,
+      "publishedLocations": 9,
+      "publishedEvseIds": 32,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "PLUQ": {
+      "cpo": "PLUQ",
+      "totalCompatibleLocations": 43,
+      "locationsWithNationalEvse": 37,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 147,
+      "publishedLocations": 37,
+      "publishedEvseIds": 144,
+      "rejected": {
+        "no_national_evse": 6
+      }
+    },
+    "Porsche Smart Mobility ": {
+      "cpo": "Porsche Smart Mobility ",
+      "totalCompatibleLocations": 27,
+      "locationsWithNationalEvse": 25,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 45,
+      "publishedLocations": 23,
+      "publishedEvseIds": 35,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 2,
+        "no_national_evse": 2
+      }
+    },
+    "Powerdot": {
+      "cpo": "Powerdot",
+      "totalCompatibleLocations": 1165,
+      "locationsWithNationalEvse": 1154,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6409,
+      "publishedLocations": 303,
+      "publishedEvseIds": 1494,
+      "rejected": {
+        "powerdot_acdc_excluded_nonactive_evse": 79,
+        "tariff_attribution_missing_evse_evidence": 851,
+        "no_national_evse": 11
+      }
+    },
+    "Prise De Nice": {
+      "cpo": "Prise De Nice",
+      "totalCompatibleLocations": 308,
+      "locationsWithNationalEvse": 298,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 828,
+      "publishedLocations": 294,
+      "publishedEvseIds": 810,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 4,
+        "no_national_evse": 10
+      }
+    },
+    "ProperPhi": {
+      "cpo": "ProperPhi",
+      "totalCompatibleLocations": 29,
+      "locationsWithNationalEvse": 8,
+      "curatedLocationAssociations": 1,
+      "matchedEvseIds": 34,
+      "publishedLocations": 8,
+      "publishedEvseIds": 34,
+      "rejected": {
+        "no_national_evse": 21
+      }
+    },
+    "Qovoltis": {
+      "cpo": "Qovoltis",
+      "totalCompatibleLocations": 436,
+      "locationsWithNationalEvse": 410,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1802,
+      "publishedLocations": 404,
+      "publishedEvseIds": 1766,
+      "rejected": {
+        "no_national_evse": 26,
+        "tariff_attribution_missing_evse_evidence": 6
+      }
+    },
+    "Qwello": {
+      "cpo": "Qwello",
+      "totalCompatibleLocations": 399,
+      "locationsWithNationalEvse": 304,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 506,
+      "publishedLocations": 304,
+      "publishedEvseIds": 506,
+      "rejected": {
+        "no_national_evse": 95
+      }
+    },
+    "R-Mob": {
+      "cpo": "R-Mob",
+      "totalCompatibleLocations": 15,
+      "locationsWithNationalEvse": 15,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 58,
+      "publishedLocations": 10,
+      "publishedEvseIds": 28,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 5
+      }
+    },
+    "RD Brest": {
+      "cpo": "RD Brest",
+      "totalCompatibleLocations": 12,
+      "locationsWithNationalEvse": 12,
+      "curatedLocationAssociations": 12,
+      "matchedEvseIds": 24,
+      "publishedLocations": 12,
+      "publishedEvseIds": 24,
+      "rejected": {}
+    },
+    "reev ": {
+      "cpo": "reev ",
+      "totalCompatibleLocations": 43,
+      "locationsWithNationalEvse": 43,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 112,
+      "publishedLocations": 40,
+      "publishedEvseIds": 105,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "reGARD": {
+      "cpo": "reGARD",
+      "totalCompatibleLocations": 189,
+      "locationsWithNationalEvse": 160,
+      "curatedLocationAssociations": 156,
+      "matchedEvseIds": 322,
+      "publishedLocations": 158,
+      "publishedEvseIds": 318,
+      "rejected": {
+        "no_national_evse": 29,
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Relais Paris Dieppe": {
+      "cpo": "Relais Paris Dieppe",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Reseau Unibail": {
+      "cpo": "Reseau Unibail",
+      "totalCompatibleLocations": 30,
+      "locationsWithNationalEvse": 26,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 191,
+      "publishedLocations": 26,
+      "publishedEvseIds": 191,
+      "rejected": {
+        "no_national_evse": 4
+      }
+    },
+    "Révéo": {
+      "cpo": "Révéo",
+      "totalCompatibleLocations": 845,
+      "locationsWithNationalEvse": 788,
+      "curatedLocationAssociations": 222,
+      "matchedEvseIds": 1799,
+      "publishedLocations": 681,
+      "publishedEvseIds": 1462,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 107,
+        "no_national_evse": 57
+      }
+    },
+    "Rossini Energy": {
+      "cpo": "Rossini Energy",
+      "totalCompatibleLocations": 378,
+      "locationsWithNationalEvse": 51,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 167,
+      "publishedLocations": 51,
+      "publishedEvseIds": 167,
+      "rejected": {
+        "no_national_evse": 327
+      }
+    },
+    "SAEMES": {
+      "cpo": "SAEMES",
+      "totalCompatibleLocations": 33,
+      "locationsWithNationalEvse": 28,
+      "curatedLocationAssociations": 14,
+      "matchedEvseIds": 208,
+      "publishedLocations": 25,
+      "publishedEvseIds": 200,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 3,
+        "no_national_evse": 5
+      }
+    },
+    "SAP Labs France": {
+      "cpo": "SAP Labs France",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 2
+      }
+    },
+    "SARL AUMONT": {
+      "cpo": "SARL AUMONT",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "SDE 54": {
+      "cpo": "SDE 54",
+      "totalCompatibleLocations": 99,
+      "locationsWithNationalEvse": 28,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 63,
+      "publishedLocations": 28,
+      "publishedEvseIds": 63,
+      "rejected": {
+        "no_national_evse": 71
+      }
+    },
+    "SDE76": {
+      "cpo": "SDE76",
+      "totalCompatibleLocations": 122,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 122
+      }
+    },
+    "SDEI36": {
+      "cpo": "SDEI36",
+      "totalCompatibleLocations": 110,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 110
+      }
+    },
+    "SEMOB": {
+      "cpo": "SEMOB",
+      "totalCompatibleLocations": 117,
+      "locationsWithNationalEvse": 117,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 209,
+      "publishedLocations": 116,
+      "publishedEvseIds": 208,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "SÉOLIS": {
+      "cpo": "SÉOLIS",
+      "totalCompatibleLocations": 12,
+      "locationsWithNationalEvse": 12,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 34,
+      "publishedLocations": 12,
+      "publishedEvseIds": 34,
+      "rejected": {}
+    },
+    "Seymaborne": {
+      "cpo": "Seymaborne",
+      "totalCompatibleLocations": 299,
+      "locationsWithNationalEvse": 282,
+      "curatedLocationAssociations": 282,
+      "matchedEvseIds": 596,
+      "publishedLocations": 279,
+      "publishedEvseIds": 590,
+      "rejected": {
+        "no_national_evse": 17,
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "SGA": {
+      "cpo": "SGA",
+      "totalCompatibleLocations": 147,
+      "locationsWithNationalEvse": 85,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 241,
+      "publishedLocations": 84,
+      "publishedEvseIds": 239,
+      "rejected": {
+        "no_national_evse": 62,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Shell Recharge": {
+      "cpo": "Shell Recharge",
+      "totalCompatibleLocations": 30,
+      "locationsWithNationalEvse": 30,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 204,
+      "publishedLocations": 2,
+      "publishedEvseIds": 11,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 28
+      }
+    },
+    "SIEDA": {
+      "cpo": "SIEDA",
+      "totalCompatibleLocations": 162,
+      "locationsWithNationalEvse": 132,
+      "curatedLocationAssociations": 123,
+      "matchedEvseIds": 268,
+      "publishedLocations": 127,
+      "publishedEvseIds": 258,
+      "rejected": {
+        "no_national_evse": 30,
+        "tariff_attribution_missing_evse_evidence": 5
+      }
+    },
+    "SIEG": {
+      "cpo": "SIEG",
+      "totalCompatibleLocations": 94,
+      "locationsWithNationalEvse": 93,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 196,
+      "publishedLocations": 4,
+      "publishedEvseIds": 10,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 89,
+        "no_national_evse": 1
+      }
+    },
+    "SIEGE27": {
+      "cpo": "SIEGE27",
+      "totalCompatibleLocations": 140,
+      "locationsWithNationalEvse": 11,
+      "curatedLocationAssociations": 11,
+      "matchedEvseIds": 22,
+      "publishedLocations": 11,
+      "publishedEvseIds": 22,
+      "rejected": {
+        "no_national_evse": 129
+      }
+    },
+    "SIEIL": {
+      "cpo": "SIEIL",
+      "totalCompatibleLocations": 47,
+      "locationsWithNationalEvse": 47,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 88,
+      "publishedLocations": 14,
+      "publishedEvseIds": 22,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 33
+      }
+    },
+    "SIGEIF": {
+      "cpo": "SIGEIF",
+      "totalCompatibleLocations": 532,
+      "locationsWithNationalEvse": 509,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1260,
+      "publishedLocations": 503,
+      "publishedEvseIds": 1237,
+      "rejected": {
+        "no_national_evse": 23,
+        "tariff_attribution_missing_evse_evidence": 6
+      }
+    },
+    "Simone - CCVBA": {
+      "cpo": "Simone - CCVBA",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 4,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 8,
+      "publishedLocations": 4,
+      "publishedEvseIds": 8,
+      "rejected": {}
+    },
+    "Simone - SMED13": {
+      "cpo": "Simone - SMED13",
+      "totalCompatibleLocations": 16,
+      "locationsWithNationalEvse": 16,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 32,
+      "publishedLocations": 14,
+      "publishedEvseIds": 28,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Smappee": {
+      "cpo": "Smappee",
+      "totalCompatibleLocations": 4,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 4
+      }
+    },
+    "SMOYS": {
+      "cpo": "SMOYS",
+      "totalCompatibleLocations": 87,
+      "locationsWithNationalEvse": 84,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 180,
+      "publishedLocations": 84,
+      "publishedEvseIds": 180,
+      "rejected": {
+        "no_national_evse": 3
+      }
+    },
+    "SOMIMAR - Bornes publiques": {
+      "cpo": "SOMIMAR - Bornes publiques",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 12,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Soregies": {
+      "cpo": "Soregies",
+      "totalCompatibleLocations": 70,
+      "locationsWithNationalEvse": 11,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 30,
+      "publishedLocations": 8,
+      "publishedEvseIds": 18,
+      "rejected": {
+        "no_national_evse": 59,
+        "tariff_attribution_missing_evse_evidence": 3
+      }
+    },
+    "SPBR1": {
+      "cpo": "SPBR1",
+      "totalCompatibleLocations": 1594,
+      "locationsWithNationalEvse": 1593,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3476,
+      "publishedLocations": 1579,
+      "publishedEvseIds": 3401,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 14,
+        "no_national_evse": 1
+      }
+    },
+    "Spirii": {
+      "cpo": "Spirii",
+      "totalCompatibleLocations": 6,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 6
+      }
+    },
+    "Station Arnage": {
+      "cpo": "Station Arnage",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Station Marchand": {
+      "cpo": "Station Marchand",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Station Service Medine": {
+      "cpo": "Station Service Medine",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "STATIONS-E": {
+      "cpo": "STATIONS-E",
+      "totalCompatibleLocations": 520,
+      "locationsWithNationalEvse": 517,
+      "curatedLocationAssociations": 3,
+      "matchedEvseIds": 1096,
+      "publishedLocations": 436,
+      "publishedEvseIds": 887,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 81,
+        "no_national_evse": 3
+      }
+    },
+    "Super U Belberaud": {
+      "cpo": "Super U Belberaud",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Besse sur Bray": {
+      "cpo": "Super U Besse sur Bray",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "Super U Bréhal": {
+      "cpo": "Super U Bréhal",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Bricquebec": {
+      "cpo": "Super U Bricquebec",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Chissay en Touraine": {
+      "cpo": "Super U Chissay en Touraine",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 1,
+      "publishedEvseIds": 3,
+      "rejected": {}
+    },
+    "Super U Contres": {
+      "cpo": "Super U Contres",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 7,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Ecouen": {
+      "cpo": "Super U Ecouen",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Fauville en Caux": {
+      "cpo": "Super U Fauville en Caux",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Ferrieres en Bray": {
+      "cpo": "Super U Ferrieres en Bray",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 1,
+      "publishedEvseIds": 4,
+      "rejected": {}
+    },
+    "Super U Igoville": {
+      "cpo": "Super U Igoville",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 1,
+      "publishedEvseIds": 6,
+      "rejected": {}
+    },
+    "Super U Les Damps": {
+      "cpo": "Super U Les Damps",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Saint Jacques sur Darnetal": {
+      "cpo": "Super U Saint Jacques sur Darnetal",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "Super U Saint Sauveur le Vicomte": {
+      "cpo": "Super U Saint Sauveur le Vicomte",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Super U Wormhout": {
+      "cpo": "Super U Wormhout",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Sy.MEG": {
+      "cpo": "Sy.MEG",
+      "totalCompatibleLocations": 82,
+      "locationsWithNationalEvse": 76,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 152,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 76,
+        "no_national_evse": 6
+      }
+    },
+    "SYDER": {
+      "cpo": "SYDER",
+      "totalCompatibleLocations": 140,
+      "locationsWithNationalEvse": 140,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 379,
+      "publishedLocations": 140,
+      "publishedEvseIds": 379,
+      "rejected": {}
+    },
+    "SYDEV": {
+      "cpo": "SYDEV",
+      "totalCompatibleLocations": 100,
+      "locationsWithNationalEvse": 87,
+      "curatedLocationAssociations": 86,
+      "matchedEvseIds": 174,
+      "publishedLocations": 87,
+      "publishedEvseIds": 174,
+      "rejected": {
+        "no_national_evse": 13
+      }
+    },
+    "Syndicat de l'Énergie de l'Orne": {
+      "cpo": "Syndicat de l'Énergie de l'Orne",
+      "totalCompatibleLocations": 107,
+      "locationsWithNationalEvse": 106,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 216,
+      "publishedLocations": 106,
+      "publishedEvseIds": 216,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": {
+      "cpo": "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE",
+      "totalCompatibleLocations": 256,
+      "locationsWithNationalEvse": 205,
+      "curatedLocationAssociations": 27,
+      "matchedEvseIds": 414,
+      "publishedLocations": 203,
+      "publishedEvseIds": 410,
+      "rejected": {
+        "no_national_evse": 51,
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": {
+      "cpo": "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR",
+      "totalCompatibleLocations": 221,
+      "locationsWithNationalEvse": 188,
+      "curatedLocationAssociations": 186,
+      "matchedEvseIds": 377,
+      "publishedLocations": 186,
+      "publishedEvseIds": 373,
+      "rejected": {
+        "no_national_evse": 33,
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Syndicat Departemental d'energie S35": {
+      "cpo": "Syndicat Departemental d'energie S35",
+      "totalCompatibleLocations": 170,
+      "locationsWithNationalEvse": 108,
+      "curatedLocationAssociations": 106,
+      "matchedEvseIds": 217,
+      "publishedLocations": 108,
+      "publishedEvseIds": 217,
+      "rejected": {
+        "no_national_evse": 62
+      }
+    },
+    "Syndicat Int d'Energies du Maine et Loire": {
+      "cpo": "Syndicat Int d'Energies du Maine et Loire",
+      "totalCompatibleLocations": 260,
+      "locationsWithNationalEvse": 241,
+      "curatedLocationAssociations": 209,
+      "matchedEvseIds": 510,
+      "publishedLocations": 236,
+      "publishedEvseIds": 498,
+      "rejected": {
+        "no_national_evse": 19,
+        "tariff_attribution_missing_evse_evidence": 5
+      }
+    },
+    "Syndicat mixte des Transports du bassin d": {
+      "cpo": "Syndicat mixte des Transports du bassin d",
+      "totalCompatibleLocations": 5,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 5
+      }
+    },
+    "Système U": {
+      "cpo": "Système U",
+      "totalCompatibleLocations": 34,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 34
+      }
+    },
+    "Territoire d'Energie Loire Atlantique": {
+      "cpo": "Territoire d'Energie Loire Atlantique",
+      "totalCompatibleLocations": 198,
+      "locationsWithNationalEvse": 165,
+      "curatedLocationAssociations": 154,
+      "matchedEvseIds": 324,
+      "publishedLocations": 165,
+      "publishedEvseIds": 324,
+      "rejected": {
+        "no_national_evse": 33
+      }
+    },
+    "Territoire de Energie TE53": {
+      "cpo": "Territoire de Energie TE53",
+      "totalCompatibleLocations": 60,
+      "locationsWithNationalEvse": 56,
+      "curatedLocationAssociations": 51,
+      "matchedEvseIds": 116,
+      "publishedLocations": 52,
+      "publishedEvseIds": 108,
+      "rejected": {
+        "no_national_evse": 4,
+        "tariff_attribution_missing_evse_evidence": 4
+      }
+    },
+    "TEVGO": {
+      "cpo": "TEVGO",
+      "totalCompatibleLocations": 406,
+      "locationsWithNationalEvse": 406,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2021,
+      "publishedLocations": 261,
+      "publishedEvseIds": 1355,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 145
+      }
+    },
+    "Threeforce": {
+      "cpo": "Threeforce",
+      "totalCompatibleLocations": 1521,
+      "locationsWithNationalEvse": 1310,
+      "curatedLocationAssociations": 46,
+      "matchedEvseIds": 7201,
+      "publishedLocations": 1208,
+      "publishedEvseIds": 6665,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 102,
+        "no_national_evse": 211
+      }
+    },
+    "Torcy Automobiles": {
+      "cpo": "Torcy Automobiles",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Total EV Charge Services": {
+      "cpo": "Total EV Charge Services",
+      "totalCompatibleLocations": 76,
+      "locationsWithNationalEvse": 72,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1752,
+      "publishedLocations": 58,
+      "publishedEvseIds": 1177,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 14,
+        "no_national_evse": 4
+      }
+    },
+    "TotalEnergies": {
+      "cpo": "TotalEnergies",
+      "totalCompatibleLocations": 686,
+      "locationsWithNationalEvse": 363,
+      "curatedLocationAssociations": 243,
+      "matchedEvseIds": 2390,
+      "publishedLocations": 195,
+      "publishedEvseIds": 1118,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 168,
+        "no_national_evse": 323
+      }
+    },
+    "TotalEnergies Drive": {
+      "cpo": "TotalEnergies Drive",
+      "totalCompatibleLocations": 20,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 20
+      }
+    },
+    "TotalEnergies Uzel SARL SC RAULT": {
+      "cpo": "TotalEnergies Uzel SARL SC RAULT",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 3,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "TOULIBEO": {
+      "cpo": "TOULIBEO",
+      "totalCompatibleLocations": 68,
+      "locationsWithNationalEvse": 50,
+      "curatedLocationAssociations": 50,
+      "matchedEvseIds": 198,
+      "publishedLocations": 50,
+      "publishedEvseIds": 198,
+      "rejected": {
+        "no_national_evse": 18
+      }
+    },
+    "U Damazan": {
+      "cpo": "U Damazan",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 1,
+      "publishedEvseIds": 4,
+      "rejected": {}
+    },
+    "Ubitricity": {
+      "cpo": "Ubitricity",
+      "totalCompatibleLocations": 195,
+      "locationsWithNationalEvse": 195,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 390,
+      "publishedLocations": 195,
+      "publishedEvseIds": 390,
+      "rejected": {}
+    },
+    "USEDA": {
+      "cpo": "USEDA",
+      "totalCompatibleLocations": 158,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 158
+      }
+    },
+    "Vallée Carburants": {
+      "cpo": "Vallée Carburants",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 2
+      }
+    },
+    "Ville de Perpignan": {
+      "cpo": "Ville de Perpignan",
+      "totalCompatibleLocations": 15,
+      "locationsWithNationalEvse": 14,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 52,
+      "publishedLocations": 14,
+      "publishedEvseIds": 52,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Virta": {
+      "cpo": "Virta",
+      "totalCompatibleLocations": 408,
+      "locationsWithNationalEvse": 369,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 980,
+      "publishedLocations": 296,
+      "publishedEvseIds": 784,
+      "rejected": {
+        "no_national_evse": 39,
+        "tariff_attribution_missing_evse_evidence": 73
+      }
+    },
+    "Volkswagen Charging": {
+      "cpo": "Volkswagen Charging",
+      "totalCompatibleLocations": 34,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 34
+      }
+    },
+    "VOLTI": {
+      "cpo": "VOLTI",
+      "totalCompatibleLocations": 108,
+      "locationsWithNationalEvse": 104,
+      "curatedLocationAssociations": 104,
+      "matchedEvseIds": 230,
+      "publishedLocations": 104,
+      "publishedEvseIds": 230,
+      "rejected": {
+        "no_national_evse": 4
+      }
+    },
+    "WAAT": {
+      "cpo": "WAAT",
+      "totalCompatibleLocations": 459,
+      "locationsWithNationalEvse": 454,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1634,
+      "publishedLocations": 425,
+      "publishedEvseIds": 1562,
+      "rejected": {
+        "no_national_evse": 5,
+        "tariff_attribution_missing_evse_evidence": 29
+      }
+    },
+    "Watèa by Michelin": {
+      "cpo": "Watèa by Michelin",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 0,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 0,
+      "publishedLocations": 0,
+      "publishedEvseIds": 0,
+      "rejected": {
+        "no_national_evse": 1
+      }
+    },
+    "Watt up truck": {
+      "cpo": "Watt up truck",
+      "totalCompatibleLocations": 3,
+      "locationsWithNationalEvse": 3,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 12,
+      "publishedLocations": 3,
+      "publishedEvseIds": 12,
+      "rejected": {}
+    },
+    "Wewise": {
+      "cpo": "Wewise",
+      "totalCompatibleLocations": 2,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 4,
+      "publishedLocations": 2,
+      "publishedEvseIds": 4,
+      "rejected": {}
+    },
+    "WiiiZ": {
+      "cpo": "WiiiZ",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 2,
+      "publishedLocations": 1,
+      "publishedEvseIds": 2,
+      "rejected": {}
+    },
+    "YCIBM": {
+      "cpo": "YCIBM",
+      "totalCompatibleLocations": 1,
+      "locationsWithNationalEvse": 1,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 6,
+      "publishedLocations": 1,
+      "publishedEvseIds": 6,
+      "rejected": {}
+    },
+    "YES55": {
+      "cpo": "YES55",
+      "totalCompatibleLocations": 397,
+      "locationsWithNationalEvse": 392,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 1076,
+      "publishedLocations": 378,
+      "publishedEvseIds": 1017,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 14,
+        "no_national_evse": 5
+      }
+    },
+    "ZE-WATT": {
+      "cpo": "ZE-WATT",
+      "totalCompatibleLocations": 159,
+      "locationsWithNationalEvse": 152,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 840,
+      "publishedLocations": 151,
+      "publishedEvseIds": 838,
+      "rejected": {
+        "no_national_evse": 7,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "ZEborne": {
+      "cpo": "ZEborne",
+      "totalCompatibleLocations": 243,
+      "locationsWithNationalEvse": 52,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 157,
+      "publishedLocations": 25,
+      "publishedEvseIds": 55,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 27,
+        "no_national_evse": 191
+      }
+    },
+    "ZEENCO e-mobility": {
+      "cpo": "ZEENCO e-mobility",
+      "totalCompatibleLocations": 12,
+      "locationsWithNationalEvse": 2,
+      "curatedLocationAssociations": 2,
+      "matchedEvseIds": 7,
+      "publishedLocations": 1,
+      "publishedEvseIds": 6,
+      "rejected": {
+        "no_national_evse": 10,
+        "tariff_attribution_missing_evse_evidence": 1
+      }
+    },
+    "Zunder": {
+      "cpo": "Zunder",
+      "totalCompatibleLocations": 214,
+      "locationsWithNationalEvse": 214,
+      "curatedLocationAssociations": 0,
+      "matchedEvseIds": 715,
+      "publishedLocations": 172,
+      "publishedEvseIds": 427,
+      "rejected": {
+        "tariff_attribution_missing_evse_evidence": 42
+      }
+    }
+  },
+  "sourceArchive": {
+    "file": "source-locations.json.gz",
+    "locationCount": 41378,
+    "evseCount": 168074,
+    "sha256": "6fb75747cf8e7ba01ec5508758dfc9dee77b27b50e19223beacb8eb6f91533ce"
+  },
+  "associationBatches": [
+    {
+      "batch": "electra-france-irve-cpo-match-01",
+      "cpoCounts": {},
+      "candidateCount": 631,
+      "ambiguousExcluded": 1,
+      "collisionExcluded": 0,
+      "applied": 629,
+      "conflicts": 1
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-01",
+      "cpoCounts": {
+        "Alize": 3,
+        "Alizé Liberté": 20,
+        "Alizé Liberté Public 2": 1,
+        "EV MAP": 1,
+        "Ecocharge77": 7,
+        "La borne bleue": 53,
+        "Métropole Rouen Normandie": 2,
+        "Révéo": 13,
+        "SIEDA": 5,
+        "SYDEV": 3,
+        "Seymaborne": 12,
+        "Syndicat Departemental d'energie S35": 6,
+        "Syndicat Int d'Energies du Maine et Loire": 48,
+        "Territoire d'Energie Loire Atlantique": 5,
+        "Territoire de Energie TE53": 6,
+        "Threeforce": 34,
+        "VOLTI": 11,
+        "reGARD": 20
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 249,
+      "conflicts": 1
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-02",
+      "cpoCounts": {
+        "Alize": 5,
+        "Alizé Liberté": 11,
+        "Alizé Liberté Public 2": 1,
+        "Bump": 4,
+        "Ecocharge77": 22,
+        "Eranovum": 2,
+        "Grenoble-Alpes Métropole": 1,
+        "La borne bleue": 35,
+        "Métropole Rouen Normandie": 18,
+        "Ouest charge": 3,
+        "RD Brest": 4,
+        "Révéo": 18,
+        "SIEDA": 13,
+        "STATIONS-E": 1,
+        "SYDEV": 8,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 14,
+        "Seymaborne": 31,
+        "Syndicat Departemental d'energie S35": 7,
+        "Syndicat Int d'Energies du Maine et Loire": 22,
+        "TOULIBEO": 1,
+        "Territoire d'Energie Loire Atlantique": 5,
+        "Territoire de Energie TE53": 3,
+        "Threeforce": 2,
+        "VOLTI": 9,
+        "reGARD": 10
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 243,
+      "conflicts": 2
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-03",
+      "cpoCounts": {
+        "Alize": 1,
+        "Alizé Liberté": 33,
+        "Car2plug": 1,
+        "EV MAP": 1,
+        "Ecocharge77": 28,
+        "Grenoble-Alpes Métropole": 3,
+        "La borne bleue": 39,
+        "Métropole Rouen Normandie": 6,
+        "Révéo": 17,
+        "SIEDA": 11,
+        "SYDEV": 5,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 4,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 10,
+        "Seymaborne": 14,
+        "Syndicat Departemental d'energie S35": 8,
+        "Syndicat Int d'Energies du Maine et Loire": 26,
+        "TOULIBEO": 5,
+        "Territoire d'Energie Loire Atlantique": 13,
+        "Territoire de Energie TE53": 4,
+        "Threeforce": 3,
+        "TotalEnergies": 2,
+        "VOLTI": 6,
+        "reGARD": 10
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 250,
+      "conflicts": 0
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-04",
+      "cpoCounts": {
+        "Alize": 1,
+        "Alizé Liberté": 18,
+        "Alizé Liberté Public 2": 1,
+        "Ecocharge77": 24,
+        "Grenoble-Alpes Métropole": 7,
+        "La borne bleue": 47,
+        "Métropole Rouen Normandie": 16,
+        "Ouest charge": 1,
+        "Pass pass": 1,
+        "Rossini Energy": 2,
+        "Révéo": 14,
+        "SIEDA": 13,
+        "SYDEV": 6,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 3,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 8,
+        "Seymaborne": 17,
+        "Syndicat Departemental d'energie S35": 11,
+        "Syndicat Int d'Energies du Maine et Loire": 11,
+        "Territoire d'Energie Loire Atlantique": 11,
+        "Territoire de Energie TE53": 4,
+        "Threeforce": 1,
+        "TotalEnergies": 2,
+        "VOLTI": 21,
+        "reGARD": 10
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 246,
+      "conflicts": 4
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-05",
+      "cpoCounts": {
+        "Alizé Liberté": 22,
+        "Ecocharge77": 16,
+        "Grenoble-Alpes Métropole": 17,
+        "Inouid": 1,
+        "Izivia": 4,
+        "La borne bleue": 8,
+        "Monta": 1,
+        "Métropole Rouen Normandie": 17,
+        "Pass pass": 1,
+        "RD Brest": 4,
+        "Rossini Energy": 1,
+        "Révéo": 15,
+        "SIEDA": 8,
+        "SPBR1": 1,
+        "STATIONS-E": 1,
+        "SYDEV": 8,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 6,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 25,
+        "Seymaborne": 27,
+        "Syndicat Departemental d'energie S35": 15,
+        "Syndicat Int d'Energies du Maine et Loire": 13,
+        "Territoire d'Energie Loire Atlantique": 23,
+        "Territoire de Energie TE53": 6,
+        "Threeforce": 5,
+        "VOLTI": 1,
+        "reGARD": 4
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 244,
+      "conflicts": 5
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-06",
+      "cpoCounts": {
+        "Alize": 3,
+        "Alizé Liberté": 22,
+        "ChargePoint Austria": 4,
+        "Ecocharge77": 15,
+        "Greenflux": 1,
+        "Grenoble-Alpes Métropole": 2,
+        "La borne bleue": 36,
+        "MEL (Lille)": 1,
+        "Métropole Rouen Normandie": 12,
+        "Révéo": 14,
+        "SIEDA": 7,
+        "SYDEV": 26,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 3,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 11,
+        "Seymaborne": 30,
+        "Syndicat Departemental d'energie S35": 4,
+        "Syndicat Int d'Energies du Maine et Loire": 20,
+        "Territoire d'Energie Loire Atlantique": 15,
+        "Territoire de Energie TE53": 7,
+        "VOLTI": 3,
+        "reGARD": 14
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 249,
+      "conflicts": 1
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-07",
+      "cpoCounts": {
+        "Alize": 2,
+        "Alizé Liberté": 39,
+        "Ecocharge77": 32,
+        "Grenoble-Alpes Métropole": 1,
+        "La borne bleue": 7,
+        "Monta": 1,
+        "Métropole Rouen Normandie": 5,
+        "Novaborne": 1,
+        "Ouest charge": 1,
+        "ProperPhi": 1,
+        "Rossini Energy": 1,
+        "Révéo": 28,
+        "SIEDA": 12,
+        "SYDEV": 7,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 3,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 11,
+        "Seymaborne": 39,
+        "Syndicat Departemental d'energie S35": 6,
+        "Syndicat Int d'Energies du Maine et Loire": 9,
+        "Territoire d'Energie Loire Atlantique": 11,
+        "Territoire de Energie TE53": 8,
+        "TotalEnergies": 2,
+        "VOLTI": 13,
+        "reGARD": 10
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 249,
+      "conflicts": 1
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-08",
+      "cpoCounts": {
+        "ADP Groupe": 2,
+        "Alize": 5,
+        "Alizé Liberté": 18,
+        "Alizé Liberté Public 2": 2,
+        "E-Totem": 1,
+        "Ecocharge77": 23,
+        "Grenoble-Alpes Métropole": 3,
+        "La borne bleue": 43,
+        "Métropole Rouen Normandie": 16,
+        "Paris Aéroport": 2,
+        "Rossini Energy": 3,
+        "Révéo": 17,
+        "SIEDA": 11,
+        "SYDEV": 9,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 9,
+        "Seymaborne": 20,
+        "Syndicat Departemental d'energie S35": 9,
+        "Syndicat Int d'Energies du Maine et Loire": 12,
+        "TOULIBEO": 1,
+        "Territoire d'Energie Loire Atlantique": 7,
+        "Territoire de Energie TE53": 1,
+        "Threeforce": 1,
+        "VOLTI": 7,
+        "reGARD": 28
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 242,
+      "conflicts": 8
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-09",
+      "cpoCounts": {
+        "Alizé Liberté": 20,
+        "Ecocharge77": 8,
+        "Grenoble-Alpes Métropole": 5,
+        "La borne bleue": 2,
+        "Métropole Rouen Normandie": 2,
+        "RD Brest": 3,
+        "Révéo": 6,
+        "SIEDA": 2,
+        "SYDEV": 2,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 2,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 57,
+        "Seymaborne": 10,
+        "Syndicat Departemental d'energie S35": 6,
+        "Territoire d'Energie Loire Atlantique": 12,
+        "Territoire de Energie TE53": 2,
+        "Threeforce": 1,
+        "TotalEnergies": 106,
+        "VOLTI": 1,
+        "reGARD": 3
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 242,
+      "conflicts": 7
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-10",
+      "cpoCounts": {
+        "Alizé Liberté": 6,
+        "Grenoble-Alpes Métropole": 1,
+        "La borne bleue": 3,
+        "Métropole Rouen Normandie": 36,
+        "RD Brest": 1,
+        "Révéo": 3,
+        "SAEMES": 14,
+        "SIEDA": 7,
+        "SYDEV": 1,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 2,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 2,
+        "Seymaborne": 3,
+        "Syndicat Departemental d'energie S35": 6,
+        "Territoire d'Energie Loire Atlantique": 3,
+        "Territoire de Energie TE53": 1,
+        "TotalEnergies": 155,
+        "VOLTI": 1,
+        "reGARD": 5
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 232,
+      "conflicts": 18
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-11",
+      "cpoCounts": {
+        "Alizé Liberté": 5,
+        "Ecocharge77": 4,
+        "Grenoble-Alpes Métropole": 3,
+        "La borne bleue": 36,
+        "Métropole Rouen Normandie": 11,
+        "Révéo": 16,
+        "SIEDA": 14,
+        "SYDEV": 9,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 1,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 15,
+        "Seymaborne": 50,
+        "Syndicat Departemental d'energie S35": 18,
+        "Syndicat Int d'Energies du Maine et Loire": 15,
+        "Territoire d'Energie Loire Atlantique": 29,
+        "Territoire de Energie TE53": 3,
+        "VOLTI": 3,
+        "reGARD": 18
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 249,
+      "conflicts": 0
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-12",
+      "cpoCounts": {
+        "Alizé Liberté": 8,
+        "Ecocharge77": 19,
+        "Grenoble-Alpes Métropole": 6,
+        "La borne bleue": 18,
+        "Le Plein Tarnais": 1,
+        "Métropole Rouen Normandie": 16,
+        "Ouest charge": 1,
+        "Révéo": 24,
+        "SIEDA": 17,
+        "SIEGE27": 11,
+        "STATIONS-E": 1,
+        "SYDEV": 1,
+        "SYNDICAT DEPARTEMENTAL D ENERGIE DU FINISTERE": 3,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 7,
+        "Seymaborne": 19,
+        "Syndicat Departemental d'energie S35": 7,
+        "Syndicat Int d'Energies du Maine et Loire": 21,
+        "TOULIBEO": 21,
+        "Territoire d'Energie Loire Atlantique": 13,
+        "Territoire de Energie TE53": 3,
+        "TotalEnergies": 2,
+        "VOLTI": 19,
+        "ZEENCO e-mobility": 1,
+        "reGARD": 11
+      },
+      "candidateCount": 250,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 248,
+      "conflicts": 1
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-02-part-13",
+      "cpoCounts": {
+        "Alizé Liberté": 35,
+        "Alizé Liberté Public 2": 1,
+        "Ecocharge77": 22,
+        "Grenoble-Alpes Métropole": 9,
+        "La borne bleue": 14,
+        "Métropole Rouen Normandie": 4,
+        "Révéo": 39,
+        "SIEDA": 5,
+        "SYDEV": 1,
+        "SYNDICAT DEPARTEMENTAL D'ENERGIE DES COTES D'ARMOR": 17,
+        "Seymaborne": 10,
+        "Syndicat Departemental d'energie S35": 3,
+        "Syndicat Int d'Energies du Maine et Loire": 14,
+        "TOULIBEO": 22,
+        "Territoire d'Energie Loire Atlantique": 9,
+        "Territoire de Energie TE53": 3,
+        "Threeforce": 1,
+        "VOLTI": 9,
+        "ZEENCO e-mobility": 1,
+        "reGARD": 13
+      },
+      "candidateCount": 232,
+      "ambiguousExcluded": 0,
+      "collisionExcluded": 0,
+      "applied": 230,
+      "conflicts": 2
+    },
+    {
+      "batch": "electra-france-irve-cpo-match-03-part-01",
+      "cpoCounts": {
+        "pass pass électrique": 1,
+        "Ecocharge77": 1
+      },
+      "candidateCount": 7,
+      "ambiguousExcluded": 3,
+      "collisionExcluded": 2,
+      "applied": 2,
+      "conflicts": 0
+    }
+  ],
+  "policy": {
+    "nationalFranceIsIdentityHub": true,
+    "exactNationalEvseOnly": false,
+    "acceptedIdentityModes": [
+      "exact_national_irve_evse",
+      "curated_irve_location"
+    ],
+    "curatedMatchRequiresValidatedDistanceNameAddressPowerAndConnectorEvidence": true,
+    "electroverseDependency": false,
+    "heterogeneousLocationTariffsFailClosed": true,
+    "evseScopedTariffOffers": true,
+    "explicitDisjointPowerRestrictionRequiredForHeterogeneousTariffs": true,
+    "powerdotVerifiedAcDcFamilyScope": true,
+    "verifiedAppEvidenceForListedEVSEOnly": true,
+    "verifiedAppEvidenceDoesNotOverrideDirectCpo": true,
+    "verifiedAppMappingFailsClosedOnTariffChange": true,
+    "unsupportedComponentsFailClosed": true,
+    "overlayConservation": "all compatible source locations and EVSEs are retained in source-locations.json.gz; tiles contain only matched tariff enrichments"
+  },
+  "tiles": [
+    {
+      "id": "t_-36_-299",
+      "file": "t_-36_-299.json.gz",
+      "minLat": -18,
+      "maxLat": -17.5,
+      "minLon": -149.5,
+      "maxLon": -149,
+      "count": 2,
+      "bytes": 568,
+      "sha256": "b06b60fad144f7a24fcf52c61c5568b9af9749f3588123a5815e9d4f47d24823"
+    },
+    {
+      "id": "t_-42_110",
+      "file": "t_-42_110.json.gz",
+      "minLat": -21,
+      "maxLat": -20.5,
+      "minLon": 55,
+      "maxLon": 55.5,
+      "count": 40,
+      "bytes": 2088,
+      "sha256": "1b3e2c55f814b4f8275987a6ada7134487bcca2e773a880dd8cd796d7773e248"
+    },
+    {
+      "id": "t_-42_111",
+      "file": "t_-42_111.json.gz",
+      "minLat": -21,
+      "maxLat": -20.5,
+      "minLon": 55.5,
+      "maxLon": 56,
+      "count": 98,
+      "bytes": 2951,
+      "sha256": "34a7cb7cd5fef47484451be1ff37c59e2b2acf31e227a0714da32614e787ecb8"
+    },
+    {
+      "id": "t_-43_110",
+      "file": "t_-43_110.json.gz",
+      "minLat": -21.5,
+      "maxLat": -21,
+      "minLon": 55,
+      "maxLon": 55.5,
+      "count": 62,
+      "bytes": 2461,
+      "sha256": "73da7a5457c0018351356527f07bede22062a68468efda365469fa5cebdbed2e"
+    },
+    {
+      "id": "t_-43_111",
+      "file": "t_-43_111.json.gz",
+      "minLat": -21.5,
+      "maxLat": -21,
+      "minLon": 55.5,
+      "maxLon": 56,
+      "count": 17,
+      "bytes": 1273,
+      "sha256": "4757c2029cc2bf96ae1af5c148865ae63f21e33ad77d002ab323718b1c707afd"
+    },
+    {
+      "id": "t_10_-106",
+      "file": "t_10_-106.json.gz",
+      "minLat": 5,
+      "maxLat": 5.5,
+      "minLon": -53,
+      "maxLon": -52.5,
+      "count": 1,
+      "bytes": 546,
+      "sha256": "3751a7f09fec9742ab6eab5c5ba581d511d5b88e8fc8aa3e75942d546a723a64"
+    },
+    {
+      "id": "t_100_2",
+      "file": "t_100_2.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 57,
+      "bytes": 2671,
+      "sha256": "c917cbb87f5e03abefd271ac924fbded86870063c5e6c0be5740eaac54f56f6c"
+    },
+    {
+      "id": "t_100_3",
+      "file": "t_100_3.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 308,
+      "bytes": 13032,
+      "sha256": "52e842622043ffb8f5886523ec5db385336f27e679d66ad5202310bb9b10dc57"
+    },
+    {
+      "id": "t_100_4",
+      "file": "t_100_4.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 133,
+      "bytes": 6257,
+      "sha256": "72dea859c5cc2b151ccd332cbc010029eb2b91275f15b35df6a4c27b57ddb365"
+    },
+    {
+      "id": "t_100_5",
+      "file": "t_100_5.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 786,
+      "bytes": 29047,
+      "sha256": "4753adee6e310b2afb07ca0d44234a48377a102462e1ff2111f2ffb4b70cd1fa"
+    },
+    {
+      "id": "t_100_6",
+      "file": "t_100_6.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 786,
+      "bytes": 28191,
+      "sha256": "73fb0c697ba510370ccca4b24819b0d3ad098539099fda5073b9033779bd42c0"
+    },
+    {
+      "id": "t_100_7",
+      "file": "t_100_7.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 337,
+      "bytes": 12701,
+      "sha256": "c59980eae32ee8adf2dff509c638d01ff0869458fa0936fea9c45ba9766a2e3b"
+    },
+    {
+      "id": "t_100_8",
+      "file": "t_100_8.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 73,
+      "bytes": 3465,
+      "sha256": "a2325010e62305ed7eb3d1f0990df327fb5eb0955dd9500246f986e0ad2153d2"
+    },
+    {
+      "id": "t_100_9",
+      "file": "t_100_9.json.gz",
+      "minLat": 50,
+      "maxLat": 50.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 48,
+      "bytes": 1880,
+      "sha256": "fbd4dac4d4f641b8574e36e26b56c843d0eddc7e8ae9b1d81feb9660567894bf"
+    },
+    {
+      "id": "t_101_3",
+      "file": "t_101_3.json.gz",
+      "minLat": 50.5,
+      "maxLat": 51,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 491,
+      "bytes": 17365,
+      "sha256": "7bce81343cbb3091038ad99a3845a55a8c7a0168d60dfc86108dc14cfccad766"
+    },
+    {
+      "id": "t_101_4",
+      "file": "t_101_4.json.gz",
+      "minLat": 50.5,
+      "maxLat": 51,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 458,
+      "bytes": 17391,
+      "sha256": "fb07685b23f82e495a6f48241b6df47517eba9ecb7278334110f2ea7ccc6e61f"
+    },
+    {
+      "id": "t_101_5",
+      "file": "t_101_5.json.gz",
+      "minLat": 50.5,
+      "maxLat": 51,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 718,
+      "bytes": 26046,
+      "sha256": "4bdc1e15d3fbf6866ef6d69e04cc3b287eed4035bb028c4262805c2433446dd9"
+    },
+    {
+      "id": "t_101_6",
+      "file": "t_101_6.json.gz",
+      "minLat": 50.5,
+      "maxLat": 51,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 1903,
+      "bytes": 52303,
+      "sha256": "af4978f6d12dff870c6717cc67be27af35ff522284234ef75314ef65240f41d7"
+    },
+    {
+      "id": "t_102_4",
+      "file": "t_102_4.json.gz",
+      "minLat": 51,
+      "maxLat": 51.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 153,
+      "bytes": 4755,
+      "sha256": "b309d204cc730adf04cf73a76e7af7abe653b0959615bbef688f25535c9be929"
+    },
+    {
+      "id": "t_102_5",
+      "file": "t_102_5.json.gz",
+      "minLat": 51,
+      "maxLat": 51.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 16,
+      "bytes": 997,
+      "sha256": "b4ef2a6c37559e1d33566adcdea0c63490f505476cfd5cfc5e396cf968a8dfed"
+    },
+    {
+      "id": "t_29_-122",
+      "file": "t_29_-122.json.gz",
+      "minLat": 14.5,
+      "maxLat": 15,
+      "minLon": -61,
+      "maxLon": -60.5,
+      "count": 4,
+      "bytes": 670,
+      "sha256": "b2a600adcb1a1e8d7060de8810190d2e6040a35e62f9de15036ef177ca38a69c"
+    },
+    {
+      "id": "t_29_-123",
+      "file": "t_29_-123.json.gz",
+      "minLat": 14.5,
+      "maxLat": 15,
+      "minLon": -61.5,
+      "maxLon": -61,
+      "count": 12,
+      "bytes": 1022,
+      "sha256": "5ef095519a4c02ba329fcc26bc6a21882c938a90e22dcbd721dda1eaba481e56"
+    },
+    {
+      "id": "t_32_-124",
+      "file": "t_32_-124.json.gz",
+      "minLat": 16,
+      "maxLat": 16.5,
+      "minLon": -62,
+      "maxLon": -61.5,
+      "count": 28,
+      "bytes": 1217,
+      "sha256": "79dba3521727883fb2e0f0417138739ae0280bf6cc6b9fc30f657c9b74f3f334"
+    },
+    {
+      "id": "t_8_97",
+      "file": "t_8_97.json.gz",
+      "minLat": 4,
+      "maxLat": 4.5,
+      "minLon": 48.5,
+      "maxLon": 49,
+      "count": 2,
+      "bytes": 617,
+      "sha256": "0f8da036734e6eda860741c87a33ac79ea4b1df5995c5b4487495f79d7f6e7fd"
+    },
+    {
+      "id": "t_82_18",
+      "file": "t_82_18.json.gz",
+      "minLat": 41,
+      "maxLat": 41.5,
+      "minLon": 9,
+      "maxLon": 9.5,
+      "count": 5,
+      "bytes": 705,
+      "sha256": "f13ea30d9b6e564369bec8c93ab3b16ed9acff2f6b7f7a53b7b568a83714e78c"
+    },
+    {
+      "id": "t_83_17",
+      "file": "t_83_17.json.gz",
+      "minLat": 41.5,
+      "maxLat": 42,
+      "minLon": 8.5,
+      "maxLon": 9,
+      "count": 163,
+      "bytes": 5020,
+      "sha256": "093b59c9221178054db5df73de97b91b94eca5bf291e70d5fd0b60b3614db16c"
+    },
+    {
+      "id": "t_83_18",
+      "file": "t_83_18.json.gz",
+      "minLat": 41.5,
+      "maxLat": 42,
+      "minLon": 9,
+      "maxLon": 9.5,
+      "count": 38,
+      "bytes": 1538,
+      "sha256": "a0c073a9331d65d4ee984b33f39f3ab701825aa206936ba33a5af356d4ca9045"
+    },
+    {
+      "id": "t_84_17",
+      "file": "t_84_17.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 8.5,
+      "maxLon": 9,
+      "count": 6,
+      "bytes": 783,
+      "sha256": "bbe99897645eaa563c9a1679216830c18de9875a67ed6a5274a6f65d76bbd5b8"
+    },
+    {
+      "id": "t_84_18",
+      "file": "t_84_18.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 9,
+      "maxLon": 9.5,
+      "count": 26,
+      "bytes": 1490,
+      "sha256": "363f867317b2c0cf19dbca55750822be50a747182cc9bb3912359467102daeff"
+    },
+    {
+      "id": "t_84_19",
+      "file": "t_84_19.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 9.5,
+      "maxLon": 10,
+      "count": 18,
+      "bytes": 1155,
+      "sha256": "fb1a08a76d72cb723711de76a9096430d42d04c0c13dce542ee67486d6cf3310"
+    },
+    {
+      "id": "t_84_3",
+      "file": "t_84_3.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 11,
+      "bytes": 1024,
+      "sha256": "3a40f6d5f7bef1ae0ceb03765896b6afa6f39255f6646d64c489575cd3f4b51e"
+    },
+    {
+      "id": "t_84_4",
+      "file": "t_84_4.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 20,
+      "bytes": 1493,
+      "sha256": "1a12cdf27dbacedd6a111be2f6b8d77db6c43d562b9db2cfcff8f019b7c861ee"
+    },
+    {
+      "id": "t_84_5",
+      "file": "t_84_5.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 26,
+      "bytes": 1786,
+      "sha256": "dbcbd2c56c8fde64b07f1f634d63f9a861c812d35203c10f106b1eac1630d2c3"
+    },
+    {
+      "id": "t_84_6",
+      "file": "t_84_6.json.gz",
+      "minLat": 42,
+      "maxLat": 42.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 16,
+      "bytes": 1160,
+      "sha256": "b9ba976e5261953dcddac32c7ac903a61fce454fdb4b7599c9e144651c6e118f"
+    },
+    {
+      "id": "t_85_-1",
+      "file": "t_85_-1.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 45,
+      "bytes": 2199,
+      "sha256": "2edf94c55c06e21dcf4500d9afbd5e04b4583a724aef61e2a44f2a93f5050d51"
+    },
+    {
+      "id": "t_85_-2",
+      "file": "t_85_-2.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 2,
+      "bytes": 606,
+      "sha256": "17689d7f62cdb855761fd741a21c9a7c51198dc4492ed2863e019bdc2827c2a1"
+    },
+    {
+      "id": "t_85_0",
+      "file": "t_85_0.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 55,
+      "bytes": 2666,
+      "sha256": "f64c79234e14cf550d006b15c718204edebce4608c3cbf5d00865a8f9073e99a"
+    },
+    {
+      "id": "t_85_1",
+      "file": "t_85_1.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 15,
+      "bytes": 1067,
+      "sha256": "6106b33d949f5bc457d185bd64da1b9f6c2aaa1220f272877cad80cadbdd7a7e"
+    },
+    {
+      "id": "t_85_17",
+      "file": "t_85_17.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 8.5,
+      "maxLon": 9,
+      "count": 19,
+      "bytes": 1276,
+      "sha256": "4fb062fe5e9aaf99c4ca0a5823c42da3de730ffe329bd2d8020fd584e38fc9b9"
+    },
+    {
+      "id": "t_85_18",
+      "file": "t_85_18.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 9,
+      "maxLon": 9.5,
+      "count": 121,
+      "bytes": 3395,
+      "sha256": "b43324a4564ed9f99daccfc86c59fdb70a2f55741906fd8ad6d1f6fc9b3f92f8"
+    },
+    {
+      "id": "t_85_19",
+      "file": "t_85_19.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 9.5,
+      "maxLon": 10,
+      "count": 2,
+      "bytes": 587,
+      "sha256": "76f8746356a0a412d96f16b7bd70e2b69c5fe7d958b0eca2f1dc9f62964a601b"
+    },
+    {
+      "id": "t_85_2",
+      "file": "t_85_2.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 29,
+      "bytes": 1629,
+      "sha256": "9d70b7b443ad80f8e95fb813898c9c450f8bd561fa49271c5e677f40ccec5771"
+    },
+    {
+      "id": "t_85_27",
+      "file": "t_85_27.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 13.5,
+      "maxLon": 14,
+      "count": 2,
+      "bytes": 572,
+      "sha256": "0b3eb7c73a34dcde12ddc9b5103e8bf640471ebc17a68bc7a9e64a54d9c82614"
+    },
+    {
+      "id": "t_85_3",
+      "file": "t_85_3.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 89,
+      "bytes": 3752,
+      "sha256": "c02b10289bda54a387e9cba99280e9bf51ba334a9ec01069753eef03c5275ac0"
+    },
+    {
+      "id": "t_85_4",
+      "file": "t_85_4.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 112,
+      "bytes": 4461,
+      "sha256": "34cfa246e97a54deaf055ff0886f9ddca9b7828bacd4ddc6b84b290041f790d4"
+    },
+    {
+      "id": "t_85_5",
+      "file": "t_85_5.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 609,
+      "bytes": 18782,
+      "sha256": "42aa637df5c4609335db8fbcb236c10655e92a5c866a3fbc2d59074db47c0dd1"
+    },
+    {
+      "id": "t_85_6",
+      "file": "t_85_6.json.gz",
+      "minLat": 42.5,
+      "maxLat": 43,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 192,
+      "bytes": 6971,
+      "sha256": "72a6f19a0a1114e94d0119a2ee4443663e99968468369c48b7772c08f22bc55c"
+    },
+    {
+      "id": "t_86_-1",
+      "file": "t_86_-1.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 359,
+      "bytes": 12725,
+      "sha256": "124f1a5a641cce68a0484e06aaa5f24b958a5a35744eb8b1c463ae58ccde7f05"
+    },
+    {
+      "id": "t_86_-2",
+      "file": "t_86_-2.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 123,
+      "bytes": 4589,
+      "sha256": "2633b141d1c838e4499d98b0855211bdd6bfa830ecfba8939dab34e84f4f12a9"
+    },
+    {
+      "id": "t_86_-3",
+      "file": "t_86_-3.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 215,
+      "bytes": 6862,
+      "sha256": "ecfa3c98b9505091c6c05efa8b1821e0e2b51bc8a2142953fcb0a0050574e54c"
+    },
+    {
+      "id": "t_86_-4",
+      "file": "t_86_-4.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 511,
+      "bytes": 12613,
+      "sha256": "c60fa0010d0322ad72ffa5ccb489b8a7a1ac0d99bf83bef7249438db3efb6476"
+    },
+    {
+      "id": "t_86_0",
+      "file": "t_86_0.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 298,
+      "bytes": 10406,
+      "sha256": "8f3594b83cc3f784f94f2a5abd478659f0b7d9c1c0fabda3a8ca856d28425455"
+    },
+    {
+      "id": "t_86_1",
+      "file": "t_86_1.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 138,
+      "bytes": 5180,
+      "sha256": "f45daa6ce294a0e211c508158c96752d49f159b967f5f6a1989f7400263eaaab"
+    },
+    {
+      "id": "t_86_10",
+      "file": "t_86_10.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 1765,
+      "bytes": 52274,
+      "sha256": "99bb0e12de8103f994be5f38226ba6030d0efbdb81602b8936afa62125dc0045"
+    },
+    {
+      "id": "t_86_11",
+      "file": "t_86_11.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 952,
+      "bytes": 29831,
+      "sha256": "1f771589a8553015c5789bdbf01daabb7d25dfe570e030b3717b1e69b1719029"
+    },
+    {
+      "id": "t_86_12",
+      "file": "t_86_12.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 711,
+      "bytes": 24027,
+      "sha256": "731ec4262c3e3d68816a4a41b571e44b26d2e82182ac93d50e7df9bda3d04c66"
+    },
+    {
+      "id": "t_86_13",
+      "file": "t_86_13.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 565,
+      "bytes": 20881,
+      "sha256": "d4347a43d4f14f52c63081f05d1d1c02bbd399778128de36216968f941e90f70"
+    },
+    {
+      "id": "t_86_2",
+      "file": "t_86_2.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 198,
+      "bytes": 7219,
+      "sha256": "65ae4f730fe1f7f1280ebdf00d0e167503f89632323c5aa64ba297603a005462"
+    },
+    {
+      "id": "t_86_3",
+      "file": "t_86_3.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 231,
+      "bytes": 8233,
+      "sha256": "c4800cfa5f99d739118f0d30a6088b8acf6ddddbae3d881797518273fabfaca4"
+    },
+    {
+      "id": "t_86_4",
+      "file": "t_86_4.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 364,
+      "bytes": 11455,
+      "sha256": "7de12b1dd3999f6996d62f428b768a3de3e67db70f8150842e0f592f504d33d6"
+    },
+    {
+      "id": "t_86_5",
+      "file": "t_86_5.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 246,
+      "bytes": 9294,
+      "sha256": "fa79416904e1c8c12cf4254a27b4f736c91c255b52952435d4d51902e416de20"
+    },
+    {
+      "id": "t_86_6",
+      "file": "t_86_6.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 870,
+      "bytes": 26241,
+      "sha256": "73a4a4dbfd60efd28a167d59bfde74f2a36427c781aa58cde992b5336ac95084"
+    },
+    {
+      "id": "t_86_7",
+      "file": "t_86_7.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 184,
+      "bytes": 6936,
+      "sha256": "1cffa498f5f6ff4cd5db9ef16e8b717610986419d6f8088b9c91bc6ffa3a5df4"
+    },
+    {
+      "id": "t_86_8",
+      "file": "t_86_8.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 7,
+      "bytes": 903,
+      "sha256": "2887ab2eb76c779891df4efd8ab4a2237030d0db6502a3a11e306bafcc08aedb"
+    },
+    {
+      "id": "t_86_9",
+      "file": "t_86_9.json.gz",
+      "minLat": 43,
+      "maxLat": 43.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 86,
+      "bytes": 3808,
+      "sha256": "2de1e0acb049aaef322d89b5a9144dcf48becb323cd4e5f156cbf29580b0f3f8"
+    },
+    {
+      "id": "t_87_-1",
+      "file": "t_87_-1.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 173,
+      "bytes": 6706,
+      "sha256": "e6dd0801107920ec88903f0901610ca4a2bec5fee3f36a5c4b29db779bc91f85"
+    },
+    {
+      "id": "t_87_-2",
+      "file": "t_87_-2.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 67,
+      "bytes": 2747,
+      "sha256": "1e7ea96ba62a0961c623fc86a2a8c1dbcb8d0aef3034c334bd7192a6d7f1acda"
+    },
+    {
+      "id": "t_87_-3",
+      "file": "t_87_-3.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 484,
+      "bytes": 14571,
+      "sha256": "de8b4b4a71a079eefca5b652e90b9cefad4e2162986a49a9bfe77a20bf42cf87"
+    },
+    {
+      "id": "t_87_-4",
+      "file": "t_87_-4.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 20,
+      "bytes": 1344,
+      "sha256": "3e0caa0ad387258e065f0b9b5e8f8d2a3b971ef1d890259a06688457e9ade22e"
+    },
+    {
+      "id": "t_87_0",
+      "file": "t_87_0.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 61,
+      "bytes": 2806,
+      "sha256": "f591830e1a03163cf17bcca7633a3bf80f3f38b496694684b87b52c32304da63"
+    },
+    {
+      "id": "t_87_1",
+      "file": "t_87_1.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 98,
+      "bytes": 4036,
+      "sha256": "0964f54665b9d644d8f3a7b5bc5f949304b73e844c5a17e12430ac3158d131ed"
+    },
+    {
+      "id": "t_87_10",
+      "file": "t_87_10.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 700,
+      "bytes": 25115,
+      "sha256": "41dd3c69ea2a36c5eef00d455041750bc9739710bafaa839d8c0be462cbd04d2"
+    },
+    {
+      "id": "t_87_11",
+      "file": "t_87_11.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 192,
+      "bytes": 8028,
+      "sha256": "c2b8c984b7053ea39d4907dade2340993d768077ab9f56ca530e545e65e0ccf2"
+    },
+    {
+      "id": "t_87_12",
+      "file": "t_87_12.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 153,
+      "bytes": 6130,
+      "sha256": "74afce81a26b191591b3e4ba8310b909a0c41d13b1d3d2c9d94f5e574361f9ce"
+    },
+    {
+      "id": "t_87_13",
+      "file": "t_87_13.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 545,
+      "bytes": 21329,
+      "sha256": "aeca3f3e21ace7fc49b8db44c703b4ae185629f6c674a29e61442b93372fe660"
+    },
+    {
+      "id": "t_87_14",
+      "file": "t_87_14.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 2501,
+      "bytes": 71296,
+      "sha256": "2ea477041c950e4b3bea08186c686ce305a8e1bac38be4ea840cb9ae5c27ede5"
+    },
+    {
+      "id": "t_87_15",
+      "file": "t_87_15.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 26,
+      "bytes": 1452,
+      "sha256": "5091315c5a9a8203ed1df02be7ee5e30bcdc1209a87c2887bf78c0ecc4646960"
+    },
+    {
+      "id": "t_87_2",
+      "file": "t_87_2.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 1805,
+      "bytes": 51372,
+      "sha256": "3fcac380c4438c31aae7e543b33278e156dbae20bdcf54c042ae1689670d7c83"
+    },
+    {
+      "id": "t_87_3",
+      "file": "t_87_3.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 478,
+      "bytes": 16595,
+      "sha256": "35f8be7c5c702f65f54e028f4d498ea6d95de2672d320a6f33e132e958ae69bd"
+    },
+    {
+      "id": "t_87_4",
+      "file": "t_87_4.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 419,
+      "bytes": 11551,
+      "sha256": "3d533183b5cbd35b8f74abbd614559b67b3ea79da1b4052d0ef614e114939c91"
+    },
+    {
+      "id": "t_87_5",
+      "file": "t_87_5.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 54,
+      "bytes": 2889,
+      "sha256": "80b692be2b020f4547fa1735ed399a65118dea787b15bf65a3a322d89af00ea1"
+    },
+    {
+      "id": "t_87_6",
+      "file": "t_87_6.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 117,
+      "bytes": 4750,
+      "sha256": "c943fea042e35d28de16b253b68a4440158b9a95444c7faf0af6a2c2d3c76656"
+    },
+    {
+      "id": "t_87_7",
+      "file": "t_87_7.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 1054,
+      "bytes": 29280,
+      "sha256": "77db457da580582efe2f6fdfd5cf1a009042c20f4f90a79f6d023c02d8246643"
+    },
+    {
+      "id": "t_87_8",
+      "file": "t_87_8.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 858,
+      "bytes": 26849,
+      "sha256": "a66f3050a43bb3fd319556a94d877bee5cb0e3f8add927097e00e58f685d7f96"
+    },
+    {
+      "id": "t_87_9",
+      "file": "t_87_9.json.gz",
+      "minLat": 43.5,
+      "maxLat": 44,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 936,
+      "bytes": 31771,
+      "sha256": "c4dc4bf81b81b18d20e3668699ceda2fa33a4239ce962882730582ec739420a9"
+    },
+    {
+      "id": "t_88_-1",
+      "file": "t_88_-1.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 27,
+      "bytes": 1571,
+      "sha256": "50aaafdf3a12bf41192fd2f55f766f15f347cafa71bd43c7bbd5b6350d52bfb7"
+    },
+    {
+      "id": "t_88_-2",
+      "file": "t_88_-2.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 36,
+      "bytes": 1969,
+      "sha256": "3efda92fe6ab7aa118cf55789f3e677b9407b1dcaf38f2e545e4aa0eb02b8243"
+    },
+    {
+      "id": "t_88_-3",
+      "file": "t_88_-3.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 109,
+      "bytes": 4389,
+      "sha256": "4ff099143a733958fa976707de2a4056a566e05ce6fca22bf4b5651e7656b05f"
+    },
+    {
+      "id": "t_88_0",
+      "file": "t_88_0.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 182,
+      "bytes": 5728,
+      "sha256": "15325b2ebcb9948dba45790d080bef02a4425284450eaa73e89442510b40f543"
+    },
+    {
+      "id": "t_88_1",
+      "file": "t_88_1.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 414,
+      "bytes": 13323,
+      "sha256": "25ddfabfa650a866741b3af37212db309e0b352790457f81b710edbc9d793db1"
+    },
+    {
+      "id": "t_88_10",
+      "file": "t_88_10.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 163,
+      "bytes": 6153,
+      "sha256": "f7776c23f43e36869914f0756a100269d263e8dedaaa10f1e56961a2e5646ad8"
+    },
+    {
+      "id": "t_88_11",
+      "file": "t_88_11.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 73,
+      "bytes": 3258,
+      "sha256": "e250b45e43962c77825475f118172394587d01a495ad590af99caf9e4bd7b9e1"
+    },
+    {
+      "id": "t_88_12",
+      "file": "t_88_12.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 102,
+      "bytes": 4364,
+      "sha256": "96397256298f68c008311e21030975ba484a6d655079eea2b0c55308cba3493f"
+    },
+    {
+      "id": "t_88_13",
+      "file": "t_88_13.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 98,
+      "bytes": 4293,
+      "sha256": "67bf8d7cfad774671be2c01e383feb167cfb6a1814b5e2e587e246989b6e6073"
+    },
+    {
+      "id": "t_88_14",
+      "file": "t_88_14.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 52,
+      "bytes": 2544,
+      "sha256": "3c761a21235eef4cc613b8e352acb33b8055052cdbcd57eafb8fcfe2f147d8df"
+    },
+    {
+      "id": "t_88_15",
+      "file": "t_88_15.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 10,
+      "bytes": 1048,
+      "sha256": "a9049dbdad0a71cdcb797b790a2c0a3b99b5b196114b54af45f871f954a00470"
+    },
+    {
+      "id": "t_88_2",
+      "file": "t_88_2.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 169,
+      "bytes": 5337,
+      "sha256": "96e1aa0f798417ffb38d65b917db3c9eb288bd38f4441fce3fec3cfdd78e48f1"
+    },
+    {
+      "id": "t_88_3",
+      "file": "t_88_3.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 66,
+      "bytes": 2913,
+      "sha256": "cf18012d64abb36f5aa043a236a5ec033feb2dcb757bf4f4027fabf5709433a2"
+    },
+    {
+      "id": "t_88_30",
+      "file": "t_88_30.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 15,
+      "maxLon": 15.5,
+      "count": 2,
+      "bytes": 572,
+      "sha256": "ad29e557063352de4020e224f79e2309a41754c9d7947c471b7a06afb060fe17"
+    },
+    {
+      "id": "t_88_4",
+      "file": "t_88_4.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 132,
+      "bytes": 5890,
+      "sha256": "58aa2135bc8400062cdbab2951b00dac89cf5cfa648147a7f65190355317f5ef"
+    },
+    {
+      "id": "t_88_5",
+      "file": "t_88_5.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 153,
+      "bytes": 5965,
+      "sha256": "ff84b91e265a387718ee8ff6110807441182008270b68e8a18c51d3f491cc654"
+    },
+    {
+      "id": "t_88_6",
+      "file": "t_88_6.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 76,
+      "bytes": 3757,
+      "sha256": "56173c330a408593a66013dd158cdbbfd8c80af069303ec0fd216f5282945057"
+    },
+    {
+      "id": "t_88_7",
+      "file": "t_88_7.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 65,
+      "bytes": 3453,
+      "sha256": "2ee17ec0a4110f61df02a717447cb351eb3fb501f27255f312561b9dfb1c5d5b"
+    },
+    {
+      "id": "t_88_8",
+      "file": "t_88_8.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 298,
+      "bytes": 12110,
+      "sha256": "747d8cf2c2be75060f0ce9e0e0675f6d06697881fdb8e7279c93ae6506c0bdc5"
+    },
+    {
+      "id": "t_88_9",
+      "file": "t_88_9.json.gz",
+      "minLat": 44,
+      "maxLat": 44.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 362,
+      "bytes": 13467,
+      "sha256": "a98fde967dab52a505ff9932599d0fb5b15f6320264c1b933065c0c6bddcb4eb"
+    },
+    {
+      "id": "t_89_-1",
+      "file": "t_89_-1.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 471,
+      "bytes": 16007,
+      "sha256": "ca52315c2842e226af2c45a188804a150536a2332c619b73cf342aa46a65539d"
+    },
+    {
+      "id": "t_89_-2",
+      "file": "t_89_-2.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 2128,
+      "bytes": 55185,
+      "sha256": "8bc7a40798965b991660af29ce9fb9b1080f25d1de95aa1a8652b368378d4ad1"
+    },
+    {
+      "id": "t_89_-3",
+      "file": "t_89_-3.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 391,
+      "bytes": 12330,
+      "sha256": "b31bbe05071befbb85e80038df4dde04b4942f7447f6cae3c0897097ae5e43f1"
+    },
+    {
+      "id": "t_89_0",
+      "file": "t_89_0.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 221,
+      "bytes": 8511,
+      "sha256": "0e50df1425972d696ce135a773581449bae960949e71ca896d953729827ae907"
+    },
+    {
+      "id": "t_89_1",
+      "file": "t_89_1.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 80,
+      "bytes": 3660,
+      "sha256": "ba82ab1d1d316e8ea5885365c1ae0bb03e649612fdf0458b66c1d737fcf82658"
+    },
+    {
+      "id": "t_89_10",
+      "file": "t_89_10.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 97,
+      "bytes": 4239,
+      "sha256": "8d8c599ac93e07c11326dc49f1bfb52b619988ed67b6280d9975481bddef5ec8"
+    },
+    {
+      "id": "t_89_11",
+      "file": "t_89_11.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 61,
+      "bytes": 2802,
+      "sha256": "1905e02741e0384f7f8b9ef02ac48f35f1492a88a5eea6b99b81ddb014a3457f"
+    },
+    {
+      "id": "t_89_12",
+      "file": "t_89_12.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 176,
+      "bytes": 6780,
+      "sha256": "382fc7bf0aade3eabe702868729562819613bf5a936b70afe8f41e110c94b17b"
+    },
+    {
+      "id": "t_89_13",
+      "file": "t_89_13.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 190,
+      "bytes": 7254,
+      "sha256": "9eb3ce63b44a8acdc2af63d41329da1029dc5988634206dc378b43fc97198204"
+    },
+    {
+      "id": "t_89_2",
+      "file": "t_89_2.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 177,
+      "bytes": 6771,
+      "sha256": "9aed233d3da0e6842d21884e500e93d69b1b20d42c81cbf1defffadb66bb8bb9"
+    },
+    {
+      "id": "t_89_3",
+      "file": "t_89_3.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 77,
+      "bytes": 3321,
+      "sha256": "8ff8462ee019bace7cf9c6453cb9abb45b08e230b1bd0b1fb61fc747f0f276ad"
+    },
+    {
+      "id": "t_89_4",
+      "file": "t_89_4.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 156,
+      "bytes": 6230,
+      "sha256": "739215288e9a2243497fa1104ea171a28227699861b06e33fe2f499425f65f7f"
+    },
+    {
+      "id": "t_89_5",
+      "file": "t_89_5.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 45,
+      "bytes": 2478,
+      "sha256": "440596e8b9f88e06593571871a8b798105b68a6a3b891cd786bac17d2afbb88f"
+    },
+    {
+      "id": "t_89_6",
+      "file": "t_89_6.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 73,
+      "bytes": 3254,
+      "sha256": "49ded31f4827db3353fe1df7339bd7bb136119f685f972a4993ad137008e8bdd"
+    },
+    {
+      "id": "t_89_7",
+      "file": "t_89_7.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 43,
+      "bytes": 2459,
+      "sha256": "9ebdaf205da55210bde1d321966906cfbb6cd2fa6fdaed850ffa66c88f048903"
+    },
+    {
+      "id": "t_89_8",
+      "file": "t_89_8.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 108,
+      "bytes": 4545,
+      "sha256": "5102725f9dfd46fd6453e058c2ddf122795aa2c825536faaeefed3bd1378f12a"
+    },
+    {
+      "id": "t_89_9",
+      "file": "t_89_9.json.gz",
+      "minLat": 44.5,
+      "maxLat": 45,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 696,
+      "bytes": 20597,
+      "sha256": "b5ad31562e70d48925b7b050d5a2779ecf8cf4a3f2d8eaef0a4acc7e227498ab"
+    },
+    {
+      "id": "t_90_-1",
+      "file": "t_90_-1.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 174,
+      "bytes": 6155,
+      "sha256": "2bd6a8120ead58e57f6d162bda5eb8589ab4dc396066a0eb92f2a3494eabca4e"
+    },
+    {
+      "id": "t_90_-2",
+      "file": "t_90_-2.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 164,
+      "bytes": 5176,
+      "sha256": "cccf9702e0ce7cf52de2014538557a7f29214a2a926fd78745d2cb61d5995a8f"
+    },
+    {
+      "id": "t_90_-3",
+      "file": "t_90_-3.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 83,
+      "bytes": 3326,
+      "sha256": "2e26fd75580094c18606788ae2755aca9607abddec5ce626341f82f69b677d18"
+    },
+    {
+      "id": "t_90_0",
+      "file": "t_90_0.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 87,
+      "bytes": 3444,
+      "sha256": "62264a8294dd6967e1324b2bf2b57f4e588eedcb4eb684799560bcd2708bafe1"
+    },
+    {
+      "id": "t_90_1",
+      "file": "t_90_1.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 249,
+      "bytes": 8460,
+      "sha256": "96164690000af0b1346403e97d838597e96aac7a0005d050c31eddc226ba16d8"
+    },
+    {
+      "id": "t_90_10",
+      "file": "t_90_10.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 257,
+      "bytes": 9336,
+      "sha256": "eb9ebc95cebd4606339b641bcc2093784fc9d6fa8437db6ed93134c1eb87a7b2"
+    },
+    {
+      "id": "t_90_11",
+      "file": "t_90_11.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 764,
+      "bytes": 27603,
+      "sha256": "ba322ba558db34057dedb82f1f313528372515b17997cf216761d76b30968f6c"
+    },
+    {
+      "id": "t_90_12",
+      "file": "t_90_12.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 260,
+      "bytes": 9291,
+      "sha256": "5d4fca0d25b536427c33e35718629d725e588879c1531c8ce46cd088ebf2e992"
+    },
+    {
+      "id": "t_90_13",
+      "file": "t_90_13.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 355,
+      "bytes": 9251,
+      "sha256": "f3ad10900326effe9187ab121ffc4f74279efafffd22d30883386eb6484472e9"
+    },
+    {
+      "id": "t_90_14",
+      "file": "t_90_14.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 2,
+      "bytes": 571,
+      "sha256": "7d07d6451fca81f6e073ad06648e69d2750763411ae1a6bc8a0e2f2f9f0b39fd"
+    },
+    {
+      "id": "t_90_2",
+      "file": "t_90_2.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 180,
+      "bytes": 6817,
+      "sha256": "8a9297bed8d4e0e17f9df79801afc2a6317ad9ec5fb5bdcf77900ca7b8962f24"
+    },
+    {
+      "id": "t_90_3",
+      "file": "t_90_3.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 175,
+      "bytes": 7013,
+      "sha256": "c82a01d50d31db838e977736c8ecc8138f4d847a401b08dbfa71be3ceadbdf4d"
+    },
+    {
+      "id": "t_90_4",
+      "file": "t_90_4.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 44,
+      "bytes": 2088,
+      "sha256": "fca7497cd5b11782a29720175e817e3bdc5cc96acecb54806a9c74eb645f0583"
+    },
+    {
+      "id": "t_90_5",
+      "file": "t_90_5.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 29,
+      "bytes": 1495,
+      "sha256": "e5c69703537e35df61f589aa4cc26fda85733e6c30cfb047b70205fe3234f69d"
+    },
+    {
+      "id": "t_90_6",
+      "file": "t_90_6.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 116,
+      "bytes": 4876,
+      "sha256": "17ed0ee5822cc58af57f7dff17c9749d2a6f7a85d9818d4e476760101d5465cb"
+    },
+    {
+      "id": "t_90_7",
+      "file": "t_90_7.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 117,
+      "bytes": 4971,
+      "sha256": "d9aa937671369eebc553e2e4fbbe3c5eaca4b0f42409ed4f1185d58163bdeaa3"
+    },
+    {
+      "id": "t_90_8",
+      "file": "t_90_8.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 613,
+      "bytes": 20030,
+      "sha256": "d934b4b559b56a9af1af66890cb0e131774e5625f7c4709d938fdce9f99deaec"
+    },
+    {
+      "id": "t_90_9",
+      "file": "t_90_9.json.gz",
+      "minLat": 45,
+      "maxLat": 45.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 315,
+      "bytes": 11377,
+      "sha256": "6707e3f51ae6f163dfb703d24be4bc0639e99bdc2b550c436767f5f12336b1db"
+    },
+    {
+      "id": "t_91_-1",
+      "file": "t_91_-1.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 134,
+      "bytes": 5229,
+      "sha256": "ddf23483165949e42205ce33dfd4bddfe3cbf15cae295a616b27d57c41cea749"
+    },
+    {
+      "id": "t_91_-2",
+      "file": "t_91_-2.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 280,
+      "bytes": 9182,
+      "sha256": "48b033721fd3edb6179a9992194bcd78d0b0cc651105772ccca8227c07fa60b0"
+    },
+    {
+      "id": "t_91_-3",
+      "file": "t_91_-3.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 142,
+      "bytes": 5448,
+      "sha256": "f3ea3ec7c73172cfb18631df367b7d02f162144d1cb6e09ac3d97eea0e1362e2"
+    },
+    {
+      "id": "t_91_0",
+      "file": "t_91_0.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 355,
+      "bytes": 11628,
+      "sha256": "138eea126999b17cb9a8feaa55e9b612b2a4c51e87b8900e42ff20c12d94374c"
+    },
+    {
+      "id": "t_91_1",
+      "file": "t_91_1.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 105,
+      "bytes": 4142,
+      "sha256": "97256e4e6eeb2d234f585df1725fa791e5263a9a06bc09a8e03d14b17786e9a7"
+    },
+    {
+      "id": "t_91_10",
+      "file": "t_91_10.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 1127,
+      "bytes": 27665,
+      "sha256": "b141415d2c2e43951709f7d82cd0d839d2fe285f8283a7a6b7dbead441bb5a92"
+    },
+    {
+      "id": "t_91_11",
+      "file": "t_91_11.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 493,
+      "bytes": 15566,
+      "sha256": "3a78ee64adae609d4f41d9b5b207b387573880189446c6525b6f5565c66ff3cb"
+    },
+    {
+      "id": "t_91_12",
+      "file": "t_91_12.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 562,
+      "bytes": 19199,
+      "sha256": "88725d2d58f06e60a4fe845e390680850765760b786617f53dfb063486a729d8"
+    },
+    {
+      "id": "t_91_13",
+      "file": "t_91_13.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 262,
+      "bytes": 9061,
+      "sha256": "2d640f9a1de49527d5966929eeb20d212df2438521397388c2093f5361569621"
+    },
+    {
+      "id": "t_91_2",
+      "file": "t_91_2.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 501,
+      "bytes": 16771,
+      "sha256": "2e90561f52f0c76770aca070cf55644e67d2fc6a48430b4a5278913075fefa73"
+    },
+    {
+      "id": "t_91_3",
+      "file": "t_91_3.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 27,
+      "bytes": 1592,
+      "sha256": "aed5bddd2507fa9da3becb1c7a15501dd1f9f6c91aad40e0b2e27358799382ab"
+    },
+    {
+      "id": "t_91_4",
+      "file": "t_91_4.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 87,
+      "bytes": 2889,
+      "sha256": "36031e51ae22bc9024681cd3f6b5e285dd12619c7d0c5b04f97c8cd4d1044824"
+    },
+    {
+      "id": "t_91_5",
+      "file": "t_91_5.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 106,
+      "bytes": 5124,
+      "sha256": "2591830f64d97e4e9345eafeaf01750c037b78198ec3f81505e0596e4e10be91"
+    },
+    {
+      "id": "t_91_6",
+      "file": "t_91_6.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 560,
+      "bytes": 16045,
+      "sha256": "5658b1f2c1d1b319bf090f9ed4f81ae0d08e3b15ecdb2df6beeca68e3449ee89"
+    },
+    {
+      "id": "t_91_7",
+      "file": "t_91_7.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 102,
+      "bytes": 3816,
+      "sha256": "4994b9cc596d359cd1702809d0683b29be51f0077510820a093a1d02a90595cc"
+    },
+    {
+      "id": "t_91_8",
+      "file": "t_91_8.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 320,
+      "bytes": 10553,
+      "sha256": "efde9166d6a35e31ed4613f5f4775b8f4d2ac1a6943fac6080ab6717d7c0d10c"
+    },
+    {
+      "id": "t_91_9",
+      "file": "t_91_9.json.gz",
+      "minLat": 45.5,
+      "maxLat": 46,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 2339,
+      "bytes": 72618,
+      "sha256": "89a70ac6a2c257a8e04d789e8574a11869984a1305d630e948c0ecc1f540ca96"
+    },
+    {
+      "id": "t_92_-1",
+      "file": "t_92_-1.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 430,
+      "bytes": 11685,
+      "sha256": "f30dca2954413925c0605636e07f5dc3f00521e29dce42f493bada74000ce8f4"
+    },
+    {
+      "id": "t_92_-2",
+      "file": "t_92_-2.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 178,
+      "bytes": 5525,
+      "sha256": "6442e67eebb358e9fe048bf34b43adbd8b78cb2c9ba0753e9e262aa99e92a594"
+    },
+    {
+      "id": "t_92_-3",
+      "file": "t_92_-3.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 380,
+      "bytes": 12367,
+      "sha256": "7891a627d4be1569e3b80676a9fdabe6b891b2b114e9c2c912026504b2b92557"
+    },
+    {
+      "id": "t_92_-4",
+      "file": "t_92_-4.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 151,
+      "bytes": 4737,
+      "sha256": "a3f33096774846d6421bb48c97bd589b54fd8d58f89d9eff4070e2043dd6c866"
+    },
+    {
+      "id": "t_92_0",
+      "file": "t_92_0.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 189,
+      "bytes": 7392,
+      "sha256": "d5e60a749cad823149faeba5c5c83df0280a9b41808630a3562fe71d2695d269"
+    },
+    {
+      "id": "t_92_1",
+      "file": "t_92_1.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 181,
+      "bytes": 6194,
+      "sha256": "6a88493e0ef9b4be202ca0634d4852b428194304c1916c2f48af263b74e15891"
+    },
+    {
+      "id": "t_92_10",
+      "file": "t_92_10.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 243,
+      "bytes": 8621,
+      "sha256": "4f04f55ab4a0b6ed3c9b0fe75669ed309bc7f4511bb0b7154fb35a168a6eb9a3"
+    },
+    {
+      "id": "t_92_11",
+      "file": "t_92_11.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 154,
+      "bytes": 6146,
+      "sha256": "568c853bfe8a08ae54d63c3659e58e64832db0eba462a0d624a221acdc07db84"
+    },
+    {
+      "id": "t_92_12",
+      "file": "t_92_12.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 660,
+      "bytes": 20735,
+      "sha256": "c762365582a5dd2fa7d9181110145ae94cc20a700555ec2b5856d97d5fb6ba34"
+    },
+    {
+      "id": "t_92_13",
+      "file": "t_92_13.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 262,
+      "bytes": 8528,
+      "sha256": "0d2caecbd7b43cbc0d1910aca64e7741e21ca8f13d86f896e2519a76f6f68047"
+    },
+    {
+      "id": "t_92_2",
+      "file": "t_92_2.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 47,
+      "bytes": 2253,
+      "sha256": "e0e92fce22dc3e5669541dbb7c7fa794a39f12d7675d33ce5a78234d58b46736"
+    },
+    {
+      "id": "t_92_3",
+      "file": "t_92_3.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 62,
+      "bytes": 2586,
+      "sha256": "aabe2d2737d03d3ba3c7aa8aea7da66dc99a73dbc9be4de35f2945208ee88a10"
+    },
+    {
+      "id": "t_92_4",
+      "file": "t_92_4.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 28,
+      "bytes": 1813,
+      "sha256": "716e6879edde562d4fb702cc6e15570781e87d58b4ef587dbd2ddf66143f1809"
+    },
+    {
+      "id": "t_92_5",
+      "file": "t_92_5.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 150,
+      "bytes": 5785,
+      "sha256": "f59d44b39df7425970011fdd61ca2b06990c47ff1577095f15b070056576399c"
+    },
+    {
+      "id": "t_92_6",
+      "file": "t_92_6.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 224,
+      "bytes": 7928,
+      "sha256": "54fc8ec19575f24281407b4e62999dcd8e689dac092ede4ce55e1b37fd0a35c5"
+    },
+    {
+      "id": "t_92_7",
+      "file": "t_92_7.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 58,
+      "bytes": 2789,
+      "sha256": "ce4a2def969a163c33a660290a9dd4fde545916f85aa5abc691d70840eee9d5d"
+    },
+    {
+      "id": "t_92_8",
+      "file": "t_92_8.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 297,
+      "bytes": 10373,
+      "sha256": "2745102e78fc23a1e7410231921b85f7fcafa31b62219af3db80af157fbc8c21"
+    },
+    {
+      "id": "t_92_9",
+      "file": "t_92_9.json.gz",
+      "minLat": 46,
+      "maxLat": 46.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 389,
+      "bytes": 12084,
+      "sha256": "7b5430b003ca534ca78b448558175528172a84d705d66796a92bc5b2fd2ecad2"
+    },
+    {
+      "id": "t_93_-1",
+      "file": "t_93_-1.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 270,
+      "bytes": 7595,
+      "sha256": "704556ef6cb7e6beb7c61870fb23572adc20477b677017e71fd7b77634843b10"
+    },
+    {
+      "id": "t_93_-2",
+      "file": "t_93_-2.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 154,
+      "bytes": 5142,
+      "sha256": "88bdc0053c8b1c654396e8908cb838964ab9c5843014ef3519e5f4efa9268026"
+    },
+    {
+      "id": "t_93_-3",
+      "file": "t_93_-3.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 354,
+      "bytes": 12244,
+      "sha256": "860c4eeae2ed0056d158ea1688dc253a6852b7f327a2df2e900c7d429eff2fde"
+    },
+    {
+      "id": "t_93_-4",
+      "file": "t_93_-4.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 167,
+      "bytes": 7346,
+      "sha256": "4b866ca0ad712b0533d5bc689038b4a90d271080f62fc96782d0aaf361cc9e9b"
+    },
+    {
+      "id": "t_93_-5",
+      "file": "t_93_-5.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": -2.5,
+      "maxLon": -2,
+      "count": 75,
+      "bytes": 3567,
+      "sha256": "3829c2cda62c8873dd657d04ed970c50184d527fb01f1005fea4769520a882f0"
+    },
+    {
+      "id": "t_93_0",
+      "file": "t_93_0.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 444,
+      "bytes": 16229,
+      "sha256": "6af6710c1f3be4d7e8076304d87eefa8417dba547f5764dd6a42e10f9b117c26"
+    },
+    {
+      "id": "t_93_1",
+      "file": "t_93_1.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 247,
+      "bytes": 9029,
+      "sha256": "529da06f2a743e112c4902fe6439ca5ad2dd74bbc0e44d8594acd918035e764e"
+    },
+    {
+      "id": "t_93_10",
+      "file": "t_93_10.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 49,
+      "bytes": 2291,
+      "sha256": "aac5969821e449aa424a9b293c1ea8927d096a3aff938ed8244246e65a1186be"
+    },
+    {
+      "id": "t_93_11",
+      "file": "t_93_11.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 127,
+      "bytes": 5024,
+      "sha256": "6d78528651b19160212a26a01f59de5009e645729551da5fa2c03a84f24c29d0"
+    },
+    {
+      "id": "t_93_12",
+      "file": "t_93_12.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 47,
+      "bytes": 2446,
+      "sha256": "568c15e6c6cc406a37c93979cfbb329ac5dade938ce51f818dc8f682c4545ec2"
+    },
+    {
+      "id": "t_93_2",
+      "file": "t_93_2.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 19,
+      "bytes": 1184,
+      "sha256": "05c83947638b327d9191fa8aa64c7cbebb4ba14000f96af168b1d63227853d67"
+    },
+    {
+      "id": "t_93_3",
+      "file": "t_93_3.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 209,
+      "bytes": 5995,
+      "sha256": "d9ff5781fc59a7ba9b3dae7219eb06c781afee2c3ad8ff7a92d69ad5b2ae5407"
+    },
+    {
+      "id": "t_93_4",
+      "file": "t_93_4.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 82,
+      "bytes": 3091,
+      "sha256": "d439c99c47fe3da688767e38f07ed408871b8018674394ba47ca841476d1c3af"
+    },
+    {
+      "id": "t_93_5",
+      "file": "t_93_5.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 60,
+      "bytes": 2872,
+      "sha256": "29c971f5bbc65ee57489ae1ccd9c3772939cef846a455477c8b531471b690182"
+    },
+    {
+      "id": "t_93_6",
+      "file": "t_93_6.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 309,
+      "bytes": 8775,
+      "sha256": "9b6d42bee50e0f8855913dbc4c301f4b0503ce446e0ac19c50d7fa85e475c19f"
+    },
+    {
+      "id": "t_93_7",
+      "file": "t_93_7.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 39,
+      "bytes": 1908,
+      "sha256": "ef446bb351d84c1947487a2f3ef07da001e557ceb3f9d5772471286a95aad12b"
+    },
+    {
+      "id": "t_93_8",
+      "file": "t_93_8.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 175,
+      "bytes": 6173,
+      "sha256": "bd2db52ff32b13aed6ac7486d90173e01e0b409fbb5b47680a552ac3ed6f4832"
+    },
+    {
+      "id": "t_93_9",
+      "file": "t_93_9.json.gz",
+      "minLat": 46.5,
+      "maxLat": 47,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 477,
+      "bytes": 14497,
+      "sha256": "e745017b8ad9326d6cfda0be69825f66da4069dbefeba9aaef33190e4cf1f7f1"
+    },
+    {
+      "id": "t_94_-1",
+      "file": "t_94_-1.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 235,
+      "bytes": 9456,
+      "sha256": "c974f8bcc0cf9303c54f47637021a68d21d70a455f93e82cb4cc206729a67824"
+    },
+    {
+      "id": "t_94_-2",
+      "file": "t_94_-2.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 584,
+      "bytes": 22499,
+      "sha256": "7e297e95309bfec3834cf7e5ab11831ef66ea1862b75d01fac27ba04a520aa70"
+    },
+    {
+      "id": "t_94_-3",
+      "file": "t_94_-3.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 415,
+      "bytes": 15422,
+      "sha256": "f9ace095936f2608400688c64b6ec2b62a174637b7b4ce8af03643eb3a2e46a4"
+    },
+    {
+      "id": "t_94_-4",
+      "file": "t_94_-4.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 1051,
+      "bytes": 29349,
+      "sha256": "d03c020a52ce15f6b67c307a7f96f6c17309c0aa53713dc82c34b02344126521"
+    },
+    {
+      "id": "t_94_-5",
+      "file": "t_94_-5.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -2.5,
+      "maxLon": -2,
+      "count": 511,
+      "bytes": 18276,
+      "sha256": "2ba148617879152f262e04c128eebec54bffa42a14849eab2c139e10f19e8230"
+    },
+    {
+      "id": "t_94_-6",
+      "file": "t_94_-6.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -3,
+      "maxLon": -2.5,
+      "count": 18,
+      "bytes": 1426,
+      "sha256": "ff987399c48163a5a301593fd48f67ecc03cc0ca2fdf2084255746e6071a82e0"
+    },
+    {
+      "id": "t_94_-7",
+      "file": "t_94_-7.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": -3.5,
+      "maxLon": -3,
+      "count": 57,
+      "bytes": 2491,
+      "sha256": "c53f9cb18907667b581c9f2cbe5fec47b1e49e376a57abc2427576011d5ee70d"
+    },
+    {
+      "id": "t_94_0",
+      "file": "t_94_0.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 244,
+      "bytes": 9046,
+      "sha256": "a397d82baed0c217b39ceb91f4770c378257ac30ee6eb3fbe62e71355d9fba34"
+    },
+    {
+      "id": "t_94_1",
+      "file": "t_94_1.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 706,
+      "bytes": 20823,
+      "sha256": "976a2058c1ccb1b74c154039aa8ea8169a4412181386e714a6846f65662caadd"
+    },
+    {
+      "id": "t_94_10",
+      "file": "t_94_10.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 569,
+      "bytes": 14875,
+      "sha256": "c1a6970e34c40884ec525d531bc00806dc2c40ddc0b1968340ea4b75b234166f"
+    },
+    {
+      "id": "t_94_11",
+      "file": "t_94_11.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 235,
+      "bytes": 7110,
+      "sha256": "0a519898a61d38618204f23a3bb9406f6c1b3e7678df13b8d97232ea08bf5f56"
+    },
+    {
+      "id": "t_94_12",
+      "file": "t_94_12.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 157,
+      "bytes": 5550,
+      "sha256": "d06ff9889576d145506314e4153cd9870406adaac6f159c00cd97ae638b7482c"
+    },
+    {
+      "id": "t_94_13",
+      "file": "t_94_13.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 98,
+      "bytes": 4027,
+      "sha256": "00b8400968a41e5a7468a9b5b40109d11b6af6e85de822c7dfa3e64dcea04ff0"
+    },
+    {
+      "id": "t_94_14",
+      "file": "t_94_14.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 2,
+      "bytes": 569,
+      "sha256": "175ee7242cf29f916d31e84be5cab843d75e42fdf7b2aafd3f64e90172c7b4a6"
+    },
+    {
+      "id": "t_94_2",
+      "file": "t_94_2.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 317,
+      "bytes": 8205,
+      "sha256": "ce19726caa4ca4c323d39698d9fabaec5625ce52e902a0270f1e5c542d3e67fa"
+    },
+    {
+      "id": "t_94_3",
+      "file": "t_94_3.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 168,
+      "bytes": 4537,
+      "sha256": "c78f42465661fa021d25c6b89dabfa7f26f8634a2705b30fe6d3eb4d61cbaf2e"
+    },
+    {
+      "id": "t_94_4",
+      "file": "t_94_4.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 407,
+      "bytes": 10844,
+      "sha256": "394b24936eee2cfea71bff92d4e8f49b375ddb0132b6aa6d4acc11559c4e35fa"
+    },
+    {
+      "id": "t_94_5",
+      "file": "t_94_5.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 65,
+      "bytes": 2877,
+      "sha256": "06e8b6f1816b135ab6c4e5691414773f7814a8e2c147725d1e63b9faddf51977"
+    },
+    {
+      "id": "t_94_6",
+      "file": "t_94_6.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 82,
+      "bytes": 2902,
+      "sha256": "cc0b37f189fd1e5627f166336f18d3c83c5e4aa9e2d50ede7880fd01f2da3e9d"
+    },
+    {
+      "id": "t_94_7",
+      "file": "t_94_7.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 49,
+      "bytes": 2026,
+      "sha256": "49937f62708354bf7df1f58f676296200b6117a80c3d5816c6abf79edd5029ac"
+    },
+    {
+      "id": "t_94_8",
+      "file": "t_94_8.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 47,
+      "bytes": 2111,
+      "sha256": "ccd7a3bc81b1c93756caa469bfcd6377c4fc97ed806595b5e798a9659da2b648"
+    },
+    {
+      "id": "t_94_9",
+      "file": "t_94_9.json.gz",
+      "minLat": 47,
+      "maxLat": 47.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 187,
+      "bytes": 6009,
+      "sha256": "1e97e36aae2ec9d839cef72697f3893ef14056b9374b2339b1785a568591f49d"
+    },
+    {
+      "id": "t_95_-1",
+      "file": "t_95_-1.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 152,
+      "bytes": 6387,
+      "sha256": "92313a3a19b955b436074b03a857672477a8f6058d821519976b2530d962edd4"
+    },
+    {
+      "id": "t_95_-2",
+      "file": "t_95_-2.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 183,
+      "bytes": 7401,
+      "sha256": "3c9d54e14cf81760100e0da07951f3588dd4e0e15f53ec792a49a17fc1877be0"
+    },
+    {
+      "id": "t_95_-3",
+      "file": "t_95_-3.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 106,
+      "bytes": 4707,
+      "sha256": "8c87f26c06295efb8fb47bcaf94b57d27a556a7c99295552390f0e44481e46d8"
+    },
+    {
+      "id": "t_95_-4",
+      "file": "t_95_-4.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 171,
+      "bytes": 7216,
+      "sha256": "d6643552280dd0d33821580634aab9d57d3358d6e4380d9fff92e2d2684e80a2"
+    },
+    {
+      "id": "t_95_-5",
+      "file": "t_95_-5.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -2.5,
+      "maxLon": -2,
+      "count": 199,
+      "bytes": 8556,
+      "sha256": "ebe4b19606b2a9fb82e285dc6aaca32a09874c656bf9f0e0f333e5fccaea0105"
+    },
+    {
+      "id": "t_95_-6",
+      "file": "t_95_-6.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -3,
+      "maxLon": -2.5,
+      "count": 379,
+      "bytes": 14198,
+      "sha256": "ffecccfda99aed0f87965e7b473a58644649492baef598d7bf090ea097e9e565"
+    },
+    {
+      "id": "t_95_-7",
+      "file": "t_95_-7.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -3.5,
+      "maxLon": -3,
+      "count": 365,
+      "bytes": 13892,
+      "sha256": "2b47db4edd61595933804bdd4be0422b98c30d9f7cd536b4c9f8cbb9ee5b3e45"
+    },
+    {
+      "id": "t_95_-8",
+      "file": "t_95_-8.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -4,
+      "maxLon": -3.5,
+      "count": 131,
+      "bytes": 5067,
+      "sha256": "7e70978ac5ea7f45f2f90f233f21f40ab5ad240f91d81b8b328981ec36f5d7b9"
+    },
+    {
+      "id": "t_95_-9",
+      "file": "t_95_-9.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": -4.5,
+      "maxLon": -4,
+      "count": 147,
+      "bytes": 5701,
+      "sha256": "8cad9422e0f5cf6ce6debfa3528f4197701b1fc94552d5330ad9f884b60fd647"
+    },
+    {
+      "id": "t_95_0",
+      "file": "t_95_0.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 199,
+      "bytes": 7140,
+      "sha256": "b38fff72fcbec93656fb8ca0e8a8012a5fb8d359d67a7893fd0266d2ede8ea6f"
+    },
+    {
+      "id": "t_95_1",
+      "file": "t_95_1.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 132,
+      "bytes": 4943,
+      "sha256": "4b3bbdf3ae0137c21cd3348ad17d3bef6e5d769866215dad72f39a4fd8b75bf7"
+    },
+    {
+      "id": "t_95_10",
+      "file": "t_95_10.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 116,
+      "bytes": 3899,
+      "sha256": "f245ee15d4a80d672cc085d7537a4cd5c9db19a4f0e995baacf1e79e3985d600"
+    },
+    {
+      "id": "t_95_11",
+      "file": "t_95_11.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 17,
+      "bytes": 1155,
+      "sha256": "d5c680514da4ff1fec6eb2bcca1426e5387225d58152a0128808bca19e534709"
+    },
+    {
+      "id": "t_95_12",
+      "file": "t_95_12.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 65,
+      "bytes": 3093,
+      "sha256": "cdff5fbe7994139be04501e53b8bd83da3d2ccb15802ec83b1966de08d7d8da2"
+    },
+    {
+      "id": "t_95_13",
+      "file": "t_95_13.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 191,
+      "bytes": 6207,
+      "sha256": "1d218593022e655cce278e015e373476b2062f3e8a1394a4c3b99ea66558b7fb"
+    },
+    {
+      "id": "t_95_14",
+      "file": "t_95_14.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 774,
+      "bytes": 23340,
+      "sha256": "9a9b67befeebb6f12d5039caf3ccc2ce074ffddf9cf98451d788692c436e41ca"
+    },
+    {
+      "id": "t_95_15",
+      "file": "t_95_15.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 101,
+      "bytes": 3914,
+      "sha256": "d1d1be932ea5aeba6e986e79a18b4862d153e6228f4385570da2cdfc50742873"
+    },
+    {
+      "id": "t_95_2",
+      "file": "t_95_2.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 290,
+      "bytes": 9106,
+      "sha256": "b14606be081c69a8058f4f02f82e07868fe5aea4cdc7756c513520d008083236"
+    },
+    {
+      "id": "t_95_3",
+      "file": "t_95_3.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 757,
+      "bytes": 19585,
+      "sha256": "4422b8b3811041b6968b43948a4e077e6d3c81a62a84005d8eaeba95b4b1b137"
+    },
+    {
+      "id": "t_95_4",
+      "file": "t_95_4.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 125,
+      "bytes": 4970,
+      "sha256": "eec5f87d473f167e4962080bf72c5b78f86e07700a0e06def197ed0ebcf5595e"
+    },
+    {
+      "id": "t_95_5",
+      "file": "t_95_5.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 128,
+      "bytes": 4930,
+      "sha256": "2a24eefd364ec1ca989fbcef71b28855f07bd14e5ddd6fc09db44bd56bebff43"
+    },
+    {
+      "id": "t_95_6",
+      "file": "t_95_6.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 44,
+      "bytes": 2005,
+      "sha256": "54747f952b1e8441747ff017aa04dcaa60e4ab508afbebc28cc47534848c75da"
+    },
+    {
+      "id": "t_95_7",
+      "file": "t_95_7.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 160,
+      "bytes": 5305,
+      "sha256": "cc37fad4eb6194661e8ca26c5b546ff8333181ee012b99f9333163330a162c7f"
+    },
+    {
+      "id": "t_95_8",
+      "file": "t_95_8.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 28,
+      "bytes": 1304,
+      "sha256": "d81a607b0a2c66056df161c2c674dc9b7418a2a659bab2374d02aaf727973186"
+    },
+    {
+      "id": "t_95_9",
+      "file": "t_95_9.json.gz",
+      "minLat": 47.5,
+      "maxLat": 48,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 11,
+      "bytes": 945,
+      "sha256": "b7d7845da395284288e298b97ad16e0afe04250fab623543cde47f32ce818677"
+    },
+    {
+      "id": "t_96_-1",
+      "file": "t_96_-1.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 65,
+      "bytes": 2957,
+      "sha256": "b2d1fb4ddb10f7d81fb861b04464f699a2e7f6086d6c51600137093a4fad128e"
+    },
+    {
+      "id": "t_96_-10",
+      "file": "t_96_-10.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -5,
+      "maxLon": -4.5,
+      "count": 149,
+      "bytes": 5500,
+      "sha256": "24ebff957a37bbb62a3e818453c7afafe843deeb2ab9953147d8e5f32f2a6d88"
+    },
+    {
+      "id": "t_96_-2",
+      "file": "t_96_-2.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 224,
+      "bytes": 8217,
+      "sha256": "5be758e60bd43819d92c52c1cfa67d9f359bd1510da0ab0f7e4af620b48e52b2"
+    },
+    {
+      "id": "t_96_-3",
+      "file": "t_96_-3.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 179,
+      "bytes": 7542,
+      "sha256": "5cef220e46f5ad0846976510a7241463b722b334b4bd7100e72814407328de2b"
+    },
+    {
+      "id": "t_96_-4",
+      "file": "t_96_-4.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 534,
+      "bytes": 19294,
+      "sha256": "3dbaa754599b43f577a7e433867d8378569ed0111a36cc89ab4fcb8ab2279a94"
+    },
+    {
+      "id": "t_96_-5",
+      "file": "t_96_-5.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -2.5,
+      "maxLon": -2,
+      "count": 162,
+      "bytes": 7018,
+      "sha256": "8830bcc581ddd094b9fbcccb790c953d90e864e05877f9cf77f9532d09f4b71c"
+    },
+    {
+      "id": "t_96_-6",
+      "file": "t_96_-6.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -3,
+      "maxLon": -2.5,
+      "count": 243,
+      "bytes": 9957,
+      "sha256": "7a11865993a8e471658ba6b5c774d7708d8b2d9d2219314bb6aba925ff8de61e"
+    },
+    {
+      "id": "t_96_-7",
+      "file": "t_96_-7.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -3.5,
+      "maxLon": -3,
+      "count": 79,
+      "bytes": 4159,
+      "sha256": "0c9fdbf47ae369a7ada8acb5234ca1626a306f227362c53279df6a574d063081"
+    },
+    {
+      "id": "t_96_-8",
+      "file": "t_96_-8.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -4,
+      "maxLon": -3.5,
+      "count": 84,
+      "bytes": 3865,
+      "sha256": "f212bc0572eea7823c103734d62869d1dd0882e1b8c894fea062a9bd5c306c71"
+    },
+    {
+      "id": "t_96_-9",
+      "file": "t_96_-9.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": -4.5,
+      "maxLon": -4,
+      "count": 529,
+      "bytes": 16633,
+      "sha256": "bd51e4429306749357ae1548eede2a64e21c5aad417304a093ea6e9c2ba12a19"
+    },
+    {
+      "id": "t_96_0",
+      "file": "t_96_0.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 322,
+      "bytes": 10208,
+      "sha256": "aae1c923155dafe2e988f7027288ba0e6f8ee8b238003c03544a173a2e832236"
+    },
+    {
+      "id": "t_96_1",
+      "file": "t_96_1.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 100,
+      "bytes": 4097,
+      "sha256": "7798e36033791487c82eb944ddd574d782eb4ef742ac2e526c9579d23bffe9ad"
+    },
+    {
+      "id": "t_96_10",
+      "file": "t_96_10.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 75,
+      "bytes": 3114,
+      "sha256": "7886cb9edb712460e03b25ad2d9eb0c4639598821b821923fb9a96309a3fc213"
+    },
+    {
+      "id": "t_96_11",
+      "file": "t_96_11.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 68,
+      "bytes": 3285,
+      "sha256": "e3d82b93d2967b50f2d5533ee2e1c46ea1e25d4682142eddabb7a71cd703d25a"
+    },
+    {
+      "id": "t_96_12",
+      "file": "t_96_12.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 299,
+      "bytes": 10530,
+      "sha256": "f98dc68ca63900996239b0086a4b139647cf4d5219e944cec16b2ed94874efeb"
+    },
+    {
+      "id": "t_96_13",
+      "file": "t_96_13.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 235,
+      "bytes": 8424,
+      "sha256": "28df5ea6ee452e792dc90fc2599300629244b698d27d0abf02f66bda86e4a2b3"
+    },
+    {
+      "id": "t_96_14",
+      "file": "t_96_14.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 466,
+      "bytes": 14336,
+      "sha256": "3b7a0bec226ada1a34a4f55593c411cdb13122e4baa0e8a216bc7b870db6aab3"
+    },
+    {
+      "id": "t_96_15",
+      "file": "t_96_15.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 92,
+      "bytes": 3659,
+      "sha256": "61f5b2f7c45305e0f95e61fc1189542a3cbedc50a75ffec37aa12a44279bcba6"
+    },
+    {
+      "id": "t_96_2",
+      "file": "t_96_2.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 437,
+      "bytes": 12022,
+      "sha256": "97d8b8b6858fbc5f61eb0d3fce1d6f1afacc2401277dd2cf60ad8c3aadf04b3b"
+    },
+    {
+      "id": "t_96_23",
+      "file": "t_96_23.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 11.5,
+      "maxLon": 12,
+      "count": 5,
+      "bytes": 704,
+      "sha256": "582910e2305f66e033ff8acd0f1be7782f79adba2cb8c428f6ae900d256c522b"
+    },
+    {
+      "id": "t_96_3",
+      "file": "t_96_3.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 139,
+      "bytes": 5087,
+      "sha256": "2a4a0e4114430953c3f89c70a73941831a0498a8cdb004dfaab3deac2d4c1b8f"
+    },
+    {
+      "id": "t_96_4",
+      "file": "t_96_4.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 138,
+      "bytes": 5413,
+      "sha256": "5df74ac50da9a46d32a364e86e82c8753ff5cd201a190076e2c8f3cf8dd5b86e"
+    },
+    {
+      "id": "t_96_5",
+      "file": "t_96_5.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 320,
+      "bytes": 11751,
+      "sha256": "980c66964f2625b68bdcc1e08bc644ca620377b05d1f4e8120ad41898b811624"
+    },
+    {
+      "id": "t_96_6",
+      "file": "t_96_6.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 177,
+      "bytes": 6865,
+      "sha256": "e08107511f1b98fff875aea947b0b0a6f39592cb1a18fe40b8089c54f803ceb2"
+    },
+    {
+      "id": "t_96_7",
+      "file": "t_96_7.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 94,
+      "bytes": 3646,
+      "sha256": "b81b936725110bbfb13943db3e44dc549105ea00f90e3ecf529964cfeadcf9f9"
+    },
+    {
+      "id": "t_96_8",
+      "file": "t_96_8.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 406,
+      "bytes": 14468,
+      "sha256": "a695e987e051685bd03f04e84449ea350cccfb88cd23ae3684ba449c3825f48b"
+    },
+    {
+      "id": "t_96_9",
+      "file": "t_96_9.json.gz",
+      "minLat": 48,
+      "maxLat": 48.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 101,
+      "bytes": 4154,
+      "sha256": "53443b45c5f024570f816483a0922dda8983bedeafe5f2e2c1aa249471747e65"
+    },
+    {
+      "id": "t_97_-1",
+      "file": "t_97_-1.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 109,
+      "bytes": 3898,
+      "sha256": "1ed1432aae79b3b05e64506a0be9b91b7d60fad6965da79048903989744fc127"
+    },
+    {
+      "id": "t_97_-10",
+      "file": "t_97_-10.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -5,
+      "maxLon": -4.5,
+      "count": 32,
+      "bytes": 1572,
+      "sha256": "6ec7111b2555058d2a7007b4c02a153dd65777bdeab51e4131ab05d951db417a"
+    },
+    {
+      "id": "t_97_-2",
+      "file": "t_97_-2.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 135,
+      "bytes": 4692,
+      "sha256": "b9b276b6051b0eb8c295c405cccfbb349a60e59594b73b403d9f695d218f828a"
+    },
+    {
+      "id": "t_97_-3",
+      "file": "t_97_-3.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 142,
+      "bytes": 5508,
+      "sha256": "800b0452d2f602444ece6dcc55bc6c35141e3e86042989d6fa34a671a9d3504a"
+    },
+    {
+      "id": "t_97_-4",
+      "file": "t_97_-4.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 187,
+      "bytes": 7046,
+      "sha256": "1e3c6a27820cd48b9260d5582c0cc93af35deca75ae53c7126e735a530093a4c"
+    },
+    {
+      "id": "t_97_-5",
+      "file": "t_97_-5.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -2.5,
+      "maxLon": -2,
+      "count": 175,
+      "bytes": 6909,
+      "sha256": "5d40425b9d89e619e9842536bf3c36df1614d6672d1af3de71297684d5cef454"
+    },
+    {
+      "id": "t_97_-6",
+      "file": "t_97_-6.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -3,
+      "maxLon": -2.5,
+      "count": 198,
+      "bytes": 7344,
+      "sha256": "26339e0ef3ac8fee4e5710d44780a0198cd836cd5087b53ee98d2b4e38e0cd7e"
+    },
+    {
+      "id": "t_97_-7",
+      "file": "t_97_-7.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -3.5,
+      "maxLon": -3,
+      "count": 238,
+      "bytes": 9479,
+      "sha256": "a0a6e74d1c8891edf3f51d248ea4ff55ef0db01a2d6b7ff92eeabc606b091405"
+    },
+    {
+      "id": "t_97_-8",
+      "file": "t_97_-8.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -4,
+      "maxLon": -3.5,
+      "count": 176,
+      "bytes": 6051,
+      "sha256": "8ab8a1c53c290e46973bd015976938e30cff8268644100af80c9b0e6f58aa32b"
+    },
+    {
+      "id": "t_97_-9",
+      "file": "t_97_-9.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": -4.5,
+      "maxLon": -4,
+      "count": 89,
+      "bytes": 4008,
+      "sha256": "cbcd1e0cac58ddf9a5965593b609d3d4abb0836fd705f9b57ef5d5db41c76357"
+    },
+    {
+      "id": "t_97_0",
+      "file": "t_97_0.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 57,
+      "bytes": 2471,
+      "sha256": "54b98ccb005ecb1719f167cc6935e9642fe7024adcd53420fa41bc967b6c14e2"
+    },
+    {
+      "id": "t_97_1",
+      "file": "t_97_1.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 176,
+      "bytes": 5714,
+      "sha256": "dda507e06f8bd3784f84deaa61711e23e438116be207259faaf1e10e26e3e387"
+    },
+    {
+      "id": "t_97_10",
+      "file": "t_97_10.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 82,
+      "bytes": 3128,
+      "sha256": "c8bc0535e14363d5cc95ea2618103b87a7c4e5e248e54c3ebc0bfed03b4ac686"
+    },
+    {
+      "id": "t_97_11",
+      "file": "t_97_11.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 164,
+      "bytes": 5696,
+      "sha256": "976f9abf61712e939fd3a1ce31bb15b15a1b917ce343d7bd1573bb70946a5fc6"
+    },
+    {
+      "id": "t_97_12",
+      "file": "t_97_12.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 1006,
+      "bytes": 30668,
+      "sha256": "5649ffa159d71af5e66326fdcccc3ede99bf0180c0e1ecc0963df27dbde3e49b"
+    },
+    {
+      "id": "t_97_13",
+      "file": "t_97_13.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 163,
+      "bytes": 4897,
+      "sha256": "50d332ec85f8f5ea7c549f6f078ab1a8dbcbacd80dd38ef4ca55fc031ec70248"
+    },
+    {
+      "id": "t_97_14",
+      "file": "t_97_14.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 303,
+      "bytes": 10364,
+      "sha256": "9d2525e92b82b9cf3188b26ef75183dce3ccce2328dda30c72b2179b436a0f99"
+    },
+    {
+      "id": "t_97_15",
+      "file": "t_97_15.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 1246,
+      "bytes": 35207,
+      "sha256": "45d284d4ec7a017f359dda3700d7e5c7e94e67a5637946641eebdb030eb9090a"
+    },
+    {
+      "id": "t_97_16",
+      "file": "t_97_16.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 8,
+      "maxLon": 8.5,
+      "count": 6,
+      "bytes": 741,
+      "sha256": "cd4d11eb43f62c01ab5298eb93284a9818968ed4cd237bf8df6730219633e373"
+    },
+    {
+      "id": "t_97_2",
+      "file": "t_97_2.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 149,
+      "bytes": 5943,
+      "sha256": "b78c5b8d18aae70a5704ff95c27beef11b5af53eef9ddf7d88bb5287f727deca"
+    },
+    {
+      "id": "t_97_3",
+      "file": "t_97_3.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 1151,
+      "bytes": 44985,
+      "sha256": "cded303fa89c26d52c21372863e5d3ee5a189cd38cc427cc0818e9f002774d8e"
+    },
+    {
+      "id": "t_97_4",
+      "file": "t_97_4.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 12816,
+      "bytes": 322272,
+      "sha256": "b77387b3ba518b562a0063f5e071becc3b181b780f2a7c24ba95b0285c8d398d"
+    },
+    {
+      "id": "t_97_5",
+      "file": "t_97_5.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 2494,
+      "bytes": 85017,
+      "sha256": "8f8a4ae973c630248652b1a74b25257ad07003dd9bfea38659c3c726a4047e86"
+    },
+    {
+      "id": "t_97_6",
+      "file": "t_97_6.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 263,
+      "bytes": 10126,
+      "sha256": "bd353c414b1949aa9b127a571f770adfea428060134e316c361d76d36ba0fc7e"
+    },
+    {
+      "id": "t_97_7",
+      "file": "t_97_7.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 97,
+      "bytes": 3858,
+      "sha256": "e305cdfc8034d354991328c319924289f06732b01207b634ac30f2445a2e5ddc"
+    },
+    {
+      "id": "t_97_8",
+      "file": "t_97_8.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 237,
+      "bytes": 7167,
+      "sha256": "1e724f0774e61f5cc2721ff9cec17dba6fa4db96b4bd632da6fe064fd0a18d15"
+    },
+    {
+      "id": "t_97_9",
+      "file": "t_97_9.json.gz",
+      "minLat": 48.5,
+      "maxLat": 49,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 126,
+      "bytes": 5102,
+      "sha256": "7fe950e6f39963b1b321d1741189853a789c5edc39dffc9b9b27dcf91a722df0"
+    },
+    {
+      "id": "t_98_-1",
+      "file": "t_98_-1.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": -0.5,
+      "maxLon": 0,
+      "count": 599,
+      "bytes": 16667,
+      "sha256": "555e1ec4ac5c77ec777f5c14519d87679630f032ab935bd01b6183fb6ff33421"
+    },
+    {
+      "id": "t_98_-2",
+      "file": "t_98_-2.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": -1,
+      "maxLon": -0.5,
+      "count": 82,
+      "bytes": 3274,
+      "sha256": "38550d73667af838e5540b38cdfa11b658c63214bf719791b34d029a74834eaf"
+    },
+    {
+      "id": "t_98_-3",
+      "file": "t_98_-3.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 202,
+      "bytes": 6594,
+      "sha256": "61748daeb29eff3bab2f12046fd559b847fbe1f15728c148932cea355d72dad5"
+    },
+    {
+      "id": "t_98_-4",
+      "file": "t_98_-4.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 54,
+      "bytes": 2345,
+      "sha256": "083fdc8d621931c57125f445d9a6be37c38ef934c08a09b1bef1a70eb874570a"
+    },
+    {
+      "id": "t_98_0",
+      "file": "t_98_0.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 576,
+      "bytes": 16328,
+      "sha256": "24139622aa6a5929eb0bcf431054eea3f2cc4bb821bc0e3400c4106eea589b10"
+    },
+    {
+      "id": "t_98_1",
+      "file": "t_98_1.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 195,
+      "bytes": 6789,
+      "sha256": "d87f7e2180dc5a800acd60a3d60f571adcd64010a7ecacc12f526139ae458736"
+    },
+    {
+      "id": "t_98_10",
+      "file": "t_98_10.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 118,
+      "bytes": 4217,
+      "sha256": "c1f3508e99b67b68a694cf24a929ce8908f4796aeb086803d97a753d8347ca78"
+    },
+    {
+      "id": "t_98_11",
+      "file": "t_98_11.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 182,
+      "bytes": 6856,
+      "sha256": "798d2b0ada8ddc66bb16bbb569815a42ff5253d7f716309926a7a3d4b0e3c352"
+    },
+    {
+      "id": "t_98_12",
+      "file": "t_98_12.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 6,
+      "maxLon": 6.5,
+      "count": 1824,
+      "bytes": 52213,
+      "sha256": "0b86dddcf051bde561f29a2b3b05daf835a5a01abc683952545231c39d67195f"
+    },
+    {
+      "id": "t_98_13",
+      "file": "t_98_13.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 6.5,
+      "maxLon": 7,
+      "count": 333,
+      "bytes": 11301,
+      "sha256": "6f6197443384b59e32e90259185e422535ffe21820390d01ef6ae5e882807196"
+    },
+    {
+      "id": "t_98_14",
+      "file": "t_98_14.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 7,
+      "maxLon": 7.5,
+      "count": 139,
+      "bytes": 4937,
+      "sha256": "163e2288db391f47097f06de7f36c305771c248cbd8901bcbd0fb1e3a6807011"
+    },
+    {
+      "id": "t_98_15",
+      "file": "t_98_15.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 7.5,
+      "maxLon": 8,
+      "count": 27,
+      "bytes": 1494,
+      "sha256": "b04befd79a39ece8c46c8718368922012fdf1f2c369a81806afbff3706c12c65"
+    },
+    {
+      "id": "t_98_2",
+      "file": "t_98_2.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 1258,
+      "bytes": 42198,
+      "sha256": "5f23c942cf04eaff7e97fbf2574e84703f507e4b0aa332cb6c93c7efe9129c39"
+    },
+    {
+      "id": "t_98_3",
+      "file": "t_98_3.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 287,
+      "bytes": 12494,
+      "sha256": "28c7b3b4a529d8c105698bafbe8df3a79428991ccdd1b916dc29a617825a608d"
+    },
+    {
+      "id": "t_98_4",
+      "file": "t_98_4.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 1406,
+      "bytes": 50026,
+      "sha256": "4c45f6406f856e99ff664d904cdb764856061b71f8878e718ec00c4bfe9a373d"
+    },
+    {
+      "id": "t_98_5",
+      "file": "t_98_5.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 614,
+      "bytes": 22816,
+      "sha256": "b0bc4996493c31bbf1b6b3e786e8fe5721f85e16624a812885e5e8749f137710"
+    },
+    {
+      "id": "t_98_6",
+      "file": "t_98_6.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 176,
+      "bytes": 7489,
+      "sha256": "f73ad8517131f85c56a22e1089ef776ff76aece37c50a74b594ffe1b8ac00728"
+    },
+    {
+      "id": "t_98_7",
+      "file": "t_98_7.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 370,
+      "bytes": 9990,
+      "sha256": "659fb7b4f9adfe7d17bd6ad0bcffdc474a8c4b8ca0fa58df8b3fec0ff1cfc3dd"
+    },
+    {
+      "id": "t_98_8",
+      "file": "t_98_8.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 373,
+      "bytes": 12349,
+      "sha256": "10b5fed0e0885e4379b67207ba4ae836ab1aed4627ffa04103ba7fb791bb6875"
+    },
+    {
+      "id": "t_98_9",
+      "file": "t_98_9.json.gz",
+      "minLat": 49,
+      "maxLat": 49.5,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 24,
+      "bytes": 1417,
+      "sha256": "25a7c58104b436919457e4d107312ca819885d3902ecc5cfe60e781e2babeaf1"
+    },
+    {
+      "id": "t_99_-3",
+      "file": "t_99_-3.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": -1.5,
+      "maxLon": -1,
+      "count": 38,
+      "bytes": 1830,
+      "sha256": "6c67a673dc2866e2643614a7058faa0cae8c32eaf62ecf1d2c9bb8c8a03d793e"
+    },
+    {
+      "id": "t_99_-4",
+      "file": "t_99_-4.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": -2,
+      "maxLon": -1.5,
+      "count": 275,
+      "bytes": 7129,
+      "sha256": "d299ab57b4cac9b2c8755be753a5fe7757317fa59f482b75911c89e35be439a7"
+    },
+    {
+      "id": "t_99_0",
+      "file": "t_99_0.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 0,
+      "maxLon": 0.5,
+      "count": 448,
+      "bytes": 15727,
+      "sha256": "1bbe90f748dfec739d7225192a6a542c73b6b2a14d382c6472549d5f269478ad"
+    },
+    {
+      "id": "t_99_1",
+      "file": "t_99_1.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 0.5,
+      "maxLon": 1,
+      "count": 217,
+      "bytes": 6128,
+      "sha256": "7861e36e2df651040b41fee9acb6c09eb22797e16281f9b19aeed97aee8ac495"
+    },
+    {
+      "id": "t_99_10",
+      "file": "t_99_10.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 5,
+      "maxLon": 5.5,
+      "count": 37,
+      "bytes": 1910,
+      "sha256": "dbebde9cbc12c357be0e83177e90629ea76f3dde555d8c8c0133dc686b670b96"
+    },
+    {
+      "id": "t_99_11",
+      "file": "t_99_11.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 5.5,
+      "maxLon": 6,
+      "count": 58,
+      "bytes": 2278,
+      "sha256": "1cbd8f82d1ae4b8ccf8183ab8fb5694cc01688ec4ab6a0253490bdb97084c1d9"
+    },
+    {
+      "id": "t_99_2",
+      "file": "t_99_2.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 1,
+      "maxLon": 1.5,
+      "count": 272,
+      "bytes": 8145,
+      "sha256": "6ae79f98f7b2e36cc1128a6ae38957e4b1a2872d70ad10b92a02a0ffdd8b7f6b"
+    },
+    {
+      "id": "t_99_3",
+      "file": "t_99_3.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 1.5,
+      "maxLon": 2,
+      "count": 121,
+      "bytes": 5003,
+      "sha256": "9c96d1cba8c4ab1bab2b063661595faf51439cf6ba585fab4b82bfce30803659"
+    },
+    {
+      "id": "t_99_4",
+      "file": "t_99_4.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 2,
+      "maxLon": 2.5,
+      "count": 392,
+      "bytes": 14875,
+      "sha256": "94160a98a15a5f5f20b9db5c240b41729e33212ef50a2de4f7332315d9da9cc0"
+    },
+    {
+      "id": "t_99_5",
+      "file": "t_99_5.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 2.5,
+      "maxLon": 3,
+      "count": 284,
+      "bytes": 10035,
+      "sha256": "6fa1a30e0fdb1fc3ad47b5452c9ecdbc9e8e7a072dacf4fb6a092de04565da1e"
+    },
+    {
+      "id": "t_99_6",
+      "file": "t_99_6.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 3,
+      "maxLon": 3.5,
+      "count": 212,
+      "bytes": 6939,
+      "sha256": "4b9c54c268f258ddb7277e7bb820c516aa4e925e7e791f3154c918519254e22e"
+    },
+    {
+      "id": "t_99_7",
+      "file": "t_99_7.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 3.5,
+      "maxLon": 4,
+      "count": 99,
+      "bytes": 3456,
+      "sha256": "1ef768c6c48a094fa4496242c3f5fa3fafb3efc112730e21a18f1e198775e283"
+    },
+    {
+      "id": "t_99_8",
+      "file": "t_99_8.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 4,
+      "maxLon": 4.5,
+      "count": 35,
+      "bytes": 1842,
+      "sha256": "4c9fd7ce3ef02c416b964dc597aa92c38ac6c893c48d3330f244677ed3b89dde"
+    },
+    {
+      "id": "t_99_9",
+      "file": "t_99_9.json.gz",
+      "minLat": 49.5,
+      "maxLat": 50,
+      "minLon": 4.5,
+      "maxLon": 5,
+      "count": 391,
+      "bytes": 12962,
+      "sha256": "12a81aacdc11acb7cfc8e83420f6aa928489813a4e4496861205c0739a2c469a"
+    }
+  ]
+}

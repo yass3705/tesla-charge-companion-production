@@ -1,0 +1,21 @@
+{
+  "source": "ES:reve_stream",
+  "runId": 48987047689,
+  "head": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+  "state": "partial",
+  "parentRunId": 48980813010,
+  "parentGeneration": "1608f8037c1f294346e7785f8bf43a1b23360b35d429f2118e17929d726da721",
+  "generation": "3f5cc047457540ee80c5d75f4586612d434ccdd9ba1afe15f2d9d4694ee959f7",
+  "published": false,
+  "artifactId": 16622187074,
+  "sourceRetrievedAt": "2026-12-12T14:44:03.523951Z",
+  "archiveSha256": "d621390c745734e5e18bf5f8387457a9beec9eb23762828c799ec5a76778f823",
+  "complete": false,
+  "directOffers": 14245,
+  "excludedPriorOffers": {
+    "identity_review": 18386,
+    "not_yet_extracted": 10390,
+    "tariff_review": 1260
+  },
+  "rejectedNewerArchives": []
+}

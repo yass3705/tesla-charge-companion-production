@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-30",
+  "policy": "fail-closed",
+  "purpose": "Single canonical progress index for TCC V9 country snapshot planning. This file summarizes validated ledgers; it does not replace country-specific evidence.",
+  "countries": {
+    "TESLA": {
+      "coverage": "current",
+      "source": "dedicated Tesla weekly source/process",
+      "publication": "include"
+    },
+    "ES": {
+      "coverage": "complete",
+      "publication": "include",
+      "note": "REVE-based Spain V9 baseline finalized before 2026-09-30."
+    },
+    "NL": {
+      "coverage": "complete",
+      "publication": "include",
+      "note": "Netherlands V9 baseline finalized before 2026-09-30."
+    },
+    "CH": {
+      "coverage": "complete-with-fail-closed-residuals",
+      "publication": "include",
+      "ledger": "docs/switzerland-cpo-progress-2026-09.json",
+      "note": "Country finalized for V9; bounded residuals remain explicit fail-closed and do not suppress resolved stations."
+    },
+    "FR": {
+      "coverage": "complete-business-closure-with-historical-resolved-slots",
+      "publication": "include",
+      "ledger": "docs/france-cpo-progress-2026-09.json",
+      "counters": {
+        "totalCpos": 291,
+        "treated": 100,
+        "setAside": 117,
+        "activeBusiness": 0,
+        "historicalResolvedSlots": 74
+      },
+      "invariant": "treated + setAside + activeBusiness + historicalResolvedSlots = 291; historicalResolvedSlots are preserved raw-accounting occurrences, not unresolved business authorities",
+      "businessUnresolvedAuthorities": 0,
+      "pendingDedupe": 0
+    },
+    "IT": {
+      "coverage": "partial",
+      "publication": "include",
+      "ledger": "docs/italy-cpo-progress-2026-09.json",
+      "counters": {
+        "currentPunPartyIds": 92,
+        "currentPunNamedInCanonical": 92,
+        "treated": 26,
+        "partialCurrent": 66,
+        "partialHistoricalNonCurrent": 2,
+        "partialTotal": 68,
+        "setAside": 0,
+        "active": 0,
+        "unreconciledCurrentPunPartyIds": 0
+      },
+      "invariant": "All 92 current PUN partyIds are nominatively reconciled; no identity backlog."
+    },
+    "DE": {
+      "coverage": "partial",
+      "publication": "include",
+      "ledger": "docs/germany-cpo-progress-2026-09.json",
+      "resolutionLedger": "docs/germany-cpo-second-pass-resolution-180.json",
+      "counters": {
+        "totalNamedCpos": 591,
+        "complete": 244,
+        "partial": 347,
+        "blocked": 0
+      },
+      "invariant": "complete + partial + blocked = 591"
+    },
+    "UK": {
+      "coverage": "partial",
+      "publication": "include",
+      "ledger": "docs/uk-cpo-progress-2026-09.json",
+      "counters": {
+        "canonicalCpos": 46,
+        "complete": 18,
+        "actionablePartial": 0,
+        "setAsideOrExternalBlocked": 28,
+        "other": 0
+      },
+      "firstPassComplete": true,
+      "invariant": "complete + actionablePartial + setAsideOrExternalBlocked + other = 46"
+    },
+    "MA": {
+      "coverage": "partial-cpo-consolidated",
+      "publication": "include",
+      "ledger": "docs/morocco-cpo-progress-2026-09.json",
+      "operatorFamiliesTracked": 6,
+      "completeCurrentScope": [
+        "Kilowatt",
+        "TotalEnergies / Club EV-Charge"
+      ],
+      "partial": [
+        "FastVolt / Afrimobility"
+      ],
+      "note": "No single national base; publish only validated CPO datasets and keep overlaps/fallback tariff assumptions explicit."
+    }
+  },
+  "updatedAt": "2026-10-04T04:02:39+02:00"
+}

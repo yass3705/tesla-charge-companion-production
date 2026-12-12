@@ -1,0 +1,300 @@
+{
+  "generatedAt": "2026-10-15T01:34:02.548770+00:00",
+  "country": "CH",
+  "national": {
+    "owners": 41,
+    "evses": 20422,
+    "publishedNonTeslaEvses": 19978,
+    "excludedTeslaEvseCount": 444,
+    "stations": 13432,
+    "tiles": 59
+  },
+  "offers": {
+    "direct": 17111,
+    "subscriptions": 2714,
+    "uniqueDirectEvse": 16993,
+    "uniqueSubscriptionEvse": 2714,
+    "sourceCounts": {
+      "data/switzerland/migrol-official-direct-tariffs.json": 1014,
+      "data/switzerland/shell-evpass-official-direct-tariffs.json": 1165,
+      "data/switzerland/cci-move-cpo-tariffs-national.json": 3752,
+      "data/switzerland/energie360-direct-tariffs.json": 808,
+      "data/switzerland/powerup-monta-direct-tariffs.json": 231,
+      "data/switzerland/iwb-direct-tariffs-second-pass.json": 406,
+      "data/switzerland/iwb-official-basel-overlay.json": 31,
+      "data/switzerland/saascharge-official-direct-tariffs.json": 226,
+      "data/switzerland/soc-move-cpo-tariffs-national.json": 288,
+      "data/switzerland/lidl-official-direct-tariffs.json": 346,
+      "data/switzerland/ewz-direct-tariffs.json": 414,
+      "data/switzerland/plenitude-official-direct-tariffs.json": 180,
+      "data/switzerland/electra-direct-tariffs.json": 236,
+      "data/switzerland/ail-emoti-official-direct-tariffs.json": 42,
+      "data/switzerland/ionity-official-national-direct-tariffs.json": 168,
+      "data/switzerland/agr-monta-direct-tariffs.json": 17,
+      "data/switzerland/ewd-official-direct-tariffs.json": 8,
+      "data/switzerland/ewo-ecarup-direct-tariffs.json": 7,
+      "data/switzerland/mmn-move-cpo-tariffs.json": 12,
+      "data/switzerland/ebs-ecarup-direct-tariffs.json": 6,
+      "data/switzerland/edh-direct-tariffs.json": 16,
+      "data/switzerland/de-edh-direct-tariffs.json": 2,
+      "data/switzerland/autosense-amag-direct-tariffs.json": 10,
+      "data/switzerland/cpi-current-direct-tariffs.json": 121,
+      "data/switzerland/fastned-official-direct-tariffs.json": 156,
+      "data/switzerland/tae-matterhorn-terminal-direct-tariffs.json": 16,
+      "data/switzerland/chevp-evpass-official-direct-tariffs.json": 40,
+      "data/switzerland/ecarup-owner-direct-tariffs.json": 3237,
+      "data/switzerland/ecarup-owner-coordinate-safe-overlay.json": 3215,
+      "data/swisscharge/swisscharge-tariffs.json": 2377,
+      "data/gofast/ev_charger_stations.json": 542,
+      "derived:CH*CCC-from-explicit-Move-CPO-level-schedules": 832
+    },
+    "sourceErrors": []
+  },
+  "fx": {
+    "CHFperEUR": 0.932306,
+    "date": "2026-10-14"
+  },
+  "gofastAudit": {
+    "nationalEvse": 563,
+    "matchedByName": 502,
+    "matchedByCoordinate": 40,
+    "unmatched": 21,
+    "nearestDistances": [
+      0.1,
+      0.1,
+      0.01,
+      0.01,
+      0.1,
+      0.01,
+      0.01,
+      0.1,
+      89.53,
+      89.53,
+      0.1,
+      0.01,
+      29.56,
+      29.56,
+      0.01,
+      0.01,
+      29.56,
+      89.53,
+      29.56,
+      29.56,
+      0.0,
+      0.0,
+      29.56,
+      29.56,
+      89.53,
+      0.01,
+      0.01,
+      8635.13,
+      0.0,
+      0.0,
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      0.04,
+      8635.13,
+      8635.13,
+      19.09,
+      19.09,
+      19.09,
+      19.09,
+      19.09,
+      19.09,
+      19.09,
+      2352.94,
+      2352.94,
+      2352.94,
+      2352.94,
+      2352.94,
+      2352.94,
+      4874.57,
+      4874.57,
+      4874.57,
+      4874.57,
+      4874.57,
+      4874.57,
+      4874.57,
+      4874.57
+    ],
+    "samples": [],
+    "unmatchedDetails": [
+      {
+        "evseId": "CH*GFT*E*Irene*1",
+        "nationalName": "GOFAST Bremgarten",
+        "nationalAddress": "Wohlerstrasse 51 5620 Bremgarten",
+        "nearestOfficial": "GOFAST Bremgarten West",
+        "nearestSlug": "87",
+        "distanceMeters": 89.53
+      },
+      {
+        "evseId": "CH*GFT*E*Irene*2",
+        "nationalName": "GOFAST Bremgarten",
+        "nationalAddress": "Wohlerstrasse 51 5620 Bremgarten",
+        "nearestOfficial": "GOFAST Bremgarten West",
+        "nearestSlug": "87",
+        "distanceMeters": 89.53
+      },
+      {
+        "evseId": "CH*GFT*E*Robert*1",
+        "nationalName": "GOFAST Bremgarten",
+        "nationalAddress": "Wohlerstrasse 51 5620 Bremgarten",
+        "nearestOfficial": "GOFAST Bremgarten West",
+        "nearestSlug": "87",
+        "distanceMeters": 89.53
+      },
+      {
+        "evseId": "CH*GFT*E*Robert*2",
+        "nationalName": "GOFAST Bremgarten",
+        "nationalAddress": "Wohlerstrasse 51 5620 Bremgarten",
+        "nearestOfficial": "GOFAST Bremgarten West",
+        "nearestSlug": "87",
+        "distanceMeters": 89.53
+      },
+      {
+        "evseId": "CH*GFT*E*Emanuele*3",
+        "nationalName": "GOFAST Maggia",
+        "nationalAddress": "Via Cantonale 6670 Maggia",
+        "nearestOfficial": "GOFAST Tenero",
+        "nearestSlug": "51",
+        "distanceMeters": 8635.13
+      },
+      {
+        "evseId": "CH*GFT*E*Emanuele*1",
+        "nationalName": "GOFAST Maggia",
+        "nationalAddress": "Via Cantonale 6670 Maggia",
+        "nearestOfficial": "GOFAST Tenero",
+        "nearestSlug": "51",
+        "distanceMeters": 8635.13
+      },
+      {
+        "evseId": "CH*GFT*E*Emanuele*2",
+        "nationalName": "GOFAST Maggia",
+        "nationalAddress": "Via Cantonale 6670 Maggia",
+        "nearestOfficial": "GOFAST Tenero",
+        "nearestSlug": "51",
+        "distanceMeters": 8635.13
+      },
+      {
+        "evseId": "CH*GFT*E*Anne*1",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Anne*2",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Lynn*1",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Lynn*2",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Rainer*1",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Rainer*2",
+        "nationalName": "GOFAST Langendorf ALDI",
+        "nationalAddress": "Bellacherstrasse 4 4513 Langendorf",
+        "nearestOfficial": "GOFAST Biberist ALDI",
+        "nearestSlug": "169",
+        "distanceMeters": 2352.94
+      },
+      {
+        "evseId": "CH*GFT*E*Dorothea*1",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Dorothea*2",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Herbert*1",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Herbert*2",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Livio*1",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Livio*2",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Melissa*1",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      },
+      {
+        "evseId": "CH*GFT*E*Melissa*2",
+        "nationalName": "GOFAST Heerbrugg Balgach ALDI",
+        "nationalAddress": "Balgacherstrasse 205 9435 Balgach",
+        "nearestOfficial": "GOFAST St. Margrethen McDonald's",
+        "nearestSlug": "71",
+        "distanceMeters": 4874.57
+      }
+    ],
+    "nearestDistanceMin": 0.0,
+    "nearestDistanceMedian": 19.09,
+    "nearestDistanceMax": 8635.13
+  }
+}

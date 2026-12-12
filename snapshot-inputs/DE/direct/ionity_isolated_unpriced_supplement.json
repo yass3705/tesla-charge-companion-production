@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "country": "DE",
+  "sites": [
+    {
+      "id": "ionity-direct:065e4cb9-1aa0-4e7e-8f57-7c5deeb3191d",
+      "operator": "IONITY",
+      "name": "IONITY Hasbergen",
+      "coordinates": {
+        "latitude": 52.266282,
+        "longitude": 7.964813
+      },
+      "sourceStationIds": [
+        "ionity:065e4cb9-1aa0-4e7e-8f57-7c5deeb3191d"
+      ],
+      "evseIds": [],
+      "maxConnectionPowerKw": 400.0,
+      "declaredChargePoints": 6,
+      "service": {
+        "state": "unknown"
+      },
+      "pricing": {},
+      "source": {
+        "dataset": "pinned-r8-ionity-direct-germany",
+        "identityMode": "unique_first_party_uuid_and_isolated_location",
+        "country": "DE",
+        "cpoIdentifier": "IONITY_CPO",
+        "unpricedFailClosed": true
+      }
+    },
+    {
+      "id": "ionity-direct:2ec45ea4-19c7-4554-a08f-e2b6d018c200",
+      "operator": "IONITY",
+      "name": "IONITY Willich",
+      "coordinates": {
+        "latitude": 51.27741,
+        "longitude": 6.50792
+      },
+      "sourceStationIds": [
+        "ionity:2ec45ea4-19c7-4554-a08f-e2b6d018c200"
+      ],
+      "evseIds": [],
+      "maxConnectionPowerKw": 400.0,
+      "declaredChargePoints": 8,
+      "service": {
+        "state": "unknown"
+      },
+      "pricing": {},
+      "source": {
+        "dataset": "pinned-r8-ionity-direct-germany",
+        "identityMode": "unique_first_party_uuid_and_isolated_location",
+        "country": "DE",
+        "cpoIdentifier": "IONITY_CPO",
+        "unpricedFailClosed": true
+      }
+    },
+    {
+      "id": "ionity-direct:3ee6cc98-991a-4c88-a3fa-a3a9d1ccf218",
+      "operator": "IONITY",
+      "name": "IONITY Nempitz",
+      "coordinates": {
+        "latitude": 51.290152,
+        "longitude": 12.137596
+      },
+      "sourceStationIds": [
+        "ionity:3ee6cc98-991a-4c88-a3fa-a3a9d1ccf218"
+      ],
+      "evseIds": [],
+      "maxConnectionPowerKw": 350.0,
+      "declaredChargePoints": 6,
+      "service": {
+        "state": "unknown"
+      },
+      "pricing": {},
+      "source": {
+        "dataset": "pinned-r8-ionity-direct-germany",
+        "identityMode": "unique_first_party_uuid_and_isolated_location",
+        "country": "DE",
+        "cpoIdentifier": "IONITY_CPO",
+        "unpricedFailClosed": true
+      }
+    },
+    {
+      "id": "ionity-direct:62ec1426-d359-4a54-997a-c160349f90b9",
+      "operator": "IONITY",
+      "name": "IONITY Endsee",
+      "coordinates": {
+        "latitude": 49.445506,
+        "longitude": 10.247071
+      },
+      "sourceStationIds": [
+        "ionity:62ec1426-d359-4a54-997a-c160349f90b9"
+      ],
+      "evseIds": [],
+      "maxConnectionPowerKw": 400.0,
+      "declaredChargePoints": 10,
+      "service": {
+        "state": "unknown"
+      },
+      "pricing": {},
+      "source": {
+        "dataset": "pinned-r8-ionity-direct-germany",
+        "identityMode": "unique_first_party_uuid_and_isolated_location",
+        "country": "DE",
+        "cpoIdentifier": "IONITY_CPO",
+        "unpricedFailClosed": true
+      }
+    }
+  ],
+  "metadata": {
+    "nationalBaselineStations": 63405,
+    "ionitySourceLocations": 200,
+    "alreadyNearNationalIonity": 188,
+    "isolatedUnpricedSupplement": 4,
+    "quarantinedNearThirdParty": 8,
+    "quarantine": [
+      {
+        "providerUuid": "c24a13d5-1b4b-4f65-8173-9663486edd67",
+        "name": "IONITY Achern",
+        "latitude": 48.640807,
+        "longitude": 8.038429,
+        "closestNationalSiteMeters": 74.6,
+        "closestNationalIonityMeters": 41158.6,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "208effc1-89a2-48eb-a8dc-21b02d5e982a",
+        "name": "IONITY Döbeln",
+        "latitude": 51.153704,
+        "longitude": 13.118591,
+        "closestNationalSiteMeters": 89.8,
+        "closestNationalIonityMeters": 33153.0,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "65bce595-f064-4af3-97f1-c710d1532348",
+        "name": "IONITY e-Mobility-Station Wolfsburg",
+        "latitude": 52.416656,
+        "longitude": 10.783389,
+        "closestNationalSiteMeters": 149.9,
+        "closestNationalIonityMeters": 2714.9,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "831bfc2c-8020-4ca0-842f-ea2d333e24bd",
+        "name": "IONITY Großburgwedel",
+        "latitude": 52.485631,
+        "longitude": 9.845782,
+        "closestNationalSiteMeters": 76.7,
+        "closestNationalIonityMeters": 14869.2,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "88f29c9b-c8c2-4a85-b46e-e253050a7348",
+        "name": "IONITY Karlsruhe",
+        "latitude": 48.999688,
+        "longitude": 8.426493,
+        "closestNationalSiteMeters": 112.3,
+        "closestNationalIonityMeters": 18350.8,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "e30d407c-941e-4215-9f2e-1ecfb89c7cc7",
+        "name": "IONITY Mainz-Gonsenheim",
+        "latitude": 50.010419,
+        "longitude": 8.217151,
+        "closestNationalSiteMeters": 112.2,
+        "closestNationalIonityMeters": 6195.7,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "2118f0dc-55fe-4c2d-9a6f-c007cc8b20d2",
+        "name": "IONITY Mülheim an der Ruhr",
+        "latitude": 51.409565,
+        "longitude": 6.869421,
+        "closestNationalSiteMeters": 235.2,
+        "closestNationalIonityMeters": 9010.9,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      },
+      {
+        "providerUuid": "be2cefdf-e59d-43ca-a632-bdbdd8135c6d",
+        "name": "IONITY Wertheim",
+        "latitude": 49.772055,
+        "longitude": 9.583363,
+        "closestNationalSiteMeters": 82.6,
+        "closestNationalIonityMeters": 19515.0,
+        "reason": "third_party_national_site_within_250m_requires_manual_identity_review"
+      }
+    ],
+    "policy": "Only conservative first-party inventory additions with no site within 250m and no IONITY within 2km. No EVSE identities or tariffs inferred.",
+    "provenance": {
+      "id": "refresh-2026-10-12-direct-de",
+      "referenceDataLabSha": "f147720f712507fcbe26d130898a02de7ac27d99",
+      "checkoutDataLabSha": "94d4fc6785a0c1d2ed4df1d01b5a30d203bd4cd3",
+      "nationalSha256": "ba14bb9eceed07f04aa0caa47ac2aaafc3f2133e5962e492c5ff54b8e0f2d318",
+      "ionitySha256": "4ccea5c95f9525c9f8b916a79f7c39b650da1f059155d6ff11efc820aef3d67c"
+    },
+    "renewal": {
+      "status": "preserved_last_good",
+      "candidateDataLabSha": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
+      "candidateIonitySha256": "cd71cc4a842d8030056a1e5671b6e22dbadd949e77dba037ff4fbaeee77d8e7a"
+    }
+  }
+}
