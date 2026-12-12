@@ -95,6 +95,8 @@ async function visit(width,height,touch){
                 aldiDirect:aldi.flatMap(direct).map(row=>row.dataset.v9TariffState),
                 mcdonaldsDirect:mcdonalds.flatMap(direct).filter(row=>row.dataset.v9TariffState==='priced')
                   .map(row=>({price:row.querySelector('.v9-lane-amount')?.textContent,
+                    total:Number(row.dataset.v9EffectiveTotal),
+                    pdc:row.closest('.v9-pdc-detail')?.querySelector(':scope > summary')?.textContent,
                     evse:row.closest('.v9-pdc-detail')?.querySelector(':scope > .small')?.textContent})),
                 subscriptions:document.querySelectorAll('#v9SubscriptionChoices input').length};
             }
@@ -115,7 +117,10 @@ async function visit(width,height,touch){
           console.error('Fécamp '+JSON.stringify(evidence));
           for(const name of ['aldi','carrefour','ibis','leclerc','mcdonalds'])assert.equal(evidence[name],1,`Fécamp: ${name}`);
           assert.ok(evidence.aldiDirect.length&&!evidence.aldiDirect.includes('priced'),'ALDI has an unsupported Direct price');
-          assert.ok(evidence.mcdonaldsDirect.some(offer=>offer.evse&&offer.price),'No scoped McDonald’s Direct price');
+          const scoped=Array.from(new Set(evidence.mcdonaldsDirect.flatMap(offer=>offer.evse?.match(/FRIZFEFAST971[123]/gu)||[]))).sort();
+          assert.deepEqual(scoped,['FRIZFEFAST9711','FRIZFEFAST9713']);
+          assert.ok(evidence.mcdonaldsDirect.every(offer=>offer.total>0&&offer.total<=50&&
+            /150 kW/u.test(offer.pdc||'')&&/€/u.test(offer.price||'')),'McDonald’s price should be displayed for the 150 kW CCS connectors');
         }
         if(city.startsWith('Saint-Cyr')){
           const label=await page.locator('#results .v9-result-card').filter({hasText:'Rue de l’Aérostation maritime'}).count();
