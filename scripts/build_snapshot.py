@@ -1362,32 +1362,6 @@ def main():
             local.append("france-electra-direct-exact")
         write_json(registry,reg)
 
-    # The Metropolis subnetwork has an official public 2026 grid and exact
-    # national EVSE identities. The separate compiler excludes special
-    # Neuilly post-charge schedules until their time-window fee is supported.
-    if cfg.get("franceSpieMetropolisDirect") is True:
-        spie_exact=dl/"data/operator_direct/metropolis_spie_official_france.json"
-        if not spie_exact.exists():
-            raise FileNotFoundError(spie_exact)
-        subprocess.run([
-            sys.executable,str(production_root/"scripts/build_spie_metropolis_direct_offers.py"),
-            str(spie_exact),str(out/"runtime/data/v9/france-static/all.json.gz"),
-            str(fr_direct/"metropolis_spie_direct_offers.json")
-        ],check=True)
-        copy_file(spie_exact,fr_direct/"metropolis_spie_official_france.json")
-        reg=load_json(registry)
-        for source in reg.get("sources",[]):
-            if source.get("id")=="france-spie-metropolis-direct-exact":
-                source["active"]=True
-                source["optional"]=False
-                break
-        else:
-            raise AssertionError("Metropolis direct registry source missing")
-        local=reg.setdefault("productionIntegration",{}).setdefault("snapshotLocalSources",[])
-        if "france-spie-metropolis-direct-exact" not in local:
-            local.append("france-spie-metropolis-direct-exact")
-        write_json(registry,reg)
-
     # Italy validated direct overlays beside the compiled static baseline.
     it_dst=overlays/"IT/direct"
     it_dst.mkdir(parents=True,exist_ok=True)
@@ -1519,6 +1493,75 @@ def main():
             write_json(registry, reg)
             write_json(out/"snapshot-inputs/FR/irve-renewal.json", {"state":"accepted", **receipt})
 
+    france_exact_receipts = {}
+    if a.collections_root:
+        from build_reviewed_izivia_direct import SOURCE as IZIVIA_REVIEWED, compile_offers as compile_izivia
+        from build_spie_metropolis_direct_offers import SOURCE as METROPOLIS, GRID_FILE
+        import build_driveco_public_offers as driveco
+        from refresh_v9_sources import collection_root
+        national_path = out/"runtime/data/v9/france-static/all.json.gz"
+        try:
+            proof_path = production_root/"data/source-evidence/izivia-fecamp-20261205.json"
+            izivia, izivia_receipt = compile_izivia(proof_path, national_path)
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            france_exact_receipts[IZIVIA_REVIEWED] = {"state":"unavailable", "reason":type(error).__name__}
+        else:
+            france_exact_receipts[IZIVIA_REVIEWED] = izivia_receipt
+            if izivia["directOffers"]:
+                write_json(fr_direct/"izivia_fast_direct_offers.json", izivia)
+                reg = load_json(registry)
+                entry = next(row for row in reg["sources"] if row["id"] == IZIVIA_REVIEWED)
+                entry.update(active=True, optional=True, refresh="verified operator evidence; national EVSE rechecked")
+                write_json(registry, reg)
+        driveco_root = collection_root(a.collections_root, driveco.SOURCE)
+        if driveco_root:
+            try:
+                prices = driveco.compile_offers(driveco_root/driveco.DATA, national_path)
+                if not prices["directOffers"]:
+                    raise ValueError("No admissible DRIVECO direct energy quote")
+            except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+                france_exact_receipts[driveco.RUNTIME_SOURCE] = {"state":"unavailable", "reason":type(error).__name__}
+            else:
+                write_json(fr_direct/"driveco-direct.json", prices)
+                reg = load_json(registry)
+                reg["sources"].append({"id":driveco.RUNTIME_SOURCE,"kind":"operator-direct",
+                                       "adapter":"direct-offer-json","path":"../snapshot-inputs/FR/direct/driveco-direct.json",
+                                       "active":True,"optional":True,"countries":["FR"]})
+                write_json(registry,reg)
+                receipt = load_json(driveco_root/"source-receipt.json")
+                france_exact_receipts[driveco.RUNTIME_SOURCE] = {"state":"partial", **receipt,
+                                                               "directOffers":len(prices["directOffers"])}
+
+    # Scope the provider's current tariff grid to reviewed exact IDs in the
+    # national base the application will actually use.
+    from build_spie_metropolis_direct_offers import compile_offers as compile_metropolis
+    metropolis = collection_root(a.collections_root, METROPOLIS) if a.collections_root else None
+    if metropolis or cfg.get("franceSpieMetropolisDirect") is True:
+        source_id = "france-spie-metropolis-direct-exact"
+        evidence = dl/"data/operator_direct/metropolis_spie_official_france.json"
+        try:
+            data = compile_metropolis(evidence, out/"runtime/data/v9/france-static/all.json.gz",
+                                      metropolis/GRID_FILE if metropolis else None)
+            if not data["directOffers"]:
+                raise ValueError("No current exact Métropolis EVSE")
+        except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
+            if metropolis is None:
+                raise
+            france_exact_receipts[source_id] = {"state":"unavailable", "reason":type(error).__name__}
+        else:
+            write_json(fr_direct/"metropolis_spie_direct_offers.json", data)
+            copy_file(evidence,fr_direct/"metropolis_spie_official_france.json")
+            reg = load_json(registry)
+            entry = next(row for row in reg["sources"] if row["id"] == source_id)
+            entry.update(active=True, optional=bool(metropolis))
+            local = reg.setdefault("productionIntegration",{}).setdefault("snapshotLocalSources",[])
+            if source_id not in local:
+                local.append(source_id)
+            write_json(registry,reg)
+            if metropolis:
+                receipt = load_json(metropolis/"source-receipt.json")
+                france_exact_receipts[source_id] = {"state":"accepted", **receipt, "coverage":data["stats"]}
+
     if a.lbb_collection:
         from assemble_v9_live_fr_preview import direct_rules
         from qualify_v9_france_lbb import left_join
@@ -1625,6 +1668,7 @@ def main():
         proofs = {key: load_json(overlays/value) for key,value in receipts.items()
                   if (overlays/value).is_file()}
         proofs.update(belgium_receipts)
+        proofs.update(france_exact_receipts)
         for key in ("netherlands-dotnl-national", "morocco-evgo-native"):
             if key in proofs and proofs[key]["state"] in {"ready_for_preview_regression", "accepted_preview"}:
                 proofs[key]["state"] = "accepted"

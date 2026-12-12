@@ -63,6 +63,11 @@ const spieDirectActive=registry.sources.some(s=>s.id==='france-spie-metropolis-d
 if(spieDirectActive)wanted.add('france-spie-metropolis-direct-exact');
 const energyvisionActive=registry.sources.some(s=>s.id==='energyvision-be-official'&&s.active===true);
 if(energyvisionActive)wanted.add('energyvision-be-official');
+const iziviaReviewed=registry.sources.find(s=>s.id==='france-izivia-fast-direct-exact'&&
+  s.active===true&&s.refresh==='verified operator evidence; national EVSE rechecked');
+if(iziviaReviewed)wanted.add(iziviaReviewed.id);
+const driveco=registry.sources.find(source=>source.id==='france-driveco-exact-direct'&&source.active===true);
+if(driveco)wanted.add(driveco.id);
 const subRegistry={...registry,sources:(registry.sources||[]).filter(s=>wanted.has(s.id))};
 
 extension.install({
@@ -269,12 +274,55 @@ if(energyvisionActive){
 
 const frResult=await engine.queryArea({countryCode:'FR',origin:{lat:48.8566,lon:2.3522},radiusKm:25,routingBudget:20});
 assert.ok(frResult.stations.length>0,'FR returned no stations');
+if(iziviaReviewed){
+  const found=await engine.queryArea({countryCode:'FR',origin:{lat:49.75946,lon:0.37593},radiusKm:2,routingBudget:20});
+  assert.equal(found.diagnostics.sources[iziviaReviewed.id]?.loaded,true);
+  const station=found.stations.find(item=>item.id==='FR:national:FRIZFPFAST97'&&item.provenance.some(proof=>proof.sourceId==='france-national'&&proof.sourceStationId==='FRIZFPFAST97'));
+  const offers=station?.offers.filter(offer=>offer.sourceId===iziviaReviewed.id)||[];
+  assert.deepEqual(offers.flatMap(offer=>offer.evseIds).sort(),['FRIZFEFAST9711','FRIZFEFAST9713']);
+  const pricing=require(path.join(runtime,'assets/v9/pricing-engine.js'));
+  const session={startAt:'2026-12-12T10:00:00+01:00',durationMinutes:10,chargingMinutes:10,energyKwh:10.1};
+  for(const offer of offers){
+    assert.equal(pricing.evaluateOffer(offer,session).totalEur,3.3);
+    assert.equal(pricing.evaluateOffer(offer,{...session,startAt:'2026-12-12T11:00:00+01:00'}).totalEur,3.85);
+    assert.equal(pricing.evaluateOffer(offer,{...session,energyKwh:100,durationMinutes:200,chargingMinutes:200}).totalEur,50);
+  }
+}
+if(driveco){
+  const compiled=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/driveco-direct.json')));
+  const sample=compiled.directOffers[0];
+  assert.ok(sample?.evseIds.length===1);
+  const national=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(runtime,'data/v9/france-static/all.json.gz'))));
+  const station=national.find(row=>row[0]===sample.stationIds[0]);
+  assert.ok(station);
+  const area=await engine.queryArea({countryCode:'FR',origin:{lat:station[3],lon:station[4]},radiusKm:2,routingBudget:20});
+  assert.equal(area.diagnostics.sources[driveco.id]?.loaded,true);
+  const result=area.stations.find(item=>item.id===`FR:national:${station[0]}`);
+  const offer=result?.offers.find(item=>item.id===sample.id);
+  assert.ok(offer?.evseIds.includes(sample.evseIds[0]));
+  assert.equal(offer.pricing.postChargeFeeUnknown,sample.pricing.postChargeFeeUnknown);
+  const pricing=require(path.join(runtime,'assets/v9/pricing-engine.js'));
+  const base=pricing.evaluateOffer(offer,{energyKwh:10,durationMinutes:30});
+  const rule=sample.pricing.rules[0];
+  assert.equal(base.totalEur,Number(Math.max(sample.pricing.minimumTotalEur,10*rule.pricePerKwh+rule.sessionFeeEur).toFixed(6)));
+}
 if(spieDirectActive){
   const spiePayload=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_direct_offers.json'),'utf8'));
-  assert.equal(spiePayload.stats.sourceExact,740,'Metropolis source pin changed without audit');
-  assert.equal(spiePayload.directOffers.length,740,'Metropolis exact offers lost');
-  assert.equal(spiePayload.stats.specialRateWindowOffers,14,'Neuilly rate-window scope changed');
-  assert.deepEqual(spiePayload.stats.excluded,{},'A sourced Metropolis offer was silently excluded');
+  if(Array.isArray(spiePayload.heldOffers)){
+    const proof=JSON.parse(fs.readFileSync(path.join(root,'snapshot-inputs/FR/direct/metropolis_spie_official_france.json'),'utf8'));
+    const exact=spiePayload.directOffers.flatMap(offer=>offer.evseIds);
+    const accounted=[...exact,...spiePayload.heldOffers.map(offer=>offer.evseId)].sort();
+    assert.deepEqual(accounted,proof.exact.map(row=>row.id_pdc_itinerance).sort());
+    assert.equal(spiePayload.stats.compiled,exact.length);
+    assert.equal(Object.values(spiePayload.stats.excluded).reduce((a,b)=>a+b,0),spiePayload.heldOffers.length);
+    assert.equal(spiePayload.stats.specialRateWindowOffers,spiePayload.directOffers.filter(offer=>offer.pricing.postChargeFee.localRateWindows).length);
+    assert.ok(spiePayload.stats.specialRateWindowOffers>0);
+  }else{
+    assert.equal(spiePayload.stats.sourceExact,740,'Metropolis source pin changed without audit');
+    assert.equal(spiePayload.directOffers.length,740,'Metropolis exact offers lost');
+    assert.equal(spiePayload.stats.specialRateWindowOffers,14,'Neuilly rate-window scope changed');
+    assert.deepEqual(spiePayload.stats.excluded,{},'A sourced Metropolis offer was silently excluded');
+  }
   const rawStatic=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(runtime,'data/v9/france-static/all.json.gz'))));
   const staticById=new Map(rawStatic.map(row=>[row[0],row]));
   const spieRules=directOffers.normalizePayload(spiePayload).offerRules;

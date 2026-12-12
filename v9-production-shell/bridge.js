@@ -1944,6 +1944,7 @@
           if(!hasDate)notes.push('Date d’extraction non attestée');
           if(row.disposition==='partial')notes.push('Extraction partielle');
           if(fallback)notes.push('Extraction précédente après un échec');
+          if(row.disposition==='verified_last_good'&&!fallback)notes.push('Dernier relevé vérifié conservé');
           if(row.disposition==='unavailable')notes.push('Source indisponible');
           if(row.selection?.disposition==='no_admissible_archive')notes.push('Dernier renouvellement indisponible');
           const observed=hasDate?date.toLocaleString('fr-FR',{timeZone:'Europe/Paris'}):'—';

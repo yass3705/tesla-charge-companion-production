@@ -660,6 +660,46 @@
     }
     return{complete:true,totalEur:money(total),components:{segmentedPricing:{segments,totalEur:money(total)}},segmented:segments.length>1};
   }
+  const iziviaFecampProofSha='ff2ace1eeb4a33f54ea0e0f11c3f46863af70b078c9c9846576cf133cae9c420';
+  const iziviaFecampEvseIds=new Set(['FRIZFEFAST9711','FRIZFEFAST9713']);
+  function evaluateIziviaFecamp(offer,session,timeZone){
+    const outcome={offerId:offer?.id||null,currency:'EUR',timeZone};
+    const refusal=reason=>({...outcome,complete:false,reason});
+    if(Object.keys(offer.pricing).sort().join(',')!=='proofSha256,type'||
+       offer.pricing.proofSha256!==iziviaFecampProofSha||offer.sourceId!=='france-izivia-fast-direct-exact'||
+       offer.currency!=='EUR'||timeZone!=='Europe/Paris'||offer.kind!=='direct'||
+       offer.metadata?.verifiedStationId!=='FRIZFPFAST97'||
+       !Array.isArray(offer.evseIds)||offer.evseIds.length!==1||!iziviaFecampEvseIds.has(offer.evseIds[0]))
+      return refusal('izivia_fecamp_tariff_not_exactly_bound');
+    const duration=num(session.durationMinutes),charging=num(session.chargingMinutes),energy=num(session.energyKwh);
+    if(duration==null||duration<0||energy==null||energy<0)return refusal('izivia_fecamp_energy_and_duration_required');
+    if(typeof session.startAt!=='string'||!Number.isFinite(Date.parse(session.startAt))||duration>43200)
+      return refusal('izivia_fecamp_local_start_required');
+    const at=minuteOfDay(session.startAt,timeZone);
+    if(at==null)return refusal('izivia_fecamp_local_start_required');
+    const startedKwh=Math.ceil(energy),rate=((at>=540&&at<660)||(at>=900&&at<1020))?0.30:0.35;
+    const energyFee=money(startedKwh*rate);
+    const elapsedOver=Math.ceil(Math.max(0,duration-60));
+    if(charging!=null&&charging>duration+1e-8)return refusal('invalid_session_measurement');
+    const chargingOver=charging==null?0:Math.ceil(Math.max(0,charging-60));
+    const capped=over=>money(Math.min(50,energyFee+over*.30));
+    // At a different start date the provider's end-of-window rule is not
+    // explicit enough for an extended session. When fees can affect the final
+    // capped total, also require the same amount on charging and elapsed clocks.
+    if(elapsedOver>0&&energyFee<50){
+      const start=localDateParts(session.startAt,timeZone);
+      const end=localDateParts(new Date(Date.parse(session.startAt)+duration*60000).toISOString(),timeZone);
+      if(!start||!end||[start.year,start.month,start.day].join('-')!==[end.year,end.month,end.day].join('-'))
+        return refusal('izivia_fecamp_time_fee_midnight_unverified');
+      if(capped(elapsedOver)!==capped(chargingOver))
+        return refusal('izivia_fecamp_time_fee_clock_unverified');
+    }
+    const fee=money(chargingOver*.30),gross=money(energyFee+fee),total=money(Math.min(50,gross));
+    const components={energy:energyFee,chargingTime:fee};
+    if(gross>50)components.maximumSession={maximumEur:50,preMaximumTotalEur:gross,adjustmentEur:money(50-gross)};
+    return{...outcome,complete:true,totalEur:total,components,matchedRule:{pricePerKwh:rate,currency:'EUR',energyRounding:'started_kwh'},segmented:false};
+  }
+
   function evaluateOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=offerTimeZone(offer,session);
     if(pricing.type==='capped_local_minutes'){
@@ -667,6 +707,7 @@
       return{...base,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
     if(pricing.type==='connected_kerb_midhope_guest_verified')return evaluateVerifiedMidhope(offer,session);
+    if(pricing.type==='izivia_fast_fecamp_exact_20261205')return evaluateIziviaFecamp(offer,session,timeZone);
     const rules=[...(pricing.rules||[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])];
     const needsLocalTime=rules.some(rule=>rule.scope==='timeWindow'||rule.daysOfWeek!=null||rule.days!=null||rule.holidayOnly===true||rule.excludeHolidays===true||rule.validFromDate!=null||rule.validThroughDate!=null);
     if(needsLocalTime&&!timeZone)return{complete:false,reason:'missing_tariff_time_zone',offerId:offer?.id||null};
