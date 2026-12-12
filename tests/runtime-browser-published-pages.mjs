@@ -16,8 +16,39 @@ if(expectedDataRevision)assert.match(expectedDataRevision,/^[a-f0-9]{40}$/u);
 const dataRepository='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 
+async function checkBois(page,date,time,dc,energy){
+  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
+  await page.locator('#v9AllNetworks').click();
+  for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:date,simTime:time}))
+    await page.locator('#'+id).fill(value);
+  await page.locator('#routeButton').click();
+  await page.waitForFunction(()=>!document.querySelector('#routeButton').classList.contains('loading')&&document.querySelector('.v9-result-card'),null,{timeout:90000});
+  const proof=await page.evaluate(()=>{
+    const area=null;
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const quotes={};
+    for(const evse of ['FRIZFEFAST40411','FRIZFEFAST40413','FRIZFEFAST40412','FRELCE2EV6']){
+      const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary').textContent.includes(evse));
+      quotes[evse]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(el=>({
+        label:el.dataset.v9LaneLabel,total:el.dataset.v9EffectiveTotal,days:el.textContent.includes('sam.'),detail:el.innerText.slice(0,100)}));
+    }
+    return {quotes,country:area?.query?.countryCode,ids:(area?.stations||[]).map(s=>s.id).slice(0,12)};
+  });
+  console.error('Bois-d’Arcy',JSON.stringify(proof));
+  for(const [id,rows] of Object.entries(proof.quotes)){
+    const izivia=id.startsWith('FRIZ');
+    for(const label of izivia?['Direct']:['Direct','Electra']){
+      const row=rows.find(r=>r.label===label);
+      if(izivia&&id.endsWith('12'))assert.ok(Number(row?.total)>13.5);else assert.equal(Number(row?.total),izivia?dc:energy,id+' '+label);
+      if(!izivia)assert.ok(row.days);
+    }
+  }
+  return proof;
+}
+
 async function visit(width,height,touch){
-  const context=await browser.newContext({viewport:{width,height},hasTouch:touch,serviceWorkers:'block'});
+  const context=await browser.newContext({timezoneId:'Europe/Paris',viewport:{width,height},hasTouch:touch,serviceWorkers:'block'});
   try{
     const page=await context.newPage();
     const dataFilesByRevision=new Map();
@@ -210,6 +241,12 @@ async function visit(width,height,touch){
         results.push({city,country,error:error.message});
         await openSearch();
       }
+    }
+    for(const args of [['2026-12-12','09:45',13.5,22.05],['2026-12-12','22:50',15.75,22.05],
+      ['2026-12-14','11:30',15.75,27.45],['2026-12-15','11:50',15.75,22.05],
+      ['2026-12-13','03:00',15.75,17.55]]){
+      const bois=await checkBois(page,...args);
+      results.push({city:'Bois-d’Arcy',args,bois});
     }
     const publicData=[...dataFilesByRevision].filter(([,files])=>files.has('data-manifest.json')
       &&files.has('runtime/data/v9/source-registry.json')
