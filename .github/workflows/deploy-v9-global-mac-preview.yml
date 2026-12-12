@@ -120,6 +120,10 @@ on:
         required: true
         type: boolean
         default: false
+      refresh_data:
+        description: Publish verified public data without deploying the Pages application
+        type: boolean
+        default: false
       stable_sha:
         description: Exact Stable commit containing the Mac Tesla export
         required: false
@@ -535,6 +539,18 @@ jobs:
                   or evgo["state"] not in {"accepted_preview", "preserved_last_good"}):
               raise SystemExit("Unverified source disposition")
           PY
+      - name: Package verified public data
+        if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true))
+        run: |
+          python3 -m unittest discover -s production/tests -p test_v9_public_data.py
+          python3 production/scripts/package_v9_public_data.py dist/v9-global-preview dist/v9-public-data
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true)
+        with:
+          name: v9-public-data-${{ github.run_attempt }}
+          path: dist/v9-public-data/
+          retention-days: 2
+          if-no-files-found: error
       - name: Configure Pages
         if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         uses: actions/configure-pages@v5
@@ -559,3 +575,24 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-attempt-${{ github.run_attempt }}
+  publish-data:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true)
+    needs: build-deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: v9-public-data-${{ github.run_attempt }}
+          path: verified-data
+      - name: Publish the data revision and atomic pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_v9_public_data.sh verified-data

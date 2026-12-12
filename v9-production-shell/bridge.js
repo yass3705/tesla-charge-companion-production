@@ -365,14 +365,58 @@
       return promise;
     };
   }
+  async function loadVerifiedPublicData(w,cfg,base){
+    const hex=/^[a-f0-9]{64}$/u;
+    if(cfg.preproductionCandidateBase||!hex.test(cfg.publicDataEngine||'')||!w.crypto?.subtle)return null;
+    const repository='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
+    const localBase=new URL(base+'/',w.document.baseURI);
+    const siteRoot=new URL('../',localBase);
+    const digest=async bytes=>Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256',bytes)),
+      b=>b.toString(16).padStart(2,'0')).join('');
+    try{
+      const timeout=w.AbortSignal?.timeout?.(4500);
+      const pointerResult=await w.fetch(repository+'v9-public-data/current.json',{cache:'no-store',signal:timeout});
+      if(!pointerResult.ok)return null;
+      const pointer=await pointerResult.json();
+      if(pointer.schemaVersion!==1||!/^[a-f0-9]{40}$/u.test(pointer.revision)||!hex.test(pointer.manifestSha256))return null;
+      const immutable=repository+pointer.revision+'/';
+      const manifestResult=await w.fetch(immutable+'data-manifest.json',{signal:timeout});
+      if(!manifestResult.ok)return null;
+      const encoded=await manifestResult.arrayBuffer();
+      if(await digest(encoded)!==pointer.manifestSha256)return null;
+      const manifest=JSON.parse(new TextDecoder().decode(encoded));
+      if(manifest.schemaVersion!==1||manifest.engine!==cfg.publicDataEngine||!manifest.files)return null;
+      const fetchData=async (input,opts={})=>{
+        const url=new URL(input,w.document.baseURI);
+        if(url.origin!==siteRoot.origin||!url.pathname.startsWith(siteRoot.pathname))return w.fetch(input,opts);
+        const file=url.pathname.slice(siteRoot.pathname.length);
+        const expected=Object.hasOwn(manifest.files,file)&&manifest.files[file];
+        if(!hex.test(expected||''))return new Response(null,{status:404});
+        const response=await w.fetch(immutable+file,{signal:opts.signal||w.AbortSignal?.timeout?.(20000)});
+        if(!response.ok)return response;
+        const bytes=await response.arrayBuffer();
+        if(await digest(bytes)!==expected)throw new Error('Données TCC corrompues pour '+file);
+        return new Response(bytes);
+      };
+      const registry=await fetchData(base+'/data/v9/source-registry.json',{signal:timeout});
+      const profiles=await fetchData(base+'/data/v9/vehicle-profiles.json',{signal:timeout});
+      if(!registry.ok||!profiles.ok)return null;
+      return {fetchData,registry:await registry.json(),profiles:await profiles.json()};
+    }catch(_){
+      return null;
+    }
+  }
   async function createEngine(w,cfg){
     if(!w.TCCV9RuntimeEngine||!w.TCCV9BrowserLoaders||!w.TCCV9BrowserRouting)throw new Error('V9 runtime dependency missing');
-    const base=String(cfg.runtimeBase||'.').replace(/\/$/,''),[historicalRegistry,vehicleProfiles]=await Promise.all([
-      w.fetch(`${base}/data/v9/source-registry.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(`registry ${r.status}`);return r.json();}),
-      w.fetch(`${base}/data/v9/vehicle-profiles.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(`vehicle profiles ${r.status}`);return r.json();})
+    const base=String(cfg.runtimeBase||'.').replace(/\/$/,'');
+    const remote=await loadVerifiedPublicData(w,cfg,base);
+    const fetchData=remote?.fetchData||w.fetch.bind(w);
+    const [historicalRegistry,vehicleProfiles]=remote?[remote.registry,remote.profiles]:await Promise.all([
+      fetchData(`${base}/data/v9/source-registry.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(`registry ${r.status}`);return r.json();}),
+      fetchData(`${base}/data/v9/vehicle-profiles.json`,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(`vehicle profiles ${r.status}`);return r.json();})
     ]);
     const exchangeUrl=new URL('../data/exchange_rates.json',w.location.href).toString();
-    const exchange=await w.fetch(exchangeUrl,{cache:'no-cache'}).then(async r=>{
+    const exchange=await fetchData(exchangeUrl,{cache:'no-cache'}).then(async r=>{
       if(!r.ok){if(cfg.fxArtifactSha256)throw new Error('Pinned FX unavailable');return null;}
       const bytes=new Uint8Array(await r.arrayBuffer());
       if(cfg.fxArtifactSha256&&await w.TCCV9PreparedCandidate.sha256Hex(bytes,w.crypto)!==cfg.fxArtifactSha256)throw new Error('Pinned FX SHA mismatch');
@@ -380,7 +424,7 @@
     }).catch(error=>{if(cfg.fxArtifactSha256)throw error;return null;});
     let registry=historicalRegistry,
       loaders=cfg.preproductionCandidateBase?{}:
-        w.TCCV9BrowserLoaders.createRegistryLoaders({registry,basePath:base,adapters:adapters(w)}),
+        w.TCCV9BrowserLoaders.createRegistryLoaders({registry,basePath:base,adapters:adapters(w),fetchImpl:fetchData}),
       preparedCandidate=null;
     if(cfg.preproductionCandidateBase){
       // NEVER blend unevaluated candidate tariffs into the historical priced catalog.
