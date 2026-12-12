@@ -10,7 +10,7 @@
   function status(v){const s=text(v).toUpperCase();if(s==='AVAILABLE')return'available';if(['OUTOFORDER','INOPERATIVE','REMOVED'].includes(s))return'out_of_service';return'unknown';}
   function powerKw(c){const w=num(c?.max_electric_power);if(w!=null&&w>0)return w/1000;const v=num(c?.max_voltage),a=num(c?.max_amperage);if(v==null||a==null)return null;return text(c?.power_type).toUpperCase()==='AC_3_PHASE'?(v>=380?Math.sqrt(3)*v*a:3*v*a)/1000:v*a/1000;}
   function connectorKind(c){const p=text(c?.power_type).toUpperCase();if(p.startsWith('DC'))return'DC';if(p.startsWith('AC'))return'AC';return text(c?.standard).toUpperCase()||'UNKNOWN';}
-  function tariffPricing(t){
+  function tariffPricing(t,{applyOcpiVat=false}={}){
     if(!t||!Array.isArray(t.elements)||!t.elements.length)return null;
     const groups=[],unresolved=[];
     const currency=text(t.currency||'GBP').toUpperCase();
@@ -42,8 +42,11 @@
       const pcs=Array.isArray(el?.price_components)?el.price_components:[];
       let found=0;
       for(const pc of pcs){
-        const price=num(pc?.price),step=num(pc?.step_size??pc?.stepSize),type=text(pc?.type).toUpperCase();
-        if(price==null||price<0){unresolved.push('invalid_price:'+type);continue;}
+        const unitPrice=num(pc?.price),step=num(pc?.step_size??pc?.stepSize),type=text(pc?.type).toUpperCase();
+        // Gridserve supplies OCPI PriceComponent.price before VAT.
+        const vat=applyOcpiVat&&pc?.vat!=null?num(pc.vat):0;
+        if(unitPrice==null||unitPrice<0||vat==null||vat<0){unresolved.push('invalid_price:'+type);continue;}
+        const price=unitPrice*(1+vat/100);
         if(type==='ENERGY'){rule.pricePerKwh=(rule.pricePerKwh||0)+price;if(step>0)rule.energyStepWh=step;}
         else if(type==='TIME'){rule.chargePerMinute=(rule.chargePerMinute||0)+price/60;if(step>0)rule.chargingTimeStepSeconds=step;}
         else if(type==='FLAT')rule.connectionFee=(rule.connectionFee||0)+price;
@@ -163,7 +166,9 @@
         if(verified)offers.push(verified);
         for(const tid of uniq(c.tariff_ids||[])){
           if(source?.id==='connected-kerb-guest')continue;
-          const tariff=tariffMap.get(tid),pricing=['eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id)?pcprDirectPricing(tariff):tariffPricing(tariff);if(!pricing)continue;
+          const tariff=tariffMap.get(tid),pricing=['eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id)?pcprDirectPricing(tariff):tariffPricing(tariff,{
+            applyOcpiVat:source?.id==='gridserve-pcpr-direct'&&tariff?.tccPriceBasis!=='GBP_including_public_UK_VAT'
+          });if(!pricing)continue;
           const connectorExact=sourceId==='uk-production-open-feeds'||['gridserve-pcpr-direct','blink-uk-pcpr-direct','eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id);
           const nextOffer={id:sourceId+':'+stationKey+':'+eid+':'+cid+':'+tid,provider:text(loc?.operator?.name||source?.name||party),kind:'direct',subscriptionId:null,countries:['GB'],currency:text(tariff.currency||'GBP').toUpperCase(),evseIds:[eid],
             ...(connectorExact?{connectorIds:[cid],stationIds:[text(loc.id)]}:{}),pricing,metadata:{tariffId:tid,partyId:party,sourceName:source?.name||null,connectorId:cid,priceBasis:tariff?.tccPriceBasis||null,pricingScope:source?.pricingScope||null,timeZone:'Europe/London',incompletePricingReason:pricing.incompletePricingReason||null}};
