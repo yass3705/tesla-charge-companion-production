@@ -158,7 +158,7 @@
 
   function evaluateTimelineOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=PricingEngine.offerTimeZone(offer,session);
-    if(pricing.type!=='rules'||pricing.priceSelectionBasis==='session_start_local_time'||!Array.isArray(session.chargeTimeline)||!session.chargeTimeline.length||!session.startAt)return null;
+    if(pricing.type!=='rules'||pricing.priceSelectionBasis==='session_start_local_time'||!timeZone||!Array.isArray(session.chargeTimeline)||!session.chargeTimeline.length||!session.startAt)return null;
     const rule=PricingEngine.matchingRule(pricing,session.startAt,timeZone);if(!rule)return null;
     if(rule.billing==='powerMinute')return null;
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=PricingEngine.minutesUntilRuleBoundary(rule,session.startAt,timeZone);

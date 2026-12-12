@@ -77,4 +77,15 @@ const saascharge=direct.directRule({currency:'EUR',metadata:{originalCurrency:'C
 assert.equal(saascharge.currency,'CHF');
 assert.equal(pricing.evaluateOffer(saascharge,{energyKwh:45,durationMinutes:240}).totalEur,34.5,
   'apply the native Swiss rates of CHF 0.50 per kWh and CHF 0.05 per connected minute');
+
+const dotnl=require('../runtime-overrides/assets/v9/adapters/netherlands-dotnl.js');
+const amsterdam=dotnl.normalizeRow(['NL:UB2:951','Ubitricity','Amsterdam',52.37,4.90,'Ubitricity',null,null,[
+  ['dotnl-0-ac-22_0',null,'AC',22,1,[['timeWindow','09:00','17:00',null,'EUR',.34],
+    ['timeWindow','17:00','21:00',null,'EUR',.35]]]]]);
+const amsterdamQuote=pricing.evaluateOffer(amsterdam.offers[0],{startAt:'2026-12-12T15:30:00Z',timeZone:'UTC',
+  durationMinutes:60,chargingMinutes:60,energyKwh:10});
+assert.equal(amsterdamQuote.complete,true);
+assert.equal(amsterdamQuote.totalEur,3.45,'split equal energy at Amsterdam 17:00, even in a UTC browser');
+assert.equal(sessions.evaluateTimelineOffer(offer(null),{...timeline,timeZone:undefined}),null,
+  'an unknown time zone cannot fall back to the browser clock');
 console.log('V9 pricing time zones, DST and midnight: pass');
