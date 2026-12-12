@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 const url='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
 const locations=[
   ['FR','Paris',48.8566,2.3522],
+  ['FR','Fécamp',49.757,0.3793],
   ['NL','Amsterdam',52.3676,4.9041],
   ['BE','Bruxelles',50.8503,4.3517],
   ['DE','Berlin',52.5200,13.4050],
@@ -70,7 +71,7 @@ async function visit(width,height,touch){
         await page.locator('#simMaxDistance').fill('5',{timeout:10_000});
         await page.locator('#simNow').fill('20',{timeout:10_000});
         await page.locator('#simTarget').fill('80',{timeout:10_000});
-        await page.evaluate(code=>{
+        await page.evaluate(({code,city})=>{
           window.__TCC_LIVE_PROOF__=null;
           window.compare().then(area=>{
             const stations=(area?.stations||[]).filter(station=>station.countryCode===code);
@@ -87,11 +88,28 @@ async function visit(width,height,touch){
                 evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[],
                 components:best.result.components}];
             }).find(item=>item.evseIds.length);
-            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
+            let fecamp=null;
+            if(city==='Fécamp'){
+              let more=document.querySelector('.v9-more-stations');
+              while(more){more.click();more=document.querySelector('.v9-more-stations');}
+              const cards=[...document.querySelectorAll('#results .v9-result-card')];
+              const named=pattern=>cards.filter(card=>pattern.test(card.querySelector(':scope > b')?.textContent||''));
+              const direct=card=>[...card.querySelectorAll('[data-v9-lane-label="Direct"]')];
+              const aldi=named(/ALDI Fécamp/u),mcdonalds=named(/McDonald’s Fécamp/u);
+              fecamp={aldi:aldi.length,carrefour:named(/Carrefour Fécamp/u).length,
+                ibis:named(/ibis budget Fécamp/u).length,leclerc:named(/E\.Leclerc Fécamp/u).length,
+                mcdonalds:mcdonalds.length,lidl:named(/Lidl/u).map(card=>card.querySelector(':scope > b').textContent),
+                aldiDirect:aldi.flatMap(direct).map(row=>row.dataset.v9TariffState),
+                mcdonaldsDirect:mcdonalds.flatMap(direct).filter(row=>row.dataset.v9TariffState==='priced')
+                  .map(row=>({price:row.querySelector('.v9-lane-amount')?.textContent,
+                    evse:row.closest('.v9-pdc-detail')?.querySelector(':scope > .small')?.textContent})),
+                subscriptions:document.querySelectorAll('#v9SubscriptionChoices input').length};
+            }
+            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,fecamp,
               cards:document.querySelectorAll('#results .v9-result-card').length,
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
-        },country);
+        },{code:country,city});
         const observed=await page.waitForFunction(()=>window.__TCC_LIVE_PROOF__,null,{timeout:75_000})
           .then(result=>result.jsonValue());
         assert.equal(observed.error,undefined);
@@ -99,6 +117,14 @@ async function visit(width,height,touch){
         assert.ok(observed.stations>0&&observed.cards>0,`No local results in ${city}`);
         assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
         results.push({city,...observed});
+        if(observed.fecamp){
+          const evidence=observed.fecamp;
+          console.error('Fécamp '+JSON.stringify(evidence));
+          for(const name of ['aldi','carrefour','ibis','leclerc','mcdonalds'])assert.equal(evidence[name],1,`Fécamp: ${name}`);
+          assert.ok(evidence.lidl.length,'Fécamp Lidl is missing');
+          assert.ok(evidence.aldiDirect.length&&!evidence.aldiDirect.includes('priced'),'ALDI has an unsupported Direct price');
+          assert.ok(evidence.mcdonaldsDirect.some(offer=>offer.evse&&offer.price),'No scoped McDonald’s Direct price');
+        }
       }catch(error){
         console.error(`${city} at ${width}px: ${error.message}`);
         results.push({city,country,error:error.message});
