@@ -1173,6 +1173,8 @@
       const history=detail?'<details class="v9-tariff-detail" style="grid-column:1/-1;font-size:12px"><summary>Détail du tarif · '+esc(category.label)+'</summary>'+
         (fullLabels.length?'<div>Grilles et conditions : '+esc(fullLabels.join(' · '))+'</div>':'')+
         (detail.provider==='Electra'&&detail.pricing?.priceSelectionBasis==='session_start_local_time'&&fullLabels.some(label=>label.includes('–'))?'<div>Prix du kWh fixé au début de la recharge. La grille peut changer chaque semaine. Vérifiez le prix dans l’application Electra avant de brancher.</div>':'')+
+        (item?.result?.priceSelectionBasis==='highest_charging_rate'?'<div>Duferco applique à toute la recharge le tarif le plus élevé des créneaux de charge traversés.</div>':'')+
+        (detail.provider==='ENDESA X WAY, S.L.'&&item?.result?.priceSelectionBasis==='session_start_local_time'?'<div>Tarif du connecteur fixé au début de la recharge, selon l’heure locale.</div>':'')+
         feeRows+preauthorisationRow+
         (billed.powerMinute?.estimatedFromChargeCurve?'<div>Estimation selon la courbe de charge du véhicule ; la puissance réellement délivrée peut varier.</div>':'')+
         (source?'<div>Source : '+esc(source)+'</div>':'')+(sourceDate?'<div>Date de la donnée tarifaire : '+esc(sourceDateLabel(sourceDate))+'</div>':'')+

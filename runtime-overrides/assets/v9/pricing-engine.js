@@ -537,6 +537,59 @@
     const minimum=num(pricing?.minimumTotalEur);if(minimum==null||total>=minimum)return{totalEur:money(total),components};
     const topUp=money(minimum-total);return{totalEur:money(minimum),components:{...components,minimumTotal:{minimumEur:minimum,preMinimumTotalEur:money(total),topUpEur:topUp}}};
   }
+  // Same terms and complementary windows: round once per dimension, not per window.
+  function invariantPair(rules){
+    if(rules.length!==2)return false;
+    const [a,b]=rules;
+    const terms=({scope,start,end,...other})=>JSON.stringify(other);
+    return rules.every(r=>r.scope==='timeWindow'&&hm(r.start,null)!=null&&hm(r.end,null)!=null&&
+      !r.days&&!r.daysOfWeek&&!r.validFromDate&&!r.validThroughDate&&!r.holidayOnly&&!r.excludeHolidays)&&
+      hm(a.start)!==hm(a.end)&&hm(a.start)===hm(b.end)&&hm(b.start)===hm(a.end)&&terms(a)===terms(b);
+  }
+  // Endesa's published day/night schedule locks energy at plug-in. Keep the
+  // actual REVE connector prices. Never apply the public app's generic price.
+  function endesaGrid(offer,session,timeZone){
+    const groups=offer.pricing.componentGroups;
+    if(offer.sourceId!=='spain-reve-offers'||offer.provider!=='ENDESA X WAY, S.L.'||
+       !offer.metadata?.reveConnectorId||offer.metadata.channel!=='operator_direct'||
+       groups?.length!==1||groups[0].kind!=='ENERGY')return null;
+    const rules=groups[0].rules,kw=num(session.connectorPowerKw??session.powerKw);
+    const ends={'00:00':'06:59','07:00':'22:59','23:00':'23:59'};
+    if(!rules?.length||!rules.every(r=>r.scope==='timeWindow'&&ends[r.start]&&ends[r.start]===r.end&&r.maxPowerKw>0&&
+      r.pricePerKwh>0&&Object.keys(r).every(k=>['scope','start','end','maxPowerKw','pricePerKwh','energyStepWh'].includes(k))))return null;
+    const minute=minuteOfDay(session.startAt,timeZone);
+    if(!(kw>0)||minute==null)return{complete:false,reason:'missing_rule_context'};
+    const ceiling=Math.min(...rules.filter(r=>r.maxPowerKw>=kw).map(r=>r.maxPowerKw));
+    const selected=rules.filter(r=>r.maxPowerKw===ceiling);
+    const slot=minute<420?'00:00':minute<1380?'07:00':'23:00';
+    const matches=selected.filter(r=>r.start===slot);
+    if(matches.length!==1)return{complete:false,reason:'endesa_unresolved_power_window'};
+    const rule=matches[0],quote=evaluateRule(rule,session);
+    if(quote.complete===false)return quote;
+    return{...quote,priceSelectionBasis:'session_start_local_time',matchedRule:rule,
+      components:{componentGroups:[{kind:'ENERGY',matched:true,costEur:quote.totalEur,components:quote.components,rule,segmented:false}]}};
+  }
+  // Duferco Pay per Use charges the highest band encountered during charging.
+  // Local calendar boundaries include Sundays and Italian holidays.
+  function dufercoPeak(offer,session,timeZone){
+    const p=offer.pricing;
+    if(p.postChargeFee||p.conditionalSessionFees?.length||p.minimumTotalEur||p.longConnectionFee||offer.sourceId!=='italy-verified-offers'||offer.provider!=='Duferco Mobility'||
+       offer.metadata?.channel!=='operator_direct'||p.holidayCalendar!=='IT'||timeZone!=='Europe/Rome'||
+       !p.rules?.length||!p.rules.every(r=>r.pricePerKwh>0&&Object.keys(r).every(k=>
+       ['scope','start','end','daysOfWeek','holidayOnly','excludeHolidays','mustEndSameLocalDay','pricePerKwh'].includes(k))))return null;
+    const duration=num(session.chargingMinutes)??(num(session.durationMinutes)??0)-(num(session.postChargeMinutes)??0);
+    const start=Date.parse(session.startAt);
+    if(!(duration>0)||duration>10080||!Number.isFinite(start))return{complete:false,reason:'missing_rule_context'};
+    let best;
+    for(let ms=start;ms<start+duration*60000;){
+      const at=new Date(ms),r=matchingRule(p,at,timeZone,session);
+      if(!r)return{complete:false,reason:'no_matching_time_rule'};
+      if(!best||r.pricePerKwh>best.pricePerKwh)best=r;
+      // Recheck local time every hour, including clock changes.
+      ms+=Math.min(60,minutesUntilRuleBoundary(r,at,timeZone))*60000-ms%60000;
+    }
+    return{complete:true,...evaluateRule(best,session),matchedRule:best,priceSelectionBasis:'highest_charging_rate'};
+  }
   function evaluateComponentGroups(pricing,session={},timeZone=null){
     const groups=Array.isArray(pricing?.componentGroups)?pricing.componentGroups:[];if(!groups.length)return{complete:false,reason:'missing_component_groups'};
     let total=0,matchedGroups=0;const components={componentGroups:[]};
@@ -551,7 +604,7 @@
       const duration=Math.max(0,num(session.durationMinutes)??0);
       const boundary=pricing?.ocpiFirstMatch===true&&session.startAt?
         minutesUntilRuleBoundary(rule,session.startAt,timeZone):Infinity;
-      const mustSegment=boundary!=null&&Number.isFinite(boundary)&&duration>boundary+1e-9;
+      const mustSegment=!invariantPair(rules)&&boundary!=null&&Number.isFinite(boundary)&&duration>boundary+1e-9;
       if(mustSegment&&(num(session.postChargeMinutes)??0)>0)
         return{complete:false,reason:'ocpi_post_charge_cross_window_requires_independent_segmentation',componentKind:group.kind||null};
       const evaluated=mustSegment?evaluateSegmentedRules(localPricing,session,timeZone):evaluateRule(rule,session);
@@ -787,8 +840,8 @@
       return deferredPrice(offer,session,timeZone);
     }
     if(pricing.type==='component_groups'){
-      const base=evaluateComponentGroups(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
-      const finalized=applyMinimumTotal(pricing,base.totalEur,base.components);return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
+      const base=endesaGrid(offer,session,timeZone)||evaluateComponentGroups(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
+      const finalized=applyMinimumTotal(pricing,base.totalEur,base.components);return{complete:true,...(base.priceSelectionBasis?{priceSelectionBasis:base.priceSelectionBasis,matchedRule:base.matchedRule}:{}),totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
     if(pricing.type!=='rules'){
       const rate=num(pricing.pricePerKwh);if(rate==null)return{complete:false,reason:'unsupported_pricing',offerId:offer?.id||null};
@@ -799,6 +852,8 @@
       const finalized=applyMinimumTotal(pricing,base+conditional.totalEur+post.totalEur,components);
       return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR'};
     }
+    const peak=dufercoPeak(offer,session,timeZone);
+    if(peak)return{...peak,offerId:offer.id,currency:offer.currency,timeZone};
     const match=matchingRuleDetailed(pricing,session.startAt,timeZone,session);if(match.unknown)return{complete:false,reason:match.reason,offerId:offer?.id||null,timeZone};const rule=match.rule;if(!rule)return{complete:false,reason:'no_matching_time_rule',offerId:offer?.id||null,timeZone};
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=minutesUntilRuleBoundary(rule,session.startAt,timeZone);
     let base,segmented=false;
