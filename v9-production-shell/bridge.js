@@ -137,24 +137,25 @@
   function siteAccess(station){
     const access=station?.access||{},code=access.siteAccess;
     const name=accessFold(station?.name),address=accessFold(station?.address);
-    const restrictions=new Set((access.parkingRestrictions||[]).map(accessFold));
+    const venue=name.replace(/\b(?:RUE|IMPASSE|CHEMIN|ROUTE|AVENUE|PLACE|QUAI|BOULEVARD) (?:DE |DES |DU |DE LA )?(?:L )?USINE\b/g,'');
+    const restrictions=new Set((Array.isArray(access.parkingRestrictions)?access.parkingRestrictions:[]).map(accessFold));
     if(hasReviewedPublicAccessHold(station))return 'reviewed';
     if(code==='restricted'||access.publicAccess===false||/^(PRIVATE|STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY)$/.test(accessFold(access.kind))||
       /\b(STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY|FLEET ONLY|NOT OPEN TO THE PUBLIC|NON OUVERT(?:E|ES|S)? AU PUBLIC|INTERDIT AU PUBLIC|RESERVE\w* (?:AU PERSONNEL|AUX SALARIES|AUX EMPLOYES|AUX RESIDENTS)|SOLO (?:DIPENDENTI|EMPLEADOS)|NUR (?:FUR )?MITARBEITER|ALLEEN (?:VOOR )?PERSONEEL)\b/.test(name))return 'restricted';
-    if(code==='mixed')return 'mixed';
-    if(code==='customers'||restrictions.has('CUSTOMERS')||/\b(CUSTOMERS ONLY|GUESTS ONLY|CLIENTELE UNIQUEMENT|RESERVE\w* A LA CLIENTELE|SOLO CLIENTES|NUR FUR KUNDEN|ALLEEN VOOR KLANTEN)\b/.test(name))return 'customers';
     if(/\b(SAFRAN NACELLES|AIRBUS|THALES|DASSAULT AVIATION|SAFRAN AIRCRAFT ENGINES|SAFRAN LANDING SYSTEMS)\b/.test(name)&&
       /\b(PARK|PARKING|PK|PORTE|NAVETTE|ENTREE|USINE|SITE)\b/.test(name+' '+address))return 'industrial';
-    if(/\b(USINE|SITE INDUSTRIEL|SIEGE SOCIAL|MITARBEITERPARKPLATZ|WERKSGELANDE|PERSONEELSPARKING|STAFF CAR PARK|EMPLOYEE PARKING|PARKING (?:DU )?(?:PERSONNEL|SALARIES|ENTREPRISE|PRIVE)|PRIVATE (?:CAR PARK|PARKING)|APARCAMIENTO PRIVADO|PARCHEGGIO PRIVATO|BEDRIJVENTERREIN|DEPOT BUS|FLOTTES? INTERNES?)\b/.test(name)||
+    if(/\b(USINE|SITE INDUSTRIEL|SIEGE SOCIAL|MITARBEITERPARKPLATZ|WERKSGELANDE|PERSONEELSPARKING|STAFF CAR PARK|EMPLOYEE PARKING|PARKING (?:DU )?(?:PERSONNEL|SALARIES|ENTREPRISE|PRIVE)|PRIVATE (?:CAR PARK|PARKING)|APARCAMIENTO PRIVADO|PARCHEGGIO PRIVATO|BEDRIJVENTERREIN|DEPOT BUS|FLOTTES? INTERNES?)\b/.test(venue)||
        /^(?:USINE|SITE INDUSTRIEL|PARKING PRIVE|PRIVATE PARKING|PARKING DU PERSONNEL)\b/.test(address)||access.parkingType==='ON_DRIVEWAY')return 'check';
+    if(code==='mixed')return 'mixed';
+    if(code==='customers'||restrictions.has('CUSTOMERS')||/\b(CUSTOMERS ONLY|GUESTS ONLY|CLIENTELE UNIQUEMENT|RESERVE\w* A LA CLIENTELE|SOLO CLIENTES|NUR FUR KUNDEN|ALLEEN VOOR KLANTEN)\b/.test(name))return 'customers';
     if(code==='conditional'||restrictions.has('PERMIT'))return 'conditional';
     if(restrictions.has('DISABLED'))return 'pmr';
     if(code==='open'||access.kind==='public'||access.kind==='public-network')return 'declared';
-    if(/\b(HOTEL|MOTEL|RESORT|GASTHOF|ALBERGO|AUBERGE|CAMPING|RESTAURANT|SUPERMARCHE|ALDI|LIDL|CARREFOUR|SUPERMARKET|IBIS|NOVOTEL|MERCURE|HOLIDAY INN)\b/.test(name+' '+accessFold(station.physicalOperator?.name)))return 'host';
+    if(/\b(HOTEL|MOTEL|RESORT|GASTHOF|ALBERGO|AUBERGE|CAMPING|RESTAURANT|SUPERMARCHE|ALDI|LIDL|CARREFOUR|SUPERMARKET|E LECLERC|KAUFLAND|TESCO|IKEA|MERCADONA|INTERMARCHE|KFC|BURGER KING|MC ?DONALD S|IBIS|NOVOTEL|MERCURE|HOLIDAY INN)\b/.test(name+' '+accessFold(station.physicalOperator?.name)))return 'host';
     return 'unknown';
   }
   const accessNotes={
-    declared:'Accès public déclaré par la source · horaires à vérifier',
+    declared:'Accès déclaré libre · horaires et conditions sur place à vérifier',
     conditional:'Accès sous conditions · vérifier les modalités avant le départ',
     customers:'Parking réservé à la clientèle · vérifier les conditions',
     mixed:'Conditions différentes ou incomplètes selon la prise · vérifier sur place',
@@ -184,17 +185,26 @@
     const named=street.split(/\s+[–-]\s+(?=\d+ |rue |avenue |route )/iu)[0];
     const poi=/^(?:HOTEL|RESTAURANT|GARE (?:DE|DU|DES|SNCF|TGV)|BAHNHOF|RAILWAY STATION|ESTACION DE TREN|STAZIONE FERROVIARIA|CENTRE COMMERCIAL|CENTRO COMERCIAL|SUPERMARCHE|AEROPORT|CAMPING|HOPITAL)\b/.test(accessFold(named))||
       hostBrands.some(([pattern])=>pattern.test(accessFold(named)));
-    const locality=station.countryCode==='FR'?address.match(/\b\d{5}[ ,]+([^,]+)(?:,|$)/u)?.[1]?.trim():'';
+    const parts=address.split(',').map(p=>p.trim()).filter(Boolean);
+    technical=technical||/^Freshmile France\/[a-z\d_-]+$/iu.test(name);
+    let locality='';
+    if(station.countryCode==='FR'){
+      const after=address.match(/\b\d{5}[ ,]+([^,]+)(?:,|$)/u)?.[1]?.trim();
+      locality=after&&!/^(?:France|\d+)$/iu.test(after)?after:
+        address.match(/,\s*([^,\d]+?)\s+\d{5}(?: France)?(?:,|$)/iu)?.[1]||'';
+    }else if(station.countryCode==='DE'&&parts.length>1)locality=parts.at(-1);
+    else if(station.countryCode==='GB')locality=parts[1]||'';
+    if(!/\p{L}/u.test(locality))locality='';
     const short=technical||!name||raw===accessFold(locality)&&!!locality||hosts.includes(raw)||/^(?:PARKING|STATION|BORNE|PARKPLATZ|CAR PARK)(?: \d+)?$/.test(raw);
     if(poi&&short&&named.length<=85&&!/\b(?:RUE|AVENUE|ROUTE|BOULEVARD)\b/.test(accessFold(named))){
       return named+(locality&&!accessFold(named).includes(accessFold(locality))?' · '+title(locality):'');
     }
-    if(!brand||raw.includes(accessFold(brand))||/\b(?:LOGISTIQUE|LOGISTICS|WAREHOUSE|ENTREPOT|SIEGE SOCIAL)\b/.test(raw))return '';
+    if(!brand||raw.includes(accessFold(brand))||brand==='E.Leclerc'&&/\bLECLERC\b/.test(raw)||/\b(?:LOGISTIQUE|LOGISTICS|WAREHOUSE|ENTREPOT|SIEGE SOCIAL)\b/.test(raw))return '';
     if(!short&&(!hosts[0]||!hostBrands.some(([pattern])=>pattern.test(hosts[0]))))return '';
-    const road=street.replace(/\s+\d{5}\b.*$/u,'').trim();
+    const road=(/^\d+$/.test(street)&&parts[1]?street+' '+parts[1]:street).replace(/\s+\d{5}\b.*$/u,'').trim();
     const town=technical||hosts.includes(raw)?locality:name;
     const label=brand+(town&&!accessFold(town).includes(accessFold(brand))?' '+title(town):'');
-    return label+(road&&accessFold(road)!==accessFold(town)&&!accessFold(road).includes(accessFold(brand))?' · '+road:'');
+    return label+(road&&!accessFold(town).includes(accessFold(road))&&!accessFold(road).includes(accessFold(brand))?' · '+road:'');
   }
   function stationDisplayName(station){
     const site=reviewedPhysicalSite(station);if(site)return site.label;

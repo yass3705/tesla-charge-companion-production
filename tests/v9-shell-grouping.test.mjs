@@ -123,3 +123,6 @@ assert.equal(siteAccess({name:'Hotel Berlin',access:{siteAccess:'mixed'}}),'mixe
 assert.equal(siteAccess({name:'Office staff only'}),'restricted');
 assert.equal(siteAccess({name:'Parking de la gare',address:'Rue de l’Usine'}),'unknown');
 assert.equal(siteAccess({name:'Supercharger',access:{kind:'24_7'}}),'unknown');
+assert.equal(stationDisplayName({countryCode:'DE',name:'Mer Germany GmbH',physicalOperator:{name:'Mer Germany GmbH'},address:'Bahnhof, 0, 83661, Lenggries'}),'Bahnhof · Lenggries');
+assert.equal(stationDisplayName({countryCode:'FR',name:'Freshmile France/ZAJRFADFMD',physicalOperator:{name:'E.LECLERC | FR*LE2'},address:'D925, Étalondes 76260 France'}),'E.Leclerc Étalondes · D925');
+assert.equal(siteAccess({name:'Parking chemin de l’usine'}),'unknown');
