@@ -67,3 +67,15 @@ assert.equal(plain.complete,true,'zero-fee tariffs do not require a SOC timeline
 close(plain.totalEur,4);
 
 console.log('V9 congestion SOC80/toggle/independent lanes: pass');
+
+// A window replaces energy only. Keep the independent bands from this offer.
+const policy={startsAtSoc:80,rateEurPerMinute:.4,dcOnly:true};
+const platform={...offer,kind:'emsp',pricing:{type:'rules',timeZone:'Europe/Paris',priceSelectionBasis:'session_start_local_time',rules:[
+  {...bandedRule,pricePerKwh:.39,electraCongestionPolicy:policy},
+  {scope:'timeWindow',start:'10:00',end:'14:00',pricePerKwh:.49,electraCongestionPolicy:policy}
+]}};
+close(engine.evaluateOffer(platform,{...session,chargingKind:'DC'}).totalEur,12.9);
+close(engine.evaluateOffer(platform,{...session,chargingKind:'AC'}).totalEur,4.9);
+close(engine.evaluateOffer(platform,{...session,chargingKind:'DC',includeCongestionFees:false}).totalEur,4.9);
+const roaming={...platform,provider:'Electroverse',pricing:{...platform.pricing,rules:[{...platform.pricing.rules[1],electraCongestionPolicy:undefined}]}};
+close(engine.evaluateOffer(roaming,{...session,chargingKind:'DC'}).totalEur,4.9);
