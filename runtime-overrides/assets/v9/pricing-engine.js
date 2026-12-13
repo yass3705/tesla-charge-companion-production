@@ -9,12 +9,22 @@
   function offerTimeZone(offer,session={}){
     return offer?.pricing?.timeZone||offer?.metadata?.timeZone||session.stationTimeZone||session.timeZone||null;
   }
+  const localClocks=new Map();
+  function clockFor(timeZone){
+    if(!localClocks.has(timeZone)){
+      const time=new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+      const date=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'});
+      if(localClocks.size>=64)localClocks.clear();
+      localClocks.set(timeZone,{time,date,minutes:new Map()});
+    }
+    return localClocks.get(timeZone);
+  }
   function minuteOfDay(value,timeZone){
     if(typeof value==='number'&&Number.isFinite(value))return ((Math.floor(value)%1440)+1440)%1440;
     const d=value instanceof Date?value:new Date(value);if(Number.isNaN(d.getTime()))return null;
     if(timeZone){
       try{
-        const parts=new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);
+        const parts=clockFor(timeZone).time.formatToParts(d);
         const get=t=>Number(parts.find(p=>p.type===t)?.value||0);
         return get('hour')*60+get('minute')+get('second')/60;
       }catch(_){return null;}
@@ -25,7 +35,7 @@
     const d=value instanceof Date?value:new Date(value);if(Number.isNaN(d.getTime()))return null;
     try{
       if(timeZone){
-        const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).formatToParts(d);
+        const parts=clockFor(timeZone).date.formatToParts(d);
         const get=t=>parts.find(p=>p.type===t)?.value;
         const weekdays={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
         const weekday=weekdays[get('weekday')];
@@ -806,11 +816,19 @@
     if(clock&&(!timeZone||!Number.isFinite(start)))return fail('after_minutes_local_clock_required');
     let fee=0,minutes=0;
     const nights=new Map();
-    const fmt=clock?new Intl.DateTimeFormat('en-GB',{timeZone,hourCycle:'h23',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):null;
+    const local=clock?clockFor(timeZone):null;
+    if(local&&!local.feeClock)local.feeClock=new Intl.DateTimeFormat('en-GB',{timeZone,hourCycle:'h23',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
     for(let pos=from;pos<until-1e-9;){
       const at=start+Math.round(pos*60000);
       const end=clock?Math.min(until,pos+(60000-(at%60000))/60000):until;
-      const parts=clock?Object.fromEntries(fmt.formatToParts(new Date(at)).map(p=>[p.type,+p.value])):null;
+      // Absolute minute keys keep both occurrences of a repeated local hour distinct.
+      const keyMinute=Math.floor(at/60000);
+      let parts=local?.minutes.get(keyMinute);
+      if(clock&&!parts){
+        parts=Object.fromEntries(local.feeClock.formatToParts(new Date(at)).map(p=>[p.type,+p.value]));
+        if(local.minutes.size>=4096)local.minutes.clear();
+        local.minutes.set(keyMinute,parts);
+      }
       const t=clock?parts.hour*60+parts.minute:0;
       for(const [a,b,seconds,hourly,maxSeconds] of bands){
         if(!(a<b?t>=a&&t<b:t>=a||t<b))continue;
@@ -840,7 +858,7 @@
     const needsLocalTime=rules.some(rule=>rule.scope==='timeWindow'||rule.daysOfWeek!=null||rule.days!=null||rule.holidayOnly===true||rule.excludeHolidays===true||rule.validFromDate!=null||rule.validThroughDate!=null);
     if(needsLocalTime&&!timeZone)return{complete:false,reason:'missing_tariff_time_zone',offerId:offer?.id||null};
     if(timeZone){
-      try{new Intl.DateTimeFormat('en-GB',{timeZone});}
+      try{clockFor(timeZone);}
       catch(_){return{complete:false,reason:'invalid_tariff_time_zone',offerId:offer?.id||null,timeZone};}
     }
     if(pricing.type==='rules'&&rules.some(r=>num(r.afterMinutesRate)>0)){

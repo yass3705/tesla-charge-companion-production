@@ -20,15 +20,29 @@
   function createEngine(config={}){
     const base=DataEngine.createEngine(config),coverage=coverageIndex(config.registry||{}),routeProvider=config.routeProvider||null,vehicleCatalog=VehicleProfileEngine.createCatalog(config.vehicleProfiles||[]);
     function deriveSubscriptionOptions(stations,filters={}){return filterSubscriptions(applyCoverage(OfferEngine.deriveSubscriptionOptions(stations,{}),coverage),filters);}
-    async function queryArea(query={}){
-      const area=await base.queryArea(query),allStations=(area.stations||[]).map(st=>OfferEngine.mergeStationOffers(st,[],{countryCode:st.countryCode||query.countryCode})),allById=new Map(allStations.map(st=>[st.id,st])),baseRoutingCandidates=(area.routingCandidates||[]).map(st=>allById.get(st.id)||st),stations=boundedStations(allStations,baseRoutingCandidates,query.stationLimit),stationById=new Map(stations.map(st=>[st.id,st]));
-      const routingCandidates=baseRoutingCandidates.map(st=>stationById.get(st.id)).filter(Boolean),subscriptions=deriveSubscriptionOptions(stations,query.subscriptionFilters||{});
+    async function queryArea(query={}){return evaluateQuery(query);}
+    // The full inventory, joins and route budget belong to the search, not to
+    // each ranking batch. Keep this snapshot local to the caller's search.
+    async function prepareSearch(query){
+      const full=await evaluateQuery({...query,stationLimit:0,stationOffset:0,skipSessionEvaluation:true,omitSubscriptionOptions:true});
+      const byId=new Map(full.stations.map(st=>[st.id,st]));
+      return {full,page:(stationIds,stationOffset)=>evaluateQuery({...query,stationIds,stationOffset},
+        {...full,stations:stationIds.map(id=>byId.get(id)).filter(Boolean)})};
+    }
+    async function evaluateQuery(query,prepared){
+      const area=prepared||await base.queryArea(query);
+      const allStations=prepared?area.stations:area.stations.map(st=>OfferEngine.mergeStationOffers(st,[],{countryCode:st.countryCode||query.countryCode}));
+      const baseRoutingCandidates=area.routingCandidates||[];
+      const stations=prepared?allStations:boundedStations(allStations,baseRoutingCandidates,query.stationLimit);
+      const stationById=new Map(stations.map(st=>[st.id,st]));
+      const routingCandidates=baseRoutingCandidates.map(st=>stationById.get(st.id)).filter(Boolean),subscriptions=query.omitSubscriptionOptions?[]:deriveSubscriptionOptions(stations,query.subscriptionFilters||{});
       const resolvedVehicle=VehicleProfileEngine.resolve({catalog:vehicleCatalog,profileId:query.vehicleProfileId||query.session?.vehicleProfileId,profile:query.vehicleProfile,session:query.session||{}}),session=resolvedVehicle.session;
       let routeResult={byStationId:{},errors:[],routedCount:0,requestedCount:0,timedOut:false,aborted:false};const provider=query.routeProvider||routeProvider;
-      if(query.session&&provider&&query.origin)routeResult=await RoutingEngine.routeCandidates(routingCandidates,{origin:query.origin,provider,session,concurrency:query.routingConcurrency||6,requestTimeoutMs:query.routingRequestTimeoutMs||6000,budgetMs:query.routingBudgetMs||25000,signal:query.signal});
+      if(prepared)routeResult=prepared.routeResult;
+      else if(query.session&&provider&&query.origin)routeResult=await RoutingEngine.routeCandidates(routingCandidates,{origin:query.origin,provider,session,concurrency:query.routingConcurrency||6,requestTimeoutMs:query.routingRequestTimeoutMs||6000,budgetMs:query.routingBudgetMs||25000,signal:query.signal});
       const routeMap={...(area.routes?.byStationId||area.routes||{}),...(query.route?.byStationId||query.route||{}),...(routeResult.byStationId||{})};
       let sessionPlans=null,sessionEvaluations=null,stationScores=null,rankedStations=null;
-      if(query.session){
+      if(query.session&&!query.skipSessionEvaluation){
         sessionPlans=SessionPlannerEngine.planArea(stations,session,{route:{byStationId:routeMap}});
         const selectedSubscriptions=query.selectedSubscriptions||session.selectedSubscriptions||[],targetCurrency=query.targetCurrency||session.targetCurrency||'EUR',fxRates=query.fxRates||session.fxRates||{};
         const evalRows=stations.map(st=>({station:st,evaluation:SessionEngine.evaluateStation(st,sessionPlans[st.id]?.effectiveSession||session,{selectedSubscriptions,targetCurrency,fxRates})}));
@@ -39,9 +53,9 @@
       }
       const missedTargets=sessionPlans?Object.values(sessionPlans).filter(p=>p&&!p.targetReached).length:0,stationLimit=number(query.stationLimit);
       const sourceStationCount=number(area.diagnostics?.sourceStationCount)??allStations.length,limitApplied=area.diagnostics?.stationLimitApplied===true||(stationLimit!=null&&stationLimit>0&&allStations.length>stations.length);
-      return{...area,stations,routingCandidates,subscriptions,vehicleProfile:resolvedVehicle.profile,effectiveSession:session,routes:{byStationId:routeMap},routeResult,sessionPlans,sessionEvaluations,stationScores,rankedStations,diagnostics:{...(area.diagnostics||{}),sourceStationCount,stationLimitApplied:limitApplied,stationLimit:stationLimit!=null&&stationLimit>0?Math.floor(stationLimit):null,subscriptionOptionCount:subscriptions.length,vehicleProfileId:resolvedVehicle.profile?.id||null,vehicleProfileResolved:!!resolvedVehicle.profile,routingRequestedCount:routeResult.requestedCount,routedStationCount:routeResult.routedCount,routingErrorCount:routeResult.errors.length,routingTimedOut:routeResult.timedOut===true,routingAborted:routeResult.aborted===true,routingDurationMs:number(routeResult.durationMs),sessionPlannedStationCount:sessionPlans?Object.keys(sessionPlans).length:0,targetMissedStationCount:missedTargets,sessionEvaluatedStationCount:sessionEvaluations?Object.keys(sessionEvaluations).length:0,sessionComparableStationCount:sessionEvaluations?Object.values(sessionEvaluations).filter(x=>x?.best).length:0,scoredStationCount:stationScores?Object.keys(stationScores).length:0,fullyScoredStationCount:stationScores?Object.values(stationScores).filter(x=>x?.complete?.pricing&&x?.complete?.route&&x?.complete?.charging&&x?.complete?.session).length:0}};
+      return{...area,query:prepared?query:area.query,stations,routingCandidates,subscriptions,vehicleProfile:resolvedVehicle.profile,effectiveSession:session,routes:{byStationId:routeMap},routeResult,sessionPlans,sessionEvaluations,stationScores,rankedStations,diagnostics:{...(area.diagnostics||{}),sourceStationCount,stationLimitApplied:limitApplied,stationLimit:stationLimit!=null&&stationLimit>0?Math.floor(stationLimit):null,subscriptionOptionCount:subscriptions.length,vehicleProfileId:resolvedVehicle.profile?.id||null,vehicleProfileResolved:!!resolvedVehicle.profile,routingRequestedCount:routeResult.requestedCount,routedStationCount:routeResult.routedCount,routingErrorCount:routeResult.errors.length,routingTimedOut:routeResult.timedOut===true,routingAborted:routeResult.aborted===true,routingDurationMs:number(routeResult.durationMs),sessionPlannedStationCount:sessionPlans?Object.keys(sessionPlans).length:0,targetMissedStationCount:missedTargets,sessionEvaluatedStationCount:sessionEvaluations?Object.keys(sessionEvaluations).length:0,sessionComparableStationCount:sessionEvaluations?Object.values(sessionEvaluations).filter(x=>x?.best).length:0,scoredStationCount:stationScores?Object.keys(stationScores).length:0,fullyScoredStationCount:stationScores?Object.values(stationScores).filter(x=>x?.complete?.pricing&&x?.complete?.route&&x?.complete?.charging&&x?.complete?.session).length:0}};
     }
-    return{...base,queryArea,vehicleProfiles:vehicleCatalog.list,vehicleProfile:id=>vehicleCatalog.get(id),eligibleOffers:OfferEngine.eligibleOffers,deriveSubscriptionOptions,dedupeOffers:OfferEngine.dedupeOffers,mergeStationOffers:OfferEngine.mergeStationOffers,evaluateStation:SessionEngine.evaluateStation,evaluateArea:SessionEngine.evaluateArea,scoreStation:StationScoreEngine.scoreStation,scoreArea:StationScoreEngine.scoreArea,routeCandidates:RoutingEngine.routeCandidates,planStation:SessionPlannerEngine.planStation,planArea:SessionPlannerEngine.planArea};
+    return{...base,queryArea,prepareSearch,vehicleProfiles:vehicleCatalog.list,vehicleProfile:id=>vehicleCatalog.get(id),eligibleOffers:OfferEngine.eligibleOffers,deriveSubscriptionOptions,dedupeOffers:OfferEngine.dedupeOffers,mergeStationOffers:OfferEngine.mergeStationOffers,evaluateStation:SessionEngine.evaluateStation,evaluateArea:SessionEngine.evaluateArea,scoreStation:StationScoreEngine.scoreStation,scoreArea:StationScoreEngine.scoreArea,routeCandidates:RoutingEngine.routeCandidates,planStation:SessionPlannerEngine.planStation,planArea:SessionPlannerEngine.planArea};
   }
   return{createEngine,applyCoverage,filterSubscriptions,boundedStations};
 });

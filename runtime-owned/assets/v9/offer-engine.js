@@ -49,7 +49,7 @@
   }
 
   function semanticKey(raw,countryCode){
-    const offer=materializeOffer(raw,countryCode)||clone(raw)||{};
+    const offer=raw?.ratesByCountry?(materializeOffer(raw,countryCode)||raw):(raw||{});
     const cc=country(countryCode||offer.countryCode);
     // Identical rate schedules can be attached to different connectors.
     // Keep their identities and validity windows through station-level deduplication.
@@ -105,15 +105,15 @@
       const offer=materializeOffer(raw,countryCode);if(!offer)continue;
       const key=semanticKey(offer,countryCode);
       const current=groups.get(key);
-      if(!current){const first=clone(offer);first.provenance=uniq([...(first.provenance||[]).map(p=>stableStringify(p)),stableStringify(provenanceEntry(first))]).map(s=>JSON.parse(s));first.aliases=uniq([...(first.aliases||[]),text(first.id||first.offerId)]).sort();groups.set(key,first);}
+      if(!current){const first=offer;first.provenance=uniq([...(first.provenance||[]).map(p=>stableStringify(p)),stableStringify(provenanceEntry(first))]).map(s=>JSON.parse(s));first.aliases=uniq([...(first.aliases||[]),text(first.id||first.offerId)]).sort();groups.set(key,first);}
       else groups.set(key,mergeEquivalentOffers(current,offer));
     }
-    return [...groups.values()].sort((a,b)=>semanticKey(a,countryCode).localeCompare(semanticKey(b,countryCode)));
+    return [...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,offer])=>offer);
   }
 
   function mergeStationOffers(station,incomingOffers,{countryCode}={}){
-    const out=clone(station)||{};
-    out.offers=dedupeOffers([...(out.offers||[]),...(incomingOffers||[])],{countryCode:countryCode||out.countryCode});
+    const out=clone({...station,offers:[]});
+    out.offers=dedupeOffers([...(station?.offers||[]),...(incomingOffers||[])],{countryCode:countryCode||out.countryCode});
     return out;
   }
 

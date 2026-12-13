@@ -53,6 +53,26 @@ async function checkBois(page){
       if(!izivia)assert.ok(row.days);
     }
   }
+  await page.locator('#simTarget').fill('95');
+  await page.evaluate(async()=>{await window.compare();});
+  const card=page.locator('.v9-result-card').filter({hasText:'FRELCE2EV6'});
+  const toggle=card.locator('.v9-card-congestion');
+  const lane=card.locator('.v9-pdc-detail').filter({hasText:'FRELCE2EV6'}).locator('[data-v9-lane-label="Direct"]').first();
+  const totals=await lane.evaluate(el=>({...el.dataset}));
+  assert.ok(+totals.v9IncludedTotal>+totals.v9ExcludedTotal,JSON.stringify(totals));
+  for(const included of [false,true]){
+    const previous=await toggle.elementHandle();
+    await toggle.click();
+    await previous.waitForElementState('hidden');
+    assert.equal(await toggle.isChecked(),included);
+    assert.equal(await lane.getAttribute('data-v9-effective-total'),included?totals.v9IncludedTotal:totals.v9ExcludedTotal);
+  }
+  await page.locator('#simUnplugTime').fill('12:00');
+  assert.ok(await toggle.isDisabled());
+  await page.evaluate(async()=>{await window.compare();});
+  assert.equal(await page.locator('#results .v9-card-congestion,#results .v9-congestion-toggle').count(),0);
+  await page.locator('#simUnplugTime').fill('');
+  await page.locator('#simTarget').fill('80');
   return proof;
 }
 
