@@ -77,7 +77,7 @@ async function visit(width,height,touch){
           document.querySelector('#simTime').value='10:00';
           document.querySelector('#simDate').value='2026-12-14';
           const t=performance.now();
-          window.compare().then(area=>{
+          window.compare().then(async area=>{
             const stations=(area?.stations||[]).filter(station=>station.countryCode===code);
             const sample=stations.flatMap(station=>{
               const evaluation=area.sessionEvaluations?.[station.id];
@@ -92,7 +92,11 @@ async function visit(width,height,touch){
                 evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[],
                 components:best.result.components}];
             }).find(item=>item.evseIds.length);
-            window.__TCC_LIVE_PROOF__={ms:Math.round(performance.now()-t),ranked:area?.diagnostics.globallyRankedStationCount,
+            const ms=Math.round(performance.now()-t), cards=document.querySelectorAll('#results .v9-result-card').length;
+            const start=performance.now(),next=await area.navigateToPage(1);
+            const secondMs=Math.round(performance.now()-start);
+            const page2=new Set(next.stations.map(st=>st.id));
+            window.__TCC_LIVE_PROOF__={ms,secondMs,firstCards:cards,distinct:page2.size>0&&!stations.some(st=>page2.has(st.id)),ranked:area?.diagnostics.globallyRankedStationCount,
               top:area.mapRankingRows.slice(0,20).map(row=>[row.station.id,row.total]),country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
               cards:document.querySelectorAll('#results .v9-result-card').length,
               sources:area?.diagnostics?.sources||{},sourceErrors:area?.diagnostics?.errors||[],
@@ -107,6 +111,37 @@ async function visit(width,height,touch){
         assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
         console.error('BENCH '+JSON.stringify([width,observed.ms,observed.ranked,observed.cards,observed.top]));
         assert.ok(observed.ranked>160);
+        assert.ok(observed.distinct);
+        console.error('PAGE2 '+JSON.stringify([width,observed.secondMs]));
+        await page.evaluate(()=>{
+          sessionStorage.setItem('tcc-v9-country:48.799,2.035','FR');
+          document.querySelector('#simOrigin').value='48.79869, 2.03472';
+          document.querySelector('#simMaxDistance').value='1';
+          document.querySelector('#simDate').value='2026-12-12';
+          document.querySelector('#simTime').value='09:45';
+        });
+        await page.locator('#simTarget').fill('95');
+  await page.evaluate(async()=>{await window.compare();});
+  const card=page.locator('.v9-result-card').filter({hasText:'FRELCE2EV6'});
+  const toggle=card.locator('.v9-card-congestion');
+  const lane=card.locator('.v9-pdc-detail').filter({hasText:'FRELCE2EV6'}).locator('[data-v9-lane-label="Direct"]').first();
+  const totals=await lane.evaluate(el=>({...el.dataset}));
+  assert.ok(+totals.v9IncludedTotal>+totals.v9ExcludedTotal,JSON.stringify(totals));
+  for(const included of [false,true]){
+    const previous=await toggle.elementHandle();
+    await toggle.click();
+    await previous.waitForElementState('hidden');
+    assert.equal(await toggle.isChecked(),included);
+    assert.equal(await lane.getAttribute('data-v9-effective-total'),included?totals.v9IncludedTotal:totals.v9ExcludedTotal);
+  }
+  await page.locator('#simUnplugTime').fill('12:00');
+  assert.ok(await toggle.isDisabled());
+  await page.evaluate(async()=>{await window.compare();});
+  assert.equal(await page.locator('#results .v9-card-congestion,#results .v9-congestion-toggle').count(),0);
+  await page.locator('#simUnplugTime').fill('');
+  await page.locator('#simTarget').fill('80');
+
+        console.error('FEES '+JSON.stringify([width,totals.v9IncludedTotal,totals.v9ExcludedTotal]));
         results.push({city,...observed});
       }catch(error){
         console.error(`${city} at ${width}px: ${error.message}`);
