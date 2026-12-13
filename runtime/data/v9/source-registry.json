@@ -1565,6 +1565,8 @@
       "active": true,
       "optional": false,
       "policy": "France national station/EVSE identities are the sole attachment hub. Electra offers attach independently by exact national IRVE EVSE ID; no Electroverse dependency and no proximity inference.",
+      "tariffCollectedAt": "2026-10-19T10:55:35.166Z",
+      "verifiedZeroEnergyLocations": [],
       "irveIdentityReview": {
         "path": "../snapshot-inputs/FR/irve-source-review.json.gz",
         "platform": "electra"
