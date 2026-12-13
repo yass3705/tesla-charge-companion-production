@@ -111,24 +111,23 @@ def main():
             nl_all=snap/"data/non_tesla_netherlands/all.json.gz"
         assert nl_manifest.exists() and nl_manifest.stat().st_size>0, "Data Lab NL override manifest missing/empty"
         assert nl_all.exists() and nl_all.stat().st_size>0, "Data Lab NL override runtime missing/empty"
+    # build_snapshot always copies these engines from Production, even for
+    # historical data snapshots. Require byte parity with their actual sources.
+    prod_root=pathlib.Path(__file__).resolve().parents[1]
+    owned_paths={"assets/v9/runtime-engine.js","assets/v9/offer-engine.js"}
     if allow_production_owned_runtime:
-        # Compare migrated modules with Production's immutable own sources,
-        # retaining baseline equality for all other critical files.
-        prod_root=pathlib.Path(__file__).resolve().parents[1]
-        owned_paths={
-            "assets/v9/runtime-engine.js",
-            "assets/v9/offer-engine.js",
+        owned_paths.update({
             "assets/v9/routing-engine.js",
             "assets/v9/browser-loaders.js",
             "assets/v9/browser-routing.js",
-        }
-        critical=[rel for rel in critical if rel not in owned_paths]
-        for rel in sorted(owned_paths):
-            owned=prod_root/"runtime-owned"/rel
-            live=snap/rel
-            assert owned.is_file() and owned.stat().st_size>0, f"Production-owned source absent: {rel}"
-            assert live.is_file() and sha(live)==sha(owned), f"Production-owned runtime mismatch: {rel}"
-    checked=0
+        })
+    critical=[rel for rel in critical if rel not in owned_paths]
+    for rel in sorted(owned_paths):
+        owned=prod_root/"runtime-owned"/rel
+        live=snap/rel
+        assert owned.is_file() and owned.stat().st_size>0, f"Production-owned source absent: {rel}"
+        assert live.is_file() and sha(live)==sha(owned), f"Production-owned runtime mismatch: {rel}"
+    checked=len(owned_paths)
     for rel in critical:
         a=stable/rel
         b=snap/rel
