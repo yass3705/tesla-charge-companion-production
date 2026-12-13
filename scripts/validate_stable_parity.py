@@ -117,6 +117,7 @@ def main():
         prod_root=pathlib.Path(__file__).resolve().parents[1]
         owned_paths={
             "assets/v9/runtime-engine.js",
+            "assets/v9/offer-engine.js",
             "assets/v9/routing-engine.js",
             "assets/v9/browser-loaders.js",
             "assets/v9/browser-routing.js",

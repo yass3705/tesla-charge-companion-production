@@ -32,7 +32,8 @@
     async function evaluateQuery(query,prepared){
       const area=prepared||await base.queryArea(query);
       const allStations=prepared?area.stations:area.stations.map(st=>OfferEngine.mergeStationOffers(st,[],{countryCode:st.countryCode||query.countryCode}));
-      const baseRoutingCandidates=area.routingCandidates||[];
+      // The per-operator floor can exceed the global road request budget.
+      const baseRoutingCandidates=query.globalRouting?(area.routingCandidates||[]).slice(0,query.routingBudget??80):(area.routingCandidates||[]);
       const stations=prepared?allStations:boundedStations(allStations,baseRoutingCandidates,query.stationLimit);
       const stationById=new Map(stations.map(st=>[st.id,st]));
       const routingCandidates=baseRoutingCandidates.map(st=>stationById.get(st.id)).filter(Boolean),subscriptions=query.omitSubscriptionOptions?[]:deriveSubscriptionOptions(stations,query.subscriptionFilters||{});
