@@ -47,7 +47,7 @@
       const tiles=selectTiles(manifest,query);
       const payloads=await Promise.all(tiles.map(t=>fetchJson(join(basePath,`${source.root}${t.file}`),fetchImpl)));
       const rows=payloads.flatMap(p=>Array.isArray(p)?p:(p?.stations||p?.rows||[]));
-      return rows.map(row=>adapter.normalizeRow(row,{countryCode:(source.countries||[]).find(x=>x!=='*')||query.countryCode,sourceId:source.id,schemaVersion:manifest.schemaVersion,queryDate:query.date})).filter(Boolean);
+      return rows.map(row=>adapter.normalizeRow(row,{countryCode:(source.countries||[]).find(x=>x!=='*')||query.countryCode,sourceId:source.id,schemaVersion:manifest.schemaVersion,queryDate:query.date,siteAccess:manifest.siteAccess?.[row?.[0]]})).filter(Boolean);
     };
   }
 

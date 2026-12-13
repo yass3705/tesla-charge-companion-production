@@ -28,6 +28,15 @@ for t in manifest["tiles"]:
     shutil.copy2(source/t["file"],out/"tiles"/name)
     shutil.copy2(source/t["file"],out/name)
 published={**manifest,"tiles":tiles}
+access=a.datalab/"site-access.json"
+if access.is_file():
+    try:
+        extra=json.loads(access.read_bytes())
+        if extra["sha"]==manifest["allSha256"] and isinstance(extra["codes"],dict):
+            published["siteAccess"]=extra["codes"]
+            print("IRVE access codes installed",len(extra["codes"]))
+    except (ValueError, KeyError, TypeError, OSError):
+        print("Optional IRVE access unavailable")
 (out/"manifest.json").write_text(json.dumps(published,ensure_ascii=False,separators=(",",":"))+"\n")
 print(json.dumps({"source":"Data Lab","stationCount":manifest["stationCount"],
                   "pdcCount":manifest.get("pdcCount"),"tileCount":len(tiles),

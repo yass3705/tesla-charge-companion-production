@@ -114,11 +114,10 @@ def main():
     # build_snapshot always copies these engines from Production, even for
     # historical data snapshots. Require byte parity with their actual sources.
     prod_root=pathlib.Path(__file__).resolve().parents[1]
-    owned_paths={"assets/v9/runtime-engine.js","assets/v9/offer-engine.js"}
+    owned_paths={"assets/v9/runtime-engine.js","assets/v9/offer-engine.js","assets/v9/browser-loaders.js"}
     if allow_production_owned_runtime:
         owned_paths.update({
             "assets/v9/routing-engine.js",
-            "assets/v9/browser-loaders.js",
             "assets/v9/browser-routing.js",
         })
     critical=[rel for rel in critical if rel not in owned_paths]

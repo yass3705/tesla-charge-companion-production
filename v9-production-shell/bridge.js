@@ -133,6 +133,79 @@
     if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label)||/^[A-Z]{2}[*:][A-Z0-9]{3}\/\d{6,}$/iu.test(label))return true;
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
+  // Opening hours, a roaming price and PMR parking never establish public entry.
+  function siteAccess(station){
+    const access=station?.access||{},code=access.siteAccess;
+    const name=accessFold(station?.name),address=accessFold(station?.address);
+    const venue=name.replace(/\b(?:RUE|IMPASSE|CHEMIN|ROUTE|AVENUE|PLACE|QUAI|BOULEVARD) (?:DE |DES |DU |DE LA )?(?:L )?USINE\b/g,'');
+    const restrictions=new Set((Array.isArray(access.parkingRestrictions)?access.parkingRestrictions:[]).map(accessFold));
+    if(hasReviewedPublicAccessHold(station))return 'reviewed';
+    if(code==='restricted'||access.publicAccess===false||/^(PRIVATE|STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY)$/.test(accessFold(access.kind))||
+      /\b(STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY|FLEET ONLY|NOT OPEN TO THE PUBLIC|NON OUVERT(?:E|ES|S)? AU PUBLIC|INTERDIT AU PUBLIC|RESERVE\w* (?:AU PERSONNEL|AUX SALARIES|AUX EMPLOYES|AUX RESIDENTS)|SOLO (?:DIPENDENTI|EMPLEADOS)|NUR (?:FUR )?MITARBEITER|ALLEEN (?:VOOR )?PERSONEEL)\b/.test(name))return 'restricted';
+    if(/\b(SAFRAN NACELLES|AIRBUS|THALES|DASSAULT AVIATION|SAFRAN AIRCRAFT ENGINES|SAFRAN LANDING SYSTEMS)\b/.test(name)&&
+      /\b(PARK|PARKING|PK|PORTE|NAVETTE|ENTREE|USINE|SITE)\b/.test(name+' '+address))return 'industrial';
+    if(/\b(USINE|SITE INDUSTRIEL|SIEGE SOCIAL|MITARBEITERPARKPLATZ|WERKSGELANDE|PERSONEELSPARKING|STAFF CAR PARK|EMPLOYEE PARKING|PARKING (?:DU )?(?:PERSONNEL|SALARIES|ENTREPRISE|PRIVE)|PRIVATE (?:CAR PARK|PARKING)|APARCAMIENTO PRIVADO|PARCHEGGIO PRIVATO|BEDRIJVENTERREIN|DEPOT BUS|FLOTTES? INTERNES?)\b/.test(venue)||
+       /^(?:USINE|SITE INDUSTRIEL|PARKING PRIVE|PRIVATE PARKING|PARKING DU PERSONNEL)\b/.test(address)||access.parkingType==='ON_DRIVEWAY')return 'check';
+    if(code==='mixed')return 'mixed';
+    if(code==='customers'||restrictions.has('CUSTOMERS')||/\b(CUSTOMERS ONLY|GUESTS ONLY|CLIENTELE UNIQUEMENT|RESERVE\w* A LA CLIENTELE|SOLO CLIENTES|NUR FUR KUNDEN|ALLEEN VOOR KLANTEN)\b/.test(name))return 'customers';
+    if(code==='conditional'||restrictions.has('PERMIT'))return 'conditional';
+    if(restrictions.has('DISABLED'))return 'pmr';
+    if(code==='open'||access.kind==='public'||access.kind==='public-network')return 'declared';
+    if(/\b(HOTEL|MOTEL|RESORT|GASTHOF|ALBERGO|AUBERGE|CAMPING|RESTAURANT|SUPERMARCHE|ALDI|LIDL|CARREFOUR|SUPERMARKET|E LECLERC|KAUFLAND|TESCO|IKEA|MERCADONA|INTERMARCHE|KFC|BURGER KING|MC ?DONALD S|IBIS|NOVOTEL|MERCURE|HOLIDAY INN)\b/.test(name+' '+accessFold(station.physicalOperator?.name)))return 'host';
+    return 'unknown';
+  }
+  const accessNotes={
+    declared:'Accès déclaré libre · horaires et conditions sur place à vérifier',
+    conditional:'Accès sous conditions · vérifier les modalités avant le départ',
+    customers:'Parking réservé à la clientèle · vérifier les conditions',
+    mixed:'Conditions différentes ou incomplètes selon la prise · vérifier sur place',
+    pmr:'Stationnement PMR · vérifier les places autorisées',
+    host:'Accès à confirmer auprès de l’établissement',
+    unknown:'Accès grand public non renseigné',
+    industrial:'Site industriel · accès grand public non confirmé',
+    check:'Accès à vérifier · parking potentiellement réservé',
+    restricted:'Accès restreint',reviewed:'Accès grand public non validé'
+  };
+  const hostBrands=[
+    [/^ALDI\b/,'ALDI'],[/^LIDL\b/,'Lidl'],[/^(?:E )?LECLERC\b/,'E.Leclerc'],
+    [/^CARREFOUR(?: MARKET)?\b/,'Carrefour'],[/^INTERMARCHE\b/,'Intermarché'],
+    [/^AUCHAN\b/,'Auchan'],[/^KAUFLAND\b/,'Kaufland'],[/^MERCADONA\b/,'Mercadona'],
+    [/^TESCO\b/,'Tesco'],[/^IKEA\b/,'IKEA'],[/^DECATHLON\b/,'Decathlon'],
+    [/^MC ?DONALD S?\b|^MCDONALDS\b/,'McDonald’s'],[/^BURGER KING\b/,'Burger King'],[/^KFC\b/,'KFC'],
+    [/^IBIS BUDGET\b/,'ibis budget'],[/^IBIS STYLES\b/,'ibis Styles'],[/^IBIS\b/,'ibis'],
+    [/^NOVOTEL\b/,'Novotel'],[/^HOLIDAY INN\b/,'Holiday Inn'],[/^B B HOTELS?\b/,'B&B HOTEL']
+  ];
+  function placeLabel(station,name,street,technical){
+    const address=cleanStationLabel(station.address);
+    if(!address||!station.countryCode)return '';
+    const raw=accessFold(name);
+    const title=s=>s===s.toUpperCase()?s.toLocaleLowerCase('fr').replace(/(^|[\s'’-])\p{L}/gu,c=>c.toUpperCase()):s;
+    const hosts=[station.physicalOperator?.name,station.networkBrand].map(accessFold);
+    const brand=hostBrands.find(([pattern])=>hosts.some(h=>pattern.test(h)))?.[1];
+    const named=street.split(/\s+[–-]\s+(?=\d+ |rue |avenue |route )/iu)[0];
+    const poi=/^(?:HOTEL|RESTAURANT|GARE (?:DE|DU|DES|SNCF|TGV)|BAHNHOF|RAILWAY STATION|ESTACION DE TREN|STAZIONE FERROVIARIA|CENTRE COMMERCIAL|CENTRO COMERCIAL|SUPERMARCHE|AEROPORT|CAMPING|HOPITAL)\b/.test(accessFold(named))||
+      hostBrands.some(([pattern])=>pattern.test(accessFold(named)));
+    const parts=address.split(',').map(p=>p.trim()).filter(Boolean);
+    technical=technical||/^Freshmile France\/[a-z\d_-]+$/iu.test(name);
+    let locality='';
+    if(station.countryCode==='FR'){
+      const after=address.match(/\b\d{5}[ ,]+([^,]+)(?:,|$)/u)?.[1]?.trim();
+      locality=after&&!/^(?:France|\d+)$/iu.test(after)?after:
+        address.match(/,\s*([^,\d]+?)\s+\d{5}(?: France)?(?:,|$)/iu)?.[1]||'';
+    }else if(station.countryCode==='DE'&&parts.length>1)locality=parts.at(-1);
+    else if(station.countryCode==='GB')locality=parts[1]||'';
+    if(!/\p{L}/u.test(locality))locality='';
+    const short=technical||!name||raw===accessFold(locality)&&!!locality||hosts.includes(raw)||/^(?:PARKING|STATION|BORNE|PARKPLATZ|CAR PARK)(?: \d+)?$/.test(raw);
+    if(poi&&short&&named.length<=85&&!/\b(?:RUE|AVENUE|ROUTE|BOULEVARD)\b/.test(accessFold(named))){
+      return named+(locality&&!accessFold(named).includes(accessFold(locality))?' · '+title(locality):'');
+    }
+    if(!brand||raw.includes(accessFold(brand))||brand==='E.Leclerc'&&/\bLECLERC\b/.test(raw)||/\b(?:LOGISTIQUE|LOGISTICS|WAREHOUSE|ENTREPOT|SIEGE SOCIAL)\b/.test(raw))return '';
+    if(!short&&(!hosts[0]||!hostBrands.some(([pattern])=>pattern.test(hosts[0]))))return '';
+    const road=(/^\d+$/.test(street)&&parts[1]?street+' '+parts[1]:street).replace(/\s+\d{5}\b.*$/u,'').trim();
+    const town=technical||hosts.includes(raw)?locality:name;
+    const label=brand+(town&&!accessFold(town).includes(accessFold(brand))?' '+title(town):'');
+    return label+(road&&!accessFold(town).includes(accessFold(road))&&!accessFold(road).includes(accessFold(brand))?' · '+road:'');
+  }
   function stationDisplayName(station){
     const site=reviewedPhysicalSite(station);if(site)return site.label;
     const reviewed=station?.countryCode==='FR'&&reviewedPlaceNames.get(station.id);
@@ -150,6 +223,8 @@
     const nameIsTown=!!town&&same(name,town);
     const nameIsTechnical=technicalStationLabel(name,station);
     const isRoad=p=>/^(?:\d+[a-z]? )?(?:rue|rte\.?|route|av\.?|avenue|boulevard|bd\.?|allée|chemin|impasse|quai|place|cours|passage|voie|d\d+|n\d+)(?: |$)/iu.test(p);
+    const place=placeLabel(station,name,street,nameIsTechnical);
+    if(place)return place;
     if(!nameIsTechnical&&!nameIsTown&&(!location||!same(name,operatorLabel)))return name;
     if(town&&location&&!isRoad(location)&&isRoad(parts[1]||'')&&key(location).endsWith(' '+key(town)))return location;
     if(location&&!same(location,town||''))return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
@@ -716,7 +791,7 @@
       const st=row.station,price=num(row.costPerKm);
       selected.style.display='block';
       const selectedPower=row.bestChoice?.row?.powerLine||row.powerLine;
-      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
+      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(accessNotes[siteAccess(st)])+'</div><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
       selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       for(const marker of markers.querySelectorAll('.v9-map-marker'))marker.style.outline=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices.includes(index)?'3px solid #fff':'none';
     };
@@ -1725,6 +1800,7 @@
       '<div class="small" style="color:#9fa9b5">Base source : '+esc(stationBaseSource(station))+
       (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+
       (zoneIds.length>1?'<div class="small">'+zoneIds.length+' fiches source regroupées · positions d’origine conservées</div>':'')+
+      '<div class="small v9-site-access">'+esc(accessNotes[siteAccess(station)])+'</div>'+
       renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+
       '<div class="v9-station-best"><b>Meilleure option du scénario</b> · '+esc(bestLabel)+'</div>'+powerHtml+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Durée de charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
@@ -1746,7 +1822,10 @@
     const results=w.document.getElementById('results'),routeStatus=w.document.getElementById('routeStatus');if(!results)throw new Error('stable results container missing');
     if(routeStatus)routeStatus.innerHTML='<span class="good">Moteur V9 canary · '+rows.length+' station(s) classée(s) depuis '+esc(originLabel)+'.</span>';
     visibleSearches.delete(w);
-    if(!rows.length){scenarioBoards.delete(results);renderMapSummary(w,area,rows);results.innerHTML='<div class="warn">Aucune station V9 exploitable pour cette recherche.</div>';return;}
+    const uncertain=[...new Set((area.held||[]).map(x=>[x.name,x.address,x.reason].filter(Boolean).join(' · ')))];
+    const accessPanel=uncertain.length?'<details class="box v9-access-review"><summary>Accès à vérifier · hors classement</summary><ul>'+
+      uncertain.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'';
+    if(!rows.length){scenarioBoards.delete(results);renderMapSummary(w,area,rows);results.innerHTML='<div class="warn">Aucune station V9 exploitable pour cette recherche.</div>'+accessPanel;return;}
     const preview=area?.preproductionCandidate;
     const previewBanner=preview?'<div class="small box" role="status"><b>Préproduction isolée · données candidates non publiées</b> · tarifs bruts non évalués : exclus du classement et des coûts simulés.'+
       (preview.status==='partial_failure'?' · Sources refusées : '+esc((preview.rejected||[]).map(r=>r.source).join(', ')||'voir journal'):'')+'</div>':'';
@@ -1772,7 +1851,7 @@
     const scenarioPanel='<details class="box v9-scenario-ranking" hidden><summary><b>Offres à compléter et simulations</b></summary>'+
       '<p class="small">Toutes les offres de cette recherche dont seul le supplément après charge reste à confirmer. Les bases et les estimations sont triées séparément, par devise, sans changer le classement vérifié.</p>'+
       '<div class="v9-scenario-editor"></div><div class="v9-scenario-ranking-list" tabindex="-1"></div></details>';
-    results.innerHTML=previewBanner+limitedBanner+assumedTargetBanner+scenarioPanel+
+    results.innerHTML=previewBanner+limitedBanner+assumedTargetBanner+scenarioPanel+accessPanel+
       '<div class="small box"><b>Classement des totaux vérifiés</b> · Les prises sans total vérifié restent consultables.</div>'+
       rows.slice(0,initial).map((row,i)=>renderStationCard(row,offset+i,area)).join('')+
       (initial<rows.length?'<button type="button" class="secondary v9-more-stations" style="margin-top:12px">Afficher les stations suivantes · '+initial+' / '+rows.length+'</button>':'')+
@@ -1819,7 +1898,7 @@
   function rankingSummary(card){
     const st=card.station,best=pricedBest(card.evaluation);
     return{station:{id:st.id,sharedSiteKey:st.sharedSiteKey,name:st.name,address:st.address,countryCode:st.countryCode,latitude:st.latitude,longitude:st.longitude,
-      physicalOperator:st.physicalOperator,sourceStationId:st.sourceStationId,provenance:st.provenance,hasRawOffer:(st.unparsedOffers||[]).some(o=>o.calculationStatus==='not_evaluated')},
+      physicalOperator:st.physicalOperator,networkBrand:st.networkBrand,access:st.access,sourceStationId:st.sourceStationId,provenance:st.provenance,hasRawOffer:(st.unparsedOffers||[]).some(o=>o.calculationStatus==='not_evaluated')},
       total:card.total,costPerKm:card.costPerKm,distanceKm:card.distanceKm,distanceEstimated:card.distanceEstimated,
       score:{totalTimeMinutes:card.score?.totalTimeMinutes},
       rankingChoices:(card.rankingChoices||[]).map(c=>({costPerKm:c.costPerKm,score:{totalTimeMinutes:c.score?.totalTimeMinutes}})),
@@ -1863,7 +1942,7 @@
     if(!cached||cached.key!==key||cached.transport!==transport){
       congestionSelections.clear();
       const pending=(async()=>{
-        const summaries=[],reviewedRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
+        const held=[],summaries=[],reviewedRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
         const batchSize=diagnosticOptions.evaluateBatch?160:40;
@@ -1874,7 +1953,15 @@
             count=prepared?prepared.full.stations.length:Number(batch.diagnostics?.sourceStationCount)||batch.stations.length;
             inventory=prepared?prepared.full.stations.map(({id,name,latitude,longitude,countryCode,physicalOperator})=>({id,name,latitude,longitude,countryCode,physicalOperator})):batch.mapStations||[];
           }
-          const baseRows=rowsFromArea(batch,origin).filter(row=>!hasReviewedPublicAccessHold(row.station)),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
+          const baseRows=rowsFromArea(batch,origin).filter(({station})=>{
+            const code=siteAccess(station);
+            if(code==='restricted'||code==='reviewed')return false;
+            if(code==='industrial'||code==='check'){
+              held.push({name:stationDisplayName(station),address:station.address,reason:accessNotes[code]});
+              return false;
+            }
+            return true;
+          }),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
           for(const row of baseRows)if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
           const evaluated=await evaluateRows(pricedStations,batch,true,reviews);
           const byId=new Map(evaluated.map(card=>[card.station.id,{...rankingSummary(card),withoutFees:card.withoutFees}]));
@@ -1891,7 +1978,7 @@
           }
         }
         const suppressed=reviewedCatalogueSites(reviewedRows);
-        return{prepared,summaries:summaries.filter(row=>!suppressed.has(row.station.id)),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
+        return{prepared,held,summaries:summaries.filter(row=>!suppressed.has(row.station.id)),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
       })();
       cached={key,pending,transport};searchRankingCache.set(engine,cached);
       pending.catch(()=>{if(searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);});
@@ -1926,7 +2013,7 @@
     const rows=selectedRows.map(row=>byId.get(row.station.id)).filter(Boolean);
     area.hasEndTime=Boolean(input.disconnectAt||input.hasEndTime);
     area.includeCongestionFees=include;
-    area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
+    area.held=calculated.held;area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
     area.diagnostics={...area.diagnostics,spatialStationCount:snapshot.count,sourceStationCount:snapshot.ranked.length,globallyRankedStationCount:snapshot.ranked.length};
     return{area,rows};
   }
@@ -2520,6 +2607,6 @@
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{reviewedPhysicalSite,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,reviewedPhysicalSite,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
