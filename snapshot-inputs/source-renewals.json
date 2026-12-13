@@ -229,22 +229,22 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 49094758015,
+        "runId": 49100767090,
         "head": "4cbd636282f30c5bb7247503d4b33c0125825b7b",
         "state": "partial",
-        "parentRunId": 49088821673,
-        "parentGeneration": "966281616dbdf7d7d2c8a0f95783c6eb248d6f9994f574a5720e785caca8438e",
-        "generation": "f9ec5e571bc8936c679918dfb90ea88b060cbd7f786b425685e07f43256bbaeb",
+        "parentRunId": 49094758015,
+        "parentGeneration": "f9ec5e571bc8936c679918dfb90ea88b060cbd7f786b425685e07f43256bbaeb",
+        "generation": "0af9cf18a3cb849ab931504051d3cd0e6dffd1b965fdeea5093bc1278ba44a40",
         "published": false,
-        "artifactId": 16668047485,
-        "sourceRetrievedAt": "2026-12-13T09:50:00.878448Z",
-        "archiveSha256": "37a21df95d848bcfef1f5b703ed3d29579cda084ca9f68886b0a5cda2430ffdb",
+        "artifactId": 16670334346,
+        "sourceRetrievedAt": "2026-12-13T10:55:14.762480Z",
+        "archiveSha256": "a311194b6743cc35fce1ec085e0233fb43700c8ed005e4ccd270895e7b4d1f04",
         "complete": false,
-        "directOffers": 18093,
+        "directOffers": 18352,
         "excludedPriorOffers": {
-          "identity_review": 18660,
-          "not_yet_extracted": 5890,
-          "tariff_review": 1638
+          "identity_review": 18644,
+          "not_yet_extracted": 5625,
+          "tariff_review": 1660
         },
         "rejectedNewerArchives": []
       },
@@ -297,18 +297,18 @@
         "evseCount": 19636,
         "runtimeManifestSha256": "c63537b268d18167c46306cf74ace9c726eff8c155a97f50ae03c7a5170db733",
         "runtimeTiles": {
-          "tile_45_8.json.gz": "d950d4dd1cf9ed6c7c4b2b3ec8df1714beb17acbd22068cd08e3163d420f83ca",
-          "tile_45_9.json.gz": "2d6d1b6b44bec4b0850d93384f561cabd0245ae8f829c849cf8b91203c0d7097",
-          "tile_46_5.json.gz": "a5391c95679c9865f940b6d13a6b6a7b8ca12a8e095139bad84c88d6d3f91794",
-          "tile_46_6.json.gz": "f67d2b231feb0bc647e2db38428430904504adea6e617d48dd2f0677a1d1c702",
-          "tile_46_7.json.gz": "4a7ab6d966c5b09e0d91d2839b16b3dd344b5d16c080d15e6d4b541ae47f9db1",
-          "tile_46_8.json.gz": "8c565c96c14454dd30e191fe8599c184aba6896950d34ec3e4bde62de14c9fe3",
-          "tile_46_9.json.gz": "511b2d67e4f90098dc8ed6fbfe536e4184b74b8cb5f80e11fcecfd5bc4375e4a",
-          "tile_46_10.json.gz": "f236ea532f491ae15c4e3086ebf07539d6dec6dd43625b7f529f5e665f8f6f41",
-          "tile_47_6.json.gz": "0a636ec52d57d2b272f816b8b007f8b516e5d2ce89ad9fb52f7bdd805e582296",
-          "tile_47_7.json.gz": "46e75f3fb873e529aac9e8e11e0910267f502f98c313de0c0a9e3b8e7078f762",
-          "tile_47_8.json.gz": "1dc8c5716e23928f4576a4a60bf5db1fc604209277e4c995064b81db30128d65",
-          "tile_47_9.json.gz": "22779e7cf5d9a2d38053795d46137de8b27af71c149659e5016c72f4f98a6210"
+          "tile_45_8.json.gz": "deab6e639a1b663653a7badbd3e90b46754586d32cd2a416759244f094c42728",
+          "tile_45_9.json.gz": "9902e80c70583d137d9d80df956f8e9649af3d3e60c2faa2ab1963e550b84db5",
+          "tile_46_5.json.gz": "d65f8a35903e3c5617fbc31db6db1ccf0cf7ad64268a7bf0dfe90cb6bd8fefdb",
+          "tile_46_6.json.gz": "4897c0cc672e0d7a84ca31a3384a1d4462994156e44694e62a78083924c3d097",
+          "tile_46_7.json.gz": "0ba9968f070a5864c801bff3561b461384daa42cab397db721e16f25188135ec",
+          "tile_46_8.json.gz": "5f46f7145ac2624cb922dcd867047f72047ab3e649ca0abb6ddb04a3e666ab59",
+          "tile_46_9.json.gz": "cbc219e21c071ec4640a85da277e2d60142520089682c84f4596c6686194bdca",
+          "tile_46_10.json.gz": "4666665c7e16d650fa443d3b33d9d901af3fc92162543aae80c8a7d45e1b5ada",
+          "tile_47_6.json.gz": "6d8f4ffc18cf4e0ef2ae194ed384293188f6cfaa283f2a699fb7a580cf5e60dc",
+          "tile_47_7.json.gz": "63359275ba335a2d16f8e181bd63bed0f3162b7c9d605dfcb2054fd0ddd9edeb",
+          "tile_47_8.json.gz": "13d9387db994dd01df31fa0c8528739fdb8c7a8b5ed66f57a4e8639322df0047",
+          "tile_47_9.json.gz": "b9b06397b5fe1fe9d09f418be0ea1eda8146967bc38b48d0030a3a050dc256ce"
         }
       },
       "disposition": "accepted"
@@ -3105,8 +3105,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-13T10:22:49Z",
-          "sha256": "bc5c00fb1c25875d996142ce7f2bbc86511ebea521b2f2a85915aec0e0c94057",
+          "snapshotAt": "2026-12-13T11:27:10Z",
+          "sha256": "cdd6de36fe12b07e0cd8e9bb2ba1222247a70f83a3ce597afc21ce276a6ac649",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 88155,
           "held": 32
