@@ -3,15 +3,9 @@ import { chromium } from 'playwright';
 
 const url='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
 const locations=[
-  ['FR','Paris',48.8566,2.3522],
-  ['NL','Amsterdam',52.3676,4.9041],
-  ['BE','Bruxelles',50.8503,4.3517],
-  ['DE','Berlin',52.5200,13.4050],
-  ['ES','Madrid',40.4168,-3.7038],
-  ['IT','Rome',41.9028,12.4964],
-  ['CH','Zurich',47.3769,8.5417],
-  ['GB','Londres',51.5072,-0.1276],
-  ['MA','Casablanca',33.5731,-7.5898],
+  ['FR','Mantes-la-Jolie',48.98895,1.7147],
+  ['IT','Casalbordino',42.151892,14.583434],
+  ['ES','Fira Gran Via',41.354973,2.137719]
 ];
 const expected=process.env.TCC_EXPECTED_PUBLISH_RUN||'';
 assert.match(expected,/^\d+$/u);
@@ -25,7 +19,18 @@ async function visit(width,height,touch){
   try{
     const page=await context.newPage();
     const dataFilesByRevision=new Map();
+    const bootstrapRequests=[];
+    const isDataBootstrap=url=>url.startsWith(dataRepository)&&
+      /(?:current|data-manifest|source-registry|vehicle-profiles)\.json(?:\?|$)/u.test(url);
+    page.on('requestfailed',request=>{
+      if(isDataBootstrap(request.url())){
+        bootstrapRequests.push({url:request.url(),error:request.failure()?.errorText});
+      }
+    });
     page.on('response',response=>{
+      if(isDataBootstrap(response.url())){
+        bootstrapRequests.push({url:response.url(),status:response.status()});
+      }
       if(!response.ok()||!response.url().startsWith(dataRepository))return;
       const path=response.url().slice(dataRepository.length).split('?')[0];
       const match=/^([a-f0-9]{40})\/(.+)$/u.exec(path);
@@ -67,7 +72,7 @@ async function visit(width,height,touch){
       console.error(`Searching ${city} at ${width}px.`);
       try{
         await page.locator('#simOrigin').fill(`${lat}, ${lon}`,{timeout:10_000});
-        await page.locator('#simMaxDistance').fill('5',{timeout:10_000});
+        await page.locator('#simMaxDistance').fill('1',{timeout:10_000});
         await page.locator('#simNow').fill('20',{timeout:10_000});
         await page.locator('#simTarget').fill('80',{timeout:10_000});
         await page.evaluate(code=>{
@@ -87,8 +92,22 @@ async function visit(width,height,touch){
                 evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[],
                 components:best.result.components}];
             }).find(item=>item.evseIds.length);
-            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
+            const [evse,provider,kw,tests]={
+              FR:['FRBE3E783610101','Electra',7.4,[['07:00',180,0],['07:00',180,600]]],
+              IT:['ITDUFE0003991','Duferco Mobility',100,[['06:30',60,0],['06:00',60,0]]],
+              ES:['ESESXE23XC11M2J03DB001541','ENDESA X WAY, S.L.',7.323,[['21:59',180,0],['22:00',180,0]]]
+            }[code];
+            const selected=stations.flatMap(s=>s.offers||[]).find(o=>o.provider===provider&&o.evseIds?.some(e=>e.toUpperCase().replace(/[^A-Z0-9]/g,'')===evse));
+            const totals=selected&&tests.map(([clock,chargingMinutes,postChargeMinutes])=>{
+              const result=window.TCCV9PricingEngine.evaluateOffer(selected,{
+                startAt:'2026-12-14T'+clock+':00Z',energyKwh:20,chargingMinutes,postChargeMinutes,durationMinutes:chargingMinutes+postChargeMinutes,
+                powerKw:kw,connectorPowerKw:kw,stationTimeZone:code==='FR'?'Europe/Paris':code==='IT'?'Europe/Rome':'Europe/Madrid'
+              });
+              return result.complete?result.totalEur:result.reason;
+            });
+            window.__TCC_LIVE_PROOF__={evse,offer:selected?.id,provider,totals,country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
               cards:document.querySelectorAll('#results .v9-result-card').length,
+              sources:area?.diagnostics?.sources||{},sourceErrors:area?.diagnostics?.errors||[],
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
         },country);
@@ -98,6 +117,8 @@ async function visit(width,height,touch){
         assert.equal(observed.country,country,`Search failed in ${city}`);
         assert.ok(observed.stations>0&&observed.cards>0,`No local results in ${city}`);
         assert.equal(observed.overflow,false,`Horizontal overflow in ${city} at ${width}px`);
+        console.error(JSON.stringify({city,width,evse:observed.evse,offer:observed.offer,totals:observed.totals}));
+        assert.deepEqual(observed.totals,{FR:[7,10],IT:[14.8,10.4],ES:[7.018,6.05]}[country]);
         results.push({city,...observed});
       }catch(error){
         console.error(`${city} at ${width}px: ${error.message}`);
@@ -113,7 +134,7 @@ async function visit(width,height,touch){
     const searchFiles=[...files].filter(file=>file.startsWith('runtime/data/v9/')
       &&!['source-registry.json','vehicle-profiles.json'].includes(file.split('/').at(-1))).sort();
     if(expectedDataRevision){
-      assert.equal(dataRevision,expectedDataRevision,'Pages selected an unexpected public data revision');
+      assert.equal(dataRevision,expectedDataRevision,`Pages selected an unexpected public data revision: ${JSON.stringify(bootstrapRequests)}`);
       assert.ok(searchFiles.length>0,'Pages searches did not read the public data revision');
     }
     return {snapshot,width,dataRevision,searchFiles,results};
