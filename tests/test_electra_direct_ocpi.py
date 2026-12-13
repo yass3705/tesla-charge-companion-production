@@ -86,3 +86,18 @@ class ElectraOCPI(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class ConnectedFees(unittest.TestCase):
+    def test_equal_adjacent_phases_and_conflicts(self):
+        from verified_time_fees import schedule
+        elements = [{"priceComponents":[{"type":"ENERGY","price":.36}]}]
+        for kind in ("TIME","PARKING_TIME"):
+            elements.append({"restrictions":{"minDuration":10800},
+                             "priceComponents":[{"type":kind,"price":2.4}]})
+        site = {"chargeTariffs":[{"currency":"EUR","elements":elements}]}
+        self.assertEqual(schedule(site),[.36,[[0,1440,10800,2.4,None]],0])
+        elements[2]["priceComponents"][0]["price"] = .6
+        self.assertIsNone(schedule(site))
+        elements.pop()
+        self.assertIsNone(schedule(site))

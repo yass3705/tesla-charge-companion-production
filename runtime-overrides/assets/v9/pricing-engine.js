@@ -704,6 +704,70 @@
     return{...outcome,complete:true,totalEur:total,components,matchedRule:{pricePerKwh:rate,currency:'EUR',energyRounding:'started_kwh'},segmented:false};
   }
 
+  // Thresholds use elapsed connection time. Identical charging and parking
+  // prices cover consecutive phases, never two fees for the same minute.
+  function deferredPrice(offer,session,timeZone){
+    const rules=offer.pricing.rules,terms=offer.pricing.verifiedTimeBands;
+    const duration=num(session.durationMinutes),charging=num(session.chargingMinutes),energy=num(session.energyKwh);
+    const fail=reason=>({complete:false,reason,offerId:offer.id});
+    if(duration==null||duration<0||duration>10080||energy==null||energy<0)return fail('after_minutes_invalid_session');
+    if(offer.pricing.postChargeFee||offer.pricing.conditionalSessionFees?.length||offer.pricing.minimumTotalEur>0)
+      return fail('after_minutes_additional_terms_unverified');
+    let bands,rate,cap=null,base,night=null;
+    const r=rules[0];
+    if(terms){
+      [rate,bands]=terms;
+      if(!rules.every(rule=>rule.pricePerKwh===rate)||!bands.length)return fail('after_minutes_grid_mismatch');
+      const flat=terms[2]||0;
+      base={totalEur:money(rate*energy+flat),components:{energy:money(rate*energy),connectionFee:flat}};
+    }else{
+      if(rules.length!==1||r.scope!=='allDay'||r.days?.length||r.daysOfWeek?.length)return fail('after_minutes_component_unverified');
+      if(!['CONNECTED_TIME','TIME','PARKING_TIME'].includes(r.afterMinutesComponent))return fail('after_minutes_component_unverified');
+      const threshold=num(r.afterMinutesThreshold);
+      if(threshold==null||threshold<0)return fail('invalid_after_minutes_threshold');
+      if(r.afterMinutesComponent!=='CONNECTED_TIME'&&(charging==null||charging<0||charging>duration))return fail('after_minutes_phase_unknown');
+      if(r.afterMinutesComponent==='TIME'&&r.chargePerMinute>0||r.afterMinutesComponent==='PARKING_TIME'&&r.idlePerMinute>0)return fail('after_minutes_replacement_unverified');
+      cap=num(r.afterMinutesCap);
+      if(r.afterMinutesCap!=null&&(cap==null||cap<0))return fail('after_minutes_invalid_cap_value');
+      if(cap>0){
+        if(r.afterMinutesCapMode==='night_window_local_per_night'){
+          night=[hm(r.afterMinutesCapStart,null),hm(r.afterMinutesCapEnd,null)];
+          if(night.includes(null)||night[0]<=night[1])return fail('after_minutes_invalid_night_window');
+        }else if(r.afterMinutesCapMode!=='whole_session')return fail('after_minutes_cap_window_requires_source_confirmation');
+      }
+      bands=[[0,1440,threshold*60,r.afterMinutesRate*60]];
+      base=evaluateRule({...r,afterMinutesRate:0},session);
+      if(base.complete===false)return base;
+    }
+    const from=!terms&&r.afterMinutesComponent==='PARKING_TIME'?charging:0;
+    const until=!terms&&r.afterMinutesComponent==='TIME'?charging:duration;
+    const clock=night||bands.some(([a,b])=>a!==0||b!==1440);
+    const start=Date.parse(session.startAt);
+    if(clock&&(!timeZone||!Number.isFinite(start)))return fail('after_minutes_local_clock_required');
+    let fee=0,minutes=0;
+    const nights=new Map();
+    const fmt=clock?new Intl.DateTimeFormat('en-GB',{timeZone,hourCycle:'h23',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):null;
+    for(let pos=from;pos<until-1e-9;){
+      const at=start+Math.round(pos*60000);
+      const end=clock?Math.min(until,pos+(60000-(at%60000))/60000):until;
+      const parts=clock?Object.fromEntries(fmt.formatToParts(new Date(at)).map(p=>[p.type,+p.value])):null;
+      const t=clock?parts.hour*60+parts.minute:0;
+      for(const [a,b,seconds,hourly,maxSeconds] of bands){
+        if(!(a<b?t>=a&&t<b:t>=a||t<b))continue;
+        const span=Math.max(0,Math.min(end,maxSeconds==null?end:maxSeconds/60)-Math.max(pos,seconds/60)),cost=span*hourly/60;
+        minutes+=span;
+        if(night&&(t>=night[0]||t<night[1])){
+          const key=Date.UTC(parts.year,parts.month-1,parts.day-(t<night[1]?1:0));
+          nights.set(key,(nights.get(key)||0)+cost);
+        }else fee+=cost;
+      }
+      pos=end;
+    }
+    for(const cost of nights.values())fee+=Math.min(cost,cap);
+    if(cap>0&&!night)fee=Math.min(fee,cap);
+    return{complete:true,matchedRule:terms?{scope:'allDay',pricePerKwh:rate,connectionFee:terms[2]||0}:r,totalEur:money(base.totalEur+fee),currency:offer.currency||'EUR',offerId:offer.id,timeZone,
+      components:{...base.components,afterMinutes:{costEur:money(fee),billableMinutes:money(minutes),capEur:cap}}};
+  }
   function evaluateOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=offerTimeZone(offer,session);
     if(pricing.type==='capped_local_minutes'){
@@ -718,6 +782,9 @@
     if(timeZone){
       try{new Intl.DateTimeFormat('en-GB',{timeZone});}
       catch(_){return{complete:false,reason:'invalid_tariff_time_zone',offerId:offer?.id||null,timeZone};}
+    }
+    if(pricing.type==='rules'&&rules.some(r=>num(r.afterMinutesRate)>0)){
+      return deferredPrice(offer,session,timeZone);
     }
     if(pricing.type==='component_groups'){
       const base=evaluateComponentGroups(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};

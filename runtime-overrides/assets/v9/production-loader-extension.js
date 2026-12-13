@@ -173,6 +173,27 @@
           };
         }
       }
+      for(const source of registry.sources||[]){
+        const load=loaders[source.id];
+        if(!load||source.id!=='france-electra-platform')continue;
+        const free=new Set(source.verifiedZeroEnergyLocations||[]),fees=source.verifiedTimeFees;
+        loaders[source.id]=async query=>{
+          const result=await load(query);
+          for(const offer of result.offerRules||[]){
+            const location=offer.metadata?.electraLocationId;
+            if(!location)continue;
+            offer.metadata.verifiedZeroEnergy=free.has(location);
+            if(source.tariffCollectedAt)offer.metadata.collectedAt=source.tariffCollectedAt;
+            const terms=fees?.profiles?.[fees.locations?.[location]];
+            const rules=offer.pricing?.rules||[];
+            if(!terms||offer.currency!=='EUR'||!rules.some(r=>r.afterMinutesRate>0)||
+              !rules.every(r=>r.pricePerKwh===terms[0])||offer.metadata.tariffAmbiguous)continue;
+            offer.pricing.verifiedTimeBands=terms;
+            for(const r of rules)if(r.afterMinutesRate>0)r.afterMinutesComponent='CONNECTED_TIME';
+          }
+          return result;
+        };
+      }
       let irveReview;
       for(const source of registry.sources||[]){
         const policy=source.irveIdentityReview, loader=loaders[source.id];
