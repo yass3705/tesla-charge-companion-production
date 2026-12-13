@@ -6,7 +6,8 @@
   'use strict';
 
   const text=v=>String(v==null?'':v).trim();
-  const norm=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const normalized=new Map();
+  const norm=v=>{const key=text(v);if(normalized.has(key))return normalized.get(key);const result=key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');if(normalized.size>=4096)normalized.clear();normalized.set(key,result);return result;};
   const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
   const uniq=values=>[...new Set((values||[]).filter(Boolean))];
   const number=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
@@ -115,10 +116,10 @@
     const op=operatorId(station?.physicalOperator),network=operatorId(station?.networkBrand);
     return(operatorAliases.length&&operatorAliases.includes(op))||(networkAliases.length&&networkAliases.includes(network));
   }
-  function ruleMatchesStation(rule,station){
+  function ruleMatchesStation(rule,station,tokens){
     const country=text(station?.countryCode).toUpperCase(),countries=(rule?.countries||[]).map(x=>text(x).toUpperCase());if(countries.length&&!countries.includes('*')&&!countries.includes(country))return false;
     if(!identityScopeMatches(rule,station))return false;
-    const ids=stationIdentityTokens(station);
+    const ids=tokens||stationIdentityTokens(station);
     if((rule?.stationIds||[]).length&&!anyExact(rule.stationIds,ids))return false;
     if((rule?.evseIds||[]).length&&!anyExact(rule.evseIds,ids))return false;
     const kinds=(rule?.connectorKinds||[]).map(x=>text(x).toUpperCase());if(kinds.length){const have=stationConnectorKinds(station);if(!kinds.some(k=>have.has(k)))return false;}
@@ -145,17 +146,23 @@
     });
     return(stations||[]).map(station=>{
       const out={...station,offers:(station.offers||[]).map(clone)},ranks=new Map(out.offers.map(o=>[offerSemanticKey(o,out.countryCode),{score:number(o.priority)??0,sourceId:text(o.sourceId)}]));
+      const positions=new Map(),tokens=stationIdentityTokens(out);
+      out.offers.forEach((offer,i)=>{
+        const key=offerSemanticKey(offer,out.countryCode);
+        if(!positions.has(key))positions.set(key,i);
+      });
       const matching=new Set(generic);
-      for(const token of stationIdentityTokens(out))for(const id of index.get(token)||[])matching.add(id);
+      for(const token of tokens)for(const id of index.get(token)||[])matching.add(id);
       for(const id of [...matching].sort((a,b)=>a-b)){
         const {rule,source}=rules[id];
-        if(!ruleMatchesStation(rule,out))continue;
+        if(!ruleMatchesStation(rule,out,tokens))continue;
         const offer=ruleToOffer(rule,out,source);
         if(!offer)continue;
         const key=offerSemanticKey(offer,out.countryCode),next={score:number(offer.priority)??priorityFor(source,'tariff',rule),sourceId:text(source.id)},current=ranks.get(key);
         if(current&&!rankWins(next,current))continue;
-        const pos=out.offers.findIndex(o=>offerSemanticKey(o,out.countryCode)===key);
-        if(pos>=0)out.offers[pos]=offer;else out.offers.push(offer);
+        const pos=positions.get(key);
+        if(pos!=null)out.offers[pos]=offer;
+        else{positions.set(key,out.offers.length);out.offers.push(offer);}
         ranks.set(key,next);
       }
       out.offers.sort((a,b)=>offerSemanticKey(a,out.countryCode).localeCompare(offerSemanticKey(b,out.countryCode)));return out;
@@ -210,7 +217,7 @@
         error.code='TCC_V9_REQUIRED_SOURCE_FAILED';error.failures=requiredFailures;error.diagnostics=diagnostics;throw error;
       }
       const resolved=resolveEntities(items),inRadius=resolved.filter(st=>!query.origin||!Number.isFinite(Number(query.radiusKm))||distanceKm(query.origin,st)<=Number(query.radiusKm)+1e-9),baseFiltered=inRadius.filter(st=>stationMatchesFilters(st,query.filters||{}));
-      const stationLimit=Math.floor(number(query.stationLimit)||0),preselected=selectRoutingCandidates(baseFiltered,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2}),selected=stationLimit>0&&baseFiltered.length>stationLimit?preselected.slice(0,stationLimit):baseFiltered;
+      const stationLimit=Math.floor(number(query.stationLimit)||0),selected=stationLimit>0&&baseFiltered.length>stationLimit?selectRoutingCandidates(baseFiltered,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2}).slice(0,stationLimit):baseFiltered;
       const availableOperators=deriveOperators(baseFiltered),subscriptionOfferPool=baseFiltered.flatMap(st=>(st.offers||[]).filter(offer=>text(offer?.subscriptionId))); // unbounded subscription census before result cap
       const filtered=applyOfferRules(selected,ruleItems),operators=deriveOperators(filtered),routingCandidates=selectRoutingCandidates(filtered,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2});
       return{query:clone(query),stations:filtered,operators,availableOperators,subscriptionOfferPool,routingCandidates,freshness:{generatedAt:new Date().toISOString()},diagnostics:{...diagnostics,fragmentCount:items.length,offerRuleCount:ruleItems.length,mergedStationCount:resolved.length,inRadiusCount:inRadius.length,filteredCount:baseFiltered.length,sourceStationCount:baseFiltered.length,stationLimitApplied:stationLimit>0&&baseFiltered.length>stationLimit,stationLimit:stationLimit>0?stationLimit:null,routingCandidateCount:routingCandidates.length}};

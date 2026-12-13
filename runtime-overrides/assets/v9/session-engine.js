@@ -180,7 +180,7 @@
       ...(Array.isArray(pricing.rules)?pricing.rules:[]),
       ...groups.flatMap(group=>group.rules||[])
     ];
-    return all.filter(rule=>num(rule?.congestionTimePerMinute)!=null&&num(rule.congestionTimePerMinute)>0);
+    return all.filter(rule=>(num(rule?.congestionTimePerMinute)??0)>0||(rule?.ocpiCongestionDurationBands||[]).some(b=>(num(b?.[2])??0)>0));
   }
 
   function evaluateStation(station,session={},options={}){
