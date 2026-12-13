@@ -716,7 +716,7 @@
       const st=row.station,price=num(row.costPerKm);
       selected.style.display='block';
       const selectedPower=row.bestChoice?.row?.powerLine||row.powerLine;
-      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[])+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
+      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
       selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       for(const marker of markers.querySelectorAll('.v9-map-marker'))marker.style.outline=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices.includes(index)?'3px solid #fff':'none';
     };
@@ -825,13 +825,13 @@
     const evseIds=(station?.evses||[]).flatMap(evse=>[text(evse.id),...(evse.connectors||[]).map(c=>text(c.id))]).filter(Boolean).sort();
     return JSON.stringify([text(station?.id||station?.canonicalId||station?.stationId),evseIds,text(evaluation?.chargingConnectorId),text(category)]);
   }
-  function congestionAdjustedTotal(item,key){
+  function congestionAdjustedTotal(item,key,include=congestionSelections.get(key)!==false){
     if(!item)return null;
-    if(item.congestion?.available&&congestionSelections.get(key)===false)return num(item.congestion.totalWithoutCongestion);
+    if(item.congestion?.available&&!include&&num(item.congestion.totalWithoutCongestion)!=null)return num(item.congestion.totalWithoutCongestion);
     return num(item.total);
   }
-  function adjustedItem(item,key,km){
-    const total=congestionAdjustedTotal(item,key);
+  function adjustedItem(item,key,km,include){
+    const total=congestionAdjustedTotal(item,key,include);
     if(!item||total==null||total===num(item.total))return item;
     return {...item,total,costPerRecoveredKm:km>0?total/km:null,
       result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}};
@@ -860,26 +860,29 @@
     if(w.__TCC_V9_CONGESTION_TOGGLE_BOUND__)return;
     w.__TCC_V9_CONGESTION_TOGGLE_BOUND__=true;
     const end=w.document.getElementById?.('simUnplugTime');
+    const global=w.document.getElementById?.('v9GlobalCongestion');
     const lock=()=>{
-      syncCongestionInputs(w);
-      if(end.value&&congestionSelections.size){
-        congestionSelections.clear();
-        visibleSearches.get(w)?.update(null);
+      if(global){
+        global.disabled=!!end?.value;
+        global.closest('label').hidden=global.disabled;
       }
+      syncCongestionInputs(w);
     };
     end?.addEventListener?.('input',lock);end?.addEventListener?.('change',lock);
+    if(global){
+      lock();
+      global.addEventListener('change',async()=>{
+        if(end?.value||!visibleSearches.has(w))return;
+        global.disabled=true;
+        try{await w.compare();}finally{lock();}
+      });
+    }
     w.document.addEventListener('click',event=>{
-      const control=event.target?.closest?.('.v9-card-congestion,.v9-congestion-toggle');
+      const control=event.target?.closest?.('.v9-card-congestion');
       const el=control?.closest('.v9-result-card'),view=visibleSearches.get(w);
       if(!el||!view)return;
       if(end?.value||view.locked){event.preventDefault();return;}
-      const card=view.rows.find(c=>c.stationKey===el.dataset.v9CardKey);
-      if(!card)return;
-      const single=control.dataset.v9CongestionKey;
-      const keys=single?[single]:congestionKeys(card,view.subs);
-      const include=single?congestionSelections.get(single)===false:control.checked;
-      for(const key of keys)if(include)congestionSelections.delete(key);else congestionSelections.set(key,false);
-      view.update(card,el,single);
+      view.preview(el,control.checked);
     });
     w.document.addEventListener('click',event=>{
       const button=event.target?.closest?.('.v9-congestion-toggle');if(!button||button.closest('.v9-result-card')||end?.value)return;
@@ -1171,7 +1174,7 @@
     });
   }
 
-  function renderTariffs(evaluation,station,fxRates={},selectedSubscriptionIds=[],locked=false){
+  function renderTariffs(evaluation,station,fxRates={},selectedSubscriptionIds=[],locked=false,include){
     const evaluated=[evaluation?.best,...(evaluation?.alternatives||[]),...(evaluation?.incomplete||[])].filter(Boolean);
     const subs=[...new Set((selectedSubscriptionIds||[]).map(text).filter(Boolean))];
     const subscriptionNames=new Map(evaluated.filter(item=>text(item.subscriptionId)).map(item=>[text(item.subscriptionId),text(item.provider)||text(item.subscriptionId)]));
@@ -1183,11 +1186,11 @@
     ];
     const states=new Map(categories.map(category=>[category.id,tariffLaneState(evaluation,station,category.id)]));
     const bestId=categories.filter(category=>states.get(category.id)?.status==='priced')
-      .sort((a,b)=>congestionAdjustedTotal(states.get(a.id).item,congestionLaneKey(station,evaluation,a.id))-congestionAdjustedTotal(states.get(b.id).item,congestionLaneKey(station,evaluation,b.id)))[0]?.id||null;
+      .sort((a,b)=>congestionAdjustedTotal(states.get(a.id).item,congestionLaneKey(station,evaluation,a.id),include)-congestionAdjustedTotal(states.get(b.id).item,congestionLaneKey(station,evaluation,b.id),include))[0]?.id||null;
     return'<div class="v9-tariffs" role="list" aria-label="Tarifs indépendants par borne et puissance" style="display:grid;gap:6px;margin-top:8px">'+categories.map(category=>{
       const state=states.get(category.id),item=state.item,best=category.id===bestId,key=congestionLaneKey(station,evaluation,category.id);
       const hasCongestion=!locked&&state.status==='priced'&&item?.congestion?.available&&num(item?.congestion?.totalWithoutCongestion)!=null;
-      const including=congestionSelections.get(key)!==false;
+      const including=include??(congestionSelections.get(key)!==false);
       const total=hasCongestion&&!including?item.congestion.totalWithoutCongestion:item?.total;
       const displayItem=hasCongestion&&!including?{...item,total,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}:item;
       const calculated=value=>'Prix calculé · '+displayAmount(value,fxRates);
@@ -1230,7 +1233,7 @@
       return'<div class="v9-tariff-row'+(best?' v9-best-tariff':'')+'" role="listitem" data-v9-lane-label="'+esc(category.label)+'" data-v9-tariff-state="'+esc(state.status)+'"'+totalAttr+congestionAttr+' style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:8px 10px;border:1px solid '+(best?'#fff':'#343a42')+';border-radius:8px;background:'+category.color+';color:#15171b;min-width:0;'+(best?'font-weight:800;box-shadow:0 0 0 2px #fff':'')+'">'+
         '<strong class="v9-lane-heading" style="font-size:14px;line-height:1.3">'+esc(category.label)+(best?' · MEILLEUR TARIF':'')+'</strong>'+
         '<span style="font-size:15px;line-height:1.3;text-align:right"><span class="v9-lane-amount">'+esc(amount)+'</span></span>'+
-        (hasCongestion?'<button type="button" class="v9-congestion-toggle" data-v9-congestion-key="'+esc(key)+'" aria-pressed="'+String(including)+'" title="Basculer les frais de congestion pour cette offre seulement" style="grid-column:1/-1;justify-self:end;background:#fff;color:#15171b;border:1px solid #555;border-radius:6px;padding:4px 8px;min-height:32px;font-size:12px;width:auto;cursor:pointer">'+(including?'Congestion incluse':'Congestion exclue')+'</button>':'')+
+        (hasCongestion&&include==null?'<button type="button" class="v9-congestion-toggle" data-v9-congestion-key="'+esc(key)+'" aria-pressed="'+String(including)+'" title="Basculer les frais de congestion pour cette offre seulement" style="grid-column:1/-1;justify-self:end;background:#fff;color:#15171b;border:1px solid #555;border-radius:6px;padding:4px 8px;min-height:32px;font-size:12px;width:auto;cursor:pointer">'+(including?'Congestion incluse':'Congestion exclue')+'</button>':'')+
         (hasCongestion?'<span style="grid-column:1/-1;font-size:11px;line-height:1.3">À partir de '+esc(item.congestion.thresholdSoc)+' % de batterie'+(item.congestion.thresholdSource==='default_soc80'?' (hypothèse V9)':' (source)')+' · '+esc(num(item.congestion.minutes)?.toFixed(1)||'—')+' min au-delà du seuil</span>':'')+
         (label?'<span style="grid-column:1/-1;font-size:12px;line-height:1.3;opacity:.8;overflow-wrap:anywhere">'+esc(label)+(category.subscription?' · abonnement':'')+'</span>':'')+
         (stateExplanation?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">'+esc(stateExplanation)+'</span>':'')+
@@ -1554,7 +1557,7 @@
     // The raw EVSE group stays attached to its own tariff and provenance.
     return alias?{...entry,id:site.key+'|'+alias}:entry;
   }
-  function stationCards(variants,subscriptions=[],summaryOnly=false){
+  function stationCards(variants,subscriptions=[],summaryOnly=false,include=true){
     const cards=new Map(),lanes=cardLanes(subscriptions);
     for(const [index,row] of (variants||[]).entries()){
       const station=row?.station||{},id=text(station.id||station.canonicalId||station.stationId);
@@ -1613,7 +1616,7 @@
           const state=tariffLaneState(row.evaluation,scoped,lane,grouped.get(lane));
           if(state.status!=='priced'||!pricedItem(state.item))continue;
           const effective=state.item.congestion?.available?
-            adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,lane),row.evaluation.recoveredKm):state.item;
+            adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,lane),row.evaluation.recoveredKm,include):state.item;
           const total=num(effective.total);
           if(total==null)continue;
           const costPerKm=num(effective.costPerRecoveredKm);
@@ -1639,10 +1642,10 @@
     });
   }
 
-  function powerLaneSummary(group,lane,fxRates){
+  function powerLaneSummary(group,lane,fxRates,include){
     const states=group.variants.flatMap(row=>row.pdcEntries.map(pdc=>{
       const scoped={...row.station,evses:pdc.evses},state=tariffLaneState(row.evaluation,scoped,lane);
-      if(state.item?.congestion?.available)state.item=adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,lane),row.evaluation.recoveredKm);
+      if(state.item?.congestion?.available)state.item=adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,lane),row.evaluation.recoveredKm,include);
       return state;
     }));
     if(!states.length||states.every(state=>state.status==='missing'))return'Prix non disponible';
@@ -1652,7 +1655,12 @@
         text(item.currency).toUpperCase(),text(item.targetCurrency||'EUR').toUpperCase(),
         num(item.total),displayAmount(item,fxRates)
       ])));
-      if(signatures.size===1)return'Prix calculé · '+displayAmount(states[0].item,fxRates);
+      if(signatures.size===1){
+        const fees=new Set(states.map(({item})=>item.congestion?.feeAmount));
+        const fee=states[0].item.congestion?.feeAmount;
+        const note=fees.size===1&&fee>0?' · '+(include?'dont ':'hors ')+fee.toFixed(2).replace('.',',')+' '+(states[0].item.targetCurrency||'EUR')+' de congestion':'';
+        return 'Prix calculé · '+displayAmount(states[0].item,fxRates)+note;
+      }
     }
     if(states.every(state=>state.status==='ambiguous'||state.status==='unresolved'))return'Tarif incalculable';
     return'Tarifs selon PDC · voir détails';
@@ -1668,7 +1676,7 @@
       internal.length?'Clé interne : '+internal.join(', '):null].filter(Boolean).join(' · ')||
       'Identifiant EVSE non fourni';
   }
-  function renderStationCard(card,index,area){
+  function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
     const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
@@ -1676,15 +1684,14 @@
         [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?'Tarif incalculable':'Prix non disponible';
     const locked=!!area?.query?.session?.disconnectAt||!!area?.hasEndTime;
     const keys=locked?[]:congestionKeys(card,subs);
-    const included=keys.filter(k=>congestionSelections.get(k)!==false).length;
     const toggle=keys.length?'<label style="display:inline-flex;align-items:center;gap:7px;min-height:36px;font-size:13px;cursor:pointer">'+
-      '<input class="v9-card-congestion" type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#f4a64a" data-mixed="'+
-      String(included>0&&included<keys.length)+'" '+(included===keys.length?'checked ':'')+
-      'aria-label="Inclure les frais de congestion pour '+esc(stationDisplayName(station))+'">Inclure les frais de congestion</label>':'';
+      '<input class="v9-card-congestion" type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#f4a64a" '+(include?'checked ':'')+
+      'aria-label="Aperçu avec congestion pour '+esc(stationDisplayName(station))+'">Aperçu avec congestion</label>'+
+      '<small style="flex-basis:100%">Simulation en cas de congestion · classement inchangé</small>':'';
     const powerHtml=card.powerGroups.map(group=>{
       const lanes=[['direct','Direct','#f4a64a'],['electra','Electra','#74d7ec'],['electroverse','Electroverse','#c9b3f4']];
       const summary='<span class="v9-power-lane-grid">'+lanes.map(([id,label,color])=>
-        '<span class="v9-power-lane" style="border-color:'+color+'"><b>'+label+'</b><small>'+esc(powerLaneSummary(group,id,fx))+'</small></span>').join('')+'</span>';
+        '<span class="v9-power-lane" style="border-color:'+color+'"><b>'+label+'</b><small>'+esc(powerLaneSummary(group,id,fx,include))+'</small></span>').join('')+'</span>';
       const byPdc=new Map();
       for(const row of group.variants)for(const pdc of row.pdcEntries){
         const variants=byPdc.get(pdc.id)||[];variants.push({row,pdc});byPdc.set(pdc.id,variants);
@@ -1703,7 +1710,7 @@
           const plug=[...new Set(pdc.evses.flatMap(evse=>(evse.connectors||[]).map(connector=>
             text(connector.plugName||connector.type||connector.standard||connector.plugType||connector.kind))))].filter(Boolean).join(' / ');
           return(variants.length>1?'<div class="small" style="margin-top:8px">Prise : '+esc(plug||group.kind)+'</div>':'')+
-            renderTariffs(row.evaluation,scoped,fx,subs,locked);
+            renderTariffs(row.evaluation,scoped,fx,subs,locked,include);
         }).join('');
         return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':group.kind+' '+group.powerKw+' kW'))+'</summary>'+
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
@@ -1746,22 +1753,18 @@
     const matching=Number(area?.diagnostics?.sourceStationCount),offset=Number(area?.query?.stationOffset)||0,shown=Number(area?.stations?.length),
       limitedBanner=Number.isFinite(matching)&&matching>shown?'<div class="small box" role="status"><b>Recherche paginée</b> · stations '+esc(offset+1)+' à '+esc(offset+shown)+' sur '+esc(matching)+'. Les autres sont accessibles avec la pagination.</div>':'';
     const batchSize=20,initial=Math.min(rows.length,Math.max(batchSize,area.revealCount||0));
-    visibleSearches.set(w,{rows,subs:area.selectedSubscriptions,locked:area.hasEndTime,async update(card,el,single){
-      const opened=el?[...el.querySelectorAll('details')].map(d=>d.open):[];
-      const top=el?.getBoundingClientRect().top;
-      const shown=results.querySelectorAll('.v9-result-card').length;
-      const offset=area.query?.stationOffset||0;
-      const anchor=card?.zoneIds?.[0]||card?.station.id;
-      const target=area.updateRanking?.(card,anchor)??offset;
-      if(!area.navigateToPage)return;
-      const next=await area.navigateToPage(Math.floor(target/160),Math.max(shown,Math.ceil((target%160+1)/20)*20));
-      if(!el||!next)return;
-      const fresh=[...results.querySelectorAll('.v9-result-card')].find(x=>x.dataset.v9CardKey===card.stationKey);
-      if(!fresh)return;
+    // A preview never mutates the ranked rows, map, page or other cards.
+    visibleSearches.set(w,{locked:area.hasEndTime,preview(el,include){
+      const index=rows.findIndex(c=>c.stationKey===el.dataset.v9CardKey);
+      if(index<0)return;
+      const opened=[...el.querySelectorAll('details')].map(d=>d.open);
+      const [preview]=stationCards(rows[index].variants,area.selectedSubscriptions,false,include);
+      const template=w.document.createElement('template');
+      template.innerHTML=renderStationCard(preview,offset+index,area,include);
+      const fresh=template.content.firstElementChild;
       fresh.querySelectorAll('details').forEach((d,i)=>{d.open=!!opened[i];});
-      const focus=single?[...fresh.querySelectorAll('.v9-congestion-toggle')].find(x=>x.dataset.v9CongestionKey===single):fresh.querySelector('.v9-card-congestion');
-      focus?.focus({preventScroll:true});
-      w.scrollBy(0,fresh.getBoundingClientRect().top-top);
+      el.replaceWith(fresh);
+      fresh.querySelector('.v9-card-congestion')?.focus({preventScroll:true});
     }});
     const assumedTargetBanner=area?.assumedFullTarget?'<div class="small box" role="status">Aucune cible saisie : recharge simulée jusqu’au débranchement ou jusqu’à 100 %, selon ce qui arrive en premier.</div>':'';
     if(area.scenarioBoard)scenarioBoards.set(results,area.scenarioBoard);
@@ -1824,6 +1827,7 @@
       summaryOnly:true};
   }
   async function rankedPage(w,engine,query,input,origin,selected,diagnosticOptions={}){
+    const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
@@ -1831,7 +1835,17 @@
         const variants=variantsByPower(w,batch,area.effectiveSession||query.session,selected,
           {...diagnosticOptions,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
         if(reviews)collectScenarioReviews(variants,selected,reviews);
-        return stationCards(variants,selected,compact);
+        if(!compact)return stationCards(variants,selected,false,include);
+        const cards=stationCards(variants,selected,true,true);
+        // Keep both minima only where a fee can change the winning connector.
+        const variable=variants.filter(v=>[v.evaluation?.best,...(v.evaluation?.alternatives||[])].some(item=>item?.congestion?.feeAmount>0));
+        if(variable.length){
+          const ids=new Set(variable.map(v=>v.station.id));
+          const without=stationCards(variants.filter(v=>ids.has(v.station.id)),selected,true,false);
+          const byId=new Map(without.map(c=>[c.station.id,rankingSummary(c)]));
+          for(const card of cards)card.withoutFees=byId.get(card.station.id);
+        }
+        return cards;
       };
       if(!diagnosticOptions.evaluateBatch)return calculate(rows);
       // Only stations carrying a bound dynamic offer need the two-pass quote
@@ -1863,7 +1877,7 @@
           const baseRows=rowsFromArea(batch,origin).filter(row=>!hasReviewedPublicAccessHold(row.station)),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
           for(const row of baseRows)if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
           const evaluated=await evaluateRows(pricedStations,batch,true,reviews);
-          const byId=new Map(evaluated.map(card=>[card.station.id,rankingSummary(card)]));
+          const byId=new Map(evaluated.map(card=>[card.station.id,{...rankingSummary(card),withoutFees:card.withoutFees}]));
           for(const row of unpriced){
             const lines=filterPower?powerLines(row):[];
             if(!filterPower||(lines.length?lines:[{kind:'UNKNOWN',powerKw:null}]).some(powerLine=>variantMatchesFilters({powerLine},input)))
@@ -1887,9 +1901,9 @@
     // those exact search results and rebuild only order + map page numbers.
     const rankingMode=input.rankingMode||DEFAULT_RANKING_MODE;
     function orderResults(){
-      if(calculated.order?.mode===rankingMode)return;
+      if(calculated.order?.mode===rankingMode&&calculated.order.include===include)return;
       const ranked=[],sites=new Map();
-      for(const row of rankRows(calculated.summaries,rankingMode,calculated.summaries.length)){
+      for(const row of rankRows(include?calculated.summaries:calculated.summaries.map(r=>r.withoutFees||r),rankingMode,calculated.summaries.length)){
         const id=row.station.id;
         const site=reviewedPhysicalSite(row.station);
         const key=site?'FR|site:'+site.key:row.station.sharedSiteKey||id;
@@ -1899,7 +1913,7 @@
         sites.set(key,entry);ranked.push(entry);
       }
       const ranks=new Map(ranked.map((row,index)=>[row.station.id,index]));
-      calculated.order={mode:rankingMode,ranked,count:calculated.count,
+      calculated.order={mode:rankingMode,include,ranked,count:calculated.count,
         inventory:calculated.inventory.filter(st=>ranks.has(st.id)).map(st=>({...st,page:Math.floor(ranks.get(st.id)/160)}))};
     }
     orderResults();
@@ -1911,23 +1925,7 @@
       (row.zoneIds?.length?row.zoneIds:[row.station.id]).map(id=>[id,row])));
     const rows=selectedRows.map(row=>byId.get(row.station.id)).filter(Boolean);
     area.hasEndTime=Boolean(input.disconnectAt||input.hasEndTime);
-    area.updateRanking=(card,anchor)=>{
-      calculated.originals??=new Map();
-      if(card){
-        for(const summary of stationCards(card.variants,selected,true)){
-          const i=calculated.summaries.findIndex(s=>s.station.id===summary.station.id);
-          if(i<0)continue;
-          if(!calculated.originals.has(i))calculated.originals.set(i,calculated.summaries[i]);
-          calculated.summaries[i]=rankingSummary(summary);
-        }
-      }else{
-        for(const [i,summary] of calculated.originals)calculated.summaries[i]=summary;
-        calculated.originals.clear();
-      }
-      calculated.order=null;orderResults();
-      const rank=calculated.order.ranked.findIndex(row=>row.stationIds.includes(anchor));
-      return rank<0?query.stationOffset:rank;
-    };
+    area.includeCongestionFees=include;
     area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
     area.diagnostics={...area.diagnostics,spatialStationCount:snapshot.count,sourceStationCount:snapshot.ranked.length,globallyRankedStationCount:snapshot.ranked.length};
     return{area,rows};
@@ -2444,6 +2442,7 @@
     const target=w.document.getElementById('simTarget');
     if(target&&typeof target.insertAdjacentHTML==='function'){
       target.required=false;
+      target.insertAdjacentHTML('afterend','<label style="font-size:13px;cursor:pointer"><input id="v9GlobalCongestion" type="checkbox" checked style="width:18px;height:18px;vertical-align:middle;accent-color:#f4a64a"> Inclure les frais de congestion dans le classement</label>');
       target.insertAdjacentHTML('afterend','<small style="display:block">Si tu indiques une heure de débranchement, tu peux laisser la cible vide. La simulation utilisera alors 100 % comme limite.</small>');
     }
     grid.dataset.v9Progressive='true';

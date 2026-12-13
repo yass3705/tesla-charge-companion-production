@@ -885,7 +885,21 @@
     // An explicit session-start tariff remains fixed for the whole connection;
     // do not segment across clock-time window boundaries.
     if(pricing.priceSelectionBasis==='session_start_local_time'){
-      base=evaluateRule(rule,{...session,tariffDurationMinutes:duration});
+      // Electra stores the congestion bands on the all-day component,
+      // independently of the time window that fixes the energy price.
+      let billedRule=rule;
+      const policy=rule.electraCongestionPolicy;
+      if(policy?.dcOnly&&session.chargingKind!=='DC'){
+        billedRule={...rule,congestionTimePerMinute:0,ocpiCongestionDurationBands:[]};
+      }else if(policy&&rule.scope==='timeWindow'&&!rule.ocpiCongestionDurationBands?.length&&!(rule.congestionTimePerMinute>0)){
+        const candidates=rules.filter(r=>r.scope==='allDay'&&!r.days?.length&&!r.daysOfWeek?.length&&
+          r.electraCongestionPolicy?.rateEurPerMinute===policy.rateEurPerMinute&&
+          r.congestionStartSoc===policy.startsAtSoc&&r.ocpiCongestionDurationBands?.some(b=>b[2]>0)&&
+          ruleThresholdMatches(r,session));
+        if(candidates.length===1)billedRule={...rule,congestionStartSoc:candidates[0].congestionStartSoc,
+          ocpiCongestionDurationBands:candidates[0].ocpiCongestionDurationBands};
+      }
+      base=evaluateRule(billedRule,{...session,tariffDurationMinutes:duration});
     }else if(boundary!=null&&Number.isFinite(boundary)&&duration>boundary+1e-9){
       base=evaluateSegmentedRules(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone,boundaryMinutes:boundary};segmented=true;
     }else base=evaluateRule(rule,{...session,tariffDurationMinutes:duration});
