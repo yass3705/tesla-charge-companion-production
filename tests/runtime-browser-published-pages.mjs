@@ -141,6 +141,50 @@ async function visit(width,height,touch){
   await page.locator('#simUnplugTime').fill('');
   await page.locator('#simTarget').fill('80');
 
+  // The card is a local preview. Only the battery control changes the zone.
+  const kfc=await page.evaluate(async()=>{
+    sessionStorage.setItem('tcc-v9-country:48.770,2.491','FR');
+    document.getElementById('simOrigin').value='48.769933, 2.490658';
+    document.getElementById('simMaxDistance').value='1';
+    document.getElementById('simTarget').value='100';
+    const global=document.getElementById('v9GlobalCongestion');
+    const card=()=>document.querySelector('[data-v9-station-id="FR:national:FRELCP13642682"].v9-result-card');
+    const state=area=>({
+      rank:area.mapRankingRows.find(r=>r.station.id==='FR:national:FRELCP13642682').total,
+      order:[...document.querySelectorAll('#results .v9-result-card')].map(c=>c.dataset.v9StationId),
+      prices:['Direct','Electra'].map(l=>+card().querySelector('[data-v9-lane-label="'+l+'"]').dataset.v9EffectiveTotal),
+      included:global.checked
+    });
+    let area=await window.compare();
+    const before=state(area);
+    card().querySelector('.v9-card-congestion').click();
+    const local=state(area);
+    async function switchAll(){
+      const original=window.compare;
+      let promise;
+      window.compare=()=>promise=original.call(window);
+      try{global.click();area=await promise;}finally{window.compare=original;}
+      return state(area);
+    }
+    const without=await switchAll();
+    card().querySelector('.v9-card-congestion').click();
+    const preview=state(area);
+    const restored=await switchAll();
+    document.getElementById('simTarget').value='80';
+    return {before,local,without,preview,restored};
+  });
+  console.log('BONNEUIL',JSON.stringify(kfc));
+  assert.deepEqual(kfc.before.order,kfc.local.order);
+  assert.deepEqual(kfc.without.order,kfc.preview.order);
+  assert.equal(kfc.before.rank,kfc.local.rank);
+  assert.equal(kfc.without.rank,kfc.preview.rank);
+  assert.ok(kfc.before.rank>kfc.without.rank);
+  assert.deepEqual(kfc.restored,kfc.before);
+  for(const i of [0,1]){
+    assert.ok(kfc.before.prices[i]>kfc.local.prices[i]);
+    assert.equal(kfc.local.prices[i],kfc.without.prices[i]);
+    assert.equal(kfc.preview.prices[i],kfc.before.prices[i]);
+  }
         console.error('FEES '+JSON.stringify([width,totals.v9IncludedTotal,totals.v9ExcludedTotal]));
         results.push({city,...observed});
       }catch(error){
