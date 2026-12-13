@@ -297,18 +297,18 @@
         "evseCount": 19636,
         "runtimeManifestSha256": "c63537b268d18167c46306cf74ace9c726eff8c155a97f50ae03c7a5170db733",
         "runtimeTiles": {
-          "tile_45_8.json.gz": "088fc5a82f03936a52da007667fafe2467a432319db69ef0a8779a0253fe9569",
-          "tile_45_9.json.gz": "1e60cf847f4fbd170aab56da278e2bab2c46acd742f53d9a08f49f371ba64fb9",
-          "tile_46_5.json.gz": "b9f3f3900cfefd69151c0dc45ccd914cabfc4da654725e46ea831c5af1f55a44",
-          "tile_46_6.json.gz": "5e06912a35783eb7e4fbb9a0430272f99b784042eaf9212aeb7c95425bfc8d09",
-          "tile_46_7.json.gz": "1bebd0b09b45b13450718c04d18acb376efed7b6f9e0cd30b329785a24f56d99",
-          "tile_46_8.json.gz": "09d5fab6af6e5b972706a7b0bd076210faa00f858d25101e6506053a993577f5",
-          "tile_46_9.json.gz": "be51ecc19b40c1458abc5b29c02e76eea260dd1db513b40ba85e821698fa9f0f",
-          "tile_46_10.json.gz": "489645840d5dee740db506d2cc79283ad3f926facf03a1a05c6299d6b66f26df",
-          "tile_47_6.json.gz": "21c6f50899cbc637d10562d27fb3cf64579c6b32b9e4d7473f23d5a7cebb0ecc",
-          "tile_47_7.json.gz": "6bcd280b3a3b04dd397f04f7208d1efee7a3ea4ae21f75a8bcdc8270f026c5eb",
-          "tile_47_8.json.gz": "489be30b5e770d51cf6a3610049c3d496763135f22b26a19bb3eaf8b8906073f",
-          "tile_47_9.json.gz": "f18d7cbe9cbb69313be782242084967063152009e43a7784b2a01bfd4366b7cf"
+          "tile_45_8.json.gz": "30901b96fb3e61c343aa487ca8af845cb59aa99f2a23601bf045f0ef94601d93",
+          "tile_45_9.json.gz": "cfa90f805284ec81d26431ac3d376f5b69df6a7d1b8dcf83718e9a3ae301f8ae",
+          "tile_46_5.json.gz": "a454bf00d3aa23ab6e92e9b38e9d32b99b8f8a17f48629f3e4d7db0206a0fa43",
+          "tile_46_6.json.gz": "36b7a8d58f82159947af9d0e947c025763b2d1a38b7149c13433863bddc37d4b",
+          "tile_46_7.json.gz": "c5c7a8665aa4c47b8caa2554eb7c097352149d71ea5ca82534eec9957a725a00",
+          "tile_46_8.json.gz": "6dcf2be2a01a34f6fc6ed2240016f616b777928bb93f86279a4c98536f91c06b",
+          "tile_46_9.json.gz": "f208cc54d4811efd1658cfa24339520a6fda3003ca8d8b3af856f609594dc482",
+          "tile_46_10.json.gz": "d7881c72dd8e4161bba3f5d14aef570ef1b5378c85316efc0ab7567fc51c46ce",
+          "tile_47_6.json.gz": "1b6af9f55155218a3b9d0ee9f35deecca3320b292361b2fbf0484dee49e055f9",
+          "tile_47_7.json.gz": "3b55aabbedfb139dc991a3fcedef1d865551ce6431932cd8895b5e854b967813",
+          "tile_47_8.json.gz": "0f35aee3ca2931a009388c31e226b8b0d9e1e84b8c1239ca32835c29b113d93b",
+          "tile_47_9.json.gz": "0c0dd489679998827b5f533dbdb708c8147943305851137ed7eb29ad098a778a"
         }
       },
       "disposition": "accepted"
@@ -3045,21 +3045,21 @@
         "collection": "FR:metropolis_official",
         "runtimeSource": "france-spie-metropolis-direct-exact",
         "disposition": "staged",
-        "runId": 48916122468,
-        "artifactId": 16591142018,
-        "sourceRetrievedAt": "2026-12-12T02:01:36.958865Z",
+        "runId": 49046793212,
+        "artifactId": 16647412482,
+        "sourceRetrievedAt": "2026-12-13T00:43:37.304499Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "FR:metropolis_official",
-        "runId": 48916122468,
-        "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
-        "artifactId": 16591142018,
-        "sourceRetrievedAt": "2026-12-12T02:01:36.958865Z",
-        "archiveSha256": "7eb6ff265258c5ab5cce5bcad007d023034cf50b54b48f41df88a80cd7e894e3",
+        "runId": 49046793212,
+        "sourceCommit": "4cbd636282f30c5bb7247503d4b33c0125825b7b",
+        "artifactId": 16647412482,
+        "sourceRetrievedAt": "2026-12-13T00:43:37.304499Z",
+        "archiveSha256": "79330ccb722d94fda7d62556d514c30d5389283def9267eae45f15dc611353b7",
         "files": {
-          "data/operator_direct/metropolis_official_grand_paris.json": "86dd048c997b25cad5dbb3adf2ba8396dd165fdeebe5e13527fddae10a17da81"
+          "data/operator_direct/metropolis_official_grand_paris.json": "388207f11989c7b33a0533af3702ee83364cb800a830103299817e2e97e4c4a0"
         },
         "publication": false,
         "rejectedNewerArchives": [],
@@ -3105,8 +3105,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-13T00:29:51Z",
-          "sha256": "0635ec5abc093bdd88f0224d1bb9f32c606e22dd227c0d753861398ec523c6fb",
+          "snapshotAt": "2026-12-13T01:05:56Z",
+          "sha256": "8016cb2f5b9a17570420ba2121a416a2db73e73040e4b63dcc7684fd53b2ce96",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 88155,
           "held": 32
@@ -3215,21 +3215,21 @@
         "collection": "FR:driveco_evse",
         "runtimeSource": "france-driveco-exact-direct",
         "disposition": "staged",
-        "runId": 48916122468,
-        "artifactId": 16591201026,
-        "sourceRetrievedAt": "2026-12-12T01:57:52.705750Z",
+        "runId": 49046793212,
+        "artifactId": 16646694063,
+        "sourceRetrievedAt": "2026-12-13T00:39:35.272629Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "partial",
         "source": "FR:driveco_evse",
-        "runId": 48916122468,
-        "sourceCommit": "d71c1cc7f8a3e9b54e910de19859c73dfdb698a6",
-        "artifactId": 16591201026,
-        "sourceRetrievedAt": "2026-12-12T01:57:52.705750Z",
-        "archiveSha256": "dc14a04a1a3546ec05981898f3d34ee63aae1096fa81444c70c321524db87eb3",
+        "runId": 49046793212,
+        "sourceCommit": "4cbd636282f30c5bb7247503d4b33c0125825b7b",
+        "artifactId": 16646694063,
+        "sourceRetrievedAt": "2026-12-13T00:39:35.272629Z",
+        "archiveSha256": "8cd1f50676b295dfd0fdec44cc5e100c30aef5803528484802504f5d44b07304",
         "files": {
-          "data/operator_direct/driveco_evse_tariffs.json": "20dbd0bb9fcb7775fe729673558fada55ac40ded0854f455559e7d0d0cc552be"
+          "data/operator_direct/driveco_evse_tariffs.json": "0350029518251e24b611e5bec362895323b9016280a61b459cd2f6a6fc3b9807"
         },
         "publication": false,
         "rejectedNewerArchives": [],
