@@ -278,8 +278,16 @@ def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None,
                "dynamicSha256": sha(payload[dynamic]), "stationCount": national["stationCount"],
                "pdcCount": national["pdcCount"], "dynamicMatchedPdc": status["matchedPdc"],
                "publication": False, "rejectedNewerArchives": list(rejected)}
-    write_candidate(out, {rel: value for rel, value in payload.items()
-                          if rel.startswith(directory) or rel == dynamic}, receipt)
+    files = {rel: value for rel, value in payload.items() if rel.startswith(directory) or rel == dynamic}
+    raw = payload.get("raw/france-irve/static.csv")
+    if raw and sha(raw) == national.get("sourceSha256"):
+        try:
+            from irve_site_access import reduce_access
+            codes = reduce_access(raw, payload[directory + national["allFile"]])
+            files["site-access.json"] = json.dumps({"sha": national["allSha256"], "codes": codes}).encode()
+        except Exception as error:
+            print("Optional IRVE access unavailable", type(error).__name__)
+    write_candidate(out, files, receipt)
     return receipt
 
 

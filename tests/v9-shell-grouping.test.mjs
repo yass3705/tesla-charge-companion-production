@@ -108,3 +108,18 @@ assert.equal(groupRows(unsafe)[0].total,null);
 assert.equal(rankRows([{...unsafe[0],total:1,distanceKm:1}, {...teslaTracker,total:8,distanceKm:2}], 'price')[0].station.id,'tesla-le-chesnay-france','a numeric incomplete row must not outrank a complete offer');
 
 console.log('V9 shell grouping OK');
+
+// Venue names rely on physical identity, never on a roaming quote.
+const {siteAccess}=require('../v9-production-shell/bridge.js');
+const retail={countryCode:'FR',physicalOperator:{name:'ALDI SARL'},name:'HARFLEUR',address:'Rte d’Oudalle 76700 HARFLEUR'};
+assert.equal(stationDisplayName(retail),'ALDI Harfleur · Rte d’Oudalle');
+assert.equal(stationDisplayName({...retail,name:'LE HAVRE',address:'216 Boulevard De Graville 76600 LE HAVRE'}),'ALDI Le Havre · 216 Boulevard De Graville');
+assert.equal(stationDisplayName({...retail,physicalOperator:{name:'IZIVIA'},offers:[{provider:'ALDI'}]}),'HARFLEUR');
+assert.equal(stationDisplayName({...retail,name:'ROUEN',address:'Gare de Rouen, 76000 Rouen',physicalOperator:{name:'IZIVIA'}}),'Gare de Rouen');
+assert.equal(siteAccess({name:'SAFRAN NACELLES LH PARK OUEST PMR',access:{siteAccess:'open'}}),'industrial');
+assert.equal(siteAccess({name:'Parking public PMR',access:{siteAccess:'open'}}),'declared');
+assert.equal(siteAccess({name:'Hotel Berlin',access:{parkingRestrictions:['CUSTOMERS']}}),'customers');
+assert.equal(siteAccess({name:'Hotel Berlin',access:{siteAccess:'mixed'}}),'mixed');
+assert.equal(siteAccess({name:'Office staff only'}),'restricted');
+assert.equal(siteAccess({name:'Parking de la gare',address:'Rue de l’Usine'}),'unknown');
+assert.equal(siteAccess({name:'Supercharger',access:{kind:'24_7'}}),'unknown');

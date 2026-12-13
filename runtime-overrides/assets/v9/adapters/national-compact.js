@@ -59,7 +59,7 @@
 
   function statusFromValue(value,sourceId,updatedAt){const v=text(value).toUpperCase();return{state:v==='IN_SERVICE'||v==='AVAILABLE'||v==='OPERATIONAL'||v==='OCCUPIED'||v==='CHARGING'?'available':v==='OUT_OF_SERVICE'||v==='INOPERATIVE'||v==='OUTOFORDER'||v==='NON_OPERATIONAL'||v==='OFFLINE'||v==='FAULTED'?'out_of_service':'unknown',sourceId,updatedAt:updatedAt||null};}
 
-  function normalizeRow(row,{countryCode,sourceId,schemaVersion=1,queryDate}={}){
+  function normalizeRow(row,{countryCode,sourceId,schemaVersion=1,queryDate,siteAccess}={}){
     if(!Array.isArray(row)||!row[0])return null;
     const cc=text(countryCode).toUpperCase(),isNl=cc==='NL',isFr=cc==='FR',isIt=cc==='IT',isCh=cc==='CH';
     const dateStr=queryDate||new Date().toISOString().slice(0,10),d=new Date(`${dateStr}T12:00:00`),dayIndex=Number.isFinite(d.getTime())?d.getDay():new Date().getDay();
@@ -78,7 +78,7 @@
       aliases,
       sourceStationId:stationId,countryCode:cc,name:text(row[1]||row[2])||`Station ${countryCode}`,address:text(row[2]),
       latitude:Number(row[3]),longitude:Number(row[4]),physicalOperator:{name:text(row[5])||'Unknown'},networkBrand,
-      evses,access:isNl?netherlandsAccess(row[7],dateStr):franceAccess(row[7]),
+      evses,access:isNl?netherlandsAccess(row[7],dateStr):{...franceAccess(row[7]),...(isFr&&siteAccess?{siteAccess}:{})},
       status:(isNl||isIt||isCh)?statusFromValue(row[10],sourceId,row[9]):{state:'unknown',sourceId,updatedAt:row[9]||null},
       offers,updatedAt:row[9]||null,legacy:{schemaVersion,stalls:Number(row[6]||0)}
     };
