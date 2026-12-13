@@ -57,7 +57,11 @@
         id:`tesla-direct:${evseId}`,
         provider:'Tesla',kind:'direct',subscriptionId:null,countries:[text(raw?.countryCode).toUpperCase()||'*'],currency:currency||'EUR',
         evseIds:[evseId],pricing,priority:100,
-        metadata:{source:'Tesla canonical catalogue',sourceUpdatedAt:raw.lastUpdated||null,
+        metadata:{source:'Tesla canonical catalogue',timeZone:raw.timeZone||({
+          NL:'Europe/Amsterdam',BE:'Europe/Brussels',DE:'Europe/Berlin',GB:'Europe/London',
+          CH:'Europe/Zurich',IT:'Europe/Rome',MA:'Africa/Casablanca',
+          ES:raw.latitude>=27&&raw.latitude<=30&&raw.longitude<=-13?'Atlantic/Canary':raw.latitude>=35?'Europe/Madrid':null
+        })[raw.countryCode]||null,sourceUpdatedAt:raw.lastUpdated||null,
           ...(potentialFee?{potentialCongestionFee:potentialFee}:{}),
           ...(currency?{}:{incompletePricingReason:'tesla_source_currency_ambiguous'})}
       });

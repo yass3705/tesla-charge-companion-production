@@ -101,3 +101,22 @@ assert.equal(pricing.evaluateOffer(startGrid([morning,peak,idle]),tuesday).total
 assert.equal(pricing.evaluateOffer(startGrid([morning,peak,idle]),{...tuesday,startAt:'2026-12-15T11:00:00Z'}).totalEur,27.45);
 assert.equal(pricing.evaluateOffer(startGrid([peak,idle]),tuesday).complete,false);
 assert.equal(pricing.evaluateOffer(startGrid([morning,morning,idle]),tuesday).complete,false);
+
+const sample={energyKwh:20,durationMinutes:300,chargingMinutes:75,postChargeMinutes:225,
+  startAt:'2026-10-11T20:30:00+02:00',timeZone:'Europe/Paris'};
+const delayed={scope:'allDay',pricePerKwh:.39,afterMinutesRate:.05,afterMinutesThreshold:180,
+  afterMinutesComponent:'CONNECTED_TIME',afterMinutesCap:4,afterMinutesCapMode:'night_window_local_per_night',
+  afterMinutesCapStart:'20:00',afterMinutesCapEnd:'08:00'};
+const quoteDelay=(rule,extra={},fields={})=>pricing.evaluateOffer({id:'duration-fixture',currency:'EUR',
+  pricing:{type:'rules',rules:[rule],...fields}},{...sample,...extra});
+assert.equal(quoteDelay(delayed).totalEur,11.8);
+assert.equal(quoteDelay(delayed,{startAt:'2026-10-11T12:00:00+02:00'}).totalEur,13.8);
+assert.equal(quoteDelay({...delayed,afterMinutesComponent:null}).complete,false);
+const pass={scope:'allDay',pricePerKwh:.36,afterMinutesRate:.04,afterMinutesThreshold:180};
+const contract={verifiedTimeBands:[.36,[[420,1260,10800,2.4,null],[1260,420,10800,.6,null]],0]};
+assert.equal(quoteDelay(pass,{startAt:'2026-10-11T17:00:00+02:00'},contract).totalEur,10.2);
+assert.equal(quoteDelay(pass,{durationMinutes:180},contract).totalEur,7.2);
+assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,[[0,1440,10800,2.4,14400],[0,1440,14400,6,null]],.15]}).totalEur,15.75);
+assert.equal(sessions.simulatePostChargeScenario({base:10,currency:'EUR',postChargeMinutes:30},
+  {include:true,graceMinutes:10,ratePerMinute:.2}).total,14);
+assert.equal(sessions.simulatePostChargeScenario({base:10,postChargeMinutes:30},{include:true,graceMinutes:0}).complete,false);

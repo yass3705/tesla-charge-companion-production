@@ -1362,6 +1362,8 @@ def main():
                             and any(part.get("type") == "ENERGY" and part.get("price") == 0
                                     for element in location["chargeTariffs"][0].get("elements") or []
                                     for part in element.get("priceComponents") or [])]
+                        from verified_time_fees import catalogue
+                        src["verifiedTimeFees"] = catalogue(archive)
                         del archive
                     except (OSError, EOFError, KeyError, TypeError, ValueError):
                         src["verifiedZeroEnergyLocations"] = []
@@ -1536,6 +1538,17 @@ def main():
             write_json(out/"snapshot-inputs/FR/irve-renewal.json", {"state":"accepted", **receipt})
 
     france_exact_receipts = {}
+    if a.collections_root:
+        from verified_time_fees import charge_pass
+        direct_file = out/"runtime/data/v9/france-direct-offers.json"
+        try:
+            direct_data = load_json(direct_file)
+            extra = charge_pass(direct_data, load_json(dl/"data/operator_direct/pluginn_fastcharge_official_france.json"))
+            if extra:
+                direct_data.setdefault("subscriptionOffers", []).extend(extra)
+                write_json(direct_file, direct_data)
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            print("Charge Pass unavailable", type(error).__name__)
     if a.collections_root:
         from build_reviewed_izivia_direct import SOURCE as IZIVIA_REVIEWED, compile_offers as compile_izivia
         from build_spie_metropolis_direct_offers import SOURCE as METROPOLIS, GRID_FILE

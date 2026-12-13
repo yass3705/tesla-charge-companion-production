@@ -473,6 +473,17 @@
   function formatRate(value,currency,unit){const n=num(value);if(n==null)return null;return Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:3})+' '+text(currency||'EUR').toUpperCase()+'/'+unit;}
   function tariffRateLabels(offer){
     const pricing=offer?.pricing||{},rules=[...(Array.isArray(pricing.rules)?pricing.rules:[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])],labels=[],seen=new Set();
+    if(pricing.verifiedTimeBands){
+      const [price,bands,flat]=pricing.verifiedTimeBands;
+      const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+      labels.push(formatRate(price,offer.currency,'kWh'));
+      if(flat>0)labels.push(formatCurrencyAmount(flat,offer.currency)+' à la connexion');
+      for(const [a,b,seconds,rate,limit] of bands){
+        labels.push(formatRate(rate,offer.currency,'h')+' de connexion ('+clock(a)+'–'+clock(b)+
+          ', après '+seconds/60+' min'+(limit!=null?', jusqu’à '+limit/60+' min':'')+')');
+      }
+      return labels;
+    }
     if(pricing.type==='electroverse_restrictions'){
       const rates=pricing.fallbackRates||{},currency=pricing.currency||offer?.currency||'EUR';
       const add=(value,unit)=>{const label=formatRate(value,currency,unit);if(label&&!labels.includes(label))labels.push(label);};
