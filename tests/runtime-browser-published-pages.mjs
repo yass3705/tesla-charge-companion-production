@@ -186,6 +186,33 @@ async function visit(width,height,touch){
     assert.equal(kfc.preview.prices[i],kfc.before.prices[i]);
   }
         console.error('FEES '+JSON.stringify([width,totals.v9IncludedTotal,totals.v9ExcludedTotal]));
+        const access=await page.evaluate(async()=>{
+          const proofs=[];
+          for(const [lat,lon,site] of [[49.49532,.20282,'Safran'],[49.50396,.2063,'FRALNP25011075'],[49.49041,.15012,'FRALNP25011012'],[49.51379,.16025,'FRALNP25011034'],[49.60994,.77104,'FRALNP25011047']]){
+            sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),'FR');
+            document.getElementById('simOrigin').value=lat+', '+lon;
+            document.getElementById('simMaxDistance').value='1';
+            const area=await window.compare();
+            while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+            const cards=[...document.querySelectorAll('#results .v9-result-card')];
+            if(site==='Safran'){
+              proofs.push({site,held:area.held.filter(s=>/SAFRAN NACELLES/.test(s.name)).length,
+                listed:cards.some(c=>c.textContent.includes('SAFRAN NACELLES')),
+                mapped:area.mapRankingRows.some(r=>r.station.name.includes('SAFRAN NACELLES')),
+                disclosed:document.querySelector('.v9-access-review')?.textContent.includes('SAFRAN NACELLES')});
+            }else{
+              const card=cards.find(c=>c.dataset.v9StationId.endsWith(site));
+              const row=area.mapRankingRows.find(r=>r.station.id.endsWith(site));
+              proofs.push({site,title:card?.querySelector('b')?.textContent,condition:card?.querySelector('.v9-site-access')?.textContent,
+                map:row&&window.TCCV9ProductionShell.stationDisplayName(row.station),overflow:document.documentElement.scrollWidth>innerWidth});
+            }
+          }
+          return proofs;
+        });
+        console.error('ACCESS '+JSON.stringify([width,access]));
+        assert.ok(access[0].held>0&&access[0].disclosed&&!access[0].mapped&&!access[0].listed);
+        for(const row of access.slice(1))assert.ok(row.title?.includes('ALDI ')&&row.title.endsWith(row.map)&&row.condition&&!row.overflow);
+        assert.equal(new Set(access.slice(1).map(r=>r.map)).size,4);
         results.push({city,...observed});
       }catch(error){
         console.error(`${city} at ${width}px: ${error.message}`);
