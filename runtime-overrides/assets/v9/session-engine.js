@@ -159,6 +159,7 @@
   function evaluateTimelineOffer(offer,session={}){
     const pricing=offer?.pricing||{},timeZone=PricingEngine.offerTimeZone(offer,session);
     if(pricing.type!=='rules'||pricing.priceSelectionBasis==='session_start_local_time'||!timeZone||!Array.isArray(session.chargeTimeline)||!session.chargeTimeline.length||!session.startAt)return null;
+    if(offer.sourceId==='italy-verified-offers'&&offer.provider==='Duferco Mobility')return null;
     const rule=PricingEngine.matchingRule(pricing,session.startAt,timeZone);if(!rule)return null;
     if(rule.billing==='powerMinute')return null;
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=PricingEngine.minutesUntilRuleBoundary(rule,session.startAt,timeZone);
@@ -201,7 +202,7 @@
 
     for(const {offer,profile,exact} of offerPairs){
       const connectorSession=exact?options.pcprConnectorSessions?.[profile.connectorId]:null;
-      const currentSession={...(connectorSession||effectiveSession),stationTimeZone:connectorSession?.stationTimeZone||effectiveSession.stationTimeZone,chargingKind:profile.kind};
+      const currentSession={...(connectorSession||effectiveSession),stationTimeZone:connectorSession?.stationTimeZone||effectiveSession.stationTimeZone,chargingKind:profile.kind,connectorPowerKw:profile.powerKw};
       if(exact&&profile.powerKw!=null)currentSession.powerKw=Math.min(num(currentSession.powerKw)??profile.powerKw,profile.powerKw);
       const postChargeMinutes=Math.max(0,num(currentSession.postChargeMinutes)??0);
       const unknownPostCharge=offer?.pricing?.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true;

@@ -120,3 +120,39 @@ assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,[[0,1440,10800,2.4,1440
 assert.equal(sessions.simulatePostChargeScenario({base:10,currency:'EUR',postChargeMinutes:30},
   {include:true,graceMinutes:10,ratePerMinute:.2}).total,14);
 assert.equal(sessions.simulatePostChargeScenario({base:10,postChargeMinutes:30},{include:true,graceMinutes:0}).complete,false);
+
+{
+  const base={energyKwh:20,powerKw:11,chargingMinutes:60,durationMinutes:60,startAt:'2026-12-14T21:59:00Z'};
+  const rules=[22,100,450].flatMap((maxPowerKw,i)=>[['07:00','22:59',.35],['23:00','23:59',.30],['00:00','06:59',.30]]
+    .map(([start,end,price])=>({scope:'timeWindow',start,end,pricePerKwh:price+i*.1,maxPowerKw,energyStepWh:1}))).reverse();
+  const es={provider:'ENDESA X WAY, S.L.',sourceId:'spain-reve-offers',metadata:{channel:'operator_direct',reveConnectorId:'1'},
+    pricing:{type:'component_groups',ocpiFirstMatch:true,timeZone:'Europe/Madrid',componentGroups:[{kind:'ENERGY',rules}]}};
+  assert.equal(pricing.evaluateOffer(es,base).totalEur,7);
+  assert.equal(pricing.evaluateOffer(es,{...base,startAt:'2026-12-14T22:00:00Z'}).totalEur,6);
+  assert.equal(pricing.evaluateOffer(es,{...base,connectorPowerKw:150}).totalEur,11);
+  assert.equal(pricing.evaluateOffer(es,{...base,connectorPowerKw:500}).complete,false);
+  const it={provider:'Duferco Mobility',sourceId:'italy-verified-offers',metadata:{channel:'operator_direct',timeZone:'Europe/Rome'},
+    pricing:{type:'rules',holidayCalendar:'IT',postChargeFeeUnknown:true,rules:[
+      {scope:'allDay',holidayOnly:true,pricePerKwh:.56},
+      {scope:'timeWindow',start:'08:00',end:'22:00',excludeHolidays:true,pricePerKwh:.74},
+      {scope:'timeWindow',start:'22:00',end:'08:00',excludeHolidays:true,pricePerKwh:.56}]}};
+  const morning={...base,startAt:'2026-12-14T06:30:00Z'};
+  assert.equal(pricing.evaluateOffer(it,morning).complete,true);
+  assert.equal(pricing.evaluateOffer(it,morning).totalEur,14.8);
+  assert.equal(pricing.evaluateOffer(it,{...morning,chargingMinutes:30,postChargeMinutes:30}).totalEur,11.2);
+  assert.equal(pricing.evaluateOffer(it,{...morning,startAt:'2026-12-25T06:30:00Z'}).totalEur,11.2);
+  const pair=structuredClone(es);pair.provider='Qwello';
+  pair.pricing.componentGroups[0].rules=[['08:00','22:00'],['22:00','08:00']].map(([start,end])=>({scope:'timeWindow',start,end,pricePerKwh:.35,energyStepWh:1}));
+  const across={...base,startAt:'2026-12-14T20:30:00Z',postChargeMinutes:30,durationMinutes:90};
+  assert.equal(pricing.evaluateOffer(pair,across).totalEur,7);
+  pair.pricing.componentGroups[0].rules[1].pricePerKwh=.22;
+  assert.equal(pricing.evaluateOffer(pair,across).complete,false);
+}
+{
+  const offer={pricing:{type:'component_groups',ocpiFirstMatch:true,timeZone:'Europe/Madrid',componentGroups:[{kind:'ENERGY',rules:[
+    {scope:'timeWindow',start:'07:00',end:'23:00',pricePerKwh:.35,energyStepWh:1},
+    {scope:'timeWindow',start:'23:00',end:'07:00',pricePerKwh:.25,energyStepWh:1}]}]}};
+  const scenario={startAt:'2026-12-14T20:00:00Z',chargingMinutes:60,postChargeMinutes:120,durationMinutes:180,energyKwh:20};
+  assert.equal(pricing.evaluateOffer(offer,scenario).totalEur,7);
+  assert.equal(pricing.evaluateOffer(offer,{...scenario,chargingMinutes:130,postChargeMinutes:50}).complete,false);
+}

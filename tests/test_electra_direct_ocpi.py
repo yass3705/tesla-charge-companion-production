@@ -97,6 +97,15 @@ class ConnectedFees(unittest.TestCase):
                              "priceComponents":[{"type":kind,"price":2.4}]})
         site = {"chargeTariffs":[{"currency":"EUR","elements":elements}]}
         self.assertEqual(schedule(site),[.36,[[0,1440,10800,2.4,None]],0])
+        twin = dict(site["chargeTariffs"][0], chargeTariffId="another")
+        self.assertEqual(schedule({"chargeTariffs":[*site["chargeTariffs"],twin]}),schedule(site))
+        twin["elements"] = list(reversed(elements))
+        self.assertEqual(schedule({"chargeTariffs":[*site["chargeTariffs"],twin]}),schedule(site))
+        twin["elements"] = twin["elements"][1:]
+        self.assertIsNone(schedule({"chargeTariffs":[*site["chargeTariffs"],twin]}))
+        twin["elements"] = elements
+        twin["currentPricePerKwh"] = .41
+        self.assertIsNone(schedule({"chargeTariffs":[*site["chargeTariffs"],twin]}))
         elements[2]["priceComponents"][0]["price"] = .6
         self.assertIsNone(schedule(site))
         elements.pop()
