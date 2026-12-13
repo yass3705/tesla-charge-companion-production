@@ -542,6 +542,8 @@
     if(rules.length!==2)return false;
     const [a,b]=rules;
     const terms=({scope,start,end,...other})=>JSON.stringify(other);
+    if(rules.some(r=>r.scope==='allDay'&&Object.keys(r).every(k=>['scope','pricePerKwh','energyStepWh'].includes(k)))&&
+       a.pricePerKwh>0&&terms(a)===terms(b))return true;
     return rules.every(r=>r.scope==='timeWindow'&&hm(r.start,null)!=null&&hm(r.end,null)!=null&&
       !r.days&&!r.daysOfWeek&&!r.validFromDate&&!r.validThroughDate&&!r.holidayOnly&&!r.excludeHolidays)&&
       hm(a.start)!==hm(a.end)&&hm(a.start)===hm(b.end)&&hm(b.start)===hm(a.end)&&terms(a)===terms(b);
@@ -604,7 +606,12 @@
       const duration=Math.max(0,num(session.durationMinutes)??0);
       const boundary=pricing?.ocpiFirstMatch===true&&session.startAt?
         minutesUntilRuleBoundary(rule,session.startAt,timeZone):Infinity;
-      const mustSegment=!invariantPair(rules)&&boundary!=null&&Number.isFinite(boundary)&&duration>boundary+1e-9;
+      // Unplugging later cannot extend an energy-only metering period.
+      const charge=num(session.chargingMinutes),idle=num(session.postChargeMinutes);
+      const energyOnly=groups.length===1&&group.kind==='ENERGY'&&charge>0&&idle>0&&
+        Math.abs(charge+idle-duration)<1e-6&&rules.every(r=>r.pricePerKwh!=null&&Object.keys(r).every(k=>
+          ['scope','start','end','pricePerKwh','energyStepWh','validFromDate','validThroughDate','daysOfWeek','days'].includes(k)));
+      const mustSegment=!invariantPair(rules)&&boundary!=null&&Number.isFinite(boundary)&&(energyOnly?charge:duration)>boundary+1e-9;
       if(mustSegment&&(num(session.postChargeMinutes)??0)>0)
         return{complete:false,reason:'ocpi_post_charge_cross_window_requires_independent_segmentation',componentKind:group.kind||null};
       const evaluated=mustSegment?evaluateSegmentedRules(localPricing,session,timeZone):evaluateRule(rule,session);

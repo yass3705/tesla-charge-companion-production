@@ -12,12 +12,14 @@ def minute(value):
 def schedule(location):
     tariffs = location.get("chargeTariffs") or []
     # Several connector IDs may reference the same commercial terms. Compare
-    # every field except the tariff UUID, including restrictions and currency.
+    # tariff headers and independently validate each complete set of terms.
     if len(tariffs) > 1:
         def terms(t):
-            return {k:v for k,v in t.items() if k != "chargeTariffId"}
+            return {k:v for k,v in t.items() if k not in ("chargeTariffId", "elements")}
         if any(terms(t) != terms(tariffs[0]) for t in tariffs[1:]):
             return
+        versions = [schedule({"chargeTariffs":[t]}) for t in tariffs]
+        return versions[0] if all(v == versions[0] for v in versions) else None
     if not tariffs or tariffs[0].get("currency") != "EUR":
         return
     energy, flat, bands = [], [], {}

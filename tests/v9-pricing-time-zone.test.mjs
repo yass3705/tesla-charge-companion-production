@@ -148,3 +148,11 @@ assert.equal(sessions.simulatePostChargeScenario({base:10,postChargeMinutes:30},
   pair.pricing.componentGroups[0].rules[1].pricePerKwh=.22;
   assert.equal(pricing.evaluateOffer(pair,across).complete,false);
 }
+{
+  const offer={pricing:{type:'component_groups',ocpiFirstMatch:true,timeZone:'Europe/Madrid',componentGroups:[{kind:'ENERGY',rules:[
+    {scope:'timeWindow',start:'07:00',end:'23:00',pricePerKwh:.35,energyStepWh:1},
+    {scope:'timeWindow',start:'23:00',end:'07:00',pricePerKwh:.25,energyStepWh:1}]}]}};
+  const scenario={startAt:'2026-12-14T20:00:00Z',chargingMinutes:60,postChargeMinutes:120,durationMinutes:180,energyKwh:20};
+  assert.equal(pricing.evaluateOffer(offer,scenario).totalEur,7);
+  assert.equal(pricing.evaluateOffer(offer,{...scenario,chargingMinutes:130,postChargeMinutes:50}).complete,false);
+}
