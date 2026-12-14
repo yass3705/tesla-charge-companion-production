@@ -1,10 +1,10 @@
 {
   "schemaVersion": 4,
   "country": "CH",
-  "generatedAt": "2026-12-13T16:00:49.442223+00:00",
+  "generatedAt": "2026-12-14T17:29:19.102618+00:00",
   "source": "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/oicp/ch.bfe.ladestellen-elektromobilitaet.json",
-  "stationCount": 12997,
-  "evseCount": 19637,
+  "stationCount": 12999,
+  "evseCount": 19642,
   "tiles": [
     {
       "file": "tile_45_8.json.gz",
@@ -92,7 +92,7 @@
       "maxLat": 48,
       "minLon": 8,
       "maxLon": 9,
-      "stationCount": 3758
+      "stationCount": 3760
     },
     {
       "file": "tile_47_9.json.gz",

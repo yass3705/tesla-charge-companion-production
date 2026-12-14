@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOfDate": "2026-12-13",
+  "asOfDate": "2026-12-14",
   "policy": "MA always Mac; else Mac for age 0-9 calendar days. From day 10 SuC only when matched station observation is strictly newer than Mac; otherwise Mac.",
   "countries": {
     "BE": {
@@ -18,7 +18,7 @@
     },
     "CH": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 65,
+      "ageCalendarDays": 66,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 39,
       "macTariffs": 39,
@@ -31,7 +31,7 @@
     },
     "DE": {
       "macUpdatedOn": "2026-10-10",
-      "ageCalendarDays": 64,
+      "ageCalendarDays": 65,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 327,
       "macTariffs": 327,
@@ -44,7 +44,7 @@
     },
     "ES": {
       "macUpdatedOn": "2026-10-08",
-      "ageCalendarDays": 66,
+      "ageCalendarDays": 67,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 105,
       "macTariffs": 0,
@@ -57,7 +57,7 @@
     },
     "FR": {
       "macUpdatedOn": "2026-10-07",
-      "ageCalendarDays": 67,
+      "ageCalendarDays": 68,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 278,
       "macTariffs": 0,
@@ -70,7 +70,7 @@
     },
     "GB": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 65,
+      "ageCalendarDays": 66,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 224,
       "macTariffs": 224,
@@ -83,7 +83,7 @@
     },
     "IT": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 65,
+      "ageCalendarDays": 66,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 108,
       "macTariffs": 108,
@@ -109,7 +109,7 @@
     },
     "MA": {
       "macUpdatedOn": "2026-10-07",
-      "ageCalendarDays": 67,
+      "ageCalendarDays": 68,
       "preferredTariffSource": "Mac",
       "stations": 6,
       "macTariffs": 6,
@@ -135,7 +135,7 @@
     },
     "PT": {
       "macUpdatedOn": "2026-10-07",
-      "ageCalendarDays": 67,
+      "ageCalendarDays": 68,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 10,
       "macTariffs": 0,
