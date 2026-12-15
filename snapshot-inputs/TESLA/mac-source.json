@@ -1,0 +1,21 @@
+{
+  "catalogueSha256": "5062644b9d7e0d62a9a4196c8794c430a8c0706f14ae02eebea371245ef02bce",
+  "catalogueBytes": 4512774,
+  "stationCount": 1185,
+  "countryCount": 11,
+  "catalogueCommit": "a20f0b1573061b5acb8c5846b1a33950d2dbd6b9",
+  "dataLabSha": "8a4156c317523ab3b9b187248373e7e5e2012eb1",
+  "countryDates": {
+    "BE": "2026-10-23",
+    "CH": "2026-10-09",
+    "DE": "2026-10-10",
+    "ES": "2026-10-08",
+    "FR": "2026-12-15",
+    "GB": "2026-10-09",
+    "IT": "2026-10-09",
+    "LU": "2026-10-23",
+    "MA": "2026-10-07",
+    "NL": "2026-10-23",
+    "PT": "2026-10-07"
+  }
+}

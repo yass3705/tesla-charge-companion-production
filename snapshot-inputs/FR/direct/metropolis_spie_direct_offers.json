@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "country": "FR",
-  "generatedAt": "2026-12-14T00:17:40.102328Z",
+  "generatedAt": "2026-12-15T05:49:14.646245Z",
   "dataset": "metropolis-spie-direct-exact-v9",
   "policy": "Only unique exact EVSE, same national station/operator/power and complete official post-charge rule; Neuilly local day/night rates evaluated by session time",
   "directOffers": [
