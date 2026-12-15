@@ -344,11 +344,27 @@ jobs:
             --snapshot-id "${{ steps.pins.outputs.snapshot_id }}" \
             --use-stable-tesla-data --use-country-tesla-priority --use-datalab-nl \
             --out production/config/snapshots/global-mac-preview.json
-          python - <<'PY'
+          PYTHONPATH=production/scripts python - <<'PY'
           import json
           from pathlib import Path
+          from tesla_mac_source import verify
           path=Path("production/config/snapshots/global-mac-preview.json")
           config=json.loads(path.read_text(encoding="utf-8"))
+          lab_sha=config["sources"]["dataLab"]["sha"]
+          proof, _ = verify(Path("datalab"), lab_sha)
+          last_good=json.loads(Path("datalab/data/tesla/mac/last-good.json").read_text())
+          if not isinstance(last_good.get("updaterRunId"), int) or last_good["updaterRunId"] <= 0:
+              raise SystemExit("Data Lab Tesla catalogue is not from a real validated Mac run")
+          config["sources"]["teslaMacDataLab"]={"repo":"yass3705/tesla-charge-companion-data-lab","sha":lab_sha}
+          tesla=next(d for d in config["datasets"] if d["id"]=="TESLA")
+          tesla.update(primarySource="teslaMacDataLab",path="data/tesla/mac/catalogue.json",
+                       catalogueSha256=proof["catalogueSha256"])
+          config["sourceSelection"]["safeguards"]=[
+              "Tesla inventory comes from the verified Data Lab Mac catalogue; country tariff priority is unchanged."
+              if item.startswith("Tesla station inventory comes from pinned Stable Mac") else item
+              for item in config["sourceSelection"]["safeguards"]
+          ]
+          print("Tesla source:", last_good["updaterRunId"], proof["catalogueSha256"], proof["stationCount"])
           config["franceE55cExactCandidate"]={
               "sourceRepo":"yass3705/tesla-charge-companion-data-lab",
               "sourceCommit":"3a49cc95537dc0a7771251b51e88caa44f8b74de",
@@ -363,11 +379,21 @@ jobs:
           test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
           python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
           python production/scripts/validate_electra_platform_overlay.py datalab
-          python production/scripts/build_snapshot.py --stable stable --datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --collections-root current-collections --renew-reve \
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --tesla-mac-datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --collections-root current-collections --renew-reve \
             --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
           python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
           cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
-          python production/scripts/validate_stable_parity.py stable dist/v9-global-preview --allow-nl-override --allow-country-tesla-priority --allow-pricing-engine-override --allow-production-owned-runtime --allow-reviewed-spain --allow-reviewed-switzerland
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("dist/v9-global-preview")
+          source=json.loads((root/"snapshot-inputs/TESLA/mac-stations.json").read_text())
+          runtime=json.loads((root/"runtime/data/tesla_stations.json").read_text())
+          assert {row["id"]:row.get("access") for row in source} == {
+              row["id"]:row.get("access") for row in runtime
+          }, "Tesla station inventory or access hours changed during runtime assembly"
+          PY
+          python production/scripts/validate_stable_parity.py stable dist/v9-global-preview --allow-nl-override --allow-country-tesla-priority --allow-pinned-mac-handoff --allow-pricing-engine-override --allow-production-owned-runtime --allow-reviewed-spain --allow-reviewed-switzerland
           python -m unittest discover -s production/tests -p 'test_tesla_tariff_priority.py'
           node production/tests/v9-e55c-exact.test.mjs dist/v9-global-preview
           python production/scripts/validate_browser_asset_graph.py dist/v9-global-preview
