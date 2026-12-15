@@ -1,10 +1,10 @@
 {
   "schemaVersion": 4,
   "country": "CH",
-  "generatedAt": "2026-12-14T17:29:19.102618+00:00",
+  "generatedAt": "2026-12-15T21:43:53.041895+00:00",
   "source": "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/oicp/ch.bfe.ladestellen-elektromobilitaet.json",
-  "stationCount": 12999,
-  "evseCount": 19642,
+  "stationCount": 12639,
+  "evseCount": 19280,
   "tiles": [
     {
       "file": "tile_45_8.json.gz",
@@ -12,7 +12,7 @@
       "maxLat": 46,
       "minLon": 8,
       "maxLon": 9,
-      "stationCount": 145
+      "stationCount": 144
     },
     {
       "file": "tile_45_9.json.gz",
@@ -36,7 +36,7 @@
       "maxLat": 47,
       "minLon": 6,
       "maxLon": 7,
-      "stationCount": 2022
+      "stationCount": 2020
     },
     {
       "file": "tile_46_7.json.gz",
@@ -44,7 +44,7 @@
       "maxLat": 47,
       "minLon": 7,
       "maxLon": 8,
-      "stationCount": 2144
+      "stationCount": 2118
     },
     {
       "file": "tile_46_8.json.gz",
@@ -52,7 +52,7 @@
       "maxLat": 47,
       "minLon": 8,
       "maxLon": 9,
-      "stationCount": 863
+      "stationCount": 843
     },
     {
       "file": "tile_46_9.json.gz",
@@ -60,7 +60,7 @@
       "maxLat": 47,
       "minLon": 9,
       "maxLon": 10,
-      "stationCount": 652
+      "stationCount": 647
     },
     {
       "file": "tile_46_10.json.gz",
@@ -84,7 +84,7 @@
       "maxLat": 48,
       "minLon": 7,
       "maxLon": 8,
-      "stationCount": 1830
+      "stationCount": 1802
     },
     {
       "file": "tile_47_8.json.gz",
@@ -92,7 +92,7 @@
       "maxLat": 48,
       "minLon": 8,
       "maxLon": 9,
-      "stationCount": 3760
+      "stationCount": 3555
     },
     {
       "file": "tile_47_9.json.gz",
@@ -100,7 +100,7 @@
       "maxLat": 48,
       "minLon": 9,
       "maxLon": 10,
-      "stationCount": 1316
+      "stationCount": 1243
     }
   ]
 }
