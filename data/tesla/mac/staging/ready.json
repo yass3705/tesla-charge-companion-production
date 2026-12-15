@@ -3,14 +3,14 @@
   "status": "ready",
   "sourceRepository": "yass3705/tesla-charge-companion-production",
   "cataloguePath": "data/tesla/mac/staging/catalogue.json",
-  "catalogueCommit": "f9b1d68f2012fcd126d597aeae4abeb3f1400f43",
-  "catalogueSha256": "d6773e5a12b9fa91eba6fdb214db77ae6a1aaa51460611e51852569b7a586dfd",
-  "catalogueBytes": 4526926,
-  "stationCount": 1187,
+  "catalogueCommit": "c5864e6be9a8eac4a1b0fa9128a9e7d67f8d899c",
+  "catalogueSha256": "dfc59b30639f9c2e2b8474ff07dca6708eabdb9ffba7119fa0ac35d9d1589f4d",
+  "catalogueBytes": 4530039,
+  "stationCount": 1188,
   "sourceKind": "validated Mac lot country publications",
-  "lot": "benelux",
-  "updaterRunId": 49638055525,
-  "sourcePublishedAt": "2026-12-15T22:01:25.037389+00:00",
+  "lot": "portugal_morocco",
+  "updaterRunId": 49663644298,
+  "sourcePublishedAt": "2026-12-15T22:49:26.371731+00:00",
   "countryDates": {
     "BE": "2026-12-15",
     "CH": "2026-10-09",
@@ -20,14 +20,13 @@
     "GB": "2026-10-09",
     "IT": "2026-10-09",
     "LU": "2026-12-15",
-    "MA": "2026-10-07",
+    "MA": "2026-12-15",
     "NL": "2026-12-15",
-    "PT": "2026-10-07"
+    "PT": "2026-12-15"
   },
   "countriesUpdated": [
-    "BE",
-    "LU",
-    "NL"
+    "MA",
+    "PT"
   ],
   "sucComparison": "unavailable",
   "provenance": "Mac acquisition and per-country safe_candidate validation; SuC comparison only"
