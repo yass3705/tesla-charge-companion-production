@@ -2053,12 +2053,14 @@
     }
     const radiusInput=d.getElementById('simMaxDistance');if(radiusInput){radiusInput.max='100';radiusInput.setAttribute('aria-description','Rayon maximal : 100 km');}
     d.documentElement.dataset.tccVersion='v9';
-    d.title='Tesla Charge Companion V9';
+    d.title='Tesla Charge Companion';
     const heading=d.querySelector('header h1,h1');
-    if(heading)heading.textContent='⚡ Tesla Charge Companion V9';
-    const versionNodes=[...d.querySelectorAll('header *,body *')].filter(el=>el.children.length===0);
-    const version=versionNodes.find(el=>/Version 7\.3 Stable/i.test(text(el.textContent)));
-    if(version)version.textContent='Version V9 · snapshot figé · comparaison de prix';
+    if(heading)heading.textContent='⚡ Tesla Charge Companion';
+    const syncBadge=d.querySelector('header #globalSyncBadge');
+    if(syncBadge){const line=syncBadge.closest('p')||syncBadge;line.style.display='none';}
+    for(const line of d.querySelectorAll('header > p')){
+      if(/^Version\s|^Compar(?:ateur|aison)/i.test(text(line.textContent)))line.style.display='none';
+    }
     const hideLegacyNlBlocks=()=>{
       const refreshButtons=[...d.querySelectorAll('button')].filter(btn=>/recharger les données|recharger.*pays[-\s]?bas/i.test(text(btn.textContent)));
       refreshButtons.forEach(btn=>{
@@ -2088,7 +2090,7 @@
     const panel=d.createElement('section');panel.id='v9UsageHelp';panel.className='panel';
     panel.innerHTML='<div class="card"><h2>Mode d’emploi</h2>'+
       '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ ou utilise « Position actuelle », puis règle le niveau de batterie, l’objectif et le profil de calcul. Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
-      '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla uniquement » limite la recherche au réseau Tesla. La liste Opérateurs permet de choisir plusieurs réseaux et applique chaque changement directement.</p>'+
+      '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla uniquement » limite la recherche au réseau Tesla. « Choisir des réseaux » permet de rechercher puis de cocher les réseaux à inclure. « Tous les réseaux » efface cette sélection.</p>'+
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
       '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande.</p>'+
@@ -2309,11 +2311,35 @@
   function mountOperatorPicker(w,select){
     let panel=w.document.getElementById('v9OperatorDropdown');
     if(!panel){panel=w.document.createElement('details');panel.id='v9OperatorDropdown';}
-    panel.style.cssText='flex:1 1 280px;min-width:240px;max-width:450px;border:1px solid #46505b;border-radius:8px;padding:8px;background:#1a222b;box-sizing:border-box';
-    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Opérateurs · choisir plusieurs réseaux</summary><div class="v9-operator-choices" role="group" aria-label="Choix des réseaux" style="max-height:150px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px"></div>';
-    const choices=panel.querySelector('.v9-operator-choices'),selected=()=>new Set([...select.selectedOptions].map(option=>text(option.value)));
-    const redraw=()=>{const values=selected();choices.innerHTML=[...select.options].map(option=>'<label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" value="'+esc(option.value)+'" '+(values.has(text(option.value))?'checked':'')+' style="width:auto;margin:0"><span>'+esc(option.textContent)+'</span></label>').join('');};
-    choices.addEventListener('change',()=>{const values=new Set([...choices.querySelectorAll('input:checked')].map(input=>text(input.value)));for(const option of [...select.options])option.selected=values.has(text(option.value));select.dispatchEvent(new w.Event('change',{bubbles:true}));});
+    if(panel.dataset.v9Picker==='true'&&panel._v9Select===select)return panel;
+    panel.dataset.v9Picker='true';panel._v9Select=select;
+    panel.innerHTML='<summary>Choisir des réseaux</summary><div class="v9-operator-body"><label class="v9-operator-search">Rechercher un réseau<input type="search" autocomplete="off" placeholder="Ex. Electra"></label><div class="v9-operator-choices" role="group" aria-label="Choix des réseaux"></div><p class="small v9-operator-empty" hidden>Aucun réseau trouvé.</p></div>';
+    const choices=panel.querySelector('.v9-operator-choices'),search=panel.querySelector('input[type="search"]');
+    const empty=panel.querySelector('.v9-operator-empty');
+    const fold=value=>text(value).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+    const filter=()=>{
+      const query=fold(search.value.trim());let count=0;
+      for(const row of choices.children){row.hidden=!fold(row.textContent).includes(query);if(!row.hidden)count++;}
+      empty.hidden=count!==0;
+    };
+    let signature='';
+    const redraw=()=>{
+      const options=[...select.options].sort((a,b)=>a.textContent.localeCompare(b.textContent,'fr'));
+      const next=JSON.stringify(options.map(option=>[option.value,option.textContent]));
+      if(next!==signature){
+        choices.innerHTML=options.map(option=>'<label><input type="checkbox" value="'+esc(option.value)+'"><span>'+esc(option.textContent)+'</span></label>').join('');
+        signature=next;
+      }
+      const values=new Set([...select.selectedOptions].map(option=>text(option.value)));
+      for(const box of choices.querySelectorAll('input'))box.checked=values.has(text(box.value));
+      filter();
+    };
+    search.addEventListener('input',filter);
+    choices.addEventListener('change',()=>{
+      const values=new Set([...choices.querySelectorAll('input:checked')].map(input=>text(input.value)));
+      for(const option of select.options)option.selected=values.has(text(option.value));
+      select.dispatchEvent(new w.Event('change',{bubbles:true}));
+    });
     select._v9Redraw=redraw;redraw();return panel;
   }
 
@@ -2340,20 +2366,22 @@
     for(const option of [...select.options])option.selected=initial.includes(text(option.value));
     select.dataset.v9Mode=initial.length?(initial.length===1&&initial[0]==='tesla'?'tesla':'selected'):'all';
     let controls=w.document.getElementById('v9OperatorControls');
-    if(!controls){controls=w.document.createElement('div');controls.id='v9OperatorControls';controls.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;box-sizing:border-box';}
+    if(!controls){controls=w.document.createElement('div');controls.id='v9OperatorControls';}
     const makeButton=(id,label,title)=>{
       let button=w.document.getElementById(id);
-      if(!button){button=w.document.createElement('button');button.type='button';button.id=id;button.className='secondary';button.textContent=label;button.title=title;button.style.cssText='width:auto;margin:0;padding:10px 12px;white-space:nowrap';}
+      if(!button){button=w.document.createElement('button');button.type='button';button.id=id;button.className='secondary';button.textContent=label;button.title=title;}
       return button;
     };
     const group=select.closest('.v9-network-controls'),displayLabel=group?.querySelector('.v9-network-heading');
     let active=w.document.getElementById('v9ActiveNetworkFilter');
     if(!active){active=w.document.createElement('span');active.id='v9ActiveNetworkFilter';}
-    if(displayLabel){displayLabel.textContent='Réseaux affichés — ';displayLabel.appendChild(active);}
+    if(displayLabel){displayLabel.textContent='Réseaux de recharge';active.setAttribute('role','status');displayLabel.after(active);}
     const updateSummary=()=>{
-      const mode=select.dataset.v9Mode||'all',names=[...select.selectedOptions].map(option=>text(option.textContent));
+      const mode=select.dataset.v9Mode||'all',count=select.selectedOptions.length;
       w.__TCCV9OperatorSelection={mode,values:[...select.selectedOptions].map(option=>text(option.value))};
-      active.textContent=mode==='all'?'Tous les réseaux':mode==='tesla'?'Tesla uniquement':(names.join(', ')||'Tous les réseaux');select._v9Redraw?.();
+      active.textContent=mode==='selected'?count+' réseau'+(count===1?' sélectionné':'x sélectionnés'):'';
+      all.setAttribute('aria-pressed',String(mode==='all'));tesla.setAttribute('aria-pressed',String(mode==='tesla'));
+      select._v9Redraw?.();
     };
     const choose=mode=>{
       select.dataset.v9Mode=mode;
@@ -2370,10 +2398,9 @@
     }
     const tesla=makeButton('v9TeslaOnly','Tesla uniquement','Afficher uniquement le réseau Tesla');
     const all=makeButton('v9AllNetworks','Tous les réseaux','Afficher tous les réseaux');
-    if(!tesla.dataset.v9Bound){tesla.addEventListener('click',()=>choose('tesla'));tesla.dataset.v9Bound='true';}
-    if(!all.dataset.v9Bound){all.addEventListener('click',()=>choose('all'));all.dataset.v9Bound='true';}
+    tesla.onclick=()=>choose('tesla');all.onclick=()=>choose('all');
     const dropdown=mountOperatorPicker(w,select);
-    controls.append(tesla,all,dropdown);
+    controls.append(all,tesla,dropdown);
     if(controls.parentElement!==field)field?.insertBefore(controls,field.firstChild);
     select.style.cssText='display:none';
     updateSummary();
@@ -2429,7 +2456,7 @@
   function installPowerTypeFilter(w){
     const operator=w.document.getElementById('simOperatorFilter');if(!operator||w.document.getElementById('simPowerType'))return;
     const host=w.document.createElement('div');host.className='full';
-    host.innerHTML='<div><b>Type et puissance de recharge</b><div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:6px"><div role="group" aria-label="Type de recharge" style="display:flex;align-items:center;gap:10px;padding-top:21px"><label style="display:flex;align-items:center;gap:5px;margin:0"><input id="simPowerAc" type="checkbox" style="width:auto;margin:0">AC</label><label style="display:flex;align-items:center;gap:5px;margin:0"><input id="simPowerDc" type="checkbox" style="width:auto;margin:0">DC</label></div><div style="flex:1 1 220px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>Minimum (kW)<input id="simMinPowerKw" type="number" min="1" step="1" inputmode="numeric" placeholder="1" aria-label="Puissance minimale en kW" style="width:100%;margin-top:3px"></label><label>Maximum (kW)<input id="simMaxPowerKw" type="number" min="1" step="1" inputmode="numeric" placeholder="250+" aria-label="Puissance maximale en kW" style="width:100%;margin-top:3px"></label></div></div></div><select id="simPowerType" multiple aria-hidden="true" tabindex="-1" style="display:none"><option value="AC">AC</option><option value="DC">DC</option></select><span class="small" style="display:block;margin-top:4px">Aucune case cochée : AC et DC. Laisse les champs vides pour ne pas limiter la puissance.</span></div>';
+    host.innerHTML='<div class="v9-power-filter"><b>Recharge</b><div class="v9-charge-types" role="group" aria-label="Type de recharge"><label><input id="simPowerAc" type="checkbox"> AC</label><label><input id="simPowerDc" type="checkbox"> DC</label></div><div class="v9-power-range"><label>Min. kW<input id="simMinPowerKw" type="number" min="1" step="1" inputmode="numeric" placeholder="—" aria-label="Puissance minimale en kW"></label><label>Max. kW<input id="simMaxPowerKw" type="number" min="1" step="1" inputmode="numeric" placeholder="—" aria-label="Puissance maximale en kW"></label></div><select id="simPowerType" multiple aria-hidden="true" tabindex="-1" style="display:none"><option value="AC">AC</option><option value="DC">DC</option></select><small class="v9-power-hint">Sans case cochée : AC et DC.</small></div>';
     const parent=operator.closest('label')||operator.parentElement;parent?.parentElement?.insertBefore(host,parent.nextSibling);
     const select=host.querySelector('#simPowerType'),ac=host.querySelector('#simPowerAc'),dc=host.querySelector('#simPowerDc');
     const sync=()=>{for(const option of [...select.options])option.selected=option.value==='AC'?ac.checked:dc.checked;select.dispatchEvent(new w.Event('change',{bubbles:true}));};
@@ -2459,10 +2486,35 @@
     const groups=[
       {title:'Date et horaires',ids:['simDate','simTime','simUnplugTime']},
       {title:'Batterie et objectif',ids:['simNow','simTarget','simCondition','simProfile']},
-      {title:'Réseaux affichés',ids:['simOperatorFilter']},
-      {title:'Type de recharge',ids:['simPowerType']},
-      {title:'Priorité de classement',ids:['simRanking']}
+      {title:'Réseaux affichés',ids:['simOperatorFilter']}
     ];
+    const power=field('simPowerType'),ranking=field('simRanking');
+    if(ranking?.querySelector('label'))ranking.querySelector('label').textContent='Classer par';
+    const css=w.document.createElement('style');css.id='v9SearchControlsStyle';css.textContent=`
+      .v9-inline-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;grid-column:1/-1}
+      .v9-inline-filters>*{min-width:0}
+      .v9-inline-filters select:not(#simPowerType),.v9-power-range input,.v9-operator-search input{width:100%;min-width:0;box-sizing:border-box}
+      .v9-charge-types{display:flex;gap:6px;margin:6px 0}
+      .v9-charge-types label,.v9-operator-choices label{display:flex;align-items:center;gap:6px;min-height:40px;margin:0}
+      .v9-charge-types label{padding:0 6px;border:1px solid #46505b;border-radius:8px;cursor:pointer}
+      .v9-charge-types input,.v9-operator-choices input{flex:none;width:auto;margin:0}
+      .v9-power-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+      .v9-power-range label{min-width:0;font-size:12px}
+      .v9-power-hint{display:block;margin-top:4px}
+      #v9ActiveNetworkFilter{margin-inline-start:.55em;font-size:.85em}
+      #v9OperatorControls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+      #v9OperatorControls>button,#v9OperatorDropdown>summary{width:auto;margin:0;padding:7px 8px;min-height:44px;font-size:13px;box-sizing:border-box}
+      #v9OperatorControls>button[aria-pressed=true]{border-color:#f4a64a;box-shadow:inset 0 0 0 1px #f4a64a}
+      #v9OperatorDropdown{margin:0;min-width:0;max-width:100%;border:1px solid #46505b;border-radius:8px}
+      #v9OperatorDropdown[open]{flex:1 0 100%;box-sizing:border-box}
+      #v9OperatorDropdown>summary{align-content:center;cursor:pointer;font-weight:600}
+      .v9-operator-body{padding:0 8px 8px}
+      .v9-operator-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:2px 6px;max-height:210px;overflow:auto}
+      .v9-operator-choices label{padding:0 4px;cursor:pointer}
+      .v9-operator-choices label[hidden],.v9-operator-empty[hidden]{display:none}
+      .v9-operator-choices span{overflow-wrap:anywhere;min-width:0}
+    `;
+    w.document.head.appendChild(css);
     const captured=groups.map(group=>({group,nodes:group.ids.map(field).filter(Boolean)}));
     const battery=captured.find(row=>row.group.title==='Batterie et objectif');
     if(w.__TCC_V9_SHELL_CONFIG__?.preproductionIsolated===true&&battery){
@@ -2526,6 +2578,10 @@
       }
       details.appendChild(body);grid.appendChild(details);
     }
+    const filters=w.document.createElement('div');filters.className='full box v9-inline-filters';
+    filters.setAttribute('role','group');filters.setAttribute('aria-label','Recharge et classement');
+    for(const node of [power,ranking])if(node)filters.appendChild(node);
+    if(filters.children.length)grid.appendChild(filters);
     const target=w.document.getElementById('simTarget');
     if(target&&typeof target.insertAdjacentHTML==='function'){
       target.required=false;

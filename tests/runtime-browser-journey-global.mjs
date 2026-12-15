@@ -173,6 +173,23 @@ try{
   assert.equal(await page.locator('#simPowerAc').count(),1,'AC checkbox is beside power range');
   assert.equal(await page.locator('#simPowerDc').count(),1,'DC checkbox is beside power range');
   assert.equal(await page.locator('#simRanking').inputValue(),'costPerKm','First search ranks by cost per recovered km');
+  assert.equal(await page.locator('header h1').textContent(),'⚡ Tesla Charge Companion');
+  assert.equal(await page.locator('header #globalSyncBadge').isVisible(),false);
+  for (const width of [320,390,1280]){
+    const viewport=page.viewportSize();
+    await page.setViewportSize({width,height:viewport.height});
+    const layout=await page.evaluate(()=>{
+      const a=document.querySelector('.v9-inline-filters .v9-power-filter'),b=document.querySelector('.v9-inline-filters #simRanking');
+      if(!a||!b)return null;
+      const left=a.getBoundingClientRect(),right=b.parentElement.getBoundingClientRect();
+      return {inline:Math.abs(left.top-right.top)<=1&&left.right<=right.left,visible:left.width>0&&right.width>0,overflow:right.right>innerWidth};
+    });
+    assert.deepEqual(layout,{inline:true,visible:true,overflow:false},'Recharge and ranking stay side by side at '+width+'px');
+    await page.setViewportSize(viewport);
+  }
+  assert.equal(await page.locator('details.v9-filter-group #simRanking').count(),0);
+  assert.equal(await page.locator('details.v9-filter-group #simPowerAc').count(),0);
+
   assert.equal(await page.evaluate(()=>{
     const address=document.querySelector('#simOrigin')?.parentElement;
     const distance=document.querySelector('#simMaxDistance')?.parentElement;
@@ -240,6 +257,11 @@ try{
   assert.equal(await page.locator('#v9OperatorDropdown').evaluate(el=>el.open),true,'Operator menu opens before selection');
   const choices=page.locator('#v9OperatorDropdown input[type="checkbox"]');
   assert.ok(await choices.count()>1,'Network selector must expose multiple choices beside shortcut buttons');
+  const networkSearch=page.locator('#v9OperatorDropdown input[type="search"]');
+  await networkSearch.fill('aucun-opérateur-v9-test');
+  assert.equal(await page.locator('.v9-operator-empty').isVisible(),true);
+  assert.equal(await page.locator('#v9OperatorDropdown input[type="checkbox"]:visible').count(),0);
+  await networkSearch.fill('');
   await choices.nth(0).check();await choices.nth(1).check();
   assert.equal(await page.evaluate(()=>window.TCCV9ProductionShell.readInputs(window).operatorMode),'selected','Network edits apply immediately');
   await choices.nth(0).uncheck();
