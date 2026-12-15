@@ -3,7 +3,7 @@
   "timeZone": "Europe/Paris",
   "countries": {
     "BE": {
-      "updatedOn": "2026-10-23"
+      "updatedOn": "2026-12-15"
     },
     "CH": {
       "updatedOn": "2026-10-09"
@@ -24,16 +24,16 @@
       "updatedOn": "2026-10-09"
     },
     "LU": {
-      "updatedOn": "2026-10-23"
+      "updatedOn": "2026-12-15"
     },
     "MA": {
-      "updatedOn": "2026-10-07"
+      "updatedOn": "2026-12-15"
     },
     "NL": {
-      "updatedOn": "2026-10-23"
+      "updatedOn": "2026-12-15"
     },
     "PT": {
-      "updatedOn": "2026-10-07"
+      "updatedOn": "2026-12-15"
     }
   }
 }
