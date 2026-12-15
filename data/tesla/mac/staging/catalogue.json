@@ -158266,7 +158266,7 @@
           "end": "04:00",
           "billing": "kwh",
           "currency": "EUR",
-          "pricePerKwh": 0.23,
+          "pricePerKwh": 0.24,
           "chargePerMinute": 0,
           "connectionFee": 0.0,
           "idlePerMinute": 0
@@ -158277,7 +158277,7 @@
           "end": "09:00",
           "billing": "kwh",
           "currency": "EUR",
-          "pricePerKwh": 0.23,
+          "pricePerKwh": 0.24,
           "chargePerMinute": 0,
           "connectionFee": 0.0,
           "idlePerMinute": 0
@@ -158288,7 +158288,7 @@
           "end": "21:00",
           "billing": "kwh",
           "currency": "EUR",
-          "pricePerKwh": 0.59,
+          "pricePerKwh": 0.55,
           "chargePerMinute": 0,
           "connectionFee": 0.0,
           "idlePerMinute": 0
@@ -158299,7 +158299,7 @@
           "end": "00:00",
           "billing": "kwh",
           "currency": "EUR",
-          "pricePerKwh": 0.23,
+          "pricePerKwh": 0.24,
           "chargePerMinute": 0,
           "connectionFee": 0.0,
           "idlePerMinute": 0
@@ -158367,7 +158367,7 @@
               "end": "04:00",
               "billing": "kwh",
               "currency": "EUR",
-              "pricePerKwh": 0.23,
+              "pricePerKwh": 0.24,
               "chargePerMinute": 0,
               "connectionFee": 0.0,
               "idlePerMinute": 0
@@ -158378,7 +158378,7 @@
               "end": "09:00",
               "billing": "kwh",
               "currency": "EUR",
-              "pricePerKwh": 0.23,
+              "pricePerKwh": 0.24,
               "chargePerMinute": 0,
               "connectionFee": 0.0,
               "idlePerMinute": 0
@@ -158389,7 +158389,7 @@
               "end": "21:00",
               "billing": "kwh",
               "currency": "EUR",
-              "pricePerKwh": 0.59,
+              "pricePerKwh": 0.55,
               "chargePerMinute": 0,
               "connectionFee": 0.0,
               "idlePerMinute": 0
@@ -158400,7 +158400,7 @@
               "end": "00:00",
               "billing": "kwh",
               "currency": "EUR",
-              "pricePerKwh": 0.23,
+              "pricePerKwh": 0.24,
               "chargePerMinute": 0,
               "connectionFee": 0.0,
               "idlePerMinute": 0
