@@ -186,3 +186,27 @@ assert.equal(fr('FRDRVPALWZ50045365458646',['FRDRVECONFLICT']).station.sharedSit
 console.log('Verified site guards: H20 10, Morcote 19, Coupvray 8; unchanged raw pricing scope.');
 
 }
+
+{
+  const area=(i,edit={})=>{
+    const ids=['68035ebbbb24dd2c98ef511e','680360b0bb24dd2c98ef58e1'];
+    const point='IT*ENX*E20EP22T3KK1AL0029'+(i+4);
+    const points=[point+'*1',point+'*2'];
+    const id=ids[i], station={id:'IT:national:'+id,countryCode:'IT',name:'Via Gallia',address:'Via Gallia, 2, Rome',
+      latitude:[41.881813,41.881828][i],longitude:[12.500259,12.500274][i],physicalOperator:{name:'ENEL X WAY ITALIA SRL'},
+      access:{kind:'weekly',days:{'0':[['00:00','24:00']]}},provenance:[{sourceId:'italy-pun',sourceStationId:id}],
+      evses:points.map(p=>({id:p,sourceEvseId:p,connectors:[{id:p+':c',kind:'AC',powerKw:22}]})),
+      offers:[{id:'unchanged-offer-'+i,evseIds:points,pricing:{type:'simple',pricePerKwh:.435}}],...edit};
+    return {station:{...station,sharedSiteKey:sharedLocationKey(station)}};
+  };
+  const pair=[area(0),area(1)],cards=stationCards(pair);
+  assert.equal(cards.length,1);
+  assert.equal(cards[0].pointCount,4);
+  assert.deepEqual(cards[0].variants.map(v=>v.station.offers),pair.map(v=>v.station.offers));
+  for (const edit of [
+    {longitude:12.500275},{address:'Via Gallia, 4, Roma'},{provenance:[{sourceId:'italy-pun',sourceStationId:'different'}]},
+    {physicalOperator:{name:'Other operator'}},{access:{kind:'reserved'}},{evses:[]},
+    {evses:area(1).station.evses.slice(0,1)}
+  ]) assert.equal(stationCards([area(0),area(1,edit)]).length,2);
+  console.log('Via Gallia exact site: four distinct points and unchanged offers; site, source, operator, access and individual point guards verified.');
+}
