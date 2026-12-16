@@ -1,0 +1,17 @@
+name: Spain UI handoff qualification (read only)
+on:
+  pull_request:
+    paths:
+      - "scripts/prepare_reve_ui_handoff.py"
+      - "tests/test_prepare_reve_ui_handoff.py"
+      - ".github/workflows/test-reve-ui-handoff.yml"
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_prepare_reve_ui_handoff.py
