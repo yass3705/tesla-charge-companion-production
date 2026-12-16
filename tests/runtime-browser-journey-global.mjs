@@ -12,15 +12,16 @@ async function checkExactReleaseSites(page){
     ]){
       await page.unroute('https://nominatim.openstreetmap.org/**');
       await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:country}}}));
-      await page.locator('#simOrigin').fill(origin);
-      await page.locator('#simMaxDistance').fill('1');
+      for(const [id,value] of Object.entries({simOrigin:origin,simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+        await page.locator('#'+id).fill(value);
       const proof=await page.evaluate(async({match,codes})=>{
-        await window.compare();
+        const area=await window.compare();
         while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+        const all=[...document.querySelectorAll('#results .v9-result-card')];
         const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase())&&
           [...el.querySelectorAll('.v9-pdc-detail summary')].some(item=>codes.some(code=>item.textContent.includes(code))));
         const entries=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent));
-        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>entry.includes(code))),overflow:document.documentElement.scrollWidth>innerWidth};
+        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>entry.includes(code))),overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode, samples:all.slice(0,20).map(e=>e.querySelector('b')?.textContent), area:(area?.stations||[]).filter(s=>s.name?.toLowerCase().includes(match.toLowerCase())).map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
       },{match,codes});
       console.log('Exact 390px release replay',JSON.stringify({country,proof}));
       assert.equal(proof.cards,1,match);
