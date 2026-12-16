@@ -254,7 +254,8 @@ const fixtures=[
         "IT*EWI*EEW047401*2"
       ]
     }
-  }
+  },
+  {"key":"it-ewiva-ew-mb-00063","label":"Leroy Merlin Caponago","operator":"EWIVA SRL","address":"Via Galileo Galilei, 11, Caponago","coords":[45.569398,9.365862],"kind":"DC","kw":300,"memberPoints":{"65fc0235794bc404aea8a0ef":["IT*EWI*EEW006301*1","IT*EWI*EEW006301*2"],"65fc0238794bc404aea8a0f0":["IT*EWI*EEW006302*1","IT*EWI*EEW006302*2"],"65fc023b794bc404aea8a0f1":["IT*EWI*EEW006303*1","IT*EWI*EEW006303*2"]}}
 ];
 for(const c of fixtures){
   const pair=Object.entries(c.memberPoints).map(([id,points],i)=>{
@@ -273,5 +274,5 @@ for(const c of fixtures){
     {access:{kind:'reserved'}},{evses:[]},{evses:x.evses.map(q=>({...q,connectors:q.connectors.map(co=>({...co,powerKw:c.kw+1}))}))}
   ]) assert.equal(cards([pair[0],{...x,...edit}]).length,2,c.label);
 }
-console.log('Verified Italy Superga and exact Ewiva Bentivoglio site rules: 2+4 points and unchanged per-EVSE offer scopes.');
+console.log('Verified Italy Superga, Bentivoglio and Caponago site rules: 2+4+6 points and unchanged per-EVSE offer scopes.');
 }
