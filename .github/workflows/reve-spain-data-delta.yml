@@ -22,9 +22,6 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('reve-delta-qualification-{0}', github.ref) || 'v9-public-data-publication' }}
-  cancel-in-progress: false
 jobs:
   qualify:
     if: github.event_name == 'pull_request'
@@ -106,6 +103,9 @@ jobs:
       github.run_attempt == 1 && (github.event_name == 'schedule' || inputs.publish == true)
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: read
