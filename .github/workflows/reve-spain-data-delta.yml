@@ -8,6 +8,9 @@ on:
       - "scripts/write_v9_public_data.py"
       - "scripts/publish_v9_public_data.sh"
       - "tests/test_reve_public_delta.py"
+      - ".github/workflows/reve-spain-delta-timer.yml"
+      - "scripts/reve_spain_delta_timer.py"
+      - "tests/test_reve_spain_delta_timer.py"
   schedule:
     - cron: "11,26,41,56 * * * *"
   workflow_dispatch:
@@ -17,6 +20,11 @@ on:
         type: string
       publish:
         description: Publish a verified Spain-only delta if source and live baseline pass
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      publish:
         type: boolean
         default: false
 permissions:
@@ -30,7 +38,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -p test_reve_public_delta.py
+      - run: |
+          python3 -m unittest discover -s tests -p test_reve_public_delta.py
+          python3 -m unittest discover -s tests -p test_reve_spain_delta_timer.py
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: github.event.pull_request.head.repo.full_name == github.repository
         with:
