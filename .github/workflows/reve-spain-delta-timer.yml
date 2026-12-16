@@ -1,0 +1,81 @@
+name: REVE Spain refresh timer (optional)
+run-name: REVE Spain timer after ${{ inputs.parent }}
+on:
+  workflow_dispatch:
+    inputs:
+      parent:
+        description: "0 = owner-approved start/recovery; successors are automatic"
+        required: true
+        default: "0"
+        type: string
+permissions: {}
+concurrency:
+  group: reve-spain-delta-timer
+  cancel-in-progress: false
+jobs:
+  admit:
+    if: >-
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      vars.TCC_REVE_TIMER_ENABLED == 'true' && vars.TCC_REVE_DELTA_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      admitted: ${{ steps.guard.outputs.admitted }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARENT: ${{ inputs.parent }}
+        run: |
+          [[ "$PARENT" =~ ^[0-9]+$ ]]
+          python3 scripts/reve_spain_delta_timer.py admit --parent "$PARENT"
+  wait:
+    name: Native GitHub timer (15 minutes)
+    needs: admit
+    environment: reve-spain-delta-wait
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ADMITTED: ${{ needs.admit.outputs.admitted }}
+        run: python3 scripts/reve_spain_delta_timer.py verify --admitted "$ADMITTED"
+  refresh:
+    needs: wait
+    if: vars.TCC_REVE_TIMER_ENABLED == 'true' && vars.TCC_REVE_DELTA_ENABLED == 'true'
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/reve-spain-data-delta.yml
+    with:
+      publish: true
+  rearm:
+    name: Re-arm exact successor
+    needs: [admit, refresh]
+    if: vars.TCC_REVE_TIMER_ENABLED == 'true' && vars.TCC_REVE_DELTA_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ADMITTED: ${{ needs.admit.outputs.admitted }}
+        run: python3 scripts/reve_spain_delta_timer.py rearm --admitted "$ADMITTED"
