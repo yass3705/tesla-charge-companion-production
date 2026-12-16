@@ -126,3 +126,35 @@ assert.equal(siteAccess({name:'Supercharger',access:{kind:'24_7'}}),'unknown');
 assert.equal(stationDisplayName({countryCode:'DE',name:'Mer Germany GmbH',physicalOperator:{name:'Mer Germany GmbH'},address:'Bahnhof, 0, 83661, Lenggries'}),'Bahnhof · Lenggries');
 assert.equal(stationDisplayName({countryCode:'FR',name:'Freshmile France/ZAJRFADFMD',physicalOperator:{name:'E.LECLERC | FR*LE2'},address:'D925, Étalondes 76260 France'}),'E.Leclerc Étalondes · D925');
 assert.equal(siteAccess({name:'Parking chemin de l’usine'}),'unknown');
+
+const { sharedLocationKey, stationCards } = require('../v9-production-shell/bridge.js');
+const romeOperator = { name: 'ENEL X WAY ITALIA SRL' };
+const romeBase = {
+  countryCode:'IT', name:'ENEL X WAY ITALIA SRL – Via Marsala, 51/c',address:'Via Marsala, 51/c, Roma',
+  latitude:41.900564,longitude:12.505106,physicalOperator:romeOperator,access:{kind:'weekly',days:{'0':[['00:00','24:00']]}}
+};
+function romeRow(i, changes={}) {
+  const id='pun-'+i,evse='IT*ENX*E'+i,offer={id:'direct-'+i,evseIds:[evse],metadata:{scope:'evse'}};
+  const station={...romeBase,id,evses:[{id:evse,connectors:[{id:evse+':1',kind:'AC',powerKw:22}]}],
+    offers:[offer],provenance:[{sourceId:'italy-pun',sourceStationId:id}],...changes};
+  return {station:{...station,sharedSiteKey:sharedLocationKey(station)}};
+}
+const rm1=romeRow(1),rm2=romeRow(2);
+assert.ok(rm1.station.sharedSiteKey);
+assert.equal(rm2.station.sharedSiteKey,rm1.station.sharedSiteKey);
+const romeCards=stationCards([rm1,rm2]);
+assert.equal(romeCards.length,1);
+assert.deepEqual(romeCards[0].zoneIds,['pun-1','pun-2']);
+assert.equal(romeCards[0].station.evses.length,2);
+assert.deepEqual(romeCards[0].variants.map(v=>v.station.offers[0].evseIds[0]),['IT*ENX*E1','IT*ENX*E2']);
+for(const changes of [
+  {address:'Via Marsala, 51/b, Roma'}, {longitude:12.505107}, {provenance:[]},
+  {physicalOperator:{name:'Different network'}}, {countryCode:'FR'},
+  {access:{kind:'weekly',days:{'0':[['09:00','17:00']]}}}
+]) assert.equal(stationCards([rm1,romeRow(3,changes)]).length,2);
+for(const address of ['Via Marsala, Roma','Via 4 Novembre, Roma']){
+  const a=romeRow(4,{address}),b=romeRow(5,{address});
+  assert.equal(a.station.sharedSiteKey,null);
+  assert.equal(stationCards([a,b]).length,2);
+}
+console.log('Italy PUN numbered address grouping OK');
