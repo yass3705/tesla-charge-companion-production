@@ -7,6 +7,7 @@ async function checkExactReleaseSites(page){
   try {
     await page.locator('#v9AllNetworks').click();
     for(const [country,origin,match,codes] of [
+      ['es','43.265143, -2.948088','Powy Spain Hotel ABBA Euskalduna, Bilbao',["ES*PWY*EL0110*01*01","ES*PWY*EL0110*01*02","ES*PWY*EL0110*02*01","ES*PWY*EL0110*02*02"]],
       ['it','41.881820, 12.500265','Via Gallia',['00294*1','00294*2','00295*1','00295*2']],
       ['fr','45.71582, 4.87730','136 Boulevard Joliot Curie',['9005491','9005492','9005551','9005552','9002501','9002502','9002503','9002131','9002132','9002141','9002142']]
     ]){
@@ -21,7 +22,7 @@ async function checkExactReleaseSites(page){
         const canonical=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
         const byName=all.filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase()));
         const stationIds=country==='it'?['68035ebbbb24dd2c98ef511e','680360b0bb24dd2c98ef58e1']:
-          ['FRALLPEVCARSVNISX','FREVCP000165'];
+          country==='es'?["156e235b-94c4-4781-8540-79a3201c6df8","fece9215-dc74-49e3-80b8-b51bd143d7e8"]:['FRALLPEVCARSVNISX','FREVCP000165'];
         const sources=(area?.stations||[]).filter(s=>stationIds.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
         const sourcePoints=sources.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean);
         return {cards:byName.length,counts:byName.map(el=>el.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1]||null),

@@ -1419,6 +1419,11 @@
   // Only sites corroborated independently. Keep the individual variants and
   // their access, EVSE identity and commercial offers intact.
   const verifiedSharedSiteRules=[
+    // Powy confirms one hotel site with two AC and two DC points: https://powy.energy/es/historias-de-exito/abba-hotels/
+    {key:'es-bilbao-abba-euskalduna',country:'ES',source:['spain-reve'],name:'Powy Spain Hotel ABBA Euskalduna, Bilbao',
+      operator:'Powy',address:'Ventosa Bidea 34',lat:43.265143,lon:-2.948088,exactMemberPoints:true,
+      memberPoints:Object.fromEntries(["156e235b-94c4-4781-8540-79a3201c6df8","fece9215-dc74-49e3-80b8-b51bd143d7e8"].map(id=>[id,["ES*PWY*EL0110*01*01","ES*PWY*EL0110*01*02","ES*PWY*EL0110*02*01","ES*PWY*EL0110*02*02"]])),
+      pointProfiles:{"ES*PWY*EL0110*01*01":"AC|22","ES*PWY*EL0110*01*02":"AC|22","ES*PWY*EL0110*02*01":"DC|100","ES*PWY*EL0110*02*02":"DC|100"}},
     {key:'it-roma-via-gallia-2',country:'IT',source:['italy-pun'],
       operator:'ENEL X WAY ITALIA SRL',address:'Via Gallia, 2, Rome',exactMemberPoints:true,
       memberCoords:{'68035ebbbb24dd2c98ef511e':[41.881813,12.500259],'680360b0bb24dd2c98ef58e1':[41.881828,12.500274]},
@@ -1453,6 +1458,12 @@
       const expected=rule.memberPoints[id],actual=new Set(evses.flatMap(evse=>evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id]).filter(Boolean).map(accessRef));
       if(expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
       if(rule.exactMemberPoints&&actual.size!==expected.length)continue;
+      if(rule.pointProfiles&&evses.some(evse=>{
+        const ids=evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id];
+        const connectors=evse.connectors||[];
+        return ids.length!==1||connectors.length!==1||
+          rule.pointProfiles[ids[0]]!==connectorKind(connectors[0])+'|'+num(connectors[0].powerKw);
+      }))continue;
       if(rule.twoAc&&(evses.length!==2||actual.size!==2||evses.some(evse=>evse.connectors?.length!==1||
         connectorKind(evse.connectors[0])!=='AC'||![22,22.1].includes(num(evse.connectors[0].powerKw)))))continue;
       // Do not share a card when access differs even if location matches.
