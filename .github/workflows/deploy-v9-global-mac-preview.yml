@@ -130,6 +130,10 @@ on:
         description: Publish verified public data without deploying the Pages application
         type: boolean
         default: false
+      prepare_reve_handoff:
+        description: Prepare Spain-preserving UI artifact without publishing
+        type: boolean
+        default: false
       stable_sha:
         description: Exact Stable commit containing the Mac Tesla export
         required: false
@@ -510,6 +514,15 @@ jobs:
           PY
       - name: Audit completed UK CPOs against active runtime sources
         run: node production/scripts/audit_uk_snapshot_coverage.mjs dist/v9-global-preview datalab/docs/uk-cpo-progress-2026-09.json
+      - name: Prepare verified Spain handoff
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
+        env:
+          SAFE_CANDIDATE: ${{ github.ref == 'refs/heads/main' && inputs.publish == false && inputs.refresh_data == false }}
+        run: |
+          set -euo pipefail
+          [[ "$SAFE_CANDIDATE" == true ]]
+          python3 production/scripts/prepare_reve_ui_handoff.py --root dist/v9-global-preview --receipt "$RUNNER_TEMP/reve-ui-handoff.json"
+          python3 production/scripts/verify_candidate_manifest.py dist/v9-global-preview
       - name: Multi-country runtime smoke
         env:
           REQUIRE_ELECTRA_PLATFORM: "1"
@@ -604,6 +617,20 @@ jobs:
                   or evgo["state"] not in {"accepted_preview", "preserved_last_good"}):
               raise SystemExit("Unverified source disposition")
           PY
+      - name: Recheck Spain pointer after testing the artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
+        run: |
+          python3 production/scripts/prepare_reve_ui_handoff.py --check-current --receipt "$RUNNER_TEMP/reve-ui-handoff.json"
+      - name: Retain prepared UI (not published)
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: guarded-reve-ui-handoff-not-published
+          path: |
+            dist/v9-global-preview/
+            ${{ runner.temp }}/reve-ui-handoff.json
+          retention-days: 2
+          if-no-files-found: error
       - name: Package verified public data
         if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true))
         run: |
