@@ -1,0 +1,92 @@
+name: REVE Spain verified data delta
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/reve-spain-data-delta.yml"
+      - "scripts/reve_partial_runtime.py"
+      - "scripts/stage_reve_public_delta.py"
+      - "scripts/write_v9_public_data.py"
+      - "scripts/publish_v9_public_data.sh"
+      - "tests/test_reve_public_delta.py"
+  schedule:
+    - cron: "11,26,41,56 * * * *"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Optional exact REVE Data Lab run
+        type: string
+      publish:
+        description: Publish a verified Spain-only delta if source and live baseline pass
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_reve_public_delta.py
+  delta:
+    if: >-
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && vars.TCC_REVE_DELTA_ENABLED == 'true'))
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: v9-public-data
+          path: live-data
+          persist-credentials: false
+      - name: Prove and stage a Spain-only change from a REVE archive
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVE_RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$REVE_RUN_ID" ]]; then
+            [[ "$REVE_RUN_ID" =~ ^[0-9]+$ ]]
+            args+=(--run-id "$REVE_RUN_ID")
+          fi
+          mkdir -p "$RUNNER_TEMP/reve-delta"
+          python3 scripts/stage_reve_public_delta.py --base live-data --output "$RUNNER_TEMP/reve-delta" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "baseline=$(git -C live-data rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ -f "$RUNNER_TEMP/reve-delta/data-manifest.json" ]]; then
+            echo "material=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish only verified current-engine Spain offer bytes
+        if: steps.candidate.outputs.material == 'true' && (github.event_name == 'schedule' || inputs.publish == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ steps.candidate.outputs.baseline }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          running=$(curl -fsS --max-time 30 "$site/v9-production-shell/shell-config.json?workflow=$GITHUB_RUN_ID" | jq -r '.publicDataEngine')
+          built=$(jq -r '.engine' "$RUNNER_TEMP/reve-delta/data-manifest.json")
+          [[ "$running" =~ ^[0-9a-f]{64}$ && "$built" =~ ^[0-9a-f]{64}$ ]]
+          if [[ "$running" != "$built" ]]; then
+            echo '::notice::Data engine changed. Retaining the active TCC data.'
+            exit 0
+          fi
+          bash scripts/publish_v9_public_data.sh "$RUNNER_TEMP/reve-delta" reve-only "$BASELINE"

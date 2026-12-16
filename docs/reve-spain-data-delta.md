@@ -1,0 +1,7 @@
+# REVE Spain verified data-only delta
+
+The existing Pages/site publisher and engine remain unchanged. The new job reads GitHub artifacts only; it never queries REVE or writes raw data. It requires the exact trusted Data Lab run, successful REVE job and archive provenance. It stages only price or validity changes with reliable evidence for existing, exact connector/EVSE associations on the current active public data. Unknown connectors are not added; absent, ambiguous, stale or unsupported rows are not used to erase prior evidence. No date-only or zero-change publication occurs.
+
+The job shares the existing public-data publication mutex and pins the expected public-data branch head. The common writer blocks a stale delta; a competing normal release keeps the exact current Spain overlay only if its Spain static identity file map is unchanged. Otherwise it fails without changing the branch and requires a separate identity reconciliation. The public data manifest protects every modified byte, and the engine check plus atomic pointer leaves the interface and other countries untouched.
+
+Safe rollout: run unit tests; merge without enabling the repository variable; run the successful collector job in shadow (manual input publish=false); inspect counts and first real material candidate against the immutable active data; check that old writer invocations are no longer in flight; enable schedule only after this verification. Schedule polls at most four times per hour and shares the same publish mutex. Run protection and existing Pages approvals are not removed.

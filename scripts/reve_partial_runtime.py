@@ -205,6 +205,124 @@ def refresh_offers(directory, tariffs, statuses, receipt):
     return output, {**receipt, "directOffers": count, "excludedPriorOffers": dict(counts)}
 
 
+def overlay_verified(directory, tariffs, statuses, receipt):
+    """Update only material, demonstrably newer prices on exact existing offers.
+
+    The output contains only changed tiles and, on material changes, the new
+    Spain offer manifest. All untouched bytes are inherited from the active
+    immutable public-data revision; a caller must pin and verify that revision.
+    """
+    retrieved = utc(receipt["sourceRetrievedAt"])
+    manifest_bytes = (directory / "manifest.json").read_bytes()
+    manifest = json.loads(manifest_bytes)
+    joined = collections.defaultdict(set)
+    for row in statuses.values():
+        if isinstance(row, dict) and row.get("id") and row.get("evse_id"):
+            joined[row["id"]].add(row["evse_id"])
+    connector_counts = collections.Counter(row["evse_id"] for row in tariffs.values())
+    output, tiles, counts, filenames, identities = {}, [], collections.Counter(), set(), set()
+    validity = {"validFrom", "validThrough"}
+    for tile in manifest["tiles"]:
+        name = tile["file"]
+        if not re.fullmatch(r"offers_-?\d+_-?\d+\.json\.gz", name) or name in filenames:
+            raise ValueError("Unexpected or duplicate Spain offer tile filename")
+        filenames.add(name)
+        data = (directory / name).read_bytes()
+        if sha(data) != tile["sha256"]:
+            raise ValueError("Spain live offer tile checksum mismatch")
+        payload = json.loads(gzip.decompress(data))
+        source_rows = payload["directOffers"]
+        if len(source_rows) != tile["count"]:
+            raise ValueError("Spain tile counts differ")
+        rows = []
+        time_zone = tariff_zone(tile)
+        for offer in source_rows:
+            rows.append(offer)
+            meta = offer["metadata"]
+            connector_id = meta["reveConnectorId"]
+            key = (connector_id, tuple(offer["evseIds"]), offer.get("stationId"))
+            if key in identities:
+                raise ValueError("Duplicate live REVE offer identity")
+            identities.add(key)
+            row = tariffs.get(connector_id)
+            if row is None:
+                counts["absent_preserved"] += 1
+                continue
+            internal = row["evse_id"]
+            national = joined.get(internal, {internal})
+            if (row["connector_id"] != connector_id or len(national) != 1
+                    or set(offer["evseIds"]) != national or len(offer["evseIds"]) != 1
+                    or connector_counts[internal] != 1):
+                counts["identity_review_preserved"] += 1
+                continue
+            try:
+                price = convert(row["tariffs"][0], retrieved, time_zone) if len(row["tariffs"]) == 1 else None
+                updated = utc(row["last_tariff_updated"])
+                prior = utc(meta["sourceTariffUpdatedAt"])
+                if (price is not None and price.get("validThrough")
+                        and (not time_zone or price["validThrough"] < retrieved.astimezone(ZoneInfo(time_zone)).date().isoformat())):
+                    price = None
+                if updated > retrieved or updated < prior:
+                    price = None
+            except (KeyError, TypeError, ValueError, OverflowError):
+                price = None
+            if price is None:
+                counts["tariff_review_preserved"] += 1
+                continue
+            current = {k: offer[k] for k in ("pricing", *sorted(validity)) if k in offer}
+            if current == price:
+                counts["identical_preserved"] += 1
+                continue
+            if updated <= prior:
+                counts["tariff_review_preserved"] += 1
+                continue
+            rows[-1] = {**{k:v for k,v in offer.items() if k not in validity}, **price, "metadata": {
+                **meta, "sourceRetrievedAt": receipt["sourceRetrievedAt"],
+                "sourceTariffUpdatedAt": row["last_tariff_updated"],
+            }}
+            counts["material_updated"] += 1
+        if rows != source_rows:
+            body = gzip.compress(json.dumps({**payload, "directOffers": rows}, sort_keys=True,
+                                            separators=(",", ":")).encode(), mtime=0)
+            output[name] = body
+            tiles.append({**tile, "sha256": sha(body)})
+        else:
+            tiles.append(tile)
+    if sum(counts.values()) != manifest["offerCount"]:
+        raise ValueError("Spain before/after offer counts differ")
+    if output:
+        output["manifest.json"] = json.dumps({**manifest, "generatedAt": receipt["sourceRetrievedAt"],
+                                               "tiles": tiles, "collectionComplete": False},
+                                              sort_keys=True, separators=(",", ":")).encode()
+    return output, {"state": "material_delta" if output else "unchanged",
+                    "offersBefore": manifest["offerCount"], "offersAfter": manifest["offerCount"],
+                    "counts": dict(counts), "source": SOURCE, "runId": receipt["runId"],
+                    "generation": receipt["generation"], "artifactId": receipt["artifactId"]}
+
+
+def exact_overlay(directory, archive, artifact, *, run_id, head, artifact_id, generation):
+    """Verify provenance before applying the Spain-only candidate merge."""
+    origin = artifact.get("workflow_run") or {}
+    if (origin.get("id"), origin.get("head_sha"), origin.get("head_branch"), artifact.get("id"), artifact.get("name")) != (
+            run_id, head, "main", artifact_id, NAME) or artifact.get("expired") is not False:
+        raise ValueError("REVE exact artifact provenance differs")
+    blobs, receipt = verify_checkpoint(archive, artifact)
+    if receipt["generation"] != generation:
+        raise ValueError("REVE generation differs")
+    state = json.loads(blobs[FILES[2]])
+    report = json.loads(blobs[FILES[3]])
+    requests = report.get("requests")
+    if (report.get("stateAfter") != state or report.get("stoppedAfterError") is True
+            or not isinstance(requests, list) or not 1 <= len(requests) <= 5
+            or report.get("requestsAttempted") != len(requests)
+            or report.get("requestsSucceeded") != len(requests)
+            or any(req.get("status") != 200 or type(req.get("rowsReceived")) is not int
+                   or req["rowsReceived"] <= 0 for req in requests)):
+        raise ValueError("REVE artifact does not prove a successful useful batch")
+    tariffs, statuses = (json.loads(gzip.decompress(blobs[name])) for name in FILES[:2])
+    return overlay_verified(directory, tariffs, statuses, receipt)
+
+
 def stage(directory, target):
     # Source qualification includes the exact price/EVSE joins so a rejected
     # newest checkpoint gets the same bounded fallback as other collections.

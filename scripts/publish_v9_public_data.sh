@@ -20,27 +20,17 @@ if git -C "$work" ls-remote --exit-code "$repository" "refs/heads/$branch" >/dev
 elif [[ $? != 2 ]]; then
   exit 1
 fi
-python3 - "$work" "$data_directory" <<'PY'
-import json
-import shutil
-import sys
-from pathlib import Path
-
-target, source = map(Path, sys.argv[1:])
-manifest = json.loads((source / "data-manifest.json").read_bytes())
-previous = target / "data-manifest.json"
-if previous.exists():
-    old = json.loads(previous.read_bytes())
-    if manifest["files"] == old["files"] and manifest["engine"] == old["engine"]:
-        sys.exit(0)
-    for name in old["files"]:
-        if name not in manifest["files"]:
-            (target / name).unlink(missing_ok=True)
-for path in (*manifest["files"], "data-manifest.json"):
-    destination = target / path
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source / path, destination)
-PY
+mode=${2:-full}
+expected=${3:-}
+[[ "$mode" == full || "$mode" == reve-only ]]
+if [[ "$mode" == reve-only ]]; then
+  [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+  [[ "$(git -C "$work" rev-parse HEAD)" == "$expected" ]] || {
+    echo '::notice::Public data changed before REVE delta publication; retaining current data.'
+    exit 0
+  }
+fi
+python3 "$(dirname "$0")/write_v9_public_data.py" "$work" "$data_directory" "$mode"
 git -C "$work" add -A
 if git -C "$work" diff --cached --quiet; then
   exit 0
