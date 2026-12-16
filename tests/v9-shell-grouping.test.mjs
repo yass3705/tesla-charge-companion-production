@@ -158,3 +158,31 @@ for(const address of ['Via Marsala, Roma','Via 4 Novembre, Roma']){
   assert.equal(stationCards([a,b]).length,2);
 }
 console.log('Italy PUN numbered address grouping OK');
+
+{
+const make=(country,source,id,name,address,lat,lon,operator,access,points,fallback=false)=>{
+  const station={id:country+':national:'+id,countryCode:country,name,address,latitude:lat,longitude:lon,physicalOperator:{name:operator},access,
+    provenance:[{sourceId:source,sourceStationId:id}],evses:points.map(p=>({id:p,...(fallback?{}:{pdcIds:[p]}),connectors:[{id:p+':c',kind:'AC',powerKw:22.1}]})),
+    offers:[{id:id+':test',evseIds:points.slice(),pricing:{type:'simple',pricePerKwh:.42}}]};
+  return {station:{...station,sharedSiteKey:sharedLocationKey(station)}};
+};
+const nl=(id,parkingType='PARKING_LOT')=>make('NL','netherlands-dotnl-national','NL:EFL:'+id,'H20 Esports Campus','Spinnekop 2, 1444GN, Purmerend',52.518916,4.97285,'E-Flux by Road',{parkingType,kind:'unknown'},['dotnl-0-ac-22_1','dotnl-1-ac-22_1'],true);
+const nlRows=['656a097491cd4d001cdc72ac','656a0a15a9ff04001c2702b0','656a0a8aa9ff04001c270cac','656a0aee1df729001c5c3597','656a0b3afe084d001caff0c2'].map(id=>nl(id));
+const nc=stationCards(nlRows);
+assert.equal(nc.length,1);assert.equal(nc[0].pointCount,10);assert.equal(nc[0].station.evses.length,10);
+assert.equal(new Set(nc[0].powerGroups[0].variants.flatMap(r=>r.pdcEntries.map(p=>p.id))).size,10);
+assert.ok(nc[0].variants.every(v=>v.station.offers[0].evseIds[0]==='dotnl-0-ac-22_1'));
+assert.equal(nl('656a097491cd4d001cdc72ac','ON_STREET').station.sharedSiteKey,null);
+assert.equal(nl('656a097491cd4d001cdc72ae').station.sharedSiteKey,null);
+const ch=(id,point=id)=>make('CH','switzerland-national','CH*AIL:CH*AIL*'+id,'AIL Morcote','Strecia da la Filanda nan 6922 Morcote',45.92475,8.919802,'AIL',{kind:'weekly'},['CH*AIL*'+point],true);
+const cc=stationCards(['EC39XYWK','EC6DS5K3','EC77QQ7N','EC7B3AGN','EC7H8JNL','EC8QQKVB','ECAFZNAX','ECAZU6JY','ECEBCWBM','ECF2W2QU','ECGRJV5D','ECL84J5V','ECLC2YTS','ECPDFF8S','ECRDQEBL','ECREQ9JF','ECUPB5DV','ECYZ8GV7','ECZYVRVF'].map(id=>ch(id)));
+assert.equal(cc.length,1);assert.equal(cc[0].pointCount,19);assert.equal(ch('EC39XYWK','EC6DS5K3').station.sharedSiteKey,null);
+const fr=(id,points,tag='weekly')=>make('FR','france-national',id,'Carrefour Market Coupvray',"Rue d'Esbly, 77700 Coupvray, 77132",48.89661,2.80098,'DRIVECO',{kind:tag},points);
+const f1=fr('FRDRVPALWZ50038129568661',['FRDRVEDHTX1','FRDRVEDHTX2','FRDRVEEMST1','FRDRVEEMST2']);
+const f2=fr('FRDRVPALWZ50045365458646',['FRDRVECRVX1','FRDRVECRVX2','FRDRVEEGPQ1','FRDRVEFHMZ1']);
+const fc=stationCards([f1,f2]);assert.equal(fc.length,1);assert.equal(fc[0].pointCount,8);
+assert.equal(stationCards([f1,fr('FRDRVPALWZ50045365458646',['FRDRVEEGPQ1'],'reserved')]).length,2);
+assert.equal(fr('FRDRVPALWZ50045365458646',['FRDRVECONFLICT']).station.sharedSiteKey,null);
+console.log('Verified site guards: H20 10, Morcote 19, Coupvray 8; unchanged raw pricing scope.');
+
+}
