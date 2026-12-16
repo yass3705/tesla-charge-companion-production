@@ -1,0 +1,104 @@
+name: Deploy exact qualified Spain-preserving TCC UI
+run-name: Guarded Pages handoff from ${{ inputs.prep_run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      prep_run_id:
+        description: Exact successful prepare_reve_handoff run ID on main
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v9-global-pages-publish
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check exact prep run, immutable head and artifact facts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREP: ${{ inputs.prep_run_id }}
+          OWNER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          [[ "$PREP" =~ ^[0-9]+$ && "$OWNER" == yass3705 ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$repo" --jq .default_branch)" == main ]]
+          [[ "$(gh api "$repo/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          gh api "$repo/actions/runs/$PREP" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+            .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success" and
+            .head_branch == "main" and .run_attempt == 1 and .head_sha == $sha and
+            .path == ".github/workflows/deploy-v9-global-mac-preview.yml" and
+            .repository.full_name == $repo and .head_repository.full_name == $repo' >/dev/null
+          gh api "$repo/actions/runs/$PREP/jobs" | jq -e '
+            [.jobs[].steps[] | select(.name == "Recheck Spain pointer after testing the artifact" and .conclusion == "success")] | length == 1' >/dev/null
+          gh api "$repo/actions/runs/$PREP/artifacts?name=guarded-reve-ui-handoff-not-published" | jq -e '
+            .total_count == 1 and .artifacts[0].expired == false and
+            (.artifacts[0].expires_at | fromdateiso8601) > now and
+            (.artifacts[0].digest | test("^sha256:[0-9a-f]{64}$"))' >/dev/null
+      - name: Download the sole qualified artifact from that run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: guarded-reve-ui-handoff-not-published
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.prep_run_id }}
+          path: handoff
+      - name: Prove exact candidate bytes and current Spain baseline
+        env:
+          PREP: ${{ inputs.prep_run_id }}
+        run: |
+          set -euo pipefail
+          bundle=handoff/v9-global-preview
+          receipt=handoff/reve-ui-handoff.json
+          python3 scripts/verify_candidate_manifest.py "$bundle"
+          sha=$(sha256sum "$bundle/manifest.json" | cut -d ' ' -f1)
+          jq -e --arg sha "$sha" '.candidateManifestSha256 == $sha' "$receipt" >/dev/null
+          config="$bundle/v9-production-shell/shell-config.json"
+          [[ "$(jq -r .snapshotId "$config")" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-r${PREP}$ ]]
+          [[ "$(jq -r .publicDataEngine "$config")" == "$(jq -r .engine "$receipt")" ]]
+          python3 scripts/prepare_reve_ui_handoff.py --check-current --receipt "$receipt"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: handoff/v9-global-preview
+      - name: Final under-lock Spain and main compare-and-swap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          python3 scripts/prepare_reve_ui_handoff.py --check-current --receipt handoff/reve-ui-handoff.json
+      - uses: actions/deploy-pages@v4
+        id: pages
+      - name: Verify live shell bytes and engine
+        run: |
+          set -euo pipefail
+          config=handoff/v9-global-preview/v9-production-shell/shell-config.json
+          url="https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 20 "$url?cutover=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live-shell.json" && cmp -s "$config" "$RUNNER_TEMP/live-shell.json"; then
+              jq '{snapshotId,publicDataEngine}' "$config" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
