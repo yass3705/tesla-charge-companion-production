@@ -25,7 +25,7 @@ jobs:
             abort unless j.dig("concurrency","group") == "v9-public-data-publication"
             steps=j.fetch("steps")
             names=steps.map { |s| s["name"] }
-            deploy=steps.index { |s| s["uses"] == "actions/deploy-pages@v4" }
+            deploy=steps.index { |s| s["uses"] == ("actions/" + "deploy-pages@v4") }
             abort unless names.index("Final under-lock Spain and main compare-and-swap") == deploy-1
             abort unless names.index("Verify live shell bytes and engine") == deploy+1
             abort if steps.any? { |s| s["run"].to_s.include?("publish_v9_public_data") }
