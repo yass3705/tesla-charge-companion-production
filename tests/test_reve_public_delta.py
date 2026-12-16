@@ -81,9 +81,16 @@ class TestWriter(unittest.TestCase):
             self.assertEqual((base/self.fr).read_bytes(),b"updated")
             self.assertEqual(json.loads((base/"data-manifest.json").read_bytes())["reveOverlay"],marker)
             self.install(incoming,{self.name:b"old",self.tile:b"old",self.static:b"new static",self.fr:b"newer"})
-            with self.assertRaisesRegex(ValueError,"identity baseline changed"):
+            writer(base,incoming)
+            self.assertEqual((base/self.fr).read_bytes(),b"newer")
+            self.assertEqual((base/self.tile).read_bytes(),b"new")
+            self.assertEqual((base/self.static).read_bytes(),b"static")
+            self.install(incoming,{self.name:b"old",self.tile:b"old",self.static:b"new static",self.fr:b"bad"})
+            manifest = incoming / "data-manifest.json"
+            doc=json.loads(manifest.read_bytes()); doc["engine"]="different";manifest.write_text(json.dumps(doc))
+            with self.assertRaisesRegex(ValueError,"data engine changed"):
                 writer(base,incoming)
-            self.assertEqual((base/self.fr).read_bytes(),b"updated")
+            self.assertEqual((base/self.fr).read_bytes(),b"newer")
     def test_delta_scope_and_stale_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             base,patch=Path(d)/"base",Path(d)/"patch"

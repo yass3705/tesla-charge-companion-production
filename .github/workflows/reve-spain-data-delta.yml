@@ -31,6 +31,22 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -p test_reve_public_delta.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          ref: v9-public-data
+          path: live-data
+          persist-credentials: false
+      - name: Prove runner token access and stage one exact batch without writing
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reve-qualification"
+          python3 scripts/stage_reve_public_delta.py --base live-data --output "$RUNNER_TEMP/reve-qualification" --run-id 49796320188 |
+            tee -a "$GITHUB_STEP_SUMMARY" |
+            jq -e '(.state == "unchanged" or .state == "material_delta") and .offersBefore == .offersAfter' >/dev/null
   delta:
     if: >-
       github.repository == 'yass3705/tesla-charge-companion-production' &&

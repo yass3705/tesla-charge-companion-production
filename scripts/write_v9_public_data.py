@@ -49,9 +49,18 @@ def writer(target, source, *, delta=False):
     else:
         if old and old.get("reveOverlay"):
             old_files = old["files"]
-            if scoped(old_files, STATIC) != scoped(files, STATIC):
-                raise ValueError("Spain identity baseline changed; qualify REVE overlay before publication")
             keep = scoped(old_files, OFFERS)
+            if scoped(old_files, STATIC) != scoped(files, STATIC):
+                if old["engine"] != manifest["engine"]:
+                    raise ValueError("Spain identity and data engine changed; qualify compatible Spain bundle")
+                # A changed Spain identity export must not block other countries
+                # on the same supported engine. Preserve both Spain groups as a pair.
+                static = scoped(old_files, STATIC)
+                if not static:
+                    raise ValueError("Cannot preserve Spain without its identity bundle")
+                keep.update(static)
+                for p in list(scoped(files, STATIC)):
+                    del files[p]
             if not keep or not all(digest(target / safe(p)) == d for p,d in keep.items()):
                 raise ValueError("Cannot preserve verified REVE Spain overlay")
             for p in list(scoped(files, OFFERS)):
