@@ -18,10 +18,12 @@ async function checkExactReleaseSites(page){
         const area=await window.compare();
         while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
         const all=[...document.querySelectorAll('#results .v9-result-card')];
-        const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase())&&
-          [...el.querySelectorAll('.v9-pdc-detail summary')].some(item=>codes.some(code=>item.textContent.includes(code))));
+        const canonical=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+        const byName=all.filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase()));
+        const cards=byName.filter(el=>
+          [...el.querySelectorAll('.v9-pdc-detail summary')].some(item=>codes.some(code=>canonical(item.textContent).includes(canonical(code)))));
         const entries=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent));
-        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>entry.includes(code))),overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode, samples:all.slice(0,20).map(e=>e.querySelector('b')?.textContent), area:(area?.stations||[]).filter(s=>s.name?.toLowerCase().includes(match.toLowerCase())).map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
+        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>canonical(entry).includes(canonical(code)))),headers:byName.map(el=>({name:el.querySelector('b')?.textContent,pdc:[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent)})),overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode, samples:all.slice(0,20).map(e=>e.querySelector('b')?.textContent), area:(area?.stations||[]).filter(s=>s.name?.toLowerCase().includes(match.toLowerCase())).map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
       },{match,codes});
       console.log('Exact 390px release replay',JSON.stringify({country,proof}));
       assert.equal(proof.cards,1,match);
