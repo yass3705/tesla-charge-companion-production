@@ -74,6 +74,81 @@ def build_identity_bridge():
         return {}
 
 
+def decode_checkpoint(meta, archive):
+    blobs, receipt = verify_checkpoint(archive, meta)
+    return (receipt,
+            json.loads(gzip.decompress(blobs[FILES[0]])),
+            json.loads(gzip.decompress(blobs[FILES[1]])))
+
+
+def filter_open_history(bridge, observations):
+    """Reject candidate identities contradicted anywhere in verified newer history."""
+    clean = dict(bridge)
+    for tariffs, statuses in observations:
+        forward, reverse = {}, {}
+        internal_counts = {}
+        for row in tariffs.values():
+            internal = row.get("evse_id")
+            internal_counts[internal] = internal_counts.get(internal, 0) + 1
+        for row in statuses.values():
+            internal, national = row.get("id"), row.get("evse_id")
+            if internal and national:
+                forward.setdefault(internal,set()).add(national)
+                reverse.setdefault(national,set()).add(internal)
+        for k, (internal, national, profile) in list(clean.items()):
+            row = tariffs.get(k)
+            if (forward.get(internal,{national}) != {national}
+                    or reverse.get(national,{internal}) != {internal}
+                    or internal_counts.get(internal,0) > 1
+                    or (row is not None and
+                        {f:v for f,v in row.items() if f not in {"tariffs","last_tariff_updated"}} != profile)):
+                clean.pop(k)
+    return clean
+
+
+def renewable_bridge(marker, current, *, maximum_hops=4, fetch=None):
+    """Follow exact main-branch parent receipts; unverifiable ancestry is not a fallback."""
+    if not marker or type(marker.get("runId")) is not int or type(marker.get("artifactId")) is not int:
+        return {}, []
+    wanted_run, wanted_gen = marker["runId"], marker.get("generation")
+    if not isinstance(wanted_gen,str) or not IDENTITY.fullmatch(wanted_gen):
+        return {}, []
+    fetch = fetch or archived_run
+    newer = []
+    node = current
+    for _ in range(maximum_hops):
+        run, gen = node.get("parentRunId"), node.get("parentGeneration")
+        if (type(run) is not int or not wanted_run <= run < node["runId"]
+                or not isinstance(gen,str) or not IDENTITY.fullmatch(gen)):
+            break
+        exact = fetch(run)
+        if exact is None:
+            break
+        prior, artifact_id, tariffs, statuses = exact
+        if prior.get("runId") != run or prior.get("generation") != gen:
+            break
+        if run == wanted_run:
+            if gen != wanted_gen or artifact_id != marker["artifactId"]:
+                break
+            return historical_bindings(tariffs,statuses), newer
+        newer.append((tariffs,statuses))
+        node = prior
+    return {}, newer
+
+
+def archived_run(run_id):
+    """Return only exact successful main-run archive bytes and observations."""
+    try:
+        proof = prove_run(run_id)
+        if not proof:
+            return None
+        _, meta = proof
+        receipt, tariffs, statuses = decode_checkpoint(meta, api(f"actions/artifacts/{meta['id']}/zip"))
+        return receipt, meta["id"], tariffs, statuses
+    except (OSError, EOFError, KeyError, TypeError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile):
+        return None
+
+
 def prepare(base, target, run_id):
     import io, zipfile
     pointer = json.loads((base / "current.json").read_bytes())
@@ -103,9 +178,20 @@ def prepare(base, target, run_id):
         generation = json.loads(zip_file.read("current.json"))["generation"]
     if not IDENTITY.fullmatch(generation):
         raise ValueError("REVE generation format differs")
+    current, current_tariffs, current_statuses = decode_checkpoint(artifact, archive)
+    primary = build_identity_bridge() if run_id > 49677624425 else {}
+    renewable, recent = renewable_bridge(prior_marker, current)
+    # No old candidate can conceal contradictions observed on the verified
+    # lineage; if the two donor sources disagree, treat that identity as unsafe.
+    combined = dict(primary)
+    conflicts = {k for k in primary.keys() & renewable.keys() if primary[k] != renewable[k]}
+    combined.update(renewable)
+    for key in conflicts:
+        combined.pop(key,None)
+    combined = filter_open_history(combined, [*recent, (current_tariffs,current_statuses)])
     delta, receipt = exact_overlay(local, archive, artifact, run_id=run_id, head=run["head_sha"],
-                                   artifact_id=artifact["id"], generation=generation,
-                                   bridge=build_identity_bridge() if run_id > 49677624425 else None)
+                                   artifact_id=artifact["id"], generation=generation, bridge=combined)
+    receipt["renewableIdentityReference"] = bool(renewable)
     if not delta:
         return receipt
     if not delta.keys() <= expected.keys():

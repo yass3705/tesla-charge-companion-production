@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from reve_partial_runtime import overlay_verified, historical_bindings, sha
 from write_v9_public_data import writer, STATIC, OFFERS
+from stage_reve_public_delta import renewable_bridge, filter_open_history
 
 RECEIPT={"sourceRetrievedAt":"2026-12-16T13:00:00Z","runId":12,"artifactId":42,"generation":"a"*64}
 class Mem:
@@ -152,3 +153,29 @@ class TestWriter(unittest.TestCase):
                              ["stable",["national"],"station"])
             self.assertEqual((base/self.fr).read_bytes(),b"France byte-for-byte")
             self.assertEqual((base/self.static).read_bytes(),b"trusted static")
+
+class TestRenewable(unittest.TestCase):
+    def setUp(self):
+        self.mark={"runId":10,"artifactId":42,"generation":"a"*64}
+        self.curr={"runId":13,"parentRunId":12,"parentGeneration":"b"*64}
+        self.direct={"runId":12,"generation":"b"*64,"parentRunId":10,"parentGeneration":"a"*64}
+        self.older={"runId":10,"generation":"a"*64}
+        self.tar={"key":{"connector_id":"key","evse_id":"internal","operator":"A"}}
+        self.status={"s":{"id":"internal","evse_id":"national"}}
+        self.nodes={10:(self.older,42,self.tar,self.status),12:(self.direct,44,{},{})}
+    def test_partial_exact_active_ancestor_is_renewable(self):
+        clean,history=renewable_bridge(self.mark,self.curr,fetch=self.nodes.get)
+        self.assertIn("key",filter_open_history(clean,history))
+    def test_expired_unrelated_or_untrusted_ancestor_not_renewed(self):
+        for nodes in ({12:self.nodes[12]}, {10:self.nodes[10]},
+                      {10:({**self.older,"generation":"c"*64},42,self.tar,self.status),12:self.nodes[12]},
+                      {10:(self.older,99,self.tar,self.status),12:self.nodes[12]}):
+            self.assertFalse(renewable_bridge(self.mark,self.curr,fetch=nodes.get)[0])
+        self.assertFalse(renewable_bridge(self.mark,self.curr,fetch=self.nodes.get,maximum_hops=1)[0])
+    def test_intermediate_conflicting_status_or_profile_invalidates_old_proof(self):
+        prior=historical_bindings(self.tar,self.status)
+        for t,s in (({},{"s":{"id":"internal","evse_id":"other"}}),
+                    ({},{"s":{"id":"different","evse_id":"national"}}),
+                    ({"key":{**self.tar["key"],"operator":"B"}},{})):
+            self.assertFalse(filter_open_history(prior,[(t,s)]))
+        self.assertIn("key",filter_open_history(prior,[(self.tar,self.status)]))
