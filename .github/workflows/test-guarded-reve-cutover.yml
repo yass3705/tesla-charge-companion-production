@@ -31,4 +31,5 @@ jobs:
             abort if steps.any? { |s| s["run"].to_s.include?("publish_v9_public_data") }
             YAML.load_file(".github/workflows/deploy-v9-global-mac-preview.yml")
           '
+          python3 tests/test_v9_pages_publish_gate.py
           PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_prepare_reve_ui_handoff.py
