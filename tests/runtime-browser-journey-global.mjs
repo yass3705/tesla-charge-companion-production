@@ -14,19 +14,26 @@ async function checkExactReleaseSites(page){
       await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:country}}}));
       for(const [id,value] of Object.entries({simOrigin:origin,simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
         await page.locator('#'+id).fill(value);
-      const proof=await page.evaluate(async({match,codes})=>{
+      const proof=await page.evaluate(async({match,codes,country})=>{
         const area=await window.compare();
         while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
         const all=[...document.querySelectorAll('#results .v9-result-card')];
         const canonical=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
         const byName=all.filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase()));
-        const cards=byName.filter(el=>
-          [...el.querySelectorAll('.v9-pdc-detail summary')].some(item=>codes.some(code=>canonical(item.textContent).includes(canonical(code)))));
-        const entries=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent));
-        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>canonical(entry).includes(canonical(code)))),headers:byName.map(el=>({name:el.querySelector('b')?.textContent,pdc:[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent)})),overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode, samples:all.slice(0,20).map(e=>e.querySelector('b')?.textContent), area:(area?.stations||[]).filter(s=>s.name?.toLowerCase().includes(match.toLowerCase())).map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
-      },{match,codes});
+        const stationIds=country==='it'?['68035ebbbb24dd2c98ef511e','680360b0bb24dd2c98ef58e1']:
+          ['FRALLPEVCARSVNISX','FREVCP000165'];
+        const sources=(area?.stations||[]).filter(s=>stationIds.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
+        const sourcePoints=sources.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean);
+        return {cards:byName.length,counts:byName.map(el=>el.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1]||null),
+          codes:codes.filter(code=>sourcePoints.some(entry=>canonical(entry).includes(canonical(code)))),
+          headers:byName.map(el=>({name:el.querySelector('b')?.textContent, price:el.querySelector('.v9-station-best')?.innerText})),
+          overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode,
+          area:sources.map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
+      },{match,codes,country});
       console.log('Exact 390px release replay',JSON.stringify({country,proof}));
+      assert.equal(proof.area.length,2,match);
       assert.equal(proof.cards,1,match);
+      assert.deepEqual(proof.counts,[String(codes.length)],match);
       assert.deepEqual(proof.codes,codes,match);
       assert.equal(proof.overflow,false,match);
     }
