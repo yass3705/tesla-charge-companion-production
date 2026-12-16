@@ -1416,7 +1416,45 @@
     return JSON.stringify(['IT','pun-numbered',name,address,operator,station.latitude,station.longitude,
       access.siteAccess||null,access.kind||null,access.days||access.hours||access.schedule||null]);
   }
+  // Only sites corroborated independently. Keep the individual variants and
+  // their access, EVSE identity and commercial offers intact.
+  const verifiedSharedSiteRules=[
+    {key:'ch-morcote-garavello',country:'CH',source:['switzerland-national'],name:'AIL Morcote',operator:'AIL',
+      address:'Strecia da la Filanda nan 6922 Morcote',lat:45.92475,lon:8.919802,
+      memberPoints:Object.fromEntries('EC39XYWK EC6DS5K3 EC77QQ7N EC7B3AGN EC7H8JNL EC8QQKVB ECAFZNAX ECAZU6JY ECEBCWBM ECF2W2QU ECGRJV5D ECL84J5V ECLC2YTS ECPDFF8S ECRDQEBL ECREQ9JF ECUPB5DV ECYZ8GV7 ECZYVRVF'.split(' ').map(id=>['CH*AIL:CH*AIL*'+id,['CH*AIL*'+id]]))},
+    {key:'nl-h20-own-parking',country:'NL',source:['netherlands-dotnl-national'],name:'H20 Esports Campus',operator:'E-Flux by Road',
+      address:'Spinnekop 2, 1444GN, Purmerend',lat:52.518916,lon:4.97285,parkingType:'PARKING_LOT',twoAc:true,
+      memberPoints:Object.fromEntries('656a097491cd4d001cdc72ac 656a0a15a9ff04001c2702b0 656a0a8aa9ff04001c270cac 656a0aee1df729001c5c3597 656a0b3afe084d001caff0c2'.split(' ').map(id=>['NL:EFL:'+id,null]))},
+    {key:'fr-carrefour-market-coupvray',country:'FR',source:['france-national','prepared:france-national','prepared:FR:irve_static','prepared:FR:irve_national'],
+      operator:'DRIVECO',address:"Rue d'Esbly, 77700 Coupvray, 77132",lat:48.89661,lon:2.80098,
+      memberPoints:{FRDRVPALWZ50038129568661:['FRDRVEDHTX1','FRDRVEDHTX2','FRDRVEEMST1','FRDRVEEMST2'],
+        FRDRVPALWZ50045365458646:['FRDRVECRVX1','FRDRVECRVX2','FRDRVEEGPQ1','FRDRVEFHMZ1']}}
+  ];
+  function verifiedSharedSiteKey(station){
+    const rules=verifiedSharedSiteRules.filter(rule=>station.countryCode===rule.country&&station.latitude===rule.lat&&station.longitude===rule.lon);
+    if(!rules.length||!station.id)return null;
+    const access=station.access||{},evses=station.evses||[];
+    for(const rule of rules){
+      if(accessRef(station.address)!==accessRef(rule.address)||
+        accessRef(station.physicalOperator?.name)!==accessRef(rule.operator)||
+        (rule.name&&accessRef(station.name)!==accessRef(rule.name))||
+        (rule.parkingType&&access.parkingType!==rule.parkingType))continue;
+      const provenIds=new Set((station.provenance||[]).filter(p=>rule.source.includes(p.sourceId)&&p.sourceStationId).map(p=>p.sourceStationId));
+      if(provenIds.size!==1)continue;
+      const id=[...provenIds][0];
+      if(!Object.prototype.hasOwnProperty.call(rule.memberPoints,id))continue;
+      const expected=rule.memberPoints[id],actual=new Set(evses.flatMap(evse=>evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id]).filter(Boolean).map(accessRef));
+      if(expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
+      if(rule.twoAc&&(evses.length!==2||actual.size!==2||evses.some(evse=>evse.connectors?.length!==1||
+        connectorKind(evse.connectors[0])!=='AC'||![22,22.1].includes(num(evse.connectors[0].powerKw)))))continue;
+      // Do not share a card when access differs even if location matches.
+      return (rule.twoAc?'NL|reviewed-local-pdc:':'')+JSON.stringify([rule.country,'verified-site',rule.key,access.siteAccess||null,access.kind||null,
+        access.parkingType||null,access.parkingRestrictions||null,access.days||access.hours||access.schedule||null]);
+    }
+    return null;
+  }
   function sharedLocationKey(station){
+    const verified=verifiedSharedSiteKey(station);if(verified)return verified;
     if(station.countryCode==='IT')return italianNumberedSiteKey(station);
     if(station.countryCode!=='FR'||!station.id||!station.provenance?.some(p=>p.sourceId==='france-national'&&p.sourceStationId))return null;
     const ids=new Set((station.offers||[]).filter(offer=>offer.metadata?.verified===true&&
@@ -1655,13 +1693,16 @@
       // A missing identifier must never merge two stations by name or location.
       const site=reviewedPhysicalSite(station);
       const key=!summaryOnly&&site?'FR|site:'+site.key:!summaryOnly&&station.sharedSiteKey?station.sharedSiteKey:id?text(station.countryCode)+'|'+id:'unidentified:'+index;
+      const scopedDisplayPdc=key.startsWith('NL|reviewed-local-pdc:');
       let card=cards.get(key);
       if(!card){card={station,stationKey:key,zoneIds:new Set(),variants:[],powerGroups:[],pdcIds:new Set(),bestChoice:null,rankingChoices:[],
         evaluation:null,total:null,costPerKm:null,score:row.score,route:row.route,
         distanceKm:row.distanceKm,distanceEstimated:row.distanceEstimated};cards.set(key,card);}
       // Keep the station-wide view independent from the selected cheapest PDC.
       // Input variants contain only the EVSE/connector subset evaluated upstream.
-      if(!summaryOnly&&card.variants.length){
+      if(!summaryOnly&&card.variants.length&&scopedDisplayPdc){
+        if(!card.zoneIds.has(id))card.station={...card.station,evses:[...(card.station.evses||[]),...(station.evses||[])]};
+      }else if(!summaryOnly&&card.variants.length){
         const evses=new Map((card.station.evses||[]).map(evse=>[text(evse.id||evse.evseId),evse]));
         for(const evse of station.evses||[]){
           const id=text(evse.id||evse.evseId);
@@ -1689,7 +1730,8 @@
       const sharedRanking=summaryOnly&&station.evses?.length>0&&
         !(station.offers||[]).some(offer=>offer.metadata?.tariffAmbiguous)&&
         !rankable.some(lane=>grouped.get(lane).some(item=>item.congestion?.available));
-      const entries=sharedRanking?[{evses:station.evses}]:pdcEntries(row).map(entry=>displayPdcForSite(entry,site));
+      const entries=sharedRanking?[{evses:station.evses}]:pdcEntries(row).map(entry=>scopedDisplayPdc?
+        {...entry,id:JSON.stringify([id,entry.id])}:displayPdcForSite(entry,site));
       let group;
       if(!summaryOnly){
         card.variants.push(row);
