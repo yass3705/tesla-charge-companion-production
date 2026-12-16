@@ -1868,11 +1868,15 @@
 
   function renderStationLinks(station){
     const lat=num(station?.latitude),lon=num(station?.longitude),date=text(station?.status?.updatedAt);
+    const staticIrve=station?.countryCode==='FR'&&station.status?.state==='unknown'&&station.status?.sourceId==='france-national';
+    const ficheDate=staticIrve&&/^\d{4}-\d{2}-\d{2}$/u.test(date)&&
+      station.provenance?.some(p=>p.sourceId==='france-national'&&text(p.sourceStationId));
+    const dateLabel=staticIrve?(ficheDate?'Fiche IRVE mise à jour le ':''):'Statut relevé le ';
     const maps=lat!=null&&lon!=null?'https://maps.google.com/maps?daddr='+encodeURIComponent(lat+','+lon):null;
     let tesla=null;
     try{const url=new URL(text(station?.teslaUrl));if(url.protocol==='https:'&&/^(www\.)?tesla\.com$/i.test(url.hostname))tesla=url.href;}catch(_){ }
     return'<div class="small v9-station-links">'+(isTeslaStation(station)?'<span title="Source Tesla distincte des bases nationales">Réseau Tesla · '+esc(stationBaseSource(station))+'</span> · ':'')+
-      (date?'Statut relevé le <time datetime="'+esc(date)+'" title="MAJ '+esc(date)+'">'+esc(sourceDateLabel(date))+'</time> · ':'')+
+      (date&&dateLabel?dateLabel+'<time datetime="'+esc(date)+'" title="MAJ '+esc(date)+'">'+esc(sourceDateLabel(date))+'</time> · ':'')+
       (maps?'<a href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer">Itinéraire Google Maps</a>':'')+
       (tesla?' · <a href="'+esc(tesla)+'" target="_blank" rel="noopener noreferrer">Fiche Tesla</a>':'')+'</div>';
   }

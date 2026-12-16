@@ -27,3 +27,12 @@ for(const [country,currency] of [['GB','GBP'],['CH','CHF'],['MA','MAD']]){
 const mixed=tesla.normalizeStation({...raw,pricing:{type:'rules',rules:[{currency:'EUR',pricePerKwh:0.4},{currency:'GBP',pricePerKwh:0.5}]},chargingConfigurations:[]});
 assert.equal(mixed.offers[0].metadata.incompletePricingReason,'tesla_source_currency_ambiguous');
 console.log(JSON.stringify({ok:true,station:station.id,links:['maps','officialTesla'],date:'2026-07-22'}));
+
+const staticIrve={countryCode:'FR',latitude:45.7,longitude:4.9,provenance:[{sourceId:'france-national',sourceStationId:'FREVCP000165'}],
+  status:{state:'unknown',sourceId:'france-national',updatedAt:'2026-12-10'}};
+assert.match(shell.renderStationLinks(staticIrve),/Fiche IRVE mise à jour le.*datetime="2026-12-10"/);
+assert.doesNotMatch(shell.renderStationLinks(staticIrve),/Statut relevé/);
+assert.doesNotMatch(shell.renderStationLinks({...staticIrve,provenance:[]}),/<time/);
+assert.doesNotMatch(shell.renderStationLinks({...staticIrve,status:{...staticIrve.status,updatedAt:'2026-12-10T12:00:00Z'}}),/<time/);
+assert.match(shell.renderStationLinks({...staticIrve,status:{state:'available',sourceId:'france-irve-status',updatedAt:'2026-12-10T12:00:00Z'}}),/Statut relevé le/);
+assert.match(shell.renderStationLinks({...staticIrve,countryCode:'NL',status:{state:'available',sourceId:'netherlands-dotnl-national',updatedAt:'2026-12-10'}}),/Statut relevé le/);
