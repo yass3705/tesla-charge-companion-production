@@ -1430,6 +1430,10 @@
     {key:'nl-h20-own-parking',country:'NL',source:['netherlands-dotnl-national'],name:'H20 Esports Campus',operator:'E-Flux by Road',
       address:'Spinnekop 2, 1444GN, Purmerend',lat:52.518916,lon:4.97285,parkingType:'PARKING_LOT',twoAc:true,
       memberPoints:Object.fromEntries('656a097491cd4d001cdc72ac 656a0a15a9ff04001c2702b0 656a0a8aa9ff04001c270cac 656a0aee1df729001c5c3597 656a0b3afe084d001caff0c2'.split(' ').map(id=>['NL:EFL:'+id,null]))},
+    {key:'nl-mennorode-hotel-parking',country:'NL',source:['netherlands-dotnl-national'],name:'Hotel Mennorode',operator:'E-Flux by Road',
+      address:'Apeldoornseweg 185, 8075RJ, Elspeet',lat:52.278978,lon:5.805931,parkingType:'PARKING_LOT',exactLocalProfiles:true,
+      memberPoints:{'NL:EFL:62ce9bdb4fbf25847c00e495':2,'NL:EFL:62ceba7779bdf00aa52da7db':2,
+        'NL:EFL:62cebb0a6042710825cb109d':4,'NL:EFL:62cebb89c2028df8e32662c6':6}},
     {key:'fr-carrefour-market-coupvray',country:'FR',source:['france-national','prepared:france-national','prepared:FR:irve_static','prepared:FR:irve_national'],
       operator:'DRIVECO',address:"Rue d'Esbly, 77700 Coupvray, 77132",lat:48.89661,lon:2.80098,
       memberPoints:{FRDRVPALWZ50038129568661:['FRDRVEDHTX1','FRDRVEDHTX2','FRDRVEEMST1','FRDRVEEMST2'],
@@ -1451,12 +1455,20 @@
       const coords=rule.memberCoords?.[id];
       if(rule.memberCoords&&(!coords||coords[0]!==station.latitude||coords[1]!==station.longitude))continue;
       const expected=rule.memberPoints[id],actual=new Set(evses.flatMap(evse=>evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id]).filter(Boolean).map(accessRef));
-      if(expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
+      if(rule.exactLocalProfiles){
+        if(access.kind!=='unknown'||access.siteAccess||access.limited!==false||
+          (access.parkingRestrictions||[]).length||access.days||access.hours||access.schedule||evses.length!==expected||actual.size!==expected)continue;
+        const exact=new Map(Array.from({length:expected},(_,i)=>[
+          i<2?'dotnl-'+i+'-ac-9_7':'dotnl-'+i+'-ac-11_0',i<2?9.7:11]));
+        if(evses.some(evse=>evse.connectors?.length!==1||connectorKind(evse.connectors[0])!=='AC'||
+          num(evse.connectors[0].powerKw)!==exact.get(text(evse.id))))continue;
+      }
+      if(!rule.exactLocalProfiles&&expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
       if(rule.exactMemberPoints&&actual.size!==expected.length)continue;
       if(rule.twoAc&&(evses.length!==2||actual.size!==2||evses.some(evse=>evse.connectors?.length!==1||
         connectorKind(evse.connectors[0])!=='AC'||![22,22.1].includes(num(evse.connectors[0].powerKw)))))continue;
       // Do not share a card when access differs even if location matches.
-      return (rule.twoAc?'NL|reviewed-local-pdc:':'')+JSON.stringify([rule.country,'verified-site',rule.key,access.siteAccess||null,access.kind||null,
+      return (rule.twoAc||rule.exactLocalProfiles?'NL|reviewed-local-pdc:':'')+JSON.stringify([rule.country,'verified-site',rule.key,access.siteAccess||null,access.kind||null,
         access.parkingType||null,access.parkingRestrictions||null,access.days||access.hours||access.schedule||null]);
     }
     return null;

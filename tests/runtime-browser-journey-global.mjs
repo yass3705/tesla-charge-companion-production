@@ -40,6 +40,34 @@ async function checkExactReleaseSites(page){
   }finally{await page.setViewportSize(viewport);}
 }
 
+async function checkMennorode(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'nl'}}}));
+    await page.locator('#v9AllNetworks').click();
+    for(const [id,value] of Object.entries({simOrigin:'52.278978, 5.805931',simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+      await page.locator('#'+id).fill(value);
+    const proof=await page.evaluate(async()=>{
+      const area=await window.compare();
+      for(let i=0;i<30&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
+      const sites=[...document.querySelectorAll('.v9-result-card')].filter(el=>el.querySelector('b')?.textContent?.includes('Hotel Mennorode'));
+      const exact=['62ce9bdb4fbf25847c00e495','62ceba7779bdf00aa52da7db','62cebb0a6042710825cb109d','62cebb89c2028df8e32662c6'];
+      const sources=(area?.stations||[]).filter(s=>exact.some(x=>s.id?.endsWith(x)||s.sourceStationId?.endsWith(x)));
+      return {cards:sites.length,points:sites.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]).length,
+        counts:sources.map(s=>(s.evses||[]).length).sort((a,b)=>a-b), sourceOffers:sources.reduce((n,s)=>n+(s.offers||[]).length,0),
+        overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    console.log('Hotel Mennorode 390px preview',JSON.stringify(proof));
+    assert.deepEqual(proof.counts,[2,2,4,6]);
+    assert.ok(proof.sourceOffers>=14);
+    assert.equal(proof.cards,1);
+    assert.equal(proof.points,14);
+    assert.equal(proof.overflow,false);
+  }finally{await page.setViewportSize(viewport);}
+}
+
 async function checkDole(page){
   await page.locator('#simOrigin').fill('47.10925, 5.51027');
   await page.locator('#simMaxDistance').fill('1');
@@ -358,7 +386,7 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);await checkMennorode(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
