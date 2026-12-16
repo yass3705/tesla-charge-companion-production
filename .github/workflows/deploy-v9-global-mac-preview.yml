@@ -621,6 +621,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
         run: |
           python3 production/scripts/prepare_reve_ui_handoff.py --check-current --receipt "$RUNNER_TEMP/reve-ui-handoff.json"
+          cp "$RUNNER_TEMP/reve-ui-handoff.json" dist/reve-ui-handoff.json
       - name: Retain prepared UI (not published)
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
         uses: actions/upload-artifact@v4
@@ -628,7 +629,7 @@ jobs:
           name: guarded-reve-ui-handoff-not-published
           path: |
             dist/v9-global-preview/
-            ${{ runner.temp }}/reve-ui-handoff.json
+            dist/reve-ui-handoff.json
           retention-days: 2
           if-no-files-found: error
       - name: Package verified public data
