@@ -143,7 +143,7 @@ console.log('V9 station cards Lot 1 OK');
   for(const [i,sourceStationId] of stationIds.entries()){
     const id='ES:national:'+sourceStationId;
     const rows=pointIds.map((p,j)=>variant(id,p,j<2?22:100,j<2?'AC':'DC',
-      i===0&&j<2?[direct('Bilbao-original-'+j,25.20)]:[]));
+      i===1&&j<2?[direct('Bilbao-original-'+j,25.20)]:[])).map((row,j)=>({...row,station:{...row.station,evses:row.station.evses.map(evse=>({...evse,id:pointIds[j],pdcIds:undefined}))}}));
     const station={...rows[0].station,countryCode:'ES',name:'Powy Spain Hotel ABBA Euskalduna, Bilbao',address:'Ventosa Bidea 34',
       latitude:43.265143,longitude:-2.948088,physicalOperator:{name:'Powy'},
       access:{kind:'unknown',schedule:[{day:0,open:'00:00',close:'24:00'}]},
@@ -153,14 +153,14 @@ console.log('V9 station cards Lot 1 OK');
   }
   assert.ok(ui.sharedLocationKey(stations[0]));
   const baseline=ui.stationCards(variants.map(row=>({...row,station:{...row.station,sharedSiteKey:null}})));
-  assert.deepEqual(baseline.map(card=>[card.pointCount,card.bestChoice?.total??null]),[[4,25.20],[4,null]]);
+  assert.deepEqual(baseline.map(card=>[card.pointCount,card.bestChoice?.total??null]),[[4,null],[4,25.20]]);
   const combined=ui.stationCards(variants);
   assert.deepEqual(combined.map(card=>[card.pointCount,card.bestChoice?.total]),[[4,25.20]]);
   const card=combined[0];
   assert.deepEqual(card.zoneIds,stations.map(s=>s.id));
   assert.deepEqual(card.powerGroups.map(group=>[group.kind,group.powerKw,group.pointCount]),[['AC',22,2],['DC',100,2]]);
-  assert.ok(card.variants.filter(row=>row.station.id===stations[1].id).every(row=>row.station.offers.length===0));
-  assert.ok(card.rankingChoices.every(choice=>choice.row.station.id===stations[0].id));
+  assert.ok(card.variants.filter(row=>row.station.id===stations[0].id).every(row=>row.station.offers.length===0));
+  assert.ok(card.rankingChoices.every(choice=>choice.row.station.id===stations[1].id));
   for(const changed of [{address:'Ventosa Bidea 35'},{longitude:-2.948089},{provenance:[{sourceId:'spain-reve',sourceStationId:'different-site'}]},
       {evses:stations[0].evses.slice(0,3)},{evses:stations[0].evses.map((evse,n)=>n===0?{...evse,connectors:[{...evse.connectors[0],powerKw:11}]}:evse)}]){
     assert.equal(ui.sharedLocationKey({...stations[0],...changed}),null);

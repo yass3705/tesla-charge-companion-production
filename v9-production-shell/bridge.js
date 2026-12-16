@@ -2110,7 +2110,11 @@
           for(const row of unpriced){
             const lines=filterPower?powerLines(row):[];
             if(!filterPower||(lines.length?lines:[{kind:'UNKNOWN',powerKw:null}]).some(powerLine=>variantMatchesFilters({powerLine},input)))
-              byId.set(row.station.id,rankingSummary({...row,evaluation:null,total:null,costPerKm:null}));
+              byId.set(row.station.id,rankingSummary({...row,
+                // The verified Spanish alias may have no scoped price. Carry the
+                // same physical display key without copying any offer onto it.
+                station:row.station.countryCode==='ES'?{...row.station,sharedSiteKey:verifiedSharedSiteKey(row.station)}:row.station,
+                evaluation:null,total:null,costPerKm:null}));
           }
           summaries.push(...baseRows.map(row=>byId.get(row.station.id)).filter(Boolean));
           // Keep input and paint responsive while avoiding a timer for every

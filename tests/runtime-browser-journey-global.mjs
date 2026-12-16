@@ -29,8 +29,7 @@ async function checkExactReleaseSites(page){
           codes:codes.filter(code=>sourcePoints.some(entry=>canonical(entry).includes(canonical(code)))),
           headers:byName.map(el=>({name:el.querySelector('b')?.textContent, price:el.querySelector('.v9-station-best')?.innerText})),
           overflow:document.documentElement.scrollWidth>innerWidth, country:area?.query?.countryCode,
-          area:sources.map(s=>s.id), exactSpainTuples:country==='es'?sources.map(s=>({id:s.id,provenance:s.provenance,operator:s.physicalOperator,coords:[s.latitude,s.longitude],address:s.address,access:s.access,evses:s.evses?.map(e=>({id:e.id,pdcIds:e.pdcIds,officialEvseId:e.officialEvseId,sourceEvseId:e.sourceEvseId,connectors:e.connectors?.map(c=>[c.kind,c.powerKw])}))})):undefined,
-          status:document.querySelector('#routeStatus')?.textContent};
+          area:sources.map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
       },{match,codes,country});
       console.log('Exact 390px release replay',JSON.stringify({country,proof}));
       assert.equal(proof.area.length,2,match);
