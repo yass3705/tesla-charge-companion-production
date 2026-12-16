@@ -1,0 +1,11 @@
+# REVE Spain verified data-only delta
+
+The existing Pages/site publisher and engine remain unchanged. The new job reads GitHub artifacts only; it never queries REVE or writes raw data. It requires the exact trusted Data Lab run, successful REVE job and archive provenance. It stages only price or validity changes with reliable evidence for existing, exact connector/EVSE associations on the current active public data. Unknown connectors are not added; absent, ambiguous, stale or unsupported rows are not used to erase prior evidence. No date-only or zero-change publication occurs.
+
+The job shares the existing public-data publication mutex and pins the expected public-data branch head. The common writer blocks a stale delta; a competing normal release keeps the exact current Spain overlay only if its Spain static identity file map is unchanged. When Spain identity files change on the same supported engine, it preserves the complete last-good Spain static+offers pair and still publishes other countries. It only blocks if the Spain inputs and data engine both change, or the prior group cannot be authenticated. The public data manifest protects every modified byte, and the engine check plus atomic pointer leaves the interface and other countries untouched.
+
+Safe rollout: run unit tests; merge without enabling the repository variable; run the successful collector job in shadow (manual input publish=false); inspect counts and first real material candidate against the immutable active data; check that old writer invocations are no longer in flight; enable schedule only after this verification. Schedule polls at most four times per hour and shares the same publish mutex. Run protection and existing Pages approvals are not removed.
+
+## Exact historical identity bridge
+
+A partial new cycle can lack the counterpart status page. When it lacks a current national binding, the compiler may use only the immutable reviewed #628 checkpoint to establish identity: unique historic connector→internal→national IDs, matching current connector/internal and non-price profile, current live national binding, and no newer status contradiction in either direction. Historic tariffs never supply prices. On expiry or missing/invalid evidence, the compiler returns to direct exact joins only. No fallback is applied to an unknown or moved connector.

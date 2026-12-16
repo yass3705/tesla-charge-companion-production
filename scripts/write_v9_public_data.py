@@ -1,0 +1,91 @@
+"""Scope and compare-and-swap content for the shared TCC public-data writer."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+
+OFFERS = "runtime/data/v9/spain-reve-offers/"
+STATIC = "runtime/data/v9/spain-static/"
+DIGEST = re.compile(r"[a-f0-9]{64}")
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def safe(name):
+    p = Path(name)
+    if p.is_absolute() or any(x in (".", "..") for x in name.split("/")) or name != p.as_posix():
+        raise ValueError("Unsafe public data path")
+    return p
+
+
+def scoped(items, prefix):
+    return {k:v for k,v in items.items() if k.startswith(prefix)}
+
+
+def writer(target, source, *, delta=False):
+    manifest = json.loads((source / "data-manifest.json").read_bytes())
+    previous = target / "data-manifest.json"
+    old = json.loads(previous.read_bytes()) if previous.exists() else None
+    files = manifest["files"]
+    if delta:
+        if old is None or manifest["engine"] != old["engine"] or manifest["snapshotId"] != old["snapshotId"]:
+            raise ValueError("Live site or snapshot changed during REVE overlay")
+        marker = manifest.get("reveOverlay") or {}
+        if (type(marker.get("runId")) is not int or type(marker.get("artifactId")) is not int
+                or not DIGEST.fullmatch(str(marker.get("generation")))
+                or int((old.get("reveOverlay") or {}).get("runId") or 0) >= marker["runId"]
+                or {k:v for k,v in manifest.items() if k not in {"files","reveOverlay"}} !=
+                   {k:v for k,v in old.items() if k not in {"files","reveOverlay"}}):
+            raise ValueError("Invalid or stale REVE delta sequence")
+        basemap = old["files"]
+        changed = {k:v for k,v in files.items() if basemap.get(k) != v}
+        if (files.keys() != basemap.keys() or not changed or
+                OFFERS+"manifest.json" not in changed or not all(k.startswith(OFFERS) for k in changed)):
+            raise ValueError("Publication delta is not strictly Spain REVE offers")
+    else:
+        if old and old.get("reveOverlay"):
+            old_files = old["files"]
+            keep = scoped(old_files, OFFERS)
+            if scoped(old_files, STATIC) != scoped(files, STATIC):
+                if old["engine"] != manifest["engine"]:
+                    raise ValueError("Spain identity and data engine changed; qualify compatible Spain bundle")
+                # A changed Spain identity export must not block other countries
+                # on the same supported engine. Preserve both Spain groups as a pair.
+                static = scoped(old_files, STATIC)
+                if not static:
+                    raise ValueError("Cannot preserve Spain without its identity bundle")
+                keep.update(static)
+                for p in list(scoped(files, STATIC)):
+                    del files[p]
+            if not keep or not all(digest(target / safe(p)) == d for p,d in keep.items()):
+                raise ValueError("Cannot preserve verified REVE Spain overlay")
+            for p in list(scoped(files, OFFERS)):
+                del files[p]
+            files.update(keep)
+            manifest["reveOverlay"] = old["reveOverlay"]
+            changed = {k:v for k,v in files.items() if k not in keep}
+        else:
+            changed = dict(files)
+        if old and files == old["files"] and manifest["engine"] == old["engine"]:
+            return
+    for name,val in changed.items():
+        relative = safe(name)
+        if not DIGEST.fullmatch(val) or digest(source / relative) != val:
+            raise ValueError("Public data bytes differ from verified manifest")
+    if old:
+        for name in old["files"].keys() - files.keys():
+            (target / safe(name)).unlink(missing_ok=True)
+    for name in changed:
+        relative = safe(name)
+        destination = target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / relative, destination)
+    previous.write_text(json.dumps(manifest,sort_keys=True,separators=(",",":"))+"\n")
+
+
+if __name__ == "__main__":
+    writer(Path(sys.argv[1]), Path(sys.argv[2]), delta=sys.argv[3] == "reve-only")
