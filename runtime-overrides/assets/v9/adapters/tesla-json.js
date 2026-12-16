@@ -83,7 +83,36 @@
     };
   }
 
-  function normalizePayload(payload){return (Array.isArray(payload)?payload:payload?.stations||[]).map(normalizeStation).filter(Boolean);}
+  // Tesla lists both /supercharger/30168 and /supercharger/dartfordservicecentresuperchargerq122
+  // at Unit 2 Capstan Court. This is not a proximity-based grouping rule.
+  const DARTFORD_PRIMARY='tesla-dartfordservicecentresuperchargerq122-united_kingdom';
+  const DARTFORD_ALIAS='tesla-dartford-uk-tesla-service-centre';
+  function normalizePayload(payload){
+    const rows=Array.isArray(payload)?payload:payload?.stations||[];
+    const primary=rows.filter(row=>row?.id===DARTFORD_PRIMARY);
+    const alias=rows.filter(row=>row?.id===DARTFORD_ALIAS);
+    const sameCapstanSite=row=>row.countryCode==='GB' &&
+      row.latitude===51.453515 && row.longitude===0.245882 &&
+      /^Unit 2 Capstan Court,/i.test(text(row.address)) && /\bDA2 6QG\b/i.test(text(row.address));
+    const canonical=primary[0], duplicate=alias[0];
+    const verified=primary.length===1 && alias.length===1 && sameCapstanSite(canonical) && sameCapstanSite(duplicate)
+      && canonical.stalls===12 && duplicate.stalls===12 && canonical.powerKw===250 && duplicate.powerKw===0
+      && canonical.temporarilyUnavailable===duplicate.temporarilyUnavailable
+      && JSON.stringify(canonical.access)===JSON.stringify(duplicate.access)
+      && configRows(duplicate).every(config=>Number(config.powerKw||0)===0 &&
+        !config.pricing?.rules?.length) && !duplicate.pricing?.rules?.length
+      && configRows(canonical).some(config=>config.powerKw===250 && config.pricing?.rules?.length);
+    return rows.filter(row=>!verified||row!==duplicate).map(row=>{
+      const station=normalizeStation(row);
+      if(verified&&row===canonical){
+        station.aliases.push(`tesla:${DARTFORD_ALIAS}`);
+        station.legacy.stationAliasProvenance={source:'Tesla official Supercharger listings',
+          primaryStationId:DARTFORD_PRIMARY,aliasStationId:DARTFORD_ALIAS,
+          officialPaths:['/supercharger/30168','/supercharger/dartfordservicecentresuperchargerq122']};
+      }
+      return station;
+    }).filter(Boolean);
+  }
 
   function createLoader({url='data/tesla_stations.json',fetchImpl}={}){
     const f=fetchImpl||(typeof fetch==='function'?fetch.bind(globalThis):null);let promise=null;
