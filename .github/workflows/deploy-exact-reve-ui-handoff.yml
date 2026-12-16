@@ -51,18 +51,36 @@ jobs:
             .repository.full_name == $repo and .head_repository.full_name == $repo' >/dev/null
           gh api "$repo/actions/runs/$PREP/jobs" | jq -e '
             [.jobs[].steps[] | select(.name == "Recheck Spain pointer after testing the artifact" and .conclusion == "success")] | length == 1' >/dev/null
-          gh api "$repo/actions/runs/$PREP/artifacts?name=guarded-reve-ui-handoff-not-published" | jq -e '
+          gh api "$repo/actions/runs/$PREP/artifacts?name=guarded-reve-ui-handoff-not-published" > "$RUNNER_TEMP/artifact.json"
+          jq -e '
             .total_count == 1 and .artifacts[0].expired == false and
             (.artifacts[0].expires_at | fromdateiso8601) > now and
-            (.artifacts[0].digest | test("^sha256:[0-9a-f]{64}$"))' >/dev/null
-      - name: Download the sole qualified artifact from that run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: guarded-reve-ui-handoff-not-published
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ inputs.prep_run_id }}
-          path: handoff
+            (.artifacts[0].digest | test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/artifact.json" >/dev/null
+      - name: Download and hash-check exact GitHub artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(jq -er '.artifacts[0].id' "$RUNNER_TEMP/artifact.json")
+          expected=$(jq -er '.artifacts[0].digest | sub("^sha256:"; "")' "$RUNNER_TEMP/artifact.json")
+          archive="$RUNNER_TEMP/exact.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$archive"
+          printf '%s  %s\n' "$expected" "$archive" | sha256sum -c
+          mkdir handoff
+          python3 - "$archive" <<'PY'
+          import pathlib, stat, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              seen = set()
+              for entry in archive.infolist():
+                  path = pathlib.PurePosixPath(entry.filename)
+                  if (entry.filename in seen or path.is_absolute() or ".." in path.parts or
+                      "\\" in entry.filename or not path.parts or
+                      path.parts[0] not in ("v9-global-preview", "reve-ui-handoff.json") or
+                      stat.S_ISLNK(entry.external_attr >> 16)):
+                      raise ValueError("Unexpected retained artifact path")
+                  seen.add(entry.filename)
+              archive.extractall("handoff")
+          PY
       - name: Prove exact candidate bytes and current Spain baseline
         env:
           PREP: ${{ inputs.prep_run_id }}
