@@ -98,6 +98,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: handoff/v9-global-preview
+          name: github-pages-attempt-${{ github.run_attempt }}
+      - name: Wait for the exact Pages artifact to be visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-attempt-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT"
+          for attempt in {1..12}; do
+            if metadata="$(gh api "$endpoint")"; then
+              jq -e '.total_count <= 1' <<< "$metadata" >/dev/null
+              if jq -e --arg name "$ARTIFACT" '
+                .total_count == 1 and
+                ([.artifacts[] | select(.name == $name and .expired == false and .size_in_bytes > 0)] | length) == 1
+              ' <<< "$metadata" >/dev/null; then
+                jq -c '.artifacts[0] | {id,name,size_in_bytes}' <<< "$metadata"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo '::error::Exact Pages artifact did not become visible; no deployment sent.'
+          exit 1
       - name: Final under-lock Spain and main compare-and-swap
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,6 +130,8 @@ jobs:
           python3 scripts/prepare_reve_ui_handoff.py --check-current --receipt handoff/reve-ui-handoff.json
       - uses: actions/deploy-pages@v4
         id: pages
+        with:
+          artifact_name: github-pages-attempt-${{ github.run_attempt }}
       - name: Verify live shell bytes and engine
         run: |
           set -euo pipefail

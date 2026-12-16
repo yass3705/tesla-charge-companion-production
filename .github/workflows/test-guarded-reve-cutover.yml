@@ -26,6 +26,12 @@ jobs:
             steps=j.fetch("steps")
             names=steps.map { |s| s["name"] }
             deploy=steps.index { |s| s["uses"] == ("actions/" + "deploy-pages@v4") }
+            upload=steps.index { |s| s["uses"] == "actions/upload-pages-artifact@v3" }
+            ready=names.index("Wait for the exact Pages artifact to be visible")
+            abort unless upload < ready && ready < deploy
+            artifact=steps[upload].dig("with","name")
+            abort unless artifact.start_with?("github-pages-attempt-") && steps[deploy].dig("with","artifact_name") == artifact
+            abort unless steps[ready]["run"].include?("exit 1") && steps[ready]["run"].include?("total_count == 1")
             abort unless names.index("Final under-lock Spain and main compare-and-swap") == deploy-1
             abort unless names.index("Verify live shell bytes and engine") == deploy+1
             abort if steps.any? { |s| s["run"].to_s.include?("publish_v9_public_data") }
