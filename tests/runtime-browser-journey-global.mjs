@@ -40,6 +40,46 @@ async function checkExactReleaseSites(page){
   }finally{await page.setViewportSize(viewport);}
 }
 
+
+async function checkReviewedItalyInventory(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.locator('#v9AllNetworks').click();
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'it'}}}));
+    for(const fixture of [{"name":"Piazza Superga","origin":"45.0670567, 7.8505421","points":["56687*1","56687*2"],"ids":["686bba1b57b1843a36ab400e","686bc43657b1843a36ab631c"]},{"name":"Interporto Palazzina Doganale","origin":"44.61182, 11.375819","points":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2","IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"],"ids":["66a2419054cad20541f52add","66a2432954cad20541f52d93"]}]){
+      for(const [id,value] of Object.entries({simOrigin:fixture.origin,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+        await page.locator('#'+id).fill(value);
+      const proof=await page.evaluate(async({name,ids})=>{
+        const area=await window.compare();
+        while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+        const shell=window.TCCV9ProductionShell;
+        const stations=(area?.stations||[]).filter(s=>ids.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
+        const points=stations.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean).sort();
+        const cards=shell.stationCards(stations.map(station=>({station:{...station,sharedSiteKey:shell.sharedLocationKey(station)}})));
+        const all=[...document.querySelectorAll('#results .v9-result-card')];
+        const exact=new Set(stations.map(s=>s.id));
+        const getIds=el=>[el.dataset.v9StationId,...(el.dataset.v9ZoneIds||'').split(' ')].filter(Boolean);
+        const shown=all.filter(el=>getIds(el).some(id=>exact.has(id)));
+        const shownIds=[...new Set(shown.flatMap(getIds))].sort();
+        const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
+        return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
+          width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
+      },fixture);
+      console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
+      assert.equal(proof.sourceStations.length,2,fixture.name);
+      assert.deepEqual(proof.points,[...fixture.points].sort(),fixture.name);
+      assert.deepEqual(proof.cardPoints,[fixture.points.length],fixture.name);
+      // A site may remain outside ranked results if no scoped offer exists.
+      assert.ok(proof.rendered<=1,fixture.name);
+      if(proof.rendered)assert.deepEqual(proof.shownIds,[...proof.sourceStations].sort(),fixture.name);
+      assert.equal(proof.width,390);
+      assert.equal(proof.overflow,false,fixture.name);
+    }
+  }finally{await page.setViewportSize(viewport);}
+}
+
 async function checkDole(page){
   await page.locator('#simOrigin').fill('47.10925, 5.51027');
   await page.locator('#simMaxDistance').fill('1');
@@ -358,7 +398,8 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);
+  await checkReviewedItalyInventory(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){

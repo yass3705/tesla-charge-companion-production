@@ -210,3 +210,68 @@ console.log('Verified site guards: H20 10, Morcote 19, Coupvray 8; unchanged raw
   ]) assert.equal(stationCards([area(0),area(1,edit)]).length,2);
   console.log('Via Gallia exact site: four distinct points and unchanged offers; site, source, operator, access and individual point guards verified.');
 }
+
+{
+const fixtures=[
+  {
+    "key": "it-montaldo-piazza-superga",
+    "label": "Piazza Superga",
+    "operator": "FlyElectric srl",
+    "address": "Piazza Superga, Montaldo Torinese",
+    "coords": [
+      45.0670567,
+      7.8505421
+    ],
+    "kind": "AC",
+    "kw": 22,
+    "memberPoints": {
+      "686bba1b57b1843a36ab400e": [
+        "56687*1"
+      ],
+      "686bc43657b1843a36ab631c": [
+        "56687*2"
+      ]
+    }
+  },
+  {
+    "key": "it-ewiva-ew-bo-00474",
+    "label": "Interporto Palazzina Doganale",
+    "operator": "EWIVA SRL",
+    "address": "Interporto Palazzina Doganale, Bentivoglio",
+    "coords": [
+      44.61182,
+      11.375819
+    ],
+    "kind": "DC",
+    "kw": 150,
+    "memberPoints": {
+      "66a2419054cad20541f52add": [
+        "IT*EWI*EEW047402*1",
+        "IT*EWI*EEW047402*2"
+      ],
+      "66a2432954cad20541f52d93": [
+        "IT*EWI*EEW047401*1",
+        "IT*EWI*EEW047401*2"
+      ]
+    }
+  }
+];
+for(const c of fixtures){
+  const pair=Object.entries(c.memberPoints).map(([id,points],i)=>{
+    const station={id:'IT:national:'+id,countryCode:'IT',name:c.label,address:c.address,latitude:c.coords[0],longitude:c.coords[1],
+      physicalOperator:{name:c.operator},access:{kind:'weekly',days:{'0':[['00:00','24:00']]}},provenance:[{sourceId:'italy-pun',sourceStationId:id}],
+      evses:points.map(p=>({id:p,sourceEvseId:p,connectors:[{id:p+':c',kind:c.kind,powerKw:c.kw}]})),
+      offers:[{id:'regression-only-'+i,evseIds:points,pricing:{type:'simple',pricePerKwh:.34+i*.1}}]};
+    return station;
+  });
+  const cards=(ss)=>stationCards(ss.map(st=>({station:{...st,sharedSiteKey:sharedLocationKey(st)}})));
+  const out=cards(pair);assert.equal(out.length,1,c.label);
+  assert.equal(out[0].pointCount,Object.values(c.memberPoints).flat().length,c.label);
+  assert.deepEqual(out[0].variants.map(v=>v.station.offers),pair.map(v=>v.offers),c.label);
+  const x=pair[1]; for(const edit of [
+    {longitude:x.longitude+.000001},{provenance:[{sourceId:'italy-pun',sourceStationId:'different-site'}]},
+    {access:{kind:'reserved'}},{evses:[]},{evses:x.evses.map(q=>({...q,connectors:q.connectors.map(co=>({...co,powerKw:c.kw+1}))}))}
+  ]) assert.equal(cards([pair[0],{...x,...edit}]).length,2,c.label);
+}
+console.log('Verified Italy Superga and exact Ewiva Bentivoglio site rules: 2+4 points and unchanged per-EVSE offer scopes.');
+}

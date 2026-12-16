@@ -1419,6 +1419,12 @@
   // Only sites corroborated independently. Keep the individual variants and
   // their access, EVSE identity and commercial offers intact.
   const verifiedSharedSiteRules=[
+    {key:'it-montaldo-piazza-superga',unpricedSummary:true,country:'IT',source:['italy-pun'],
+      operator:'FlyElectric srl',address:'Piazza Superga, Montaldo Torinese',lat:45.0670567,lon:7.8505421,exactMemberPoints:true,
+      connectorSpec:['AC',22],memberPoints:{"686bba1b57b1843a36ab400e":["56687*1"],"686bc43657b1843a36ab631c":["56687*2"]}},
+    {key:'it-ewiva-ew-bo-00474',unpricedSummary:true,country:'IT',source:['italy-pun'],
+      operator:'EWIVA SRL',address:'Interporto Palazzina Doganale, Bentivoglio',lat:44.61182,lon:11.375819,exactMemberPoints:true,
+      connectorSpec:['DC',150],memberPoints:{"66a2419054cad20541f52add":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2"],"66a2432954cad20541f52d93":["IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"]}},
     {key:'it-roma-via-gallia-2',country:'IT',source:['italy-pun'],
       operator:'ENEL X WAY ITALIA SRL',address:'Via Gallia, 2, Rome',exactMemberPoints:true,
       memberCoords:{'68035ebbbb24dd2c98ef511e':[41.881813,12.500259],'680360b0bb24dd2c98ef58e1':[41.881828,12.500274]},
@@ -1435,8 +1441,8 @@
       memberPoints:{FRDRVPALWZ50038129568661:['FRDRVEDHTX1','FRDRVEDHTX2','FRDRVEEMST1','FRDRVEEMST2'],
         FRDRVPALWZ50045365458646:['FRDRVECRVX1','FRDRVECRVX2','FRDRVEEGPQ1','FRDRVEFHMZ1']}}
   ];
-  function verifiedSharedSiteKey(station){
-    const rules=verifiedSharedSiteRules.filter(rule=>station.countryCode===rule.country&&(rule.memberCoords||(station.latitude===rule.lat&&station.longitude===rule.lon)));
+  function verifiedSharedSiteKey(station,{forUnpricedSummary=false}={}){
+    const rules=verifiedSharedSiteRules.filter(rule=>(!forUnpricedSummary||rule.unpricedSummary===true)&&station.countryCode===rule.country&&(rule.memberCoords||(station.latitude===rule.lat&&station.longitude===rule.lon)));
     if(!rules.length||!station.id)return null;
     const access=station.access||{},evses=station.evses||[];
     for(const rule of rules){
@@ -1453,6 +1459,8 @@
       const expected=rule.memberPoints[id],actual=new Set(evses.flatMap(evse=>evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id]).filter(Boolean).map(accessRef));
       if(expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
       if(rule.exactMemberPoints&&actual.size!==expected.length)continue;
+      if(rule.connectorSpec&&(evses.length!==expected.length||evses.some(evse=>evse.connectors?.length!==1||
+        connectorKind(evse.connectors[0])!==rule.connectorSpec[0]||num(evse.connectors[0].powerKw)!==rule.connectorSpec[1])))continue;
       if(rule.twoAc&&(evses.length!==2||actual.size!==2||evses.some(evse=>evse.connectors?.length!==1||
         connectorKind(evse.connectors[0])!=='AC'||![22,22.1].includes(num(evse.connectors[0].powerKw)))))continue;
       // Do not share a card when access differs even if location matches.
@@ -2099,7 +2107,8 @@
           for(const row of unpriced){
             const lines=filterPower?powerLines(row):[];
             if(!filterPower||(lines.length?lines:[{kind:'UNKNOWN',powerKw:null}]).some(powerLine=>variantMatchesFilters({powerLine},input)))
-              byId.set(row.station.id,rankingSummary({...row,evaluation:null,total:null,costPerKm:null}));
+              byId.set(row.station.id,rankingSummary({...row,station:{...row.station,
+                sharedSiteKey:verifiedSharedSiteKey(row.station,{forUnpricedSummary:true})},evaluation:null,total:null,costPerKm:null}));
           }
           summaries.push(...baseRows.map(row=>byId.get(row.station.id)).filter(Boolean));
           // Keep input and paint responsive while avoiding a timer for every
