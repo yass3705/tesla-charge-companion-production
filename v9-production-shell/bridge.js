@@ -1430,6 +1430,10 @@
     {key:'it-ewiva-ew-bo-00474',unpricedSummary:true,country:'IT',source:['italy-pun'],
       operator:'EWIVA SRL',address:'Interporto Palazzina Doganale, Bentivoglio',lat:44.61182,lon:11.375819,exactMemberPoints:true,
       connectorSpec:['DC',150],memberPoints:{"66a2419054cad20541f52add":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2"],"66a2432954cad20541f52d93":["IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"]}},
+    // Ewiva lists one parent EW_MB_00063 and confirms 3 installation units at this civic address.
+    {key:'it-ewiva-ew-mb-00063',unpricedSummary:true,country:'IT',source:['italy-pun'],
+      operator:'EWIVA SRL',address:'Via Galileo Galilei, 11, Caponago',lat:45.569398,lon:9.365862,exactMemberPoints:true,
+      connectorSpec:['DC',300],memberPoints:{"65fc0235794bc404aea8a0ef":["IT*EWI*EEW006301*1","IT*EWI*EEW006301*2"],"65fc0238794bc404aea8a0f0":["IT*EWI*EEW006302*1","IT*EWI*EEW006302*2"],"65fc023b794bc404aea8a0f1":["IT*EWI*EEW006303*1","IT*EWI*EEW006303*2"]}},
     {key:'it-roma-via-gallia-2',country:'IT',source:['italy-pun'],
       operator:'ENEL X WAY ITALIA SRL',address:'Via Gallia, 2, Rome',exactMemberPoints:true,
       memberCoords:{'68035ebbbb24dd2c98ef511e':[41.881813,12.500259],'680360b0bb24dd2c98ef58e1':[41.881828,12.500274]},
