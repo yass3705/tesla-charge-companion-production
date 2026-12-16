@@ -1,0 +1,21 @@
+name: Dartford Tesla exact live catalogue replay
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/test-dartford-tesla-alias.yml"
+      - "runtime-overrides/assets/v9/adapters/tesla-json.js"
+      - "tests/dartford-tesla-alias.test.cjs"
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          curl -fsS --max-time 90 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/142156306aaec1f6281071ed9e334e88cd3a1733/runtime/data/tesla_stations.json -o "$RUNNER_TEMP/tesla.json"
+          printf '%s  %s\n' 499bd649b208836940b8aa831bb086aed7083ca88f264db035844579d8b87e75 "$RUNNER_TEMP/tesla.json" | sha256sum -c
+          node tests/dartford-tesla-alias.test.cjs "$RUNNER_TEMP/tesla.json"
