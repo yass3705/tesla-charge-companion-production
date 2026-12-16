@@ -107,3 +107,26 @@ class TestWriter(unittest.TestCase):
                          {"runId":13,"artifactId":42,"generation":"a"*64})
             with self.assertRaisesRegex(ValueError,"not strictly Spain"):
                 writer(base,patch,delta=True)
+
+    def test_exact_changed_price_flows_through_full_data_writer(self):
+        fixture=TestOverlay();fixture.setUp()
+        with tempfile.TemporaryDirectory() as d:
+            base,patch=Path(d)/"base",Path(d)/"candidate"
+            original=fixture.baseline([fixture.o]).data
+            entries={OFFERS+k:v for k,v in original.items()}
+            entries.update({self.static:b"trusted static",self.fr:b"France byte-for-byte"})
+            self.install(base,entries)
+            delta,receipt=overlay_verified(base/OFFERS,fixture.tar,fixture.s,RECEIPT)
+            self.assertEqual(receipt["counts"],{"material_updated":1})
+            self.install(patch,{**entries,**{OFFERS+name:v for name,v in delta.items()}},
+                         {"runId":12,"artifactId":42,"generation":"a"*64})
+            (patch/self.static).unlink()
+            (patch/self.fr).unlink()
+            writer(base,patch,delta=True)
+            data=json.loads(gzip.decompress((base/self.tile).read_bytes()))
+            offer=data["directOffers"][0]
+            self.assertEqual(offer["pricing"]["componentGroups"][0]["rules"][0]["pricePerKwh"],.5)
+            self.assertEqual([offer["id"],offer["evseIds"],offer["stationId"]],
+                             ["stable",["national"],"station"])
+            self.assertEqual((base/self.fr).read_bytes(),b"France byte-for-byte")
+            self.assertEqual((base/self.static).read_bytes(),b"trusted static")

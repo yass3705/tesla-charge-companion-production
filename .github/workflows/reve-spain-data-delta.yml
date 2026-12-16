@@ -47,9 +47,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/reve-qualification"
-          python3 scripts/stage_reve_public_delta.py --base live-data --output "$RUNNER_TEMP/reve-qualification" --run-id 49796320188 |
-            tee -a "$GITHUB_STEP_SUMMARY" |
-            jq -e '(.state == "unchanged" or .state == "material_delta") and .offersBefore == .offersAfter' >/dev/null
+          receipt=$(python3 scripts/stage_reve_public_delta.py --base live-data --output "$RUNNER_TEMP/reve-qualification" --run-id 49796320188)
+          printf '%s\n' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '(.state == "unchanged" or .state == "material_delta") and .offersBefore == .offersAfter' <<< "$receipt" >/dev/null
   delta:
     if: >-
       github.repository == 'yass3705/tesla-charge-companion-production' &&
