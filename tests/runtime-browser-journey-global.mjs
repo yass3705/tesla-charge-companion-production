@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+async function checkExactReleaseSites(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.locator('#v9AllNetworks').click();
+    for(const [country,origin,match,codes] of [
+      ['it','41.881820, 12.500265','Via Gallia',['00294*1','00294*2','00295*1','00295*2']],
+      ['fr','45.71582, 4.87730','136 Boulevard Joliot Curie',['9005491','9005492','9005551','9005552','9002501','9002502','9002503','9002131','9002132','9002141','9002142']]
+    ]){
+      await page.unroute('https://nominatim.openstreetmap.org/**');
+      await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:country}}}));
+      await page.locator('#simOrigin').fill(origin);
+      await page.locator('#simMaxDistance').fill('1');
+      const proof=await page.evaluate(async({match,codes})=>{
+        await window.compare();
+        while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+        const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase())&&
+          [...el.querySelectorAll('.v9-pdc-detail summary')].some(item=>codes.some(code=>item.textContent.includes(code))));
+        const entries=cards.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail summary')].map(e=>e.textContent));
+        return {cards:cards.length,codes:codes.filter(code=>entries.some(entry=>entry.includes(code))),overflow:document.documentElement.scrollWidth>innerWidth};
+      },{match,codes});
+      console.log('Exact 390px release replay',JSON.stringify({country,proof}));
+      assert.equal(proof.cards,1,match);
+      assert.deepEqual(proof.codes,codes,match);
+      assert.equal(proof.overflow,false,match);
+    }
+  }finally{await page.setViewportSize(viewport);}
+}
+
 async function checkDole(page){
   await page.locator('#simOrigin').fill('47.10925, 5.51027');
   await page.locator('#simMaxDistance').fill('1');
@@ -319,7 +348,7 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
