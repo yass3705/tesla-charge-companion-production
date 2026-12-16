@@ -1681,26 +1681,82 @@
     return reviewedPhysicalSites.find(rule=>
       sources.some(id=>rule.stations.has(id))&&names.some(name=>rule.operator.test(name))&&rule.operatorAddress.test(address))||null;
   }
+  const venissieuxTech=new Map([
+    ...['9005491','9005492','9005551','9005552'].map(id=>[id,'AC|22']),
+    ...['9002501','9002503'].map(id=>[id,'DC|150']),
+    ...['9002131','9002132','9002141','9002142'].map(id=>[id,'DC|300'])
+  ]);
+  const venissieuxSite={key:'carrefour-venissieux-136',label:'Carrefour Vénissieux'};
+  function venissieuxRole(station){
+    if(station?.countryCode!=='FR'||!station.id||
+      ![station.physicalOperator?.id,station.physicalOperator?.name].map(accessRef).includes('ALLEGO'))return null;
+    const sourceIds=new Set([station.sourceStationId,...(station.provenance||[]).filter(p=>
+      /^(?:prepared:)?(?:france-national|FR:irve_static|FR:irve_national)$/u.test(p.sourceId)).map(p=>p.sourceStationId)]);
+    const lat=num(station.latitude),lon=num(station.longitude),address=accessRef(station.address);
+    if(sourceIds.has('FRALLPEVCARSVNISX')&&lat===45.71575&&lon===4.87724&&
+      address==='CARREFOURVENISSIEUX136BOULEVARDJOLIOTCURIE69200VENISSIEUX69259')return 'old';
+    if(sourceIds.has('FREVCP000165')&&lat===45.71582&&lon===4.8773&&
+      address==='136BOULEVARDJOLIOTCURIEBP7569259')return 'current';
+    return null;
+  }
+  function venissieuxPair(rows){
+    const members={};
+    for(const {station} of rows||[]){
+      const role=venissieuxRole(station);if(!role)continue;
+      if(members[role]&&members[role].id!==station.id)return null;
+      members[role]=station;
+    }
+    if(!members.old||!members.current||members.old.id===members.current.id||
+      siteAccess(members.old)!==siteAccess(members.current))return null;
+    for(const [role,station] of Object.entries(members)){
+      const expected=new Map(venissieuxTech), prefix=role==='old'?'FRALLEGO':'FREVCE';
+      if(role==='current')expected.set('9002502','DC|50');
+      const observed=new Set();
+      for(const evse of station.evses||[]){
+        if(!(evse.pdcIds||[]).length)return null;
+        for(const point of evse.pdcIds||[]){
+          const suffix=text(point).slice(prefix.length),tech=expected.get(suffix);
+          if(!text(point).startsWith(prefix)||!tech||!(evse.connectors||[]).length||
+             (evse.connectors||[]).some(c=>connectorKind(c).toUpperCase()+'|'+num(c.powerKw)!==tech))return null;
+          observed.add(suffix);
+        }
+      }
+      if(observed.size!==expected.size)return null;
+    }
+    return {old:members.old.id,current:members.current.id};
+  }
+  function venissieuxPdc(entry){
+    const p=text(entry.id);
+    // Only the ten audited pairs share a display key. Offers still evaluate
+    // against the original EVSE, operator, power and tariff scope of each row.
+    const suffix=p.startsWith('FRALLEGO')?p.slice(8):null;
+    return venissieuxTech.has(suffix)?{...entry,id:'FREVCE'+suffix}:entry;
+  }
   function displayPdcForSite(entry,site){
     const alias=site?.points?.exec(accessRef(entry.id))?.[1];
     // The raw EVSE group stays attached to its own tariff and provenance.
     return alias?{...entry,id:site.key+'|'+alias}:entry;
   }
-  function stationCards(variants,subscriptions=[],summaryOnly=false,include=true){
+  function stationCards(variants,subscriptions=[],summaryOnly=false,include=true,venissieux=null){
     const cards=new Map(),lanes=cardLanes(subscriptions);
     for(const [index,row] of (variants||[]).entries()){
       const station=row?.station||{},id=text(station.id||station.canonicalId||station.stationId);
       // A missing identifier must never merge two stations by name or location.
-      const site=reviewedPhysicalSite(station);
+      const isVenissieux=venissieux&&[venissieux.old,venissieux.current].includes(id);
+      const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(station);
       const key=!summaryOnly&&site?'FR|site:'+site.key:!summaryOnly&&station.sharedSiteKey?station.sharedSiteKey:id?text(station.countryCode)+'|'+id:'unidentified:'+index;
       const scopedDisplayPdc=key.startsWith('NL|reviewed-local-pdc:');
       let card=cards.get(key);
       if(!card){card={station,stationKey:key,zoneIds:new Set(),variants:[],powerGroups:[],pdcIds:new Set(),bestChoice:null,rankingChoices:[],
         evaluation:null,total:null,costPerKm:null,score:row.score,route:row.route,
-        distanceKm:row.distanceKm,distanceEstimated:row.distanceEstimated};cards.set(key,card);}
+        distanceKm:row.distanceKm,distanceEstimated:row.distanceEstimated,...(isVenissieux?{venissieux}:{})};cards.set(key,card);}
       // Keep the station-wide view independent from the selected cheapest PDC.
       // Input variants contain only the EVSE/connector subset evaluated upstream.
-      if(!summaryOnly&&card.variants.length&&scopedDisplayPdc){
+      if(!summaryOnly&&card.variants.length&&isVenissieux&&card.station.id!==station.id){
+        // Station-local EVSE configuration keys are reused across revisions.
+        // Never combine old local keys into the preferred current station.
+        if(id===venissieux.current)card.station=station;
+      }else if(!summaryOnly&&card.variants.length&&scopedDisplayPdc){
         if(!card.zoneIds.has(id))card.station={...card.station,evses:[...(card.station.evses||[]),...(station.evses||[])]};
       }else if(!summaryOnly&&card.variants.length){
         const evses=new Map((card.station.evses||[]).map(evse=>[text(evse.id||evse.evseId),evse]));
@@ -1731,7 +1787,7 @@
         !(station.offers||[]).some(offer=>offer.metadata?.tariffAmbiguous)&&
         !rankable.some(lane=>grouped.get(lane).some(item=>item.congestion?.available));
       const entries=sharedRanking?[{evses:station.evses}]:pdcEntries(row).map(entry=>scopedDisplayPdc?
-        {...entry,id:JSON.stringify([id,entry.id])}:displayPdcForSite(entry,site));
+        {...entry,id:JSON.stringify([id,entry.id])}:isVenissieux?venissieuxPdc(entry):displayPdcForSite(entry,site));
       let group;
       if(!summaryOnly){
         card.variants.push(row);
@@ -1895,7 +1951,7 @@
       const index=rows.findIndex(c=>c.stationKey===el.dataset.v9CardKey);
       if(index<0)return;
       const opened=[...el.querySelectorAll('details')].map(d=>d.open);
-      const [preview]=stationCards(rows[index].variants,area.selectedSubscriptions,false,include);
+      const [preview]=stationCards(rows[index].variants,area.selectedSubscriptions,false,include,rows[index].venissieux);
       const template=w.document.createElement('template');
       template.innerHTML=renderStationCard(preview,offset+index,area,include);
       const fresh=template.content.firstElementChild;
@@ -1968,11 +2024,12 @@
     const transport=diagnosticOptions.g66QuoteTransport;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
+      const venissieux=compact?null:venissieuxPair(rows);
       const calculate=(batch,quote)=>{
         const variants=variantsByPower(w,batch,area.effectiveSession||query.session,selected,
           {...diagnosticOptions,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
         if(reviews)collectScenarioReviews(variants,selected,reviews);
-        if(!compact)return stationCards(variants,selected,false,include);
+        if(!compact)return stationCards(variants,selected,false,include,venissieux);
         const cards=stationCards(variants,selected,true,true);
         // Keep both minima only where a fee can change the winning connector.
         const variable=variants.filter(v=>[v.evaluation?.best,...(v.evaluation?.alternatives||[])].some(item=>item?.congestion?.feeAmount>0));
@@ -1988,8 +2045,9 @@
       // Only stations carrying a bound dynamic offer need the two-pass quote
       // protocol. Both groups keep every lane and use the same planner session.
       const dynamic=[],independent=[];
+      const pairIsDynamic=venissieux&&rows.some(r=>[venissieux.old,venissieux.current].includes(r.station.id)&&r.station.offers?.some(o=>o.metadata?.g66Dynamic===true));
       for(const row of rows){
-        const target=row.station.offers?.some(offer=>offer.metadata?.g66Dynamic===true)?dynamic:independent;
+        const target=(pairIsDynamic&&[venissieux.old,venissieux.current].includes(row.station.id))||row.station.offers?.some(offer=>offer.metadata?.g66Dynamic===true)?dynamic:independent;
         target.push(row);
       }
       const cards=calculate(independent);
@@ -2000,7 +2058,7 @@
     if(!cached||cached.key!==key||cached.transport!==transport){
       congestionSelections.clear();
       const pending=(async()=>{
-        const held=[],summaries=[],reviewedRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
+        const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
         const batchSize=diagnosticOptions.evaluateBatch?160:40;
@@ -2020,7 +2078,10 @@
             }
             return true;
           }),pricedStations=baseRows.filter(row=>row.station.offers?.length),unpriced=baseRows.filter(row=>!row.station.offers?.length);
-          for(const row of baseRows)if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
+          for(const row of baseRows){
+            if(reviewedCatalogueAliases.has(row.station.id)||[carrefour,ibis].includes(row.station.id))reviewedRows.push(row);
+            if(venissieuxRole(row.station))venissieuxRows.push(row);
+          }
           const evaluated=await evaluateRows(pricedStations,batch,true,reviews);
           const byId=new Map(evaluated.map(card=>[card.station.id,{...rankingSummary(card),withoutFees:card.withoutFees}]));
           for(const row of unpriced){
@@ -2036,7 +2097,7 @@
           }
         }
         const suppressed=reviewedCatalogueSites(reviewedRows);
-        return{prepared,held,summaries:summaries.filter(row=>!suppressed.has(row.station.id)),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
+        return{prepared,held,summaries:summaries.filter(row=>!suppressed.has(row.station.id)),venissieux:venissieuxPair(venissieuxRows),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
       })();
       cached={key,pending,transport};searchRankingCache.set(engine,cached);
       pending.catch(()=>{if(searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);});
@@ -2050,10 +2111,16 @@
       const ranked=[],sites=new Map();
       for(const row of rankRows(include?calculated.summaries:calculated.summaries.map(r=>r.withoutFees||r),rankingMode,calculated.summaries.length)){
         const id=row.station.id;
-        const site=reviewedPhysicalSite(row.station);
+        const v=calculated.venissieux;
+        const isVenissieux=v&&[v.old,v.current].includes(id);
+        const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(row.station);
         const key=site?'FR|site:'+site.key:row.station.sharedSiteKey||id;
         const previous=sites.get(key);
-        if(previous){previous.stationIds.push(id);continue;}
+        if(previous){
+          previous.stationIds.push(id);
+          if(isVenissieux&&id===v.current)previous.station=row.station;
+          continue;
+        }
         const entry={...row,stationIds:[id]};
         sites.set(key,entry);ranked.push(entry);
       }
@@ -2068,7 +2135,12 @@
       await engine.queryArea({...query,stationIds,omitMapInventory:true});
     const byId=new Map((await evaluateRows(rowsFromArea(area,origin),area)).flatMap(row=>
       (row.zoneIds?.length?row.zoneIds:[row.station.id]).map(id=>[id,row])));
-    const rows=selectedRows.map(row=>byId.get(row.station.id)).filter(Boolean);
+    const rows=selectedRows.flatMap(row=>{
+      const v=calculated.venissieux;
+      if(v&&row.stationIds.includes(v.old)&&row.stationIds.includes(v.current))
+        return [...new Set([byId.get(v.current),byId.get(v.old)].filter(Boolean))];
+      return [byId.get(row.station.id)].filter(Boolean);
+    });
     area.hasEndTime=Boolean(input.disconnectAt||input.hasEndTime);
     area.includeCongestionFees=include;
     area.held=calculated.held;area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
@@ -2721,6 +2793,6 @@
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
