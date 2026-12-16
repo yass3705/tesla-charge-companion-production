@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from reve_partial_runtime import overlay_verified, sha
+from reve_partial_runtime import overlay_verified, historical_bindings, sha
 from write_v9_public_data import writer, STATIC, OFFERS
 
 RECEIPT={"sourceRetrievedAt":"2026-12-16T13:00:00Z","runId":12,"artifactId":42,"generation":"a"*64}
@@ -47,6 +47,28 @@ class TestOverlay(unittest.TestCase):
         self.s["s2"]={"id":"internal","evse_id":"other"}
         self.assertEqual(overlay_verified(original,self.tar,self.s,RECEIPT)[0],{})
         self.del_conflict_and_stale(original)
+    def test_exact_historical_binding_never_supplies_a_price(self):
+        original=self.baseline([self.o])
+        old={"connector":{"connector_id":"connector","evse_id":"internal",
+                          "tariffs":[{"currency":"EUR"}]}}
+        bridge=historical_bindings(old,self.s)
+        self.assertEqual(overlay_verified(original,self.tar,{},RECEIPT)[0],{})
+        delta,receipt=overlay_verified(original,self.tar,{},RECEIPT,bridge=bridge)
+        self.assertEqual(receipt["counts"],{"material_updated":1})
+        payload=json.loads(gzip.decompress(delta["offers_40_-4.json.gz"]))
+        self.assertEqual(payload["directOffers"][0]["pricing"]["componentGroups"][0]["rules"][0]["pricePerKwh"],.5)
+        for contradiction in ({"changed":{"id":"internal","evse_id":"other"}},
+                              {"reverse":{"id":"other","evse_id":"national"}}):
+            self.assertEqual(overlay_verified(original,self.tar,contradiction,RECEIPT,bridge=bridge)[0],{})
+        self.tar["connector"]["evse_id"]="moved"
+        self.assertEqual(overlay_verified(original,self.tar,{},RECEIPT,bridge=bridge)[0],{})
+        self.tar["connector"]["evse_id"]="internal"
+        self.tar["connector"]["operator_id"]="new-operator"
+        self.assertEqual(overlay_verified(original,self.tar,{},RECEIPT,bridge=bridge)[0],{})
+        duplicate={"s":{"id":"internal","evse_id":"national"},
+                   "duplicate":{"id":"same-national-other","evse_id":"national"}}
+        self.assertFalse(historical_bindings(old,duplicate))
+
     def del_conflict_and_stale(self, original):
         self.s.pop("s2")
         self.tar["connector"]["last_tariff_updated"]="2026-12-14T12:00:00Z"

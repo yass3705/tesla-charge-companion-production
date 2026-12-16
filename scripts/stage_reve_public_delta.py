@@ -1,11 +1,13 @@
 """Prepare an isolated Spain-only delta from an exact, successful Data Lab REVE run."""
 import argparse
+import gzip
 import json
 from pathlib import Path
 import re
 import subprocess
+import zipfile
 
-from reve_partial_runtime import exact_overlay, NAME, sha
+from reve_partial_runtime import exact_overlay, historical_bindings, verify_checkpoint, FILES, NAME, sha
 
 REPO = "yass3705/tesla-charge-companion-data-lab"
 WORKFLOW = 425938005
@@ -51,6 +53,27 @@ def prove_run(run_id):
     return run, artifact
 
 
+def build_identity_bridge():
+    """Exact historical #628 identity bridge; unavailable or invalid means no fallback."""
+    pin = 16944801680
+    try:
+        meta = document(f"actions/artifacts/{pin}")
+        origin = meta["workflow_run"]
+        if (meta["id"], meta["name"], meta["expired"], meta["digest"], origin["id"],
+            origin["head_sha"], origin["head_branch"]) != (
+                pin, NAME, False, "sha256:8badd57f7d24134f6219763e31ce450e17e3474a3d1cb97ab63558d4a4a38bff",
+                49677624425, "c3090f09354ad6b11d41da40a39647fd50b02e0c", "main"):
+            return {}
+        if not 1 <= meta["size_in_bytes"] <= 16*1024*1024:
+            return {}
+        blobs, receipt = verify_checkpoint(api(f"actions/artifacts/{pin}/zip"), meta)
+        if receipt["generation"] != "8a6628a3f7e695c0ef895b1540bb8d01f9096ed2b5722c9ab31393fe9b9a4939":
+            return {}
+        return historical_bindings(*(json.loads(gzip.decompress(blobs[name])) for name in FILES[:2]))
+    except (OSError, EOFError, KeyError, TypeError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile):
+        return {}
+
+
 def prepare(base, target, run_id):
     import io, zipfile
     pointer = json.loads((base / "current.json").read_bytes())
@@ -81,7 +104,8 @@ def prepare(base, target, run_id):
     if not IDENTITY.fullmatch(generation):
         raise ValueError("REVE generation format differs")
     delta, receipt = exact_overlay(local, archive, artifact, run_id=run_id, head=run["head_sha"],
-                                   artifact_id=artifact["id"], generation=generation)
+                                   artifact_id=artifact["id"], generation=generation,
+                                   bridge=build_identity_bridge() if run_id > 49677624425 else None)
     if not delta:
         return receipt
     if not delta.keys() <= expected.keys():

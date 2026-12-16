@@ -205,7 +205,31 @@ def refresh_offers(directory, tariffs, statuses, receipt):
     return output, {**receipt, "directOffers": count, "excludedPriorOffers": dict(counts)}
 
 
-def overlay_verified(directory, tariffs, statuses, receipt):
+def historical_bindings(tariffs, statuses):
+    """Index historical identity only; tariff values are never used."""
+    by_internal = collections.defaultdict(set)
+    by_national = collections.defaultdict(set)
+    counts = collections.Counter()
+    for row in statuses.values():
+        if isinstance(row, dict) and row.get("id") and row.get("evse_id"):
+            by_internal[row["id"]].add(row["evse_id"])
+            by_national[row["evse_id"]].add(row["id"])
+    for row in tariffs.values():
+        if isinstance(row, dict) and row.get("evse_id"):
+            counts[row["evse_id"]] += 1
+    bindings = {}
+    for key, row in tariffs.items():
+        internal = row.get("evse_id")
+        if row.get("connector_id") != key or counts[internal] != 1 or len(by_internal[internal]) != 1:
+            continue
+        profile = {k:v for k,v in row.items() if k not in {"tariffs","last_tariff_updated"}}
+        national = next(iter(by_internal[internal]))
+        if by_national[national] == {internal}:
+            bindings[key] = (internal, national, profile)
+    return bindings
+
+
+def overlay_verified(directory, tariffs, statuses, receipt, *, bridge=None):
     """Update only material, demonstrably newer prices on exact existing offers.
 
     The output contains only changed tiles and, on material changes, the new
@@ -219,6 +243,10 @@ def overlay_verified(directory, tariffs, statuses, receipt):
     for row in statuses.values():
         if isinstance(row, dict) and row.get("id") and row.get("evse_id"):
             joined[row["id"]].add(row["evse_id"])
+    reverse = collections.defaultdict(set)
+    for internal, nationals in joined.items():
+        for national in nationals:
+            reverse[national].add(internal)
     connector_counts = collections.Counter(row["evse_id"] for row in tariffs.values())
     output, tiles, counts, filenames, identities = {}, [], collections.Counter(), set(), set()
     identity_details = collections.Counter()
@@ -251,6 +279,14 @@ def overlay_verified(directory, tariffs, statuses, receipt):
                 continue
             internal = row["evse_id"]
             national = joined.get(internal, {internal})
+            if internal not in joined and bridge and connector_id in bridge:
+                old_internal, old_national, old_profile = bridge[connector_id]
+                profile = {k:v for k,v in row.items() if k not in {"tariffs","last_tariff_updated"}}
+                if (internal == old_internal and profile == old_profile
+                        and offer["evseIds"] == [old_national] and connector_counts[internal] == 1
+                        and not (reverse[old_national] - {internal})):
+                    national = {old_national}
+                    identity_details["historical_exact_binding_used"] += 1
             mismatch = {"connector_id_disagrees": row["connector_id"] != connector_id,
                         "national_identity_unresolved_or_conflicting": len(national) != 1
                             or set(offer["evseIds"]) != national or len(offer["evseIds"]) != 1,
@@ -305,7 +341,7 @@ def overlay_verified(directory, tariffs, statuses, receipt):
                     "generation": receipt["generation"], "artifactId": receipt["artifactId"]}
 
 
-def exact_overlay(directory, archive, artifact, *, run_id, head, artifact_id, generation):
+def exact_overlay(directory, archive, artifact, *, run_id, head, artifact_id, generation, bridge=None):
     """Verify provenance before applying the Spain-only candidate merge."""
     origin = artifact.get("workflow_run") or {}
     if (origin.get("id"), origin.get("head_sha"), origin.get("head_branch"), artifact.get("id"), artifact.get("name")) != (
@@ -325,7 +361,7 @@ def exact_overlay(directory, archive, artifact, *, run_id, head, artifact_id, ge
                    or req["rowsReceived"] <= 0 for req in requests)):
         raise ValueError("REVE artifact does not prove a successful useful batch")
     tariffs, statuses = (json.loads(gzip.decompress(blobs[name])) for name in FILES[:2])
-    return overlay_verified(directory, tariffs, statuses, receipt)
+    return overlay_verified(directory, tariffs, statuses, receipt, bridge=bridge)
 
 
 def stage(directory, target):
