@@ -7,6 +7,7 @@ async function checkExactReleaseSites(page){
   try {
     await page.locator('#v9AllNetworks').click();
     for(const [country,origin,match,codes] of [
+      ['es','43.265143, -2.948088','Powy Spain Hotel ABBA Euskalduna, Bilbao',["ES*PWY*EL0110*01*01","ES*PWY*EL0110*01*02","ES*PWY*EL0110*02*01","ES*PWY*EL0110*02*02"]],
       ['it','41.881820, 12.500265','Via Gallia',['00294*1','00294*2','00295*1','00295*2']],
       ['fr','45.71582, 4.87730','136 Boulevard Joliot Curie',['9005491','9005492','9005551','9005552','9002501','9002502','9002503','9002131','9002132','9002141','9002142']]
     ]){
@@ -21,7 +22,7 @@ async function checkExactReleaseSites(page){
         const canonical=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
         const byName=all.filter(el=>el.textContent.toLowerCase().includes(match.toLowerCase()));
         const stationIds=country==='it'?['68035ebbbb24dd2c98ef511e','680360b0bb24dd2c98ef58e1']:
-          ['FRALLPEVCARSVNISX','FREVCP000165'];
+          country==='es'?["156e235b-94c4-4781-8540-79a3201c6df8","fece9215-dc74-49e3-80b8-b51bd143d7e8"]:['FRALLPEVCARSVNISX','FREVCP000165'];
         const sources=(area?.stations||[]).filter(s=>stationIds.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
         const sourcePoints=sources.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean);
         return {cards:byName.length,counts:byName.map(el=>el.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1]||null),
@@ -37,6 +38,73 @@ async function checkExactReleaseSites(page){
       assert.deepEqual(proof.codes,codes,match);
       assert.equal(proof.overflow,false,match);
     }
+  }finally{await page.setViewportSize(viewport);}
+}
+
+async function checkReviewedItalyInventory(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.locator('#v9AllNetworks').click();
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'it'}}}));
+    for(const fixture of [{"name":"Piazza Superga","origin":"45.0670567, 7.8505421","points":["56687*1","56687*2"],"ids":["686bba1b57b1843a36ab400e","686bc43657b1843a36ab631c"]},{"name":"Interporto Palazzina Doganale","origin":"44.61182, 11.375819","points":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2","IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"],"ids":["66a2419054cad20541f52add","66a2432954cad20541f52d93"]}]){
+      for(const [id,value] of Object.entries({simOrigin:fixture.origin,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+        await page.locator('#'+id).fill(value);
+      const proof=await page.evaluate(async({name,ids})=>{
+        const area=await window.compare();
+        while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+        const shell=window.TCCV9ProductionShell;
+        const stations=(area?.stations||[]).filter(s=>ids.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
+        const points=stations.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean).sort();
+        const cards=shell.stationCards(stations.map(station=>({station:{...station,sharedSiteKey:shell.sharedLocationKey(station)}})));
+        const all=[...document.querySelectorAll('#results .v9-result-card')];
+        const exact=new Set(stations.map(s=>s.id));
+        const getIds=el=>[el.dataset.v9StationId,...(el.dataset.v9ZoneIds||'').split(' ')].filter(Boolean);
+        const shown=all.filter(el=>getIds(el).some(id=>exact.has(id)));
+        const shownIds=[...new Set(shown.flatMap(getIds))].sort();
+        const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
+        return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
+          width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
+      },fixture);
+      console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
+      assert.equal(proof.sourceStations.length,2,fixture.name);
+      assert.deepEqual(proof.points,[...fixture.points].sort(),fixture.name);
+      assert.deepEqual(proof.cardPoints,[fixture.points.length],fixture.name);
+      // A site may remain outside ranked results if no scoped offer exists.
+      assert.ok(proof.rendered<=1,fixture.name);
+      if(proof.rendered)assert.deepEqual(proof.shownIds,[...proof.sourceStations].sort(),fixture.name);
+      assert.equal(proof.width,390);
+      assert.equal(proof.overflow,false,fixture.name);
+    }
+  }finally{await page.setViewportSize(viewport);}
+}
+
+async function checkMennorode(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'nl'}}}));
+    await page.locator('#v9AllNetworks').click();
+    for(const [id,value] of Object.entries({simOrigin:'52.278978, 5.805931',simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+      await page.locator('#'+id).fill(value);
+    const proof=await page.evaluate(async()=>{
+      const area=await window.compare();
+      for(let i=0;i<30&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
+      const sites=[...document.querySelectorAll('.v9-result-card')].filter(el=>el.querySelector('b')?.textContent?.includes('Hotel Mennorode'));
+      const exact=['62ce9bdb4fbf25847c00e495','62ceba7779bdf00aa52da7db','62cebb0a6042710825cb109d','62cebb89c2028df8e32662c6'];
+      const sources=(area?.stations||[]).filter(s=>exact.some(x=>s.id?.endsWith(x)||s.sourceStationId?.endsWith(x)));
+      return {cards:sites.length,points:sites.flatMap(el=>[...el.querySelectorAll('.v9-pdc-detail')]).length,
+        counts:sources.map(s=>(s.evses||[]).length).sort((a,b)=>a-b), sourceOffers:sources.reduce((n,s)=>n+(s.offers||[]).length,0),
+        overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    console.log('Hotel Mennorode 390px preview',JSON.stringify(proof));
+    assert.deepEqual(proof.counts,[2,2,4,6]);
+    assert.ok(proof.sourceOffers>=14);
+    assert.equal(proof.cards,1);
+    assert.equal(proof.points,14);
+    assert.equal(proof.overflow,false);
   }finally{await page.setViewportSize(viewport);}
 }
 
@@ -358,7 +426,7 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);await checkReviewedItalyInventory(page);await checkMennorode(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
