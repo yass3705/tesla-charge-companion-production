@@ -221,6 +221,7 @@ def overlay_verified(directory, tariffs, statuses, receipt):
             joined[row["id"]].add(row["evse_id"])
     connector_counts = collections.Counter(row["evse_id"] for row in tariffs.values())
     output, tiles, counts, filenames, identities = {}, [], collections.Counter(), set(), set()
+    identity_details = collections.Counter()
     validity = {"validFrom", "validThrough"}
     for tile in manifest["tiles"]:
         name = tile["file"]
@@ -250,10 +251,13 @@ def overlay_verified(directory, tariffs, statuses, receipt):
                 continue
             internal = row["evse_id"]
             national = joined.get(internal, {internal})
-            if (row["connector_id"] != connector_id or len(national) != 1
-                    or set(offer["evseIds"]) != national or len(offer["evseIds"]) != 1
-                    or connector_counts[internal] != 1):
+            mismatch = {"connector_id_disagrees": row["connector_id"] != connector_id,
+                        "national_identity_unresolved_or_conflicting": len(national) != 1
+                            or set(offer["evseIds"]) != national or len(offer["evseIds"]) != 1,
+                        "multiple_tariff_connectors_per_evse": connector_counts[internal] != 1}
+            if any(mismatch.values()):
                 counts["identity_review_preserved"] += 1
+                identity_details.update(k for k,v in mismatch.items() if v)
                 continue
             try:
                 price = convert(row["tariffs"][0], retrieved, time_zone) if len(row["tariffs"]) == 1 else None
@@ -296,7 +300,8 @@ def overlay_verified(directory, tariffs, statuses, receipt):
                                               sort_keys=True, separators=(",", ":")).encode()
     return output, {"state": "material_delta" if output else "unchanged",
                     "offersBefore": manifest["offerCount"], "offersAfter": manifest["offerCount"],
-                    "counts": dict(counts), "source": SOURCE, "runId": receipt["runId"],
+                    "counts": dict(counts), "identityReviewDetails": dict(identity_details),
+                    "source": SOURCE, "runId": receipt["runId"],
                     "generation": receipt["generation"], "artifactId": receipt["artifactId"]}
 
 

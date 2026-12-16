@@ -22,6 +22,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('reve-delta-qualification-{0}', github.ref) || 'v9-public-data-publication' }}
+  cancel-in-progress: false
 jobs:
   qualify:
     if: github.event_name == 'pull_request'
@@ -53,12 +56,12 @@ jobs:
       github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'schedule' && vars.TCC_REVE_DELTA_ENABLED == 'true'))
-    concurrency:
-      group: v9-public-data-publication
-      cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
       actions: read
+    outputs:
+      material: ${{ steps.candidate.outputs.material }}
+      baseline: ${{ steps.candidate.outputs.baseline }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -89,11 +92,35 @@ jobs:
           if [[ -f "$RUNNER_TEMP/reve-delta/data-manifest.json" ]]; then
             echo "material=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Publish only verified current-engine Spain offer bytes
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: steps.candidate.outputs.material == 'true' && (github.event_name == 'schedule' || inputs.publish == true)
+        with:
+          name: verified-spain-offer-delta
+          path: ${{ runner.temp }}/reve-delta/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: delta
+    if: >-
+      needs.delta.outputs.material == 'true' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 && (github.event_name == 'schedule' || inputs.publish == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-spain-offer-delta
+          path: ${{ runner.temp }}/reve-delta/
+      - name: Publish only verified current-engine Spain offer bytes
         env:
           GH_TOKEN: ${{ github.token }}
-          BASELINE: ${{ steps.candidate.outputs.baseline }}
+          BASELINE: ${{ needs.delta.outputs.baseline }}
         shell: bash
         run: |
           set -euo pipefail
