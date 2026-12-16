@@ -1401,7 +1401,23 @@
   }
   // A platform location is independent evidence for a common physical site.
   // Compute once before offer filtering, without merging tariff scopes.
+  // Numbered PUN sites with exact evidence can share one display card.
+  // Never merge by street centroid, brand, or approximate proximity.
+  function italianNumberedSiteKey(station){
+    const norm=value=>text(value).normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim();
+    if(station.countryCode!=='IT'||!station.id||
+      !station.provenance?.some(p=>p.sourceId==='italy-pun'&&p.sourceStationId))return null;
+    const operator=norm(station.physicalOperator?.name),name=norm(station.name),address=norm(station.address);
+    const civic=address.split(',').slice(0,-1).join(',').match(/(?:^|\s|,)\d+[a-z]?(?:\s*[-/]\s*[a-z0-9]+)?(?=\s*(?:$|[-,]))/u);
+    if(operator!=='enel x way italia srl'||!name||!civic||
+      !Number.isFinite(station.latitude)||!Number.isFinite(station.longitude)||
+      !station.latitude||!station.longitude)return null;
+    const access=station.access||{};
+    return JSON.stringify(['IT','pun-numbered',name,address,operator,station.latitude,station.longitude,
+      access.siteAccess||null,access.kind||null,access.days||access.hours||access.schedule||null]);
+  }
   function sharedLocationKey(station){
+    if(station.countryCode==='IT')return italianNumberedSiteKey(station);
     if(station.countryCode!=='FR'||!station.id||!station.provenance?.some(p=>p.sourceId==='france-national'&&p.sourceStationId))return null;
     const ids=new Set((station.offers||[]).filter(offer=>offer.metadata?.verified===true&&
       offer.metadata?.identityMode==='exact_national_irve_evse'&&offer.evseIds?.length)
@@ -2663,6 +2679,6 @@
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,reviewedPhysicalSite,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
