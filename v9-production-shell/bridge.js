@@ -1419,6 +1419,11 @@
   // Only sites corroborated independently. Keep the individual variants and
   // their access, EVSE identity and commercial offers intact.
   const verifiedSharedSiteRules=[
+    {key:'it-roma-via-gallia-2',country:'IT',source:['italy-pun'],
+      operator:'ENEL X WAY ITALIA SRL',address:'Via Gallia, 2, Rome',exactMemberPoints:true,
+      memberCoords:{'68035ebbbb24dd2c98ef511e':[41.881813,12.500259],'680360b0bb24dd2c98ef58e1':[41.881828,12.500274]},
+      memberPoints:{'68035ebbbb24dd2c98ef511e':['IT*ENX*E20EP22T3KK1AL00294*1','IT*ENX*E20EP22T3KK1AL00294*2'],
+        '680360b0bb24dd2c98ef58e1':['IT*ENX*E20EP22T3KK1AL00295*1','IT*ENX*E20EP22T3KK1AL00295*2']}},
     {key:'ch-morcote-garavello',country:'CH',source:['switzerland-national'],name:'AIL Morcote',operator:'AIL',
       address:'Strecia da la Filanda nan 6922 Morcote',lat:45.92475,lon:8.919802,
       memberPoints:Object.fromEntries('EC39XYWK EC6DS5K3 EC77QQ7N EC7B3AGN EC7H8JNL EC8QQKVB ECAFZNAX ECAZU6JY ECEBCWBM ECF2W2QU ECGRJV5D ECL84J5V ECLC2YTS ECPDFF8S ECRDQEBL ECREQ9JF ECUPB5DV ECYZ8GV7 ECZYVRVF'.split(' ').map(id=>['CH*AIL:CH*AIL*'+id,['CH*AIL*'+id]]))},
@@ -1431,7 +1436,7 @@
         FRDRVPALWZ50045365458646:['FRDRVECRVX1','FRDRVECRVX2','FRDRVEEGPQ1','FRDRVEFHMZ1']}}
   ];
   function verifiedSharedSiteKey(station){
-    const rules=verifiedSharedSiteRules.filter(rule=>station.countryCode===rule.country&&station.latitude===rule.lat&&station.longitude===rule.lon);
+    const rules=verifiedSharedSiteRules.filter(rule=>station.countryCode===rule.country&&(rule.memberCoords||(station.latitude===rule.lat&&station.longitude===rule.lon)));
     if(!rules.length||!station.id)return null;
     const access=station.access||{},evses=station.evses||[];
     for(const rule of rules){
@@ -1443,8 +1448,11 @@
       if(provenIds.size!==1)continue;
       const id=[...provenIds][0];
       if(!Object.prototype.hasOwnProperty.call(rule.memberPoints,id))continue;
+      const coords=rule.memberCoords?.[id];
+      if(rule.memberCoords&&(!coords||coords[0]!==station.latitude||coords[1]!==station.longitude))continue;
       const expected=rule.memberPoints[id],actual=new Set(evses.flatMap(evse=>evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.sourceEvseId||evse.id]).filter(Boolean).map(accessRef));
       if(expected&&(!actual.size||[...actual].some(point=>!expected.some(verified=>accessRef(verified)===point))))continue;
+      if(rule.exactMemberPoints&&actual.size!==expected.length)continue;
       if(rule.twoAc&&(evses.length!==2||actual.size!==2||evses.some(evse=>evse.connectors?.length!==1||
         connectorKind(evse.connectors[0])!=='AC'||![22,22.1].includes(num(evse.connectors[0].powerKw)))))continue;
       // Do not share a card when access differs even if location matches.
