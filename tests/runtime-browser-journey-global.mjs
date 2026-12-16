@@ -58,8 +58,13 @@ async function checkReviewedItalyInventory(page){
         const stations=(area?.stations||[]).filter(s=>ids.some(id=>s.id?.endsWith(id)||s.sourceStationId===id));
         const points=stations.flatMap(s=>(s.evses||[]).flatMap(e=>e.pdcIds?.length?e.pdcIds:[e.officialEvseId||e.sourceEvseId||e.id])).filter(Boolean).sort();
         const cards=shell.stationCards(stations.map(station=>({station:{...station,sharedSiteKey:shell.sharedLocationKey(station)}})));
-        const shown=[...document.querySelectorAll('#results .v9-result-card')].filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase()));
-        return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,
+        const all=[...document.querySelectorAll('#results .v9-result-card')];
+        const exact=new Set(stations.map(s=>s.id));
+        const getIds=el=>[el.dataset.v9StationId,...(el.dataset.v9ZoneIds||'').split(' ')].filter(Boolean);
+        const shown=all.filter(el=>getIds(el).some(id=>exact.has(id)));
+        const shownIds=[...new Set(shown.flatMap(getIds))].sort();
+        const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
+        return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
           width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
       },fixture);
       console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
@@ -68,6 +73,7 @@ async function checkReviewedItalyInventory(page){
       assert.deepEqual(proof.cardPoints,[fixture.points.length],fixture.name);
       // A site may remain outside ranked results if no scoped offer exists.
       assert.ok(proof.rendered<=1,fixture.name);
+      if(proof.rendered)assert.deepEqual(proof.shownIds,[...proof.sourceStations].sort(),fixture.name);
       assert.equal(proof.width,390);
       assert.equal(proof.overflow,false,fixture.name);
     }
