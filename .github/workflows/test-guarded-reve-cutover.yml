@@ -1,0 +1,35 @@
+name: Guarded Pages cutover policy (read only)
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/deploy-exact-reve-ui-handoff.yml"
+      - ".github/workflows/test-guarded-reve-cutover.yml"
+      - ".github/workflows/deploy-v9-global-mac-preview.yml"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Read-only guard and immutable handoff qualification
+        run: |
+          set -euo pipefail
+          ruby -ryaml -e '
+            w=YAML.load_file(".github/workflows/deploy-exact-reve-ui-handoff.yml")
+            event=w["on"] || w[true]
+            abort unless event.keys == ["workflow_dispatch"]
+            j=w.fetch("jobs").fetch("deploy")
+            abort unless j.dig("concurrency","group") == "v9-public-data-publication"
+            steps=j.fetch("steps")
+            names=steps.map { |s| s["name"] }
+            deploy=steps.index { |s| s["uses"] == ("actions/" + "deploy-pages@v4") }
+            abort unless names.index("Final under-lock Spain and main compare-and-swap") == deploy-1
+            abort unless names.index("Verify live shell bytes and engine") == deploy+1
+            abort if steps.any? { |s| s["run"].to_s.include?("publish_v9_public_data") }
+            YAML.load_file(".github/workflows/deploy-v9-global-mac-preview.yml")
+          '
+          python3 tests/test_v9_pages_publish_gate.py
+          PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_prepare_reve_ui_handoff.py

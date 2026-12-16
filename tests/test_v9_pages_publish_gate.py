@@ -76,10 +76,25 @@ class PagesPublishGateTest(unittest.TestCase):
         self.assertIn("python production/scripts/verify_candidate_manifest.py", candidate)
         self.assertIn("artifact_name: v9-pinned-pages-${{ github.run_attempt }}", deploy)
 
+    def test_guarded_reve_pages_only_uses_explicit_prepare_run(self):
+        source = (WORKFLOWS / "deploy-exact-reve-ui-handoff.yml").read_text()
+        self.assertEqual(events(source), {"workflow_dispatch"})
+        self.assertIn("prep_run_id:", block(source, "on:"))
+        self.assertIn("group: v9-global-pages-publish", block(source, "concurrency:"))
+        deploy = block(block(source, "jobs:"), "deploy:", 2)
+        self.assertIn("group: v9-public-data-publication", deploy)
+        self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", deploy)
+        before, after = deploy.split("- uses: actions/deploy-pages@", 1)
+        self.assertIn("Final under-lock Spain and main compare-and-swap", before)
+        self.assertIn("--check-current --receipt", before)
+        self.assertIn("Verify live shell bytes and engine", after)
+        self.assertNotIn("publish_v9_public_data", deploy)
+
     def test_all_pages_actions_are_covered(self):
         pages = {path.name for path in WORKFLOWS.glob("*.yml")
                  if "actions/deploy-pages@" in path.read_text()}
-        self.assertEqual(pages, {"deploy-v9-global-mac-preview.yml", "deploy-v9-iphone-preview.yml", "publish-v9-pinned-pages.yml"})
+        self.assertEqual(pages, {"deploy-v9-global-mac-preview.yml", "deploy-v9-iphone-preview.yml", "publish-v9-pinned-pages.yml",
+                                 "deploy-exact-reve-ui-handoff.yml"})
 
 
 if __name__ == "__main__":

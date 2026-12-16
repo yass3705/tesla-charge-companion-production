@@ -200,7 +200,18 @@ jobs:
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
           sha=$(gh api "$api" --jq 'select(.head_branch == "main" and .event == "workflow_dispatch" and .path == ".github/workflows/deploy-v9-global-mac-preview.yml") | .head_sha')
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          gh api "$api/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -Eq '^[0-9]+$'
+          if ! gh api "$api/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -Eq '^[0-9]+$'; then
+            # The guarded cutover retains the prep snapshot ID and verifies exact live shell bytes.
+            guarded="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-exact-reve-ui-handoff.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=50" |
+              jq -er --arg title "Guarded Pages handoff from $run" --arg sha "$sha" '
+                [.workflow_runs[] | select(.display_title == $title and .head_sha == $sha and
+                  .path == ".github/workflows/deploy-exact-reve-ui-handoff.yml" and .run_attempt == 1)] |
+                if length == 1 then .[0].id else error("No exact guarded deployment of the active shell") end')"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$guarded/jobs" --jq '
+              .jobs[] | select(.name == "deploy" and .conclusion == "success") |
+              .steps[] | select(.name == "Verify live shell bytes and engine" and .conclusion == "success") | .number' |
+              grep -Eq '^[0-9]+$'
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
@@ -621,6 +632,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
         run: |
           python3 production/scripts/prepare_reve_ui_handoff.py --check-current --receipt "$RUNNER_TEMP/reve-ui-handoff.json"
+          cp "$RUNNER_TEMP/reve-ui-handoff.json" dist/reve-ui-handoff.json
       - name: Retain prepared UI (not published)
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_reve_handoff == true
         uses: actions/upload-artifact@v4
@@ -628,7 +640,7 @@ jobs:
           name: guarded-reve-ui-handoff-not-published
           path: |
             dist/v9-global-preview/
-            ${{ runner.temp }}/reve-ui-handoff.json
+            dist/reve-ui-handoff.json
           retention-days: 2
           if-no-files-found: error
       - name: Package verified public data
