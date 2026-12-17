@@ -1,4 +1,4 @@
-"""Install an optional reviewed display receipt only on exact source bytes."""
+"""Install a reviewed display receipt or revalidate against exact new source bytes."""
 import base64
 import gzip
 import io
@@ -11,7 +11,7 @@ STATIC = 'runtime/data/v9/france-static/all.json.gz'
 PLATFORM = 'snapshot-inputs/FR/platforms/electra/source-locations.json.gz'
 OUTPUT = 'runtime/data/v9/france-display-proof.json.gz'
 
-def install_display_proof(out, proof_file):
+def install_display_proof(out, proof_file, raw_path=None):
     out, proof_file = Path(out), Path(proof_file)
     destination = out / OUTPUT
     destination.unlink(missing_ok=True)
@@ -33,13 +33,22 @@ def install_display_proof(out, proof_file):
                 or receipt.get('kind') != 'displayOnlyFranceSiteProof'
                 or not isinstance(receipt.get('groups'), list)):
             return 'invalid_display_proof'
+        fingerprints = {}
         for key, path in [('staticSha256', STATIC), ('platformSha256', PLATFORM)]:
             if not (out / path).is_file():
                 return 'no_exact_display_inputs'
             with (out / path).open('rb') as source:
-                if hashlib.file_digest(source,'sha256').hexdigest() != receipt['evidence'][key]:
-                    return 'no_exact_display_inputs'
-    except (OSError, EOFError, ValueError, TypeError, KeyError, AttributeError):
+                fingerprints[key] = hashlib.file_digest(source,'sha256').hexdigest()
+        rebound = any(value != receipt['evidence'][key] for key, value in fingerprints.items())
+        if rebound:
+            if raw_path is None or not Path(raw_path).is_file():
+                return 'no_exact_display_inputs'
+            from revalidate_france_display_proof import revalidate
+            receipt = revalidate(receipt, out / STATIC, out / PLATFORM, Path(raw_path),
+                                 (out / STATIC).with_name('manifest.json'), fingerprints)
+            payload = gzip.compress(json.dumps(receipt, ensure_ascii=False, separators=(',', ':'),
+                                                 sort_keys=True).encode() + b'\n', mtime=0)
+    except (OSError, EOFError, ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError):
         return 'invalid_display_proof'
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as handle:
@@ -50,4 +59,4 @@ def install_display_proof(out, proof_file):
             temp.replace(destination)
         finally:
             temp.unlink(missing_ok=True)
-    return 'exact_display_proof_installed'
+    return f'revalidated_display_proof_installed:{len(receipt["groups"])}' if rebound else 'exact_display_proof_installed'

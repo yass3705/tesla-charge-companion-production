@@ -1744,7 +1744,8 @@ def main():
         write_json(overlays/"source-renewals.json", report)
     from install_france_display_proof import install_display_proof
     print(json.dumps({"franceDisplayProof": install_display_proof(
-        out, production_root / "config/france-display-proof-v1.json.gz.b64"
+        out, production_root / "config/france-display-proof-v1.json.gz.b64",
+        (a.irve_collection / "france-display-source.csv" if a.irve_collection else None)
     )}))
     write_json(out/"runtime-contract.json",contract)
 
