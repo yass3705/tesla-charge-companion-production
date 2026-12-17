@@ -1496,7 +1496,29 @@
     }
     return null;
   }
+  // Exact successive ChargePlace Scotland records for the same four EVSEs.
+  // Share the display only; prices and status stay on the original variants.
+  function robRoyDisplayKey(station){
+    const id=text(station.id||station.canonicalId);
+    if(station.countryCode!=='GB'||!['GB:ocpi:CPS:12343692','GB:ocpi:CPS:5326581'].includes(id)||
+      accessRef(station.name)!=='ROBROYSPORTSCENTRE'||
+      accessRef(station.address)!=='ROBROYSPORTSCENTREGLASGOWG664BE'||
+      accessRef(station.physicalOperator?.name)!=='CHARGEPLACESCOTLAND'||
+      station.latitude!==55.933678||station.longitude!==-4.163337)return null;
+    const access=station.access||{};
+    if(access.kind!=='unknown'||access.siteAccess||access.parkingType||
+      (access.parkingRestrictions||[]).length||access.schedule||access.hours||access.days)return null;
+    const points=new Set(['GBCPSEFC181191','GBCPSEFC181192','GBCPSEFC181221','GBCPSEFC181222']);
+    for(const evse of station.evses||[]){
+      const ids=evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.id];
+      const connectors=evse.connectors||[];
+      if(ids.length!==1||!points.delete(accessRef(ids[0]))||connectors.length!==1||
+        connectorKind(connectors[0])!=='AC'||num(connectors[0].powerKw)!==7)return null;
+    }
+    return points.size?null:'GB|verified-site:rob-roy-sports-centre';
+  }
   function sharedLocationKey(station){
+    const robRoy=robRoyDisplayKey(station);if(robRoy)return robRoy;
     const verified=verifiedSharedSiteKey(station);if(verified)return verified;
     if(station.countryCode==='IT')return italianNumberedSiteKey(station);
     if(station.countryCode!=='FR'||!station.id||!station.provenance?.some(p=>p.sourceId==='france-national'&&p.sourceStationId))return null;
