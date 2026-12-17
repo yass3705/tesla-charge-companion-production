@@ -51,6 +51,8 @@ async function checkSourceBoundFrance(browser){
       await page.route('https://router.project-osrm.org/**',r=>r.fulfill({json:{code:'Ok',routes:[{distance:2500,duration:300}]}}));
       await page.goto(origin+'/v9-production-shell/',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
+      const bridge=await page.locator('script[src*="v9-production-shell/bridge.js"]').getAttribute('src');
+      assert.equal(bridge,'v9-production-shell/bridge.js?v='+engine,'versioned bridge must match the candidate engine');
       await page.evaluate(()=>{
         document.querySelector('nav button[data-tab="compare"]')?.click();
         document.getElementById('compare')?.classList.add('active');

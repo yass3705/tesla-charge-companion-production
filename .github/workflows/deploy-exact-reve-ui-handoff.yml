@@ -135,10 +135,18 @@ jobs:
       - name: Verify live shell bytes and engine
         run: |
           set -euo pipefail
-          config=handoff/v9-global-preview/v9-production-shell/shell-config.json
-          url="https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json"
+          dir=handoff/v9-global-preview/v9-production-shell
+          config="$dir/shell-config.json"
+          url="https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell"
+          engine="$(jq -er '.publicDataEngine | select(test("^[a-f0-9]{64}$"))' "$config")"
           for attempt in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 20 "$url?cutover=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/live-shell.json" && cmp -s "$config" "$RUNNER_TEMP/live-shell.json"; then
+            stamp="cutover=$GITHUB_RUN_ID-$attempt"
+            if curl -fsS --max-time 20 "$url/shell-config.json?$stamp" -o "$RUNNER_TEMP/live-shell.json" &&
+               cmp -s "$config" "$RUNNER_TEMP/live-shell.json" &&
+               curl -fsS --max-time 20 "$url/?$stamp" -o "$RUNNER_TEMP/live-index.html" &&
+               cmp -s "$dir/index.html" "$RUNNER_TEMP/live-index.html" &&
+               curl -fsS --max-time 20 "$url/bridge.js?v=$engine" -o "$RUNNER_TEMP/live-bridge.js" &&
+               cmp -s "$dir/bridge.js" "$RUNNER_TEMP/live-bridge.js"; then
               jq '{snapshotId,publicDataEngine}' "$config" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
