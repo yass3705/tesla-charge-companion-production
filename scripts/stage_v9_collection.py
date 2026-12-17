@@ -284,6 +284,7 @@ def materialize(data, source, artifact, out, *, rejected=(), evgo_baseline=None,
         try:
             from irve_site_access import reduce_access
             codes = reduce_access(raw, payload[directory + national["allFile"]])
+            files["france-display-source.csv"] = raw
             files["site-access.json"] = json.dumps({"sha": national["allSha256"], "codes": codes}).encode()
         except Exception as error:
             print("Optional IRVE access unavailable", type(error).__name__)

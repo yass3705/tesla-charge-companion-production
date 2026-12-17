@@ -71,6 +71,9 @@ on:
       - "scripts/validate_stable_parity.py"
       - "scripts/v9_evgo_refresh.py"
       - "scripts/stage_v9_collection.py"
+      - "scripts/install_france_display_proof.py"
+      - "scripts/revalidate_france_display_proof.py"
+      - "tests/test_install_france_display_proof.py"
       - "scripts/reve_partial_runtime.py"
       - "tests/test_stage_v9_collection.py"
       - "tests/test_v9_evgo_refresh.py"
@@ -114,6 +117,9 @@ on:
       - "scripts/validate_stable_parity.py"
       - "scripts/v9_evgo_refresh.py"
       - "scripts/stage_v9_collection.py"
+      - "scripts/install_france_display_proof.py"
+      - "scripts/revalidate_france_display_proof.py"
+      - "tests/test_install_france_display_proof.py"
       - "scripts/reve_partial_runtime.py"
       - "tests/test_stage_v9_collection.py"
       - "tests/test_v9_evgo_refresh.py"
@@ -235,6 +241,7 @@ jobs:
         run: |
           python3 production/tests/test_v9_pages_publish_gate.py
           python3 -m unittest discover -s production/tests -p test_stage_v9_collection.py
+          python3 -m unittest discover -s production/tests -p test_install_france_display_proof.py
           python3 -m unittest discover -s production/tests -p 'test_germany_ionity_supplement_provenance.py'
           python3 -m unittest discover -s production/tests -p 'test_uk_geniepoint_tariff_choice.py'
           python3 -m unittest discover -s production/tests -p 'test_uk_direct_source_isolation.py'
