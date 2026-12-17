@@ -53,7 +53,14 @@ async function checkSourceBoundFrance(browser){
       await page.route('https://router.project-osrm.org/**',r=>r.fulfill({json:{code:'Ok',routes:[{distance:2500,duration:300}]}}));
       await page.goto(origin+'/v9-production-shell/',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
-      await page.evaluate(()=>document.querySelector('nav button[data-tab="compare"]')?.click());
+      await page.evaluate(()=>{
+        document.querySelector('nav button[data-tab="compare"]')?.click();
+        document.getElementById('compare')?.classList.add('active');
+        for(const id of ['simNow','simTarget','simDate','simTime']){
+          const details=document.getElementById(id)?.closest('details');
+          if(details)details.open=true;
+        }
+      });
       await page.locator('#v9AllNetworks').click();
       for(const [id,value] of Object.entries({simOrigin:target.site[2]+', '+target.site[3],simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
         await page.locator('#'+id).fill(value);
