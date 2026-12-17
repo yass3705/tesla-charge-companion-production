@@ -59,7 +59,7 @@ async function checkSourceBoundFrance(browser){
         }
       });
       await page.locator('#v9AllNetworks').click();
-      for(const [id,value] of Object.entries({simOrigin:target.site[2]+', '+target.site[3],simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+      for(const [id,value] of Object.entries({simOrigin:target.site[2]+', '+target.site[3],simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
         await page.locator('#'+id).fill(value);
       const result=await page.evaluate(async(ids)=>{
         const area=await window.compare();
@@ -77,7 +77,7 @@ async function checkSourceBoundFrance(browser){
     }finally{await page.close();}
   }
   let reduced=0;
-  for(const anchor of ['FRIENP005001','FROTHPAUCH14611','FROTHPOTHR37911','FROTHPOTHR60311']){
+  for(const anchor of ['FRIENP005001','FRDRVPEHQT50055643865555','FROTHPOTHR5411','FREBNPBCCFP','FRSE1PSE62BBRA']){
     const target=proof.groups.find(g=>g.members[anchor]);
     assert.ok(target,anchor);
     const ids=Object.keys(target.members).sort(),pointIds=Object.values(target.members).flatMap(Object.keys).sort();
