@@ -1,7 +1,7 @@
 {
   "schemaVersion": 4,
   "country": "CH",
-  "generatedAt": "2026-12-16T13:30:14.277580+00:00",
+  "generatedAt": "2026-12-17T08:29:25.075481+00:00",
   "source": "https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/oicp/ch.bfe.ladestellen-elektromobilitaet.json",
   "stationCount": 13004,
   "evseCount": 19645,

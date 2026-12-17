@@ -1,33 +1,33 @@
 {
   "source": "CH:national",
   "state": "accepted",
-  "runId": 49808091978,
-  "sourceCommit": "76a780a364ad327b195762098aea3943652bf38f",
-  "artifactId": 17005385939,
-  "sourceRetrievedAt": "2026-12-16T13:30:14.277580+00:00",
-  "archiveSha256": "7c3a107807eacc7b5fb273805d0e5aab8b76ac84efb4725792a78f9bd4c23124",
+  "runId": 50010460711,
+  "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
+  "artifactId": 17095146676,
+  "sourceRetrievedAt": "2026-12-17T08:29:25.075481+00:00",
+  "archiveSha256": "7d4d91bdfa62bb3b8f518730cfe2dc8ae00b83610932ae9d369c395be87300ab",
   "files": {
     "national/national.json": "adda9a53c64cb45105db4704f11da56543ac5aa28bc04674d1f320f124bb7752",
-    "national/manifest.json": "e4756cd8d09e18e56afe45edc76e50589ce6598c8a77b756147d4ab8f1868982"
+    "national/manifest.json": "6c748571e709d898e5b5cc0a7994939077091d895f565058581454d765106fb6"
   },
   "publication": false,
   "rejectedNewerArchives": [],
   "heldNationalRows": 134,
   "stationCount": 13004,
   "evseCount": 19645,
-  "runtimeManifestSha256": "ec077f079a622d1af460074a7cbeb158cecb75601d4edd4fb963f8e5d605163f",
+  "runtimeManifestSha256": "d5bc68894c3eb961cb440ba1ba8718022264d1391830bfa2a50afe90b907d746",
   "runtimeTiles": {
-    "tile_45_8.json.gz": "35cd57c0638409b0e47bc70f0cd837b0e61766a08769b5470214e6af5d7113fd",
-    "tile_45_9.json.gz": "06bfcff18a0c6a1ca23ee015660a247890fd20879844458b419271ff26f3e715",
-    "tile_46_5.json.gz": "1c4bef1a9f0736e9948a48deb11aa146a07227b41e67afb2bf87eddfbd92754f",
-    "tile_46_6.json.gz": "82bd1775a62324b99644befe0b80422bcae1b5309e54d62425888d9c5fcf9aa5",
-    "tile_46_7.json.gz": "ee283618066234cb022576443e075b56a5b8cc384c526e4c2d0f9aa30325b573",
-    "tile_46_8.json.gz": "d65bd9afb9a2185c30e8eeec1f667ace693dbffd7332f102e108917617ac73aa",
-    "tile_46_9.json.gz": "88645ff8521847d43a6c6d85572afeaa6286214a5ff61d2f5c4b3b20face19be",
-    "tile_46_10.json.gz": "9b1e8fff8f97af45ad7ea2661121a2d70bc94a9040ce82b084fa6c4df00a32e2",
-    "tile_47_6.json.gz": "5e3aa12ce45dda782ab694147fd39b964afac60f79b0d4af085ddf9b2a214e05",
-    "tile_47_7.json.gz": "5eff52dc07937cd2b3d3603ae2f04925cb1f86125de27cbaea139cec8a273f06",
-    "tile_47_8.json.gz": "4e7fc8c3a8a9691d15053dba64e7790c023a93d99b8003b0012229399727bd36",
-    "tile_47_9.json.gz": "0306c2cb1978500cd756419e733ae4ea860a2f6f2b4c53799f481d6dd6c7ca05"
+    "tile_45_8.json.gz": "2ff86e63050bcc675d1a349204dbf6f2bf80c3853aeb28e8944bed819af8ed26",
+    "tile_45_9.json.gz": "4a93c50b1fc099e2d7b74a4a84f709e9911ee9412b6b585fa58628b5aba4272d",
+    "tile_46_5.json.gz": "dea634faa1b641453918d877ed07eef9655657f5a439c6b382a2748974d36880",
+    "tile_46_6.json.gz": "c84f1ca94b6fb6726cf36a8f46be50b5415dcd5eab9670f0c5d220998df97d8a",
+    "tile_46_7.json.gz": "dc05543d68663c2c9941b31d0fcfc23bf350fc598aa5299f1e90275da8630a92",
+    "tile_46_8.json.gz": "a7374dd630a58267f5707ea625f1c4cb0450cd1e654190dca175f93abf4156ba",
+    "tile_46_9.json.gz": "9f55107a8db0a8623a4a7027b2f3a3dfcfdb7ccfc991b7696169afe7a7c42856",
+    "tile_46_10.json.gz": "13c416411df98d778b028574c0091452679ee8bf6c563339304285036a3a9fc1",
+    "tile_47_6.json.gz": "0c80d30641b4dc7963cefdb752bf7a8b45c801201e1b22ba43310ddfede7e336",
+    "tile_47_7.json.gz": "30b666788d88ae7ac38765c441cf7b58bb1ff56f5005345cbe6397a6c9c9d2c9",
+    "tile_47_8.json.gz": "9c12e99372d026f69b1cd274249a756f178b8f28440a596784a617ba2c5deea6",
+    "tile_47_9.json.gz": "bc1b6d30c742ae0211329188026084709b2d4f04618e90b04e6ddc2374a9f689"
   }
 }
