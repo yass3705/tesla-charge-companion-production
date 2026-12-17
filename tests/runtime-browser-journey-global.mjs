@@ -20,15 +20,12 @@ async function checkSourceBoundFrance(browser){
   for(const [key,path] of [['staticSha256','runtime/data/v9/france-static/all.json.gz'],
     ['platformSha256','snapshot-inputs/FR/platforms/electra/source-locations.json.gz']])
     assert.equal(proof.evidence[key],all[path],key);
-  const target=proof.groups.find(g=>['FRIENP005001','FRIENP005002'].every(id=>g.members[id]));
-  assert.ok(target,'Boinville reproducible two-card test anchor');
-  const ids=Object.keys(target.members).sort(),pointIds=Object.values(target.members).flatMap(Object.keys).sort();
   const cfg=(await fetchBytes('v9-production-shell/shell-config.json')).toString();
   const engine=cfg.match(/"publicDataEngine"\s*:\s*"([a-f0-9]{64})"/)?.[1];
   assert.ok(engine,'candidate uses an exact public-data engine');
   const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
   const rev='a'.repeat(40);
-  async function replay(includeProof){
+  async function replay(target,ids,includeProof){
     const files=Object.fromEntries(Object.entries(all).filter(([p])=>p==='data/exchange_rates.json'||
       (/^(runtime\/data\/|snapshot-inputs\/)/.test(p)&&/\.json(?:\.gz)?$/.test(p)&&
        !p.startsWith('snapshot-inputs/FR/platforms/electroverse-source/')&&!p.startsWith('snapshot-inputs/BASELINE/'))));
@@ -73,13 +70,22 @@ async function checkSourceBoundFrance(browser){
           offers:(s.offers||[]).map(o=>[o.id,[...(o.evseIds||[])].sort(),o.pricing]).sort((a,b)=>a[0].localeCompare(b[0]))
         })).sort((a,b)=>a.id.localeCompare(b.id));
         const map=(area?.mapRankingRows||[]).filter(r=>r.stationIds?.some(match)).map(r=>({ids:r.stationIds,key:r.station.sharedSiteKey,total:r.total}));
-        const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(e=>e.textContent.includes('Boinville-en-Mantois'));
+        const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(e=>match(e.dataset.v9StationId)||(e.dataset.v9ZoneIds||'').split(' ').some(match));
         return {rows,map,cards:cards.map(e=>Number(e.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1])),overflow:document.documentElement.scrollWidth>innerWidth};
       },ids);
       return {...result,proofReads};
     }finally{await page.close();}
   }
-  const before=await replay(false),after=await replay(true);
+  let reduced=0;
+  for(const anchor of ['FRIENP005001','FROTHPAUCH14611','FROTHPOTHR37911','FROTHPOTHR60311']){
+    const target=proof.groups.find(g=>g.members[anchor]);
+    assert.ok(target,anchor);
+    const ids=Object.keys(target.members).sort(),pointIds=Object.values(target.members).flatMap(Object.keys).sort();
+    const before=await replay(target,ids,false),after=await replay(target,ids,true);
+    if(anchor!=='FRIENP005001'&&before.rows.length!==ids.length){
+      console.log('France proof anchor not fully returned by baseline search',anchor,before.rows.length,ids.length);
+      continue;
+    }
   assert.equal(before.proofReads,0);
   assert.ok(after.proofReads>=1);
   assert.equal(after.rows.length,ids.length);
@@ -94,7 +100,11 @@ async function checkSourceBoundFrance(browser){
   assert.equal(after.overflow,false);
   const priorTotals=before.map.map(r=>r.total).filter(x=>x!=null);
   if(priorTotals.length)assert.equal(after.map[0].total,Math.min(...priorTotals));
-  console.log('Exact 390px France proof replay',JSON.stringify({name:target.site[0],sourceRows:ids.length,points:pointIds.length,beforeCards:before.cards.length,afterCards:after.cards.length,retainedPriceLanes:after.rows.reduce((n,r)=>n+r.offers.length,0),proofReads:after.proofReads}));
+    console.log('Exact 390px France proof replay',JSON.stringify({name:target.site[0],sourceRows:ids.length,points:pointIds.length,beforeCards:before.cards.length,afterCards:after.cards.length,beforeMap:before.map.length,afterMap:after.map.length,retainedPriceLanes:after.rows.reduce((n,r)=>n+r.offers.length,0),proofReads:after.proofReads}));
+    reduced+=Math.max(0,before.cards.length-after.cards.length);
+    if(reduced)break;
+  }
+  assert.ok(reduced>0,'at least one exact real site loses a duplicate card, not only a technical grouping key');
 }
 
 async function checkExactReleaseSites(page){
