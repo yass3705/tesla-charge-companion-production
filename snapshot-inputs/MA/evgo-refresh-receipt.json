@@ -1,12 +1,12 @@
 {
   "state": "accepted_preview",
   "source": "MA:evgo",
-  "runId": 49912617780,
-  "artifactId": 17050274515,
+  "runId": 49955014125,
+  "artifactId": 17072040734,
   "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-  "archiveSha256": "9dfc6e78579ee6126eea0f73e3384d85fb98d19e5c81ba4fda50175b40c9bbcf",
-  "sourceRetrievedAt": "2026-12-16T21:45:43.938392+00:00",
-  "dataSha256": "b41e2c7a551af09293f9bb011ea558119f750dd2bc0ca413e68ef801ae083f66",
+  "archiveSha256": "029a70d8f53b6ce699db4ebb7ec6284d20cb5ab65cc48c1188b8f253de08a671",
+  "sourceRetrievedAt": "2026-12-17T01:57:11.182643+00:00",
+  "dataSha256": "aede970f49a619cf4cbac9bb3b7496c35a4cdd39db5c24160412cff7fa799e92",
   "publication": false,
   "rejectedNewerArchives": []
 }
