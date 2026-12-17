@@ -46,7 +46,10 @@
       'assets/v9/adapters/morocco-public.js','assets/v9/adapters/morocco-kilowatt-tariff.js','assets/v9/browser-loaders.js'
     ];
     for(const path of dependencies){const script=parsed.createElement('script');script.defer=true;script.src=`${runtimeBase}/${path}`;parsed.body.append(script);}
-    const bridge=parsed.createElement('script');bridge.defer=true;bridge.src='v9-production-shell/bridge.js';parsed.body.append(bridge);
+    // A cached bridge can silently render the previous UI against the new configuration.
+    const bridgeVersion=encodeURIComponent(String(cfg.publicDataEngine||cfg.observedCandidateSha));
+    const bridge=parsed.createElement('script');bridge.defer=true;
+    bridge.src='v9-production-shell/bridge.js?v='+bridgeVersion;parsed.body.append(bridge);
 
     const sourceNotice=document.getElementById('v9-live-recette');
     if(sourceNotice)parsed.body.prepend(parsed.importNode(sourceNotice,true));
