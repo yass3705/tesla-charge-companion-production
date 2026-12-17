@@ -41,6 +41,43 @@ async function checkExactReleaseSites(page){
   }finally{await page.setViewportSize(viewport);}
 }
 
+async function checkRobRoyDisplay(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.locator('#v9AllNetworks').click();
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'gb'}}}));
+    for(const [id,value] of Object.entries({simOrigin:'55.933678, -4.163337',simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+      await page.locator('#'+id).fill(value);
+    const proof=await page.evaluate(async()=>{
+      const area=await window.compare();
+      while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+      const ids=['GB:ocpi:CPS:12343692','GB:ocpi:CPS:5326581'];
+      const stations=(area?.stations||[]).filter(s=>ids.includes(s.id)).sort((a,b)=>a.id.localeCompare(b.id));
+      const rows=stations.map(s=>({id:s.id,points:s.evses.map(e=>[e.officialEvseId||e.id,e.status]).sort((a,b)=>a[0].localeCompare(b[0])),
+        offers:s.offers.map(o=>[o.evseIds,o.connectorIds,o.pricing]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}));
+      const cards=[...document.querySelectorAll('#results .v9-result-card')];
+      const target=cards.filter(e=>e.querySelector('b')?.textContent?.includes('Rob Roy Sports Centre'));
+      return {rows, cards:target.map(e=>({zones:(e.dataset.v9ZoneIds||'').split(' ').sort(),points:Number(e.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1]),price:e.querySelector('.v9-station-best')?.innerText})),
+        neighbor:cards.some(e=>e.dataset.v9StationId==='GB:ocpi:CPS:612834'&&!e.dataset.v9ZoneIds?.split(' ').some(id=>ids.includes(id))),
+        overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    console.log('Exact 390px Rob Roy replay',JSON.stringify({cards:proof.cards,neighbor:proof.neighbor,rows:proof.rows.map(x=>[x.id,x.points.length,x.offers.length])}));
+    assert.equal(proof.rows.length,2);
+    assert.deepEqual(proof.rows[0].points,proof.rows[1].points);
+    assert.equal(proof.rows[0].points.length,4);
+    assert.ok(proof.rows[0].offers.length);
+    assert.deepEqual(proof.rows[0].offers,proof.rows[1].offers);
+    assert.equal(proof.cards.length,1);
+    assert.equal(proof.cards[0].points,4);
+    assert.deepEqual(proof.cards[0].zones,proof.rows.map(x=>x.id).sort());
+    assert.match(proof.cards[0].price,/Direct.*GBP/u);
+    assert.equal(proof.neighbor,true);
+    assert.equal(proof.overflow,false);
+  }finally{await page.setViewportSize(viewport);}
+}
+
 async function checkReviewedItalyInventory(page){
   const viewport=page.viewportSize();
   await page.setViewportSize({width:390,height:844});
@@ -427,7 +464,8 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);await checkReviewedItalyInventory(page);await checkMennorode(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);
+  await checkRobRoyDisplay(page);await checkReviewedItalyInventory(page);await checkMennorode(page);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
