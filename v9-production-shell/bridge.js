@@ -440,6 +440,104 @@
       return promise;
     };
   }
+  const franceProof=(()=>{
+'use strict';
+// Standalone qualification helper. Bind proof to the exact data manifest before
+// consuming. This module has no effect on access, calculation or source rows.
+const TAG='FR|proof:';
+const s=x=>String(x??'').trim();
+const evse=x=>s(x).toUpperCase().replace(/[\s*\-]/gu,'');
+const norm=x=>s(x).normalize('NFKC').toLowerCase().replace(/\s+/gu,' ');
+const fullHash=x=>/^[a-f0-9]{64}$/u.test(s(x));
+const sourceIds=new Set(['france-national','prepared:france-national','prepared:FR:irve_static','prepared:FR:irve_national']);
+const byKey=o=>JSON.stringify(o);
+function buildIndex(proof,scope){
+  if(proof?.schemaVersion!==1||proof.kind!=='displayOnlyFranceSiteProof'||!scope||
+     !fullHash(scope.staticSha256)||!fullHash(scope.platformSha256)||
+     proof.evidence?.staticSha256!==scope.staticSha256||proof.evidence?.platformSha256!==scope.platformSha256||
+     !Array.isArray(proof.groups)||proof.groups.length>10000)return null;
+  const index=new Map(),groupIds=new Set();
+  for(const g of proof.groups){
+    if(!/^[a-f0-9-]{36}$/u.test(g.id||'')||groupIds.has(g.id)||
+       !Array.isArray(g.site)||g.site.length!==5||![g.site[2],g.site[3]].every(Number.isFinite)||
+       ![g.site[0],g.site[1],g.site[4]].every(x=>typeof x==='string'&&s(x))||
+       !Array.isArray(g.hours)||!g.members||typeof g.members!=='object'||Array.isArray(g.members))return null;
+    const entries=Object.entries(g.members);
+    if(entries.length<2||entries.length>100)return null;
+    const within=new Set();
+    for(const [member,points] of entries){
+      if(!s(member)||index.has(member)||!points||typeof points!=='object'||Array.isArray(points))return null;
+      const expected=new Map();
+      for(const [id,profiles] of Object.entries(points)){
+        if(!id||id!==evse(id)||within.has(id)||!Array.isArray(profiles)||!profiles.length)return null;
+        const values=new Set();
+        for(const lane of profiles){
+          if(!Array.isArray(lane)||lane.length!==3||!['AC','DC'].includes(lane[1])||
+            !Number.isFinite(lane[2])||lane[2]<=0)return null;
+          if(typeof lane[0]!=='string')return null;
+          values.add(byKey([norm(lane[0]),lane[1],lane[2]]));
+        }
+        expected.set(id,values);within.add(id);
+      }
+      if(!expected.size)return null;
+      index.set(member,{g,expected});
+    }
+    groupIds.add(g.id);
+  }
+  return index;
+}
+function accessKey(access){
+  if(!access||['private','restricted','reviewed','industrial','check','closed'].includes(norm(access.siteAccess)))return null;
+  return byKey([access.siteAccess||null,access.kind||null,access.parkingType||null,
+    access.parkingRestrictions||null,access.days||access.hours||access.schedule||null]);
+}
+function keyFor(st,index){
+  if(st?.countryCode!=='FR'||!st.id||!(index instanceof Map))return null;
+  const authoritative=new Set((st.provenance||[]).filter(p=>sourceIds.has(p.sourceId)&&s(p.sourceStationId)).map(p=>p.sourceStationId));
+  if(authoritative.size!==1)return null;
+  const id=[...authoritative][0];
+  const found=index.get(id);
+  if(!found)return null;
+  const {g,expected}=found;
+  const [name,address,lat,lon,operator]=g.site;
+  if(norm(st.name)!==norm(name)||norm(st.address)!==norm(address)||norm(st.physicalOperator?.name)!==norm(operator)||
+     st.latitude!==lat||st.longitude!==lon)return null;
+  const actual=new Map(),original=new Map();
+  for(const e of (st.evses||[])){
+    const points=[...new Set(e.pdcIds||[])];
+    if(!points.length||!Array.isArray(e.connectors)||!e.connectors.length)return null;
+    for(const raw of points){
+      const p=evse(raw);
+      if(!p||!expected.has(p)||(original.has(p)&&original.get(p)!==raw))return null;
+      original.set(p,raw);
+      if(!actual.has(p))actual.set(p,new Set());
+      for(const c of e.connectors){
+        const lane=byKey([norm(e.label),s(c.kind).toUpperCase(),Number(c.powerKw)]);
+        if(!expected.get(p).has(lane))return null;
+        actual.get(p).add(lane);
+      }
+    }
+  }
+  if(actual.size!==expected.size||[...actual].some(([p,k])=>k.size!==expected.get(p).size))return null;
+  const access=accessKey(st.access);
+  if(!access||!Array.isArray(st.access.raw)||byKey(st.access.raw)!==byKey(g.hours))return null;
+  return TAG+g.id+'|'+access;
+}
+return {buildIndex,keyFor,TAG};
+
+  })();
+  function franceProofLoader(w,base,remote){
+    if(!remote?.franceProofScope)return async()=>null;
+    let pending;
+    return ()=>pending??=(async()=>{
+      try{
+        const response=await remote.fetchData(base+'/data/v9/france-display-proof.json.gz');
+        if(!response.ok||!w.DecompressionStream||!response.body)return null;
+        const decoded=await new Response(response.body.pipeThrough(new w.DecompressionStream('gzip'))).json();
+        return franceProof.buildIndex(decoded,remote.franceProofScope);
+      }catch(_){return null;}
+    })();
+  }
   async function loadVerifiedPublicData(w,cfg,base){
     const hex=/^[a-f0-9]{64}$/u;
     if(cfg.preproductionCandidateBase||!hex.test(cfg.publicDataEngine||'')||!w.crypto?.subtle)return null;
@@ -477,7 +575,10 @@
         fetchData(base+'/data/v9/vehicle-profiles.json')
       ]);
       if(!registry.ok||!profiles.ok)return null;
-      return {fetchData,registry:await registry.json(),profiles:await profiles.json(),snapshotId:manifest.snapshotId};
+      return {fetchData,registry:await registry.json(),profiles:await profiles.json(),snapshotId:manifest.snapshotId,franceProofScope:{
+        staticSha256:manifest.files['runtime/data/v9/france-static/all.json.gz'],
+        platformSha256:manifest.files['snapshot-inputs/FR/platforms/electra/source-locations.json.gz']
+      }};
     }catch(_){
       return null;
     }
@@ -521,6 +622,7 @@
     }
     const routeProvider=w.TCCV9BrowserRouting.osrmProvider();
     const engine=w.TCCV9RuntimeEngine.createEngine({registry,loaders,routeProvider,vehicleProfiles});
+    engine.__tccFranceProof=franceProofLoader(w,base,remote);
     engine.__tccFxRates=verifiedExchangeRates(exchange);
     engine.__tccPreparedCandidate=preparedCandidate;
     return engine;
@@ -1496,7 +1598,29 @@
     }
     return null;
   }
+  // Exact successive ChargePlace Scotland records for the same four EVSEs.
+  // Share the display only; prices and status stay on the original variants.
+  function robRoyDisplayKey(station){
+    const id=text(station.id||station.canonicalId);
+    if(station.countryCode!=='GB'||!['GB:ocpi:CPS:12343692','GB:ocpi:CPS:5326581'].includes(id)||
+      accessRef(station.name)!=='ROBROYSPORTSCENTRE'||
+      accessRef(station.address)!=='ROBROYSPORTSCENTREGLASGOWG664BE'||
+      accessRef(station.physicalOperator?.name)!=='CHARGEPLACESCOTLAND'||
+      station.latitude!==55.933678||station.longitude!==-4.163337)return null;
+    const access=station.access||{};
+    if(access.kind!=='unknown'||access.siteAccess||access.parkingType||
+      (access.parkingRestrictions||[]).length||access.schedule||access.hours||access.days)return null;
+    const points=new Set(['GBCPSEFC181191','GBCPSEFC181192','GBCPSEFC181221','GBCPSEFC181222']);
+    for(const evse of station.evses||[]){
+      const ids=evse.pdcIds?.length?evse.pdcIds:[evse.officialEvseId||evse.id];
+      const connectors=evse.connectors||[];
+      if(ids.length!==1||!points.delete(accessRef(ids[0]))||connectors.length!==1||
+        connectorKind(connectors[0])!=='AC'||num(connectors[0].powerKw)!==7)return null;
+    }
+    return points.size?null:'GB|verified-site:rob-roy-sports-centre';
+  }
   function sharedLocationKey(station){
+    const robRoy=robRoyDisplayKey(station);if(robRoy)return robRoy;
     const verified=verifiedSharedSiteKey(station);if(verified)return verified;
     if(station.countryCode==='IT')return italianNumberedSiteKey(station);
     if(station.countryCode!=='FR'||!station.id||!station.provenance?.some(p=>p.sourceId==='france-national'&&p.sourceStationId))return null;
@@ -1512,7 +1636,7 @@
     if(!planner?.planStation||!sessionEngine?.evaluateStation||!sessionEngine?.offerMatchesChargingKind||!scoreEngine?.scoreStation)throw new Error('per-power pricing engines unavailable');
     const variants=[];
     for(const row of rows||[]){
-      const station={...row.station,sharedSiteKey:sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
+      const station={...row.station,sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
       const offerScopes=(station.offers||[]).map(preparedOfferScope);
       for(const [evseIndex,evse] of (station.evses||[]).entries()){
         const evseKey=text(evse.id||evse.evseId)||'evse-'+evseIndex;
@@ -1789,6 +1913,9 @@
       const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(station);
       const key=!summaryOnly&&site?'FR|site:'+site.key:!summaryOnly&&station.sharedSiteKey?station.sharedSiteKey:id?text(station.countryCode)+'|'+id:'unidentified:'+index;
       const scopedDisplayPdc=key.startsWith('NL|reviewed-local-pdc:');
+      const scopedFrancePdc=key.startsWith(franceProof.TAG);
+      const configKey=evse=>scopedFrancePdc?
+        JSON.stringify([text(evse.id||evse.evseId),[...(evse.pdcIds||[])].sort()]):text(evse.id||evse.evseId);
       let card=cards.get(key);
       if(!card){card={station,stationKey:key,zoneIds:new Set(),variants:[],powerGroups:[],pdcIds:new Set(),bestChoice:null,rankingChoices:[],
         evaluation:null,total:null,costPerKm:null,score:row.score,route:row.route,
@@ -1802,9 +1929,9 @@
       }else if(!summaryOnly&&card.variants.length&&scopedDisplayPdc){
         if(!card.zoneIds.has(id))card.station={...card.station,evses:[...(card.station.evses||[]),...(station.evses||[])]};
       }else if(!summaryOnly&&card.variants.length){
-        const evses=new Map((card.station.evses||[]).map(evse=>[text(evse.id||evse.evseId),evse]));
+        const evses=new Map((card.station.evses||[]).map(evse=>[configKey(evse),evse]));
         for(const evse of station.evses||[]){
-          const id=text(evse.id||evse.evseId);
+          const id=configKey(evse);
           if(!evses.has(id)){evses.set(id,evse);continue;}
           const previous=evses.get(id);
           const connectors=new Map((previous.connectors||[]).map(connector=>[
@@ -2069,12 +2196,13 @@
   async function rankedPage(w,engine,query,input,origin,selected,diagnosticOptions={}){
     const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
+    const franceIndex=query.countryCode==='FR'&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
       const venissieux=compact?null:venissieuxPair(rows);
       const calculate=(batch,quote)=>{
         const variants=variantsByPower(w,batch,area.effectiveSession||query.session,selected,
-          {...diagnosticOptions,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
+          {...diagnosticOptions,franceIndex,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
         if(reviews)collectScenarioReviews(variants,selected,reviews);
         if(!compact)return stationCards(variants,selected,false,include,venissieux);
         const cards=stationCards(variants,selected,true,true);
@@ -2135,7 +2263,7 @@
             const lines=filterPower?powerLines(row):[];
             if(!filterPower||(lines.length?lines:[{kind:'UNKNOWN',powerKw:null}]).some(powerLine=>variantMatchesFilters({powerLine},input)))
               byId.set(row.station.id,rankingSummary({...row,station:{...row.station,
-                sharedSiteKey:verifiedSharedSiteKey(row.station,{forUnpricedSummary:true})},evaluation:null,total:null,costPerKm:null}));
+                sharedSiteKey:franceProof.keyFor(row.station,franceIndex)||verifiedSharedSiteKey(row.station,{forUnpricedSummary:true})},evaluation:null,total:null,costPerKm:null}));
           }
           summaries.push(...baseRows.map(row=>byId.get(row.station.id)).filter(Boolean));
           // Keep input and paint responsive while avoiding a timer for every

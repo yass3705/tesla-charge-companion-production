@@ -1,5 +1,112 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+
+
+async function checkSourceBoundFrance(browser){
+  const origin='http://127.0.0.1:8765', proofFile='runtime/data/v9/france-display-proof.json.gz';
+  const fetchBytes=async(path)=>{const response=await fetch(origin+'/'+path);return response.ok?Buffer.from(await response.arrayBuffer()):null;};
+  const dist=JSON.parse(await fetchBytes('manifest.json'));
+  const all=Object.fromEntries(dist.files.map(x=>[x.path,x.sha256]));
+  if(!all[proofFile]){
+    console.log('France display proof omitted: current build does not carry the reviewed exact generation.');
+    return;
+  }
+  const sha=b=>createHash('sha256').update(b).digest('hex');
+  const bytes=await fetchBytes(proofFile);
+  assert.equal(sha(bytes),all[proofFile]);
+  const proof=JSON.parse(gunzipSync(bytes));
+  assert.ok(!proof.groups.some(g=>Object.hasOwn(g.members,'FROTHPIZIG80101')),'exclude conflicting Chooz access evidence');
+  for(const [key,path] of [['staticSha256','runtime/data/v9/france-static/all.json.gz'],
+    ['platformSha256','snapshot-inputs/FR/platforms/electra/source-locations.json.gz']])
+    assert.equal(proof.evidence[key],all[path],key);
+  const cfg=(await fetchBytes('v9-production-shell/shell-config.json')).toString();
+  const engine=cfg.match(/"publicDataEngine"\s*:\s*"([a-f0-9]{64})"/)?.[1];
+  assert.ok(engine,'candidate uses an exact public-data engine');
+  const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
+  const rev='a'.repeat(40);
+  async function replay(target,ids,includeProof){
+    const files=Object.fromEntries(Object.entries(all).filter(([p])=>p==='data/exchange_rates.json'||
+      (/^(runtime\/data\/|snapshot-inputs\/)/.test(p)&&/\.json(?:\.gz)?$/.test(p)&&
+       !p.startsWith('snapshot-inputs/FR/platforms/electroverse-source/')&&!p.startsWith('snapshot-inputs/BASELINE/'))));
+    if(!includeProof)delete files[proofFile];
+    const manifest=Buffer.from(JSON.stringify({schemaVersion:1,snapshotId:dist.snapshotId,engine,files}));
+    const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Paris',serviceWorkers:'block'});
+    let proofReads=0;
+    try{
+      await page.route(raw+'**',async(route)=>{
+        const sub=route.request().url().slice(raw.length);
+        const headers={'access-control-allow-origin':'*'};
+        if(sub==='v9-public-data/current.json')return route.fulfill({headers,json:{schemaVersion:1,revision:rev,manifestSha256:sha(manifest)}});
+        if(sub===rev+'/data-manifest.json')return route.fulfill({headers,body:manifest});
+        const path=sub.startsWith(rev+'/')?sub.slice(rev.length+1):null;
+        if(!path||!Object.hasOwn(files,path))return route.fulfill({headers,status:404});
+        const body=await fetchBytes(path);
+        assert.equal(sha(body),files[path],path);
+        if(path===proofFile)proofReads++;
+        return route.fulfill({headers,body});
+      });
+      await page.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{address:{country_code:'fr'}}}));
+      await page.route('https://router.project-osrm.org/**',r=>r.fulfill({json:{code:'Ok',routes:[{distance:2500,duration:300}]}}));
+      await page.goto(origin+'/v9-production-shell/',{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
+      await page.evaluate(()=>{
+        document.querySelector('nav button[data-tab="compare"]')?.click();
+        document.getElementById('compare')?.classList.add('active');
+        for(const id of ['simNow','simTarget','simDate','simTime']){
+          const details=document.getElementById(id)?.closest('details');
+          if(details)details.open=true;
+        }
+      });
+      await page.locator('#v9AllNetworks').click();
+      for(const [id,value] of Object.entries({simOrigin:target.site[2]+', '+target.site[3],simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+        await page.locator('#'+id).fill(value);
+      const result=await page.evaluate(async(ids)=>{
+        const area=await window.compare();
+        while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+        const match=id=>ids.some(x=>id?.endsWith(x));
+        const rows=(area?.stations||[]).filter(s=>match(s.id)).map(s=>({
+          id:s.id,points:[...new Set((s.evses||[]).flatMap(e=>e.pdcIds||[]))].sort(),
+          offers:(s.offers||[]).map(o=>[o.id,[...(o.evseIds||[])].sort(),o.pricing]).sort((a,b)=>a[0].localeCompare(b[0]))
+        })).sort((a,b)=>a.id.localeCompare(b.id));
+        const map=(area?.mapRankingRows||[]).filter(r=>r.stationIds?.some(match)).map(r=>({ids:r.stationIds,key:r.station.sharedSiteKey,total:r.total}));
+        const cards=[...document.querySelectorAll('#results .v9-result-card')].filter(e=>match(e.dataset.v9StationId)||(e.dataset.v9ZoneIds||'').split(' ').some(match));
+        return {rows,map,cards:cards.map(e=>Number(e.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1])),overflow:document.documentElement.scrollWidth>innerWidth};
+      },ids);
+      return {...result,proofReads};
+    }finally{await page.close();}
+  }
+  let reduced=0;
+  for(const anchor of ['FRIENP005001','FRDRVPEHQT50055643865555','FROTHPOTHR5411','FREBNPBCCFP','FRSE1PSE62BBRA']){
+    const target=proof.groups.find(g=>g.members[anchor]);
+    assert.ok(target,anchor);
+    const ids=Object.keys(target.members).sort(),pointIds=Object.values(target.members).flatMap(Object.keys).sort();
+    const before=await replay(target,ids,false),after=await replay(target,ids,true);
+    if(anchor!=='FRIENP005001'&&before.rows.length!==ids.length){
+      console.log('France proof anchor not fully returned by baseline search',anchor,before.rows.length,ids.length);
+      continue;
+    }
+  assert.equal(before.proofReads,0);
+  assert.ok(after.proofReads>=1);
+  assert.equal(after.rows.length,ids.length);
+  assert.deepEqual(after.rows,before.rows,'original EVSE, price scope and tariff rules unchanged');
+  const norm=s=>s.toUpperCase().replace(/[\s*\-]/gu,'');
+  assert.deepEqual([...new Set(after.rows.flatMap(s=>s.points.map(norm)))].sort(),pointIds);
+  assert.equal(after.map.length,1);
+  assert.ok(after.map[0].key.startsWith('FR|proof:'));
+  assert.equal(after.map[0].ids.length,ids.length);
+  assert.equal(after.cards.includes(pointIds.length),true);
+  assert.equal(after.cards.length,1);
+  assert.equal(after.overflow,false);
+  const priorTotals=before.map.map(r=>r.total).filter(x=>x!=null);
+  if(priorTotals.length)assert.equal(after.map[0].total,Math.min(...priorTotals));
+    console.log('Exact 390px France proof replay',JSON.stringify({name:target.site[0],sourceRows:ids.length,points:pointIds.length,beforeCards:before.cards.length,afterCards:after.cards.length,beforeMap:before.map.length,afterMap:after.map.length,retainedPriceLanes:after.rows.reduce((n,r)=>n+r.offers.length,0),proofReads:after.proofReads}));
+    reduced+=Math.max(0,before.cards.length-after.cards.length);
+    if(reduced)break;
+  }
+  assert.ok(reduced>0,'at least one exact real site loses a duplicate card, not only a technical grouping key');
+}
 
 async function checkExactReleaseSites(page){
   const viewport=page.viewportSize();
@@ -38,6 +145,43 @@ async function checkExactReleaseSites(page){
       assert.deepEqual(proof.codes,codes,match);
       assert.equal(proof.overflow,false,match);
     }
+  }finally{await page.setViewportSize(viewport);}
+}
+
+async function checkRobRoyDisplay(page){
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  try {
+    await page.locator('#v9AllNetworks').click();
+    await page.unroute('https://nominatim.openstreetmap.org/**');
+    await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'gb'}}}));
+    for(const [id,value] of Object.entries({simOrigin:'55.933678, -4.163337',simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
+      await page.locator('#'+id).fill(value);
+    const proof=await page.evaluate(async()=>{
+      const area=await window.compare();
+      while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+      const ids=['GB:ocpi:CPS:12343692','GB:ocpi:CPS:5326581'];
+      const stations=(area?.stations||[]).filter(s=>ids.includes(s.id)).sort((a,b)=>a.id.localeCompare(b.id));
+      const rows=stations.map(s=>({id:s.id,points:s.evses.map(e=>[e.officialEvseId||e.id,e.status]).sort((a,b)=>a[0].localeCompare(b[0])),
+        offers:s.offers.map(o=>[o.evseIds,o.connectorIds,o.pricing]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}));
+      const cards=[...document.querySelectorAll('#results .v9-result-card')];
+      const target=cards.filter(e=>e.querySelector('b')?.textContent?.includes('Rob Roy Sports Centre'));
+      return {rows, cards:target.map(e=>({zones:(e.dataset.v9ZoneIds||'').split(' ').sort(),points:Number(e.querySelector('.small')?.textContent?.match(/(\d+) PDC/u)?.[1]),price:e.querySelector('.v9-station-best')?.innerText})),
+        neighbor:cards.some(e=>e.dataset.v9StationId==='GB:ocpi:CPS:612834'&&!e.dataset.v9ZoneIds?.split(' ').some(id=>ids.includes(id))),
+        overflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    console.log('Exact 390px Rob Roy replay',JSON.stringify({cards:proof.cards,neighbor:proof.neighbor,rows:proof.rows.map(x=>[x.id,x.points.length,x.offers.length])}));
+    assert.equal(proof.rows.length,2);
+    assert.deepEqual(proof.rows[0].points,proof.rows[1].points);
+    assert.equal(proof.rows[0].points.length,4);
+    assert.ok(proof.rows[0].offers.length);
+    assert.deepEqual(proof.rows[0].offers,proof.rows[1].offers);
+    assert.equal(proof.cards.length,1);
+    assert.equal(proof.cards[0].points,4);
+    assert.deepEqual(proof.cards[0].zones,proof.rows.map(x=>x.id).sort());
+    assert.match(proof.cards[0].price,/Direct.*GBP/u);
+    assert.equal(proof.neighbor,true);
+    assert.equal(proof.overflow,false);
   }finally{await page.setViewportSize(viewport);}
 }
 
@@ -427,7 +571,8 @@ try{
   assert.equal(result.diagnostics[0]?.countryCode,'CH',result);
   assert.ok(mockCalls.reverse>0);
   await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'fr'}}}));
-  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);await checkReviewedItalyInventory(page);await checkMennorode(page);}
+  if(process.env.GITHUB_EVENT_NAME==='pull_request'||process.env.TCC_CHECK_BOIS==='1'){await checkBois(page);await checkDole(page);await checkExactReleaseSites(page);
+  await checkRobRoyDisplay(page);await checkReviewedItalyInventory(page);await checkMennorode(page);await checkSourceBoundFrance(browser);}
   assert.deepEqual(failures,[]);
   console.log(JSON.stringify({ok:true,scenario:'CH Altnau 20-80%, Tesla within 100km',...result,mockCalls,pageErrors:failures}));
 }catch(err){
