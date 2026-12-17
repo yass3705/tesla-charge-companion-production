@@ -192,10 +192,10 @@ async function checkReviewedItalyInventory(page){
     await page.locator('#v9AllNetworks').click();
     await page.unroute('https://nominatim.openstreetmap.org/**');
     await page.route('https://nominatim.openstreetmap.org/**',route=>route.fulfill({json:{address:{country_code:'it'}}}));
-    for(const fixture of [{"name":"Piazza Superga","origin":"45.0670567, 7.8505421","points":["56687*1","56687*2"],"ids":["686bba1b57b1843a36ab400e","686bc43657b1843a36ab631c"]},{"name":"Interporto Palazzina Doganale","origin":"44.61182, 11.375819","points":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2","IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"],"ids":["66a2419054cad20541f52add","66a2432954cad20541f52d93"]},{"name":"Caponago","origin":"45.569398, 9.365862","points":["IT*EWI*EEW006301*1","IT*EWI*EEW006301*2","IT*EWI*EEW006302*1","IT*EWI*EEW006302*2","IT*EWI*EEW006303*1","IT*EWI*EEW006303*2"],"ids":["65fc0235794bc404aea8a0ef","65fc0238794bc404aea8a0f0","65fc023b794bc404aea8a0f1"],"requireVisible":true}]){
+    for(const fixture of [{"name":"Piazza Superga","origin":"45.0670567, 7.8505421","points":["56687*1","56687*2"],"ids":["686bba1b57b1843a36ab400e","686bc43657b1843a36ab631c"]},{"name":"Interporto Palazzina Doganale","origin":"44.61182, 11.375819","points":["IT*EWI*EEW047402*1","IT*EWI*EEW047402*2","IT*EWI*EEW047401*1","IT*EWI*EEW047401*2"],"ids":["66a2419054cad20541f52add","66a2432954cad20541f52d93"]},{"name":"Caponago","origin":"45.569398, 9.365862","points":["IT*EWI*EEW006301*1","IT*EWI*EEW006301*2","IT*EWI*EEW006302*1","IT*EWI*EEW006302*2","IT*EWI*EEW006303*1","IT*EWI*EEW006303*2"],"ids":["65fc0235794bc404aea8a0ef","65fc0238794bc404aea8a0f0","65fc023b794bc404aea8a0f1"],"requireVisible":true},{"name":"Ostiense Ewiva","origin":"41.866052, 12.480057","points":["IT*EWI*EEW092701*1","IT*EWI*EEW092701*2","IT*EWI*EEW092702*1","IT*EWI*EEW092702*2","IT*EWI*EEW092703*1","IT*EWI*EEW092703*2"],"ids":["66a2437954cad20541f52e0b","66a2437a54cad20541f52e0d","66a2437b54cad20541f52e10"],"requireVisible":true,"distinct":["66a2464b54cad20541f53100","68e382714b980e178a3b5292"]}]){
       for(const [id,value] of Object.entries({simOrigin:fixture.origin,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-16',simTime:'14:30'}))
         await page.locator('#'+id).fill(value);
-      const proof=await page.evaluate(async({name,ids})=>{
+      const proof=await page.evaluate(async({name,ids,distinct})=>{
         const area=await window.compare();
         while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
         const shell=window.TCCV9ProductionShell;
@@ -209,6 +209,7 @@ async function checkReviewedItalyInventory(page){
         const shownIds=[...new Set(shown.flatMap(getIds))].sort();
         const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
         return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
+          distinct:(distinct||[]).filter(id=>all.some(el=>el.dataset.v9StationId?.endsWith(id)&&!getIds(el).some(key=>exact.has(key)))),
           width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
       },fixture);
       console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
@@ -219,6 +220,7 @@ async function checkReviewedItalyInventory(page){
       if(fixture.requireVisible)assert.equal(proof.rendered,1,fixture.name);
       else assert.ok(proof.rendered<=1,fixture.name);
       if(proof.rendered)assert.deepEqual(proof.shownIds,[...proof.sourceStations].sort(),fixture.name);
+      if(fixture.distinct)assert.deepEqual(proof.distinct,fixture.distinct,fixture.name);
       assert.equal(proof.width,390);
       assert.equal(proof.overflow,false,fixture.name);
     }
