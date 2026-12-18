@@ -547,6 +547,10 @@ def main():
 
     import refresh_swiss_national as swiss
     from refresh_v9_sources import collection_root
+    swiss_incumbent_manifest = load_json(data_root/"switzerland-static/manifest.json")
+    swiss_incumbent_proof = {"state":"preserved_last_good",
+                            "bundleGeneratedAt":swiss_incumbent_manifest.get("generatedAt"),
+                            "sourceRetrievedAt":swiss_incumbent_manifest.get("sourceRetrievedAt")}
     swiss_proofs = {}
     swiss_staged = collection_root(a.collections_root, swiss.SOURCE)
     if swiss_staged:
@@ -557,8 +561,7 @@ def main():
                 inventory, rates = swiss.compile_inventory(swiss_staged, data_root/"switzerland-static",
                                                           data_root/"switzerland-offers.json", prepared)
             except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
-                swiss_proofs["switzerland-national"] = {"state":"preserved_last_good", "reason":type(error).__name__,
-                    "sourceRetrievedAt":load_json(data_root/"switzerland-static/manifest.json").get("generatedAt")}
+                swiss_proofs["switzerland-national"] = {**swiss_incumbent_proof, "reason":type(error).__name__}
             else:
                 shutil.rmtree(data_root/"switzerland-static")
                 shutil.move(prepared/"switzerland-static", data_root/"switzerland-static")
@@ -566,6 +569,8 @@ def main():
                     copy_file(prepared/file, data_root/file)
                 write_json(overlays/"CH/national-renewal.json", inventory)
                 swiss_proofs={"switzerland-national":inventory,"switzerland-verified-offers":rates}
+    elif a.collections_root:
+        swiss_proofs["switzerland-national"] = {**swiss_incumbent_proof, "reason":"no_admissible_staged_archive"}
 
     # Persist country progress ledgers beside their data so every snapshot is
     # self-describing and auditable.
