@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
 const places=[
  ['FR',48.864,2.34],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],
  ['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['GB',51.5072,-.1276],['MA',33.5731,-7.5898],
- ['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
+ ['FR-Serris',48.8371,2.80079],['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
 async function run(site,width){
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,serviceWorkers:'block'});
  await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8791/'+site+'/')?route.continue():route.abort());
@@ -52,10 +52,12 @@ async function run(site,width){
         const e=a.sessionEvaluations[s.id];
         return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete&&Number.isFinite(q.total)).map(q=>[s.id,q.kind==='emsp'?q.provider:q.kind,q.offerId,q.evseId,q.connectorId,q.total,q.subscriptionId||'']);
       });
-      return {rendered:document.querySelectorAll('[data-v9-lane="subscription:'+id+'"]').length,active:quotes.filter(q=>q[6]===id),other:quotes.filter(q=>q[6]&&q[6]!==id).length,
+      const label={'electra-plus-essential':'Electra+ Essentiel','electra-plus-smart':'Electra+ Smart'}[id];
+      const rendered=label?[...document.querySelectorAll('#results [data-v9-lane-label][data-v9-tariff-state="priced"]')].filter(e=>e.dataset.v9LaneLabel===label).length:null;
+      return {rendered,active:quotes.filter(q=>q[6]===id),other:quotes.filter(q=>q[6]&&q[6]!==id).length,
         belib:quotes.filter(q=>!q[6]&&/belib/i.test(q[2])).length,publicRows:quotes.filter(q=>!q[6]).map(q=>q.slice(0,6))};
     },id);
-    console.log('PLAN',site,width,city,id,result.active.length,result.belib,result.other);
+    console.log('PLAN',site,width,city,id,result.active.length,result.belib,result.other,result.rendered);
     assert.equal(result.other,0);
     if(city==='FR')assert.ok(result.belib);
     data[city+' '+id]=result;
@@ -78,6 +80,7 @@ try{
    const b=after[key];
    const removed=diff(a.publicRows,b.publicRows);
    assert.ok(removed.every(q=>q[1]==='Electroverse'&&q[5]===0));
+   assert.equal(a.rendered,b.rendered);
    assert.deepEqual(a.active.map(q=>JSON.stringify(q)).sort(),b.active.map(q=>JSON.stringify(q)).sort());
    report.push({width,key,priced:b.active.length,rendered:b.rendered,publicBelib:b.belib,excludedZeros:removed.length,public:stats(b.publicRows)});
    fs.writeFileSync('proof/plans.json',JSON.stringify(report,null,2));
