@@ -27,7 +27,7 @@
   }
   function applyEvgoStatusOverlay(dataset,overlay){
     const base=JSON.parse(JSON.stringify(dataset||{})),baseStations=Array.isArray(base.stations)?base.stations:[],freshStations=Array.isArray(overlay?.stations)?overlay.stations:[];
-    if(baseStations.length!==17||freshStations.length!==17)throw new Error(`EVGO overlay expected 17/17 stations, got ${baseStations.length}/${freshStations.length}`);
+    if(baseStations.length<17||freshStations.length!==baseStations.length)throw new Error(`EVGO overlay expected matching station counts, got ${baseStations.length}/${freshStations.length}`);
     const byLocation=new Map(freshStations.map(st=>[text(st.locationId),st]));let overlayEvseCount=0;
     for(const st of baseStations){
       const fresh=byLocation.get(text(st.locationId));if(!fresh)throw new Error(`EVGO overlay missing station ${st.locationId}`);
@@ -36,14 +36,25 @@
       st.evses=(st.evses||[]).map(e=>{const next=byEvse.get(text(e.id));if(!next)throw new Error(`EVGO overlay missing EVSE ${st.locationId}/${e.id}`);const merged={...e,status:next.status,isAvailable:next.isAvailable,isLongTermUnavailable:next.isLongTermUnavailable,isTemporarilyUnavailable:next.isTemporarilyUnavailable};merged.operational_class=evgoClassify(merged);return merged;});
       st.updatedAt=fresh.updatedAt||st.updatedAt||overlay?.source_generated_at||null;
     }
-    if(overlayEvseCount!==43)throw new Error(`EVGO overlay expected 43 EVSE, got ${overlayEvseCount}`);
+    if(overlayEvseCount!==baseStations.reduce((n,s)=>n+s.evses.length,0))throw new Error(`EVGO overlay expected matching EVSE counts, got ${overlayEvseCount}`);
     return base;
   }
   function normalizeEvgoDataset(dataset,{sourceId='morocco-evgo-native',statusFresh=true,statusGeneratedAt=null}={}){
     const stations=Array.isArray(dataset?.stations)?dataset.stations:[],errors=[];let evseCount=0;
-    if(stations.length!==17)errors.push(`expected 17 EVGO stations, got ${stations.length}`);
+    const stationIds=new Set(),evseIds=new Set();
+    if(stations.length<17||stations.length!==dataset?.summary?.station_count)errors.push('EVGO station census mismatch');
+    for(const station of stations){
+      const id=text(station.locationId);
+      if(!id||stationIds.has(id)||!station.evses?.length)errors.push('EVGO invalid station identity');
+      stationIds.add(id);
+      for(const e of station.evses||[]){
+        const code=text(e.id);
+        if(!code||evseIds.has(code))errors.push('EVGO invalid EVSE identity');
+        evseIds.add(code);
+      }
+    }
     for(const st of stations){if(!validMoroccoGps(number(st.latitude),number(st.longitude)))errors.push(`invalid EVGO GPS ${st.locationId}`);for(const e of st.evses||[]){evseCount++;if(text(e.operational_class)!==evgoClassify(e))errors.push(`EVGO status mismatch ${st.locationId}/${e.id}`);}}
-    if(evseCount!==43)errors.push(`expected 43 EVGO EVSE, got ${evseCount}`);if(errors.length)throw new Error(errors.join('; '));
+    if(evseCount<43||evseCount!==dataset?.summary?.evse_count)errors.push('EVGO EVSE census mismatch');if(errors.length)throw new Error(errors.join('; '));
     return stations.map(st=>{
       const evses=(st.evses||[]).map(e=>({id:`evgo:${text(e.id)}`,aliases:[`evgo-evse:${text(e.id)}`],label:text(e.identifier)||text(e.id),connectors:(e.connectors||[{id:e.id,name:text(e.currentType)}]).map((c,i)=>({id:`evgo:${text(e.id)}:connector:${text(c?.id)||i}`,kind:text(e.currentType).toUpperCase()==='DC'?'DC':'AC',powerKw:number(e.maxPower)??number(e.powerCandidateKW),powerSource:number(e.maxPower)!=null?'native':number(e.powerCandidateKW)!=null?text(e.powerCandidateSource)||'candidate':null,plugName:text(c?.name)||null})),status:{state:statusFresh?evgoClassify(e):'unknown',nativeState:text(e.status),isAvailable:e.isAvailable===true,isLongTermUnavailable:e.isLongTermUnavailable===true,isTemporarilyUnavailable:e.isTemporarilyUnavailable===true,freshness:statusFresh?'fresh':'stale'},model:text(e.chargePointModel)||null}));
       const free=(st.evses||[]).length>0&&(st.evses||[]).every(e=>e?.isFree===true&&number(e?.priceMAD)===0);

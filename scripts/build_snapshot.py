@@ -1214,13 +1214,14 @@ def main():
             else:
                 copy_file(src,ma/"sources"/dst_name)
             present.append(entry)
+    evgo_counts = load_json(ma/"sources/evgo-production.json")["summary"]
     write_json(ma/"manifest.json",{
       "schemaVersion":1,
       "country":"MA",
       "coverage":"partial-cpo-consolidated",
       "sources":present,
       "knownSourceCounts":{
-        "EVGO":{"stations":17,"evses":43},
+        "EVGO":{"stations":evgo_counts["station_count"],"evses":evgo_counts["evse_count"]},
         "FastVolt":{"productionCandidates":97},
         "Kilowatt":{"productionStations":43,"tariffResolvedStations":43},
         "TotalEnergies":{"stations":18,"connectors":38,"pricedConnectors":38,"liveStatusConnectors":38}
