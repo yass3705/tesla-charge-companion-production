@@ -1180,6 +1180,25 @@ return {buildIndex,keyFor,TAG};
     if(!hasRuleCharge())add('segmentedPricing','Tarif horaire',components.segmentedPricing?.totalEur);
     return rows;
   }
+  function sessionCostRows(components,evaluation,total,omitCongestion){
+    const rows=feeBreakdown(components,omitCongestion);
+    if(num(total)==null)return rows;
+    const cents=value=>Math.round(value*100);
+    const billed=num(evaluation?.billedEnergyKwh),requested=num(evaluation?.requestedEnergyKwh);
+    const energy=rows.filter(row=>/(^|\.)(energy|energyTimeline)$/.test(row.key));
+    const fees=rows.filter(row=>!energy.includes(row));
+    if(energy.length&&billed>0&&requested!=null&&requested>=0){
+      const energyCents=cents(energy.reduce((sum,row)=>sum+row.amount,0));
+      const approach=Math.max(0,billed-requested);
+      const routeCents=Math.round(energyCents*approach/billed);
+      fees.unshift({label:'Énergie demandée',amount:(energyCents-routeCents)/100},
+        {label:'Énergie du trajet (au prorata des kWh facturés)',amount:routeCents/100});
+    }else fees.unshift(...energy);
+    const difference=cents(total)-fees.reduce((sum,row)=>sum+cents(row.amount),0);
+    if(difference)fees.push({label:Math.abs(difference)===1?'Écart de ventilation ou d’arrondi':'Part du tarif non ventilée',amount:difference/100});
+    fees.push({label:'Total facturé simulé',amount:total});
+    return fees;
+  }
   const postChargeLabels={
     conflicting_a2a_post_charge_grace:'Franchise contradictoire après la charge.',
     post_charge_fee_unknown_for_station:'Frais après la charge non confirmés.',
@@ -1431,7 +1450,7 @@ return {buildIndex,keyFor,TAG};
       const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.collectedAt||detail?.metadata?.validatedAt||detail?.generatedAt);
       const billed=item?.result?.components||{};
       const feeRows=state.status==='priced'&&item?.result?.complete===true?
-        feeBreakdown(billed,hasCongestion&&!including)
+        sessionCostRows(billed,evaluation,displayItem.result.totalEur,hasCongestion&&!including)
           .map(row=>'<div>'+esc(row.label)+' : '+esc(formatCurrencyAmount(row.amount,item.currency||detail?.currency||'EUR'))+'</div>').join(''):'';
       const preauthorisation=billed.guestPreAuthorisation;
       const preauthorisationAmount=preauthorisation?.includedInTotal===false?
@@ -3016,6 +3035,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

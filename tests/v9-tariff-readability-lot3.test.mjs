@@ -16,3 +16,14 @@ assert.match(ui.renderStationLinks(station),/Réseau Tesla/);
 assert.match(ui.renderStationLinks(station),/SuC Tracker/);
 assert.doesNotMatch(ui.renderStationLinks({...station,physicalOperator:{name:'Other'}}),/Réseau Tesla/);
 console.log('V9 Lot 3 lane and Tesla clarity OK');
+
+{
+  const {sessionCostRows}=await import('node:module').then(({createRequire})=>
+    createRequire(import.meta.url)('../v9-production-shell/bridge.js'));
+  for(const [billed,expectedRoute] of [[24,2],[20,0]]){
+    const rows=sessionCostRows({energy:12,connectionFee:1},
+      {requestedEnergyKwh:20,billedEnergyKwh:billed},13,false);
+    assert.equal(rows[1].amount,expectedRoute);
+    assert.equal(rows.slice(0,-1).reduce((sum,row)=>sum+row.amount,0),rows.at(-1).amount);
+  }
+}
