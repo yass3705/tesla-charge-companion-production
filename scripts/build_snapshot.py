@@ -547,7 +547,8 @@ def main():
 
     import refresh_swiss_national as swiss
     from refresh_v9_sources import collection_root
-    swiss_incumbent_manifest = load_json(data_root/"switzerland-static/manifest.json")
+    swiss_incumbent_path = data_root/"switzerland-static/manifest.json"
+    swiss_incumbent_manifest = load_json(swiss_incumbent_path) if swiss_incumbent_path.is_file() else {}
     swiss_incumbent_proof = {"state":"preserved_last_good",
                             "bundleGeneratedAt":swiss_incumbent_manifest.get("generatedAt"),
                             "sourceRetrievedAt":swiss_incumbent_manifest.get("sourceRetrievedAt")}
@@ -569,7 +570,7 @@ def main():
                     copy_file(prepared/file, data_root/file)
                 write_json(overlays/"CH/national-renewal.json", inventory)
                 swiss_proofs={"switzerland-national":inventory,"switzerland-verified-offers":rates}
-    elif a.collections_root:
+    elif a.collections_root and swiss_incumbent_manifest:
         swiss_proofs["switzerland-national"] = {**swiss_incumbent_proof, "reason":"no_admissible_staged_archive"}
 
     # Persist country progress ledgers beside their data so every snapshot is
