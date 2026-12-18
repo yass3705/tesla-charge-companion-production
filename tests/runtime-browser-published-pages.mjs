@@ -87,7 +87,16 @@ async function visit(width,height,touch){
                 evseIds:offer?.evseIds||[],connectorIds:offer?.connectorIds||[],
                 components:best.result.components}];
             }).find(item=>item.evseIds.length);
-            window.__TCC_LIVE_PROOF__={country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
+            const quotes=stations.flatMap(station=>{
+              const q=area.sessionEvaluations?.[station.id];
+              return [q?.best,...(q?.alternatives||[])].filter(item=>item?.result?.complete&&Number.isFinite(item.total));
+            });
+            const channels={};
+            for(const q of quotes){
+              const key=q.kind==='emsp'?q.provider:q.kind;
+              channels[key]=(channels[key]||0)+1;
+            }
+            window.__TCC_LIVE_PROOF__={channels,zeroQuotes:quotes.filter(q=>q.total===0).length,country:area?.query?.countryCode,stations:stations.length,sample:sample||null,
               cards:document.querySelectorAll('#results .v9-result-card').length,
               overflow:document.documentElement.scrollWidth>innerWidth};
           }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
@@ -110,7 +119,7 @@ async function visit(width,height,touch){
       &&files.has('runtime/data/v9/vehicle-profiles.json'));
     assert.ok(publicData.length<=1,'Search mixed immutable public data revisions');
     const [dataRevision,files]=publicData[0]||[null,new Set()];
-    const searchFiles=[...files].filter(file=>file.startsWith('runtime/data/v9/')
+    const searchFiles=[...files].filter(file=>(file.startsWith('runtime/data/')||file.startsWith('snapshot-inputs/'))
       &&!['source-registry.json','vehicle-profiles.json'].includes(file.split('/').at(-1))).sort();
     if(expectedDataRevision){
       assert.equal(dataRevision,expectedDataRevision,'Pages selected an unexpected public data revision');
