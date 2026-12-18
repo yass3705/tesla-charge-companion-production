@@ -32,5 +32,23 @@ class QualifyTests(unittest.TestCase):
             q.qualify({**receipt, "allSha256": "wrong"}, Path("old"), Path("new"), Path("datalab"))
 
 
+class ReviewedTransitions(unittest.TestCase):
+    def test_station_and_sibling_collision_guards(self):
+        import json
+        a = ["A", "name", "street", 49, 0, "operator", 2, [], [["ac", "T2", "AC", 22, 2, [], ["X", "Y"]]]]
+        b = ["B", *a[1:]]
+        def digest(row):
+            return q.sha(json.dumps(row, separators=(",", ":")).encode())
+        old = {"X": {"A"}, "Y": {"A"}}
+        new = {"X": {"B"}, "Y": {"B"}}
+        with patch.object(q, "RENUMBERED", {"A": ("B", 2, digest(a), digest(b))}):
+            self.assertEqual(len(q.verified_moves({"A": a}, {"B": b}, old, new)), 2)
+            for idx in range(1, 9):
+                changed = b.copy()
+                changed[idx] = None
+                self.assertFalse(q.verified_moves({"A": a}, {"B": changed}, old, new))
+            self.assertFalse(q.verified_moves({"A": a}, {"B": b}, old, dict(new, Y={"B", "C"})))
+
+
 if __name__ == "__main__":
     unittest.main()
