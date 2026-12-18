@@ -138,6 +138,10 @@ on:
         description: Publish verified public data without deploying the Pages application
         type: boolean
         default: false
+      prepare_france_only:
+        description: Prepare an isolated France package from the serving site without publishing
+        type: boolean
+        default: false
       prepare_reve_handoff:
         description: Prepare Spain-preserving UI artifact without publishing
         type: boolean
@@ -163,7 +167,91 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && 'v9-global-pages-publish' || format('v9-global-validation-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.publish != true }}
 jobs:
+  prepare-france-only:
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_france_only == true
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live baseline and compile French identity transitions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "${{ inputs.publish == false && inputs.refresh_data == false && inputs.prepare_reve_handoff == false }}" == true ]]
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17236618672/zip > previous.zip
+          echo '2ebf05593d7339f0040464218c8f99636249718051c01319c20bfa6e66e22986  previous.zip' | sha256sum -c
+          unzip -q previous.zip
+          mv v9-global-preview baseline
+          site="https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell"
+          for file in shell-config.json index.html bridge.js; do
+            curl -fsS --retry 2 "$site/$file?frprep=$GITHUB_RUN_ID" | cmp - "baseline/v9-production-shell/$file"
+          done
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data > tip
+          git fetch -q --depth=1 "$url" $(cut -f1 tip)
+          git show FETCH_HEAD:current.json > pointer.json
+          git fetch -q --depth=1 "$url" $(jq -r .revision pointer.json)
+          mkdir live old proof
+          git archive FETCH_HEAD | tar -x -C live
+          git -C old init -q
+          git -C old fetch -q --depth=1 --filter=blob:none https://github.com/yass3705/tesla-charge-companion-data-lab.git 045283b7c074255485138cb9960a678acfffa85b
+          git -C old remote add origin https://github.com/yass3705/tesla-charge-companion-data-lab.git
+          git -C old config remote.origin.promisor true
+          git -C old checkout -q FETCH_HEAD -- data/national/france-irve-static-v9/{all.json.gz,manifest.json}
+          TCC_FR_PREP_SNAPSHOT="$(TZ=Europe/Paris date +%F)-r${GITHUB_RUN_ID}" python scripts/prepare_france_only.py
+          node tests/fr-emsp-zero.cjs
+          python scripts/verify_candidate_manifest.py candidate
+      - name: Exercise assembled sites on localhost
+        run: |
+          set -eu
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 > /tmp/server 2>&1 &
+          for try in {1..30}; do
+            if curl -fsS http://127.0.0.1:8791/candidate/v9-production-shell/shell-config.json >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/fr-local-build.mjs
+          git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - name: Recheck Spain pointer after testing the artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          mv candidate dist/v9-global-preview
+          python scripts/prepare_reve_ui_handoff.py --root dist/v9-global-preview --receipt dist/reve-ui-handoff.json
+          jq -e --arg tip "$(cut -f1 tip)" --slurpfile pointer pointer.json '.branchTip == $tip and .pointer == $pointer[0]' dist/reve-ui-handoff.json
+          # Identical logical manifest, apart from JSON serialization in the handoff script.
+          python - <<'PYTHON'
+          import json, pathlib
+          m=json.loads(pathlib.Path("dist/v9-global-preview/manifest.json").read_bytes())
+          proof=json.loads(pathlib.Path("proof/release.json").read_bytes())
+          assert {e["path"]:e["sha256"] for e in m["files"]} == proof["fileHashes"]
+          PYTHON
+          python scripts/verify_candidate_manifest.py dist/v9-global-preview
+          python scripts/prepare_reve_ui_handoff.py --check-current --receipt dist/reve-ui-handoff.json
+      - name: Retain qualified France package without publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref == 'refs/heads/main' && 'guarded-reve-ui-handoff-not-published' || 'fr-branch-recette-only' }}
+          path: |
+            dist/v9-global-preview/
+            dist/reve-ui-handoff.json
+          retention-days: 2
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: france-only-comparison
+          path: proof/
+          retention-days: 7
+
   build-deploy:
+    if: inputs.prepare_france_only != true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
