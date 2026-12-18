@@ -13,6 +13,8 @@ try{
       if(process.env.TCC_CANDIDATE==='1'&&url.hostname==='yass3705.github.io'&&url.pathname.endsWith('/assets/v9/data-engine.js')){
         return route.fulfill({path:'runtime-overrides/assets/v9/data-engine.js',contentType:'text/javascript'});
       }
+      if(url.hostname==='yass3705.github.io'&&url.pathname.endsWith('/assets/v9/session-engine.js'))
+        return route.fulfill({path:'runtime-overrides/assets/v9/session-engine.js',contentType:'text/javascript'});
       const host=url.hostname;
       return ['yass3705.github.io','raw.githubusercontent.com','cdn.jsdelivr.net','unpkg.com'].includes(host)?route.continue():route.abort();
     });
@@ -41,6 +43,18 @@ try{
           await page.waitForFunction(()=>window.searchArea?.stations,null,{timeout:90000});
         };
         await simulate();
+        if(city==='Le Havre'){
+          const proof=await page.evaluate(()=>{
+            const a=window.searchArea;
+            return a.stations.filter(s=>s.id.includes('M2108')).map(s=>{
+              const e=a.sessionEvaluations[s.id];
+              return {id:s.id,zero:[e?.best,...(e?.alternatives||[])].filter(q=>q?.total===0).length,
+                incomplete:e?.incomplete.map(q=>[q.provider,q.incompletePricingReason])};
+            });
+          });
+          console.log('M2108',width,JSON.stringify(proof));
+          assert.ok(proof.length&&proof.every(s=>!s.zero&&s.incomplete.some(([k,v])=>k==='Electroverse'&&v==='energy_price_not_published')));
+        }
         if(city==='Paris'){
           const choices=page.locator('#v9SubscriptionChoices input');
           const plans=await choices.evaluateAll(items=>items.map(i=>i.value));
