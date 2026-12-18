@@ -229,23 +229,23 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 50265973678,
+        "runId": 50311027998,
         "head": "720dedf65bc8c248899634743c00a9799f024ae1",
         "state": "partial",
-        "parentRunId": 50255789573,
-        "parentGeneration": "6bc6e4cb1fcf6caf3da140b6541c5ead75f62823b7d036b574556a9354b015e1",
+        "parentRunId": 50307961135,
+        "parentGeneration": "a56f1dabe66fe6471feac4cf50b84f41aa9f0f769f145f7f1ab83fff5579144b",
         "cycleId": 49772185585,
-        "generation": "30dd2fd3dca5381930aaea55b0a0e1c147224c309b76bdbb28da7fbc5c4931fb",
+        "generation": "fa1b4e330fa7d1b425f2e232d746adab31117328f6ef9a32a76b6c2f302c0826",
         "published": false,
-        "artifactId": 17213275683,
-        "sourceRetrievedAt": "2026-12-18T09:26:18.794640Z",
-        "archiveSha256": "3d2cf20b4d11e0d5d533c0e90faa1e7fda958ce7776b7df03073bcb37672a15c",
+        "artifactId": 17233571554,
+        "sourceRetrievedAt": "2026-12-18T14:04:21.164482Z",
+        "archiveSha256": "57bbc56b5f75d586c3cc3526c6ca049f7534e8c40b9473742bd0be5f5b3434f1",
         "complete": false,
-        "directOffers": 1182,
+        "directOffers": 1403,
         "excludedPriorOffers": {
-          "identity_review": 7352,
-          "not_yet_extracted": 35630,
-          "tariff_review": 117
+          "identity_review": 7929,
+          "not_yet_extracted": 34813,
+          "tariff_review": 136
         },
         "rejectedNewerArchives": []
       },
@@ -3067,8 +3067,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-18T10:21:55Z",
-          "sha256": "eb754159fba157ecac63d92548c7f297b87a069263a38c1cf2a01c65ef72c6ac",
+          "snapshotAt": "2026-12-18T14:51:06Z",
+          "sha256": "936145b437747b21866630a1f5b2e7814f5316e9d7d6c40c6cc6d86d347b60f2",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 80172,
           "held": 31
@@ -3146,22 +3146,22 @@
         "collection": "BE:energyvision",
         "runtimeSource": "energyvision-be-official",
         "disposition": "staged",
-        "runId": 50047232574,
-        "artifactId": 17112701176,
-        "sourceRetrievedAt": "2026-12-17T11:57:50.829178+00:00",
+        "runId": 50287569681,
+        "artifactId": 17222402563,
+        "sourceRetrievedAt": "2026-12-18T11:39:43.390135+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "BE:energyvision",
-        "runId": 50047232574,
+        "runId": 50287569681,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "artifactId": 17112701176,
-        "sourceRetrievedAt": "2026-12-17T11:57:50.829178+00:00",
+        "artifactId": 17222402563,
+        "sourceRetrievedAt": "2026-12-18T11:39:43.390135+00:00",
         "dateBasis": "operator_collected_at",
-        "archiveSha256": "90ffe6a4fe9e8fcd7d9aeece551029abc402fd535432abe38ca9ee5dd547eed1",
+        "archiveSha256": "f93f9ed8ba58875cfde7f20429a275d086790054f12df9690e7b309ea39d61e3",
         "files": {
-          "data/belgium/energyvision-official-2026-10-13.json.gz": "8d055341e432e3d561cd369597ac96aa38c2ee17078e135f270db2360231c7cb"
+          "data/belgium/energyvision-official-2026-10-13.json.gz": "f63a96235f95c75fdee2a73c4a5d24c3e216548d5a42a6bdc066f43a4c1e5a67"
         },
         "publication": false,
         "rejectedNewerArchives": []
