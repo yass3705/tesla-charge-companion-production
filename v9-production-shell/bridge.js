@@ -872,7 +872,7 @@ return {buildIndex,keyFor,TAG};
     const unproject=(x,y,z)=>{const scale=256*2**z,n=Math.PI-2*Math.PI*y/scale;return{lat:180/Math.PI*Math.atan(Math.sinh(n)),lon:x/scale*360-180};};
     const mapViewKey=JSON.stringify({origin:area?.query?.origin,radiusKm:area?.query?.radiusKm,filters:area?.query?.filters}),savedView=host._v9MapView?.key===mapViewKey?host._v9MapView:null;
     const lats=points.map(row=>Number(row.station.latitude)),lons=points.map(row=>Number(row.station.longitude));
-    let center=points.length?{lat:(Math.min(...lats)+Math.max(...lats))/2,lon:(Math.min(...lons)+Math.max(...lons))/2}:{lat:Number(area?.query?.origin?.lat)||46.6,lon:Number(area?.query?.origin?.lon)||2.2},zoom=12,drag=null;
+    let center=points.length?{lat:(Math.min(...lats)+Math.max(...lats))/2,lon:(Math.min(...lons)+Math.max(...lons))/2}:{lat:Number(area?.query?.origin?.lat)||46.6,lon:Number(area?.query?.origin?.lon)||2.2},zoom=12;
     let viewInitialized=!!savedView;if(savedView){center=savedView.center;zoom=savedView.zoom;}
     const fit=()=>{if(!points.length)return;const width=Math.max(320,canvas?.clientWidth||640),height=Math.max(260,canvas?.clientHeight||380);for(let z=16;z>=3;z--){const p=points.map(row=>project(Number(row.station.latitude),Number(row.station.longitude),z));if(Math.max(...p.map(v=>v.x))-Math.min(...p.map(v=>v.x))<width-70&&Math.max(...p.map(v=>v.y))-Math.min(...p.map(v=>v.y))<height-70){zoom=z;break;}}};
     const draw=()=>{if(!canvas||!tiles||!markers||!canvas.clientWidth)return;host._v9MapView={key:mapViewKey,center:{...center},zoom};const width=canvas.clientWidth,height=canvas.clientHeight,mid=project(center.lat,center.lon,zoom),left=mid.x-width/2,top=mid.y-height/2,world=2**zoom;let tileHtml='';for(let tx=Math.floor(left/256);tx<=Math.floor((left+width)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+height)/256);ty++){if(ty<0||ty>=world)continue;const wrapped=((tx%world)+world)%world;tileHtml+='<img src="https://tile.openstreetmap.org/'+zoom+'/'+wrapped+'/'+ty+'.png" alt="" draggable="false" loading="lazy" style="position:absolute;left:'+(tx*256-left).toFixed(1)+'px;top:'+(ty*256-top).toFixed(1)+'px;width:256px;height:256px;max-width:none">';}tiles.innerHTML=tileHtml;
@@ -907,7 +907,48 @@ return {buildIndex,keyFor,TAG};
     });
     listButton?.addEventListener('click',()=>setMode('list'));mapButton?.addEventListener('click',()=>setMode('map'));
     host.querySelector('.v9-map-zoom-in')?.addEventListener('click',()=>{zoom=Math.min(18,zoom+1);draw();});host.querySelector('.v9-map-zoom-out')?.addEventListener('click',()=>{zoom=Math.max(2,zoom-1);draw();});
-    canvas?.addEventListener('pointerdown',event=>{if(event.target.closest('button,a'))return;drag={x:event.clientX,y:event.clientY,center:project(center.lat,center.lon,zoom)};canvas.setPointerCapture?.(event.pointerId);});canvas?.addEventListener('pointermove',event=>{if(!drag)return;center=unproject(drag.center.x-(event.clientX-drag.x),drag.center.y-(event.clientY-drag.y),zoom);draw();});canvas?.addEventListener('pointerup',()=>{drag=null;});canvas?.addEventListener('pointercancel',()=>{drag=null;});
+    const pointers=new Map();
+    const gesture=()=>{
+      const [first,second]=pointers.values();
+      return second?{x:(first.x+second.x)/2,y:(first.y+second.y)/2,
+        span:Math.hypot(second.x-first.x,second.y-first.y)}:first;
+    };
+    let anchor=null;
+    const startGesture=()=>{
+      const point=gesture();
+      if(!point){anchor=null;return;}
+      const rect=canvas.getBoundingClientRect(),mid=project(center.lat,center.lon,zoom);
+      anchor={zoom,span:point.span,position:unproject(mid.x+point.x-rect.left-rect.width/2,
+        mid.y+point.y-rect.top-rect.height/2,zoom)};
+    };
+    const moveView=(point,position,level)=>{
+      zoom=Math.max(2,Math.min(18,level));
+      const rect=canvas.getBoundingClientRect(),world=project(position.lat,position.lon,zoom);
+      center=unproject(world.x-point.x+rect.left+rect.width/2,world.y-point.y+rect.top+rect.height/2,zoom);
+      draw();
+    };
+    canvas?.addEventListener('dblclick',event=>{
+      if(event.target.closest('button,a'))return;
+      event.preventDefault();
+      const rect=canvas.getBoundingClientRect(),mid=project(center.lat,center.lon,zoom);
+      const point={x:event.clientX,y:event.clientY};
+      moveView(point,unproject(mid.x+point.x-rect.left-rect.width/2,mid.y+point.y-rect.top-rect.height/2,zoom),zoom+1);
+    });
+    canvas?.addEventListener('pointerdown',event=>{
+      if(event.button!==0||event.target.closest('button,a')||pointers.size>=2)return;
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      canvas.setPointerCapture(event.pointerId);
+      startGesture();
+    });
+    canvas?.addEventListener('pointermove',event=>{
+      if(!pointers.has(event.pointerId)||!anchor)return;
+      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      const point=gesture();
+      const step=anchor.span&&point.span?Math.round(Math.log2(point.span/anchor.span)):0;
+      moveView(point,anchor.position,anchor.zoom+step);
+    });
+    const finishPointer=event=>{if(pointers.delete(event.pointerId))startGesture();};
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas?.addEventListener(type,finishPointer);
     canvas?.addEventListener('wheel',event=>{event.preventDefault();zoom=Math.max(2,Math.min(18,zoom+(event.deltaY<0?1:-1)));draw();},{passive:false});
     if(w.ResizeObserver&&canvas){new w.ResizeObserver(()=>{if(host.dataset.v9View==='map')draw();}).observe(canvas);}
     setMode('list');
@@ -1138,6 +1179,25 @@ return {buildIndex,keyFor,TAG};
     }
     if(!hasRuleCharge())add('segmentedPricing','Tarif horaire',components.segmentedPricing?.totalEur);
     return rows;
+  }
+  function sessionCostRows(components,evaluation,total,omitCongestion){
+    const rows=feeBreakdown(components,omitCongestion);
+    if(num(total)==null)return rows;
+    const cents=value=>Math.round(value*100);
+    const billed=num(evaluation?.billedEnergyKwh),requested=num(evaluation?.requestedEnergyKwh);
+    const energy=rows.filter(row=>/(^|\.)(energy|energyTimeline)$/.test(row.key));
+    const fees=rows.filter(row=>!energy.includes(row));
+    if(energy.length&&billed>0&&requested!=null&&requested>=0){
+      const energyCents=cents(energy.reduce((sum,row)=>sum+row.amount,0));
+      const approach=Math.max(0,billed-requested);
+      const routeCents=Math.round(energyCents*approach/billed);
+      fees.unshift({label:'Énergie demandée',amount:(energyCents-routeCents)/100},
+        {label:'Énergie du trajet (au prorata des kWh facturés)',amount:routeCents/100});
+    }else fees.unshift(...energy);
+    const difference=cents(total)-fees.reduce((sum,row)=>sum+cents(row.amount),0);
+    if(difference)fees.push({label:Math.abs(difference)===1?'Écart de ventilation ou d’arrondi':'Part du tarif non ventilée',amount:difference/100});
+    fees.push({label:'Total facturé simulé',amount:total});
+    return fees;
   }
   const postChargeLabels={
     conflicting_a2a_post_charge_grace:'Franchise contradictoire après la charge.',
@@ -1390,7 +1450,7 @@ return {buildIndex,keyFor,TAG};
       const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.collectedAt||detail?.metadata?.validatedAt||detail?.generatedAt);
       const billed=item?.result?.components||{};
       const feeRows=state.status==='priced'&&item?.result?.complete===true?
-        feeBreakdown(billed,hasCongestion&&!including)
+        sessionCostRows(billed,evaluation,displayItem.result.totalEur,hasCongestion&&!including)
           .map(row=>'<div>'+esc(row.label)+' : '+esc(formatCurrencyAmount(row.amount,item.currency||detail?.currency||'EUR'))+'</div>').join(''):'';
       const preauthorisation=billed.guestPreAuthorisation;
       const preauthorisationAmount=preauthorisation?.includedInTotal===false?
@@ -2975,6 +3035,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
