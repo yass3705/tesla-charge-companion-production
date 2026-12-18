@@ -224,7 +224,9 @@
       const rate=result.complete?fxRate(currency,targetCurrency,fxRates):null;
       // A normalized all-zero grid can represent only a waived connection fee.
       // Keep it for location/EVSE evidence, never as a free energy quote.
-      const absentEnergy=offer.metadata?.electraLocationId&&offer.metadata.verifiedZeroEnergy!==true&&
+      const franceElectroverse=station.countryCode==='FR'&&offer.kind==='emsp'&&
+        text(offer.provider).toLowerCase()==='electroverse';
+      const absentEnergy=(offer.metadata?.electraLocationId||franceElectroverse)&&offer.metadata?.verifiedZeroEnergy!==true&&
         result.totalEur===0&&num(currentSession.energyKwh)>0&&
         !(offer.pricing?.rules||[]).some(rule=>rule.pricePerKwh>0||rule.chargePerMinute>0||
           rule.pricePerMinute>0||rule.connectionFee>0||rule.idlePerMinute>0);
