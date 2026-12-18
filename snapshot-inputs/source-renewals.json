@@ -17,24 +17,24 @@
         "collection": "FR:irve_national",
         "runtimeSource": "france-national",
         "disposition": "staged",
-        "runId": 50010460711,
-        "artifactId": 17096465004,
-        "sourceRetrievedAt": "2026-12-17T08:29:28.734946Z",
+        "runId": 50255678547,
+        "artifactId": 17207922075,
+        "sourceRetrievedAt": "2026-12-18T08:20:01.316697Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "FR:irve_national",
-        "runId": 50010460711,
-        "artifactId": 17096465004,
+        "runId": 50255678547,
+        "artifactId": 17207922075,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "archiveSha256": "8e9f3db1e51fae84bb2b5808165a6d105d0ec56348f02cb7f27ccb1e786c72f9",
-        "sourceRetrievedAt": "2026-12-17T08:29:28.734946Z",
-        "allSha256": "59bcc64f91c5730b18f6330c42ba8d2e348bacd7aac99bcc17e83152cbf054fd",
-        "dynamicSha256": "acf2f2b096ff1d205376b143e2df23c80cdb95ca278e4223f9d2c26dae9eb0d0",
-        "stationCount": 53696,
-        "pdcCount": 175418,
-        "dynamicMatchedPdc": 117323,
+        "archiveSha256": "85df46bbecbae840bc3cc1e9197365ed8f488d4e1ea5d9ff02ee5f94b5b964f1",
+        "sourceRetrievedAt": "2026-12-18T08:20:01.316697Z",
+        "allSha256": "123afe4d273354b82cb8e84a9bc81d3dc8215ed93722c81b530f7815604296ac",
+        "dynamicSha256": "453889f8f371d638d02e73c0f48cb7a85eadb4dfefcb4d0c2daae3d066dde554",
+        "stationCount": 53695,
+        "pdcCount": 175499,
+        "dynamicMatchedPdc": 117366,
         "publication": false,
         "rejectedNewerArchives": []
       },
@@ -229,23 +229,23 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 50037574393,
+        "runId": 50255789573,
         "head": "720dedf65bc8c248899634743c00a9799f024ae1",
         "state": "partial",
-        "parentRunId": 50027882648,
-        "parentGeneration": "c8859a36c4e87a2fb5c7205d84f4f4101b9951e0e75541213e7d1cf989f49943",
+        "parentRunId": 50242661020,
+        "parentGeneration": "7cf71e9cee41b03efe7b8d6af4a75d23ea594fc8a6c8df47f907c0846648a100",
         "cycleId": 49772185585,
-        "generation": "c8b0937ea35e7d60678d1bbd03f8baa2d48621aba6e6b1eaa3cc5e21a26e348c",
+        "generation": "6bc6e4cb1fcf6caf3da140b6541c5ead75f62823b7d036b574556a9354b015e1",
         "published": false,
-        "artifactId": 17107996076,
-        "sourceRetrievedAt": "2026-12-17T11:03:01.290298Z",
-        "archiveSha256": "5ea1d517f756986b97b9f4f1535649af9105a39e459933c6dc0702885e81fe66",
+        "artifactId": 17207749700,
+        "sourceRetrievedAt": "2026-12-18T08:20:59.164557Z",
+        "archiveSha256": "0762adff341df87ab11d2cbfe1cabf094ab6758411e8ebc9d9dc678a84a7e506",
         "complete": false,
-        "directOffers": 334,
+        "directOffers": 1116,
         "excludedPriorOffers": {
-          "identity_review": 4090,
-          "not_yet_extracted": 39825,
-          "tariff_review": 32
+          "identity_review": 7167,
+          "not_yet_extracted": 35888,
+          "tariff_review": 110
         },
         "rejectedNewerArchives": []
       },
@@ -274,63 +274,24 @@
         "collection": "CH:national",
         "runtimeSource": "switzerland-national",
         "disposition": "staged",
-        "runId": 50010460711,
-        "artifactId": 17095146676,
-        "sourceRetrievedAt": "2026-12-17T08:29:25.075481+00:00",
+        "runId": 50255678547,
+        "artifactId": 17207827776,
+        "sourceRetrievedAt": "2026-12-18T08:19:47.846223+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
-        "source": "CH:national",
-        "state": "accepted",
-        "runId": 50010460711,
-        "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "artifactId": 17095146676,
-        "sourceRetrievedAt": "2026-12-17T08:29:25.075481+00:00",
-        "archiveSha256": "7d4d91bdfa62bb3b8f518730cfe2dc8ae00b83610932ae9d369c395be87300ab",
-        "files": {
-          "national/national.json": "adda9a53c64cb45105db4704f11da56543ac5aa28bc04674d1f320f124bb7752",
-          "national/manifest.json": "6c748571e709d898e5b5cc0a7994939077091d895f565058581454d765106fb6"
-        },
-        "publication": false,
-        "rejectedNewerArchives": [],
-        "heldNationalRows": 134,
-        "stationCount": 13004,
-        "evseCount": 19645,
-        "runtimeManifestSha256": "d5bc68894c3eb961cb440ba1ba8718022264d1391830bfa2a50afe90b907d746",
-        "runtimeTiles": {
-          "tile_45_8.json.gz": "58810476f90181b444f5b30789533c2d122c461d85ca2a8a1606b82d580663d1",
-          "tile_45_9.json.gz": "af5dddba7ae46c8b03972450ecea611f9960206f5a7b82f5b9081eccdd0afab8",
-          "tile_46_5.json.gz": "9594e9820f6f350b27ac1d791f985e4cc86e8156ba80d7ab85cdfa2ca8d8676b",
-          "tile_46_6.json.gz": "b366924f27c9afe5578ac6afebd084b6e040dc0713e09d29a6f8799a3c0138b5",
-          "tile_46_7.json.gz": "465ed412b3d5a25d7dc38021e832e449e7f90252c8bc16e4b5456cf186832176",
-          "tile_46_8.json.gz": "5a8e313ce9cf65aa25414cc9bab75e47dc9d46a8aca09bae35fd48b01c2f8894",
-          "tile_46_9.json.gz": "bc22a2e6a57cac371b814ec4a49e0c28b8ccef9b19693e5871407dd00eb9051e",
-          "tile_46_10.json.gz": "4fb041bdde06a7f5d5d4da5304f1235c3b8e5566be4a8c2174690452779b896c",
-          "tile_47_6.json.gz": "62428ddb2019fc9e8c64a74803dc17eec5c3cc4b57c608ca7f4b29a574a7fc13",
-          "tile_47_7.json.gz": "ae16c3dd1d8993d891298390dd7501ab3319a92513c489d097b9cc669fd2ca73",
-          "tile_47_8.json.gz": "78a44b708a13e57614adf699adbcacea0f45261738f9bb1f36598059e7382f1b",
-          "tile_47_9.json.gz": "aa07215efdc8e83a2711027c9b1272402a062469f59b007e2a55c28ccd1dbe4f"
-        }
+        "state": "preserved_last_good",
+        "reason": "ValueError",
+        "sourceRetrievedAt": "2026-10-15T01:33:58.039087+00:00"
       },
-      "disposition": "accepted"
+      "disposition": "preserved_last_good"
     },
     {
       "id": "switzerland-verified-offers",
       "countries": [
         "CH"
       ],
-      "served": {
-        "state": "verified_last_good",
-        "sourceRetrievedAt": "2026-10-15T01:34:02.407184+00:00",
-        "directOffers": 14740,
-        "subscriptions": 1496,
-        "excluded": {
-          "evse_missing_or_ambiguous": 3107,
-          "site_connector_or_power_changed": 482
-        },
-        "requalifiedAgainstNationalArtifactId": 17095146676
-      },
-      "disposition": "verified_last_good"
+      "disposition": "runtime_reference_without_current_receipt"
     },
     {
       "id": "morocco-evgo-native",
@@ -341,20 +302,20 @@
         "collection": "MA:evgo",
         "runtimeSource": "morocco-evgo-native",
         "disposition": "staged",
-        "runId": 50010307639,
-        "artifactId": 17096200317,
-        "sourceRetrievedAt": "2026-12-17T08:28:29.220347+00:00",
+        "runId": 50211855862,
+        "artifactId": 17189876524,
+        "sourceRetrievedAt": "2026-12-18T02:45:56.135075+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "MA:evgo",
-        "runId": 50010307639,
-        "artifactId": 17096200317,
+        "runId": 50211855862,
+        "artifactId": 17189876524,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "archiveSha256": "a8a4164fda92546e3edb4cf0743d228d56cbae23028b1b7d3d8784f2be7446da",
-        "sourceRetrievedAt": "2026-12-17T08:28:29.220347+00:00",
-        "dataSha256": "d52034ee66311136f2aad663daa7493ccafdfeef6c55a4436a3a1208e19e80c5",
+        "archiveSha256": "bcc5f7353138df50535b8979bdf53dbfd0ba69701a62f61bfb47b7a69be003fe",
+        "sourceRetrievedAt": "2026-12-18T02:45:56.135075+00:00",
+        "dataSha256": "e95ee06ae2291eac5bb552ae3e6b8984aecbf7d364e84b42a13549b13d2bca76",
         "publication": false,
         "rejectedNewerArchives": []
       },
@@ -3046,21 +3007,21 @@
         "collection": "FR:metropolis_official",
         "runtimeSource": "france-spie-metropolis-direct-exact",
         "disposition": "staged",
-        "runId": 49881018848,
-        "artifactId": 17037559257,
-        "sourceRetrievedAt": "2026-12-16T19:15:16.749421Z",
+        "runId": 50088187444,
+        "artifactId": 17133470935,
+        "sourceRetrievedAt": "2026-12-17T15:31:03.222679Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "FR:metropolis_official",
-        "runId": 49881018848,
+        "runId": 50088187444,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "artifactId": 17037559257,
-        "sourceRetrievedAt": "2026-12-16T19:15:16.749421Z",
-        "archiveSha256": "6e65f711b6280f5af31ac25a2fd505b8cb5f0ec1cdb04ba3b496b3a2131dbf8c",
+        "artifactId": 17133470935,
+        "sourceRetrievedAt": "2026-12-17T15:31:03.222679Z",
+        "archiveSha256": "a30abe8f295f7f2c92ad0cd81b94984791eabd46de755c410d806c6553316cb8",
         "files": {
-          "data/operator_direct/metropolis_official_grand_paris.json": "27491541a94523910c99a9f24d518afd6eaf0e93377bec5031034eda99ad612c"
+          "data/operator_direct/metropolis_official_grand_paris.json": "98a86f0aa32704f83d8a8de22c47ac057bcbb7df49d58a2ae7f914d380f7d244"
         },
         "publication": false,
         "rejectedNewerArchives": [],
@@ -3106,8 +3067,8 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-17T11:57:07Z",
-          "sha256": "5c179e6ec693c8c471a809c1eeed20a5bb8588ada7eb5346bb3ad19e301aa206",
+          "snapshotAt": "2026-12-18T08:31:20Z",
+          "sha256": "603f209841cb73db9fa3e97f58fa5470516ed0ae262c1af070a050b97ad8bcd9",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
           "rawStationCount": 89123,
           "held": 32
@@ -3185,22 +3146,22 @@
         "collection": "BE:energyvision",
         "runtimeSource": "energyvision-be-official",
         "disposition": "staged",
-        "runId": 49844701407,
-        "artifactId": 17022735521,
-        "sourceRetrievedAt": "2026-12-16T16:21:10.153402+00:00",
+        "runId": 50047232574,
+        "artifactId": 17112701176,
+        "sourceRetrievedAt": "2026-12-17T11:57:50.829178+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "BE:energyvision",
-        "runId": 49844701407,
+        "runId": 50047232574,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "artifactId": 17022735521,
-        "sourceRetrievedAt": "2026-12-16T16:21:10.153402+00:00",
+        "artifactId": 17112701176,
+        "sourceRetrievedAt": "2026-12-17T11:57:50.829178+00:00",
         "dateBasis": "operator_collected_at",
-        "archiveSha256": "ff0f808ce13fb036dee87ed59d7b661130c9b25a0f6d3c2612cc20fe65de75a6",
+        "archiveSha256": "90ffe6a4fe9e8fcd7d9aeece551029abc402fd535432abe38ca9ee5dd547eed1",
         "files": {
-          "data/belgium/energyvision-official-2026-10-13.json.gz": "4554222e7ea003ee99c332fdb4219ff2c294e592cdfac380b64c133c669dc2de"
+          "data/belgium/energyvision-official-2026-10-13.json.gz": "8d055341e432e3d561cd369597ac96aa38c2ee17078e135f270db2360231c7cb"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -3216,21 +3177,21 @@
         "collection": "FR:driveco_evse",
         "runtimeSource": "france-driveco-exact-direct",
         "disposition": "staged",
-        "runId": 49881018848,
-        "artifactId": 17036419330,
-        "sourceRetrievedAt": "2026-12-16T19:10:56.414169Z",
+        "runId": 50088187444,
+        "artifactId": 17132516394,
+        "sourceRetrievedAt": "2026-12-17T15:26:27.467997Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "partial",
         "source": "FR:driveco_evse",
-        "runId": 49881018848,
+        "runId": 50088187444,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "artifactId": 17036419330,
-        "sourceRetrievedAt": "2026-12-16T19:10:56.414169Z",
-        "archiveSha256": "5ca39992acf8376112ac9296a1653b9fee584e920d3c5674a59ec6c7d2eb1aa3",
+        "artifactId": 17132516394,
+        "sourceRetrievedAt": "2026-12-17T15:26:27.467997Z",
+        "archiveSha256": "2caeac480bbb2717b1f1c9c58e6d2b0508b6cc25c64b22c1a1bb9c0eb49c5905",
         "files": {
-          "data/operator_direct/driveco_evse_tariffs.json": "7cfcd011c86b316aec710cc609a5b14d8c4e7872ab62ccbd8a61469951f058dd"
+          "data/operator_direct/driveco_evse_tariffs.json": "e7a6e1a7b5bfd14b7193c32d6ceb912d16f51895f0e1a85526e924e8719adcbd"
         },
         "publication": false,
         "rejectedNewerArchives": [],
@@ -3247,20 +3208,20 @@
         "collection": "FR:labornebleue_direct",
         "runtimeSource": "france-labornebleue-live",
         "disposition": "staged",
-        "runId": 49890579910,
-        "artifactId": 17043636244,
-        "sourceRetrievedAt": "2026-12-16T19:56:53.723812Z",
+        "runId": 50103477690,
+        "artifactId": 17140735189,
+        "sourceRetrievedAt": "2026-12-17T16:39:03.562931Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "FR:labornebleue_direct",
-        "runId": 49890579910,
-        "artifactId": 17043636244,
+        "runId": 50103477690,
+        "artifactId": 17140735189,
         "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-        "archiveSha256": "a4fa8f791a26376ef5b07d84002bcd034dd0799ced7c293890317da2a9a5b629",
-        "sourceRetrievedAt": "2026-12-16T19:56:53.723812Z",
-        "dataSha256": "35dd5cdc8c6120f2f11e25b497729085976940bd0e49de685baab46599264589",
+        "archiveSha256": "162fc294131ac245433ca14c9e5e3f69d7a6c16ef9cfdcfa1c267d71695a4f11",
+        "sourceRetrievedAt": "2026-12-17T16:39:03.562931Z",
+        "dataSha256": "3d5d139c1bd5dea5d9b25e0b93234943d1affda82207499be40d59449e29fced",
         "publication": false,
         "rejectedNewerArchives": [],
         "directOffers": 231,
