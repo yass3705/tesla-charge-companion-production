@@ -5,7 +5,7 @@ const require=createRequire(import.meta.url);
 const pricing=require('../runtime-overrides/assets/v9/pricing-engine.js');
 const file=process.argv[2]||'dist/v9-izivia-fast-candidate/snapshot-inputs/FR/direct/izivia_fast_direct_offers.json';
 const data=JSON.parse(readFileSync(file,'utf8'));
-const ac=data.directOffers.find(x=>x.connectorKinds.includes('AC')&&x.metadata.powerKw===22);
+const ac=data.directOffers.find(x=>x.connectorKinds.includes('AC')&&(x.metadata.powerKw===22||(x.minPowerKw===22&&x.maxPowerKw===22)));
 assert.ok(ac,'22 kW Type2 direct offer missing');
 assert.equal(ac.metadata.timeZone,'Europe/Paris');
 assert.ok(ac.pricing.rules.every(x=>x.connectedTimeAfterFreeStepSeconds===60));
