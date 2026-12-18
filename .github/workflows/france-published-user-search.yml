@@ -1,0 +1,22 @@
+name: Recette France des recherches publiées
+on:
+  pull_request:
+    paths:
+      - tests/france-published-user-search.mjs
+      - .github/workflows/france-published-user-search.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - run: node tests/france-published-user-search.mjs
