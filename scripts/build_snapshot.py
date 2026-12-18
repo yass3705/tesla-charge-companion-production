@@ -547,6 +547,7 @@ def main():
 
     import refresh_swiss_national as swiss
     from refresh_v9_sources import collection_root
+    data_root = out/"runtime/data/v9"
     swiss_incumbent_path = data_root/"switzerland-static/manifest.json"
     swiss_incumbent_manifest = load_json(swiss_incumbent_path) if swiss_incumbent_path.is_file() else {}
     swiss_incumbent_proof = {"state":"preserved_last_good",
@@ -555,7 +556,6 @@ def main():
     swiss_proofs = {}
     swiss_staged = collection_root(a.collections_root, swiss.SOURCE)
     if swiss_staged:
-        data_root = out/"runtime/data/v9"
         with tempfile.TemporaryDirectory() as work:
             prepared = pathlib.Path(work)
             try:
