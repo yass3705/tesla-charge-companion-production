@@ -2,6 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+const report=[];
 const review=JSON.parse(zlib.gunzipSync(fs.readFileSync('candidate/snapshot-inputs/FR/irve-source-review.json.gz')));
 const moves=Object.values(review.platforms).flatMap(p=>p.verifiedRenumberings.map(r=>r.offerId));
 const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
@@ -51,7 +52,7 @@ async function run(site,width){
         const e=a.sessionEvaluations[s.id];
         return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete&&Number.isFinite(q.total)).map(q=>[s.id,q.kind==='emsp'?q.provider:q.kind,q.offerId,q.evseId,q.connectorId,q.total,q.subscriptionId||'']);
       });
-      return {active:quotes.filter(q=>q[6]===id),other:quotes.filter(q=>q[6]&&q[6]!==id).length,
+      return {rendered:document.querySelectorAll('[data-v9-lane="subscription:'+id+'"]').length,active:quotes.filter(q=>q[6]===id),other:quotes.filter(q=>q[6]&&q[6]!==id).length,
         belib:quotes.filter(q=>!q[6]&&/belib/i.test(q[2])).length,publicRows:quotes.filter(q=>!q[6]).map(q=>q.slice(0,6))};
     },id);
     console.log('PLAN',site,width,city,id,result.active.length,result.belib,result.other);
@@ -78,7 +79,7 @@ try{
    const removed=diff(a.publicRows,b.publicRows);
    assert.ok(removed.every(q=>q[1]==='Electroverse'&&q[5]===0));
    assert.deepEqual(a.active.map(q=>JSON.stringify(q)).sort(),b.active.map(q=>JSON.stringify(q)).sort());
-   report.push({width,key,priced:b.active.length,publicBelib:b.belib,excludedZeros:removed.length,public:stats(b.publicRows)});
+   report.push({width,key,priced:b.active.length,rendered:b.rendered,publicBelib:b.belib,excludedZeros:removed.length,public:stats(b.publicRows)});
    fs.writeFileSync('proof/plans.json',JSON.stringify(report,null,2));
    console.log('MATRIX',JSON.stringify(report.at(-1)));
   }

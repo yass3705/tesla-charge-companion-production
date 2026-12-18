@@ -39,6 +39,8 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1.55.1
           python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
+          python scripts/verify_candidate_manifest.py candidate
+          node tests/v9-electra-plus-direct.test.mjs candidate
           node tests/fr-subscriptions.mjs
       - uses: actions/upload-artifact@v4
         if: always()
