@@ -1,0 +1,48 @@
+name: Exact French artifact and subscription comparison
+on:
+  push:
+    branches: [qualify/fr-release-matrix]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reopen the immutable candidate and reconstruct its two baseline inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17266015546/zip > site.zip
+          echo 'd78bb61e1a6153927959631c36515900ff66786edb6e325a7c5e3b1c33cfa501  site.zip' | sha256sum -c
+          unzip -q site.zip -d candidate
+          mkdir proof
+          python - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path('candidate')
+          for item in json.load(open(root/'manifest.json'))['files']:
+              assert hashlib.sha256((root/item['path']).read_bytes()).hexdigest()==item['sha256']
+          PY
+          cp -a candidate baseline
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17236618672/zip > previous.zip
+          echo '2ebf05593d7339f0040464218c8f99636249718051c01319c20bfa6e66e22986  previous.zip' | sha256sum -c
+          for f in runtime/assets/v9/session-engine.js v9-production-shell/shell-config.json; do
+            unzip -p previous.zip v9-global-preview/$f >baseline/$f
+          done
+          git fetch --depth=1 origin d58ae1f5eebfb8e95f6d308f70b70e8639315d1f
+          f=snapshot-inputs/FR/irve-source-review.json.gz
+          git show FETCH_HEAD:$f >baseline/$f
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
+          node tests/fr-subscriptions.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: subscription-proof
+          path: proof/
+          retention-days: 30
