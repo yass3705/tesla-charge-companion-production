@@ -42,6 +42,30 @@ try{
         };
         await simulate();
         if(city==='Paris'){
+          const choices=page.locator('#v9SubscriptionChoices input');
+          const plans=await choices.evaluateAll(items=>items.map(i=>i.value));
+          console.log('PLANS',width,plans);
+          assert.ok(plans.length);
+          const id=plans.find(p=>/belib/i.test(p))||plans[0];
+          await page.locator('.v9-subscription-list summary').click();
+          await page.evaluate(()=>window.searchArea=null);
+          await choices.nth(plans.indexOf(id)).check();
+          await page.waitForFunction(id=>window.searchArea?.selectedSubscriptions?.includes(id),id);
+          const result=await page.evaluate(id=>{
+            const a=window.searchArea;
+            const quotes=a.stations.flatMap(s=>{
+              const e=a.sessionEvaluations[s.id];
+              return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete);
+            });
+            return {selected:id,priced:quotes.filter(q=>q.subscriptionId===id).length,
+              publicBelib:quotes.filter(q=>!q.subscriptionId&&/belib/i.test(q.offerId)).length};
+          },id);
+          console.log('SELECTED',width,result);
+          assert.ok(result.priced>0&&result.publicBelib>0);
+          await page.evaluate(()=>document.querySelectorAll('details.v9-subscription-list').forEach(d=>d.open=true));
+          await page.evaluate(()=>window.searchArea=null);
+          await page.locator('.v9-sub-none').click();
+          await page.waitForFunction(()=>window.searchArea?.selectedSubscriptions?.length===0);
           await page.locator('#v9OperatorDropdown summary').click();
           await page.locator('#v9OperatorDropdown input[type=search]').fill('belib');
           const options=page.locator('.v9-operator-choices label:visible input');
