@@ -169,9 +169,10 @@
     });
   }
 
-  function stationMatchesFilters(station,filters={}){
+  function stationMatchesFilters(station,filters={},belibStations){
     if(filters.status&&filters.status!=='all'&&text(station?.status?.state)!==text(filters.status))return false;
-    const selectedOperators=(filters.operatorIds||[]).map(operatorId);if(selectedOperators.length&&!selectedOperators.includes(operatorId(station?.physicalOperator)))return false;
+    const selectedOperators=(filters.operatorIds||[]).map(operatorId);if(selectedOperators.length&&!selectedOperators.includes(operatorId(station?.physicalOperator))
+      &&!(selectedOperators.includes('belib')&&belibStations.has(station.id)))return false;
     const selectedKinds=(filters.connectorKinds||[]).map(v=>text(v).toUpperCase()).filter(v=>v==='AC'||v==='DC');if(selectedKinds.length&&!selectedKinds.some(kind=>stationConnectorKinds(station).has(kind)))return false;
     const minPower=number(filters.minPowerKw),maxPower=number(filters.maxPowerKw);if(minPower!=null||maxPower!=null){const powers=stationPowers(station);if(!powers.length)return false;if(minPower!=null&&!powers.some(p=>p>=minPower))return false;if(maxPower!=null&&!powers.some(p=>p<=maxPower))return false;}return true;
   }
@@ -216,9 +217,19 @@
         const error=new Error(`required physical inventory source failed: ${requiredFailures.map(f=>f.sourceId).join(', ')}`);
         error.code='TCC_V9_REQUIRED_SOURCE_FAILED';error.failures=requiredFailures;error.diagnostics=diagnostics;throw error;
       }
-      const resolved=resolveEntities(items),inRadius=resolved.filter(st=>!query.origin||!Number.isFinite(Number(query.radiusKm))||distanceKm(query.origin,st)<=Number(query.radiusKm)+1e-9),baseFiltered=inRadius.filter(st=>stationMatchesFilters(st,query.filters||{}));
+      const resolved=resolveEntities(items),inRadius=resolved.filter(st=>!query.origin||!Number.isFinite(Number(query.radiusKm))||distanceKm(query.origin,st)<=Number(query.radiusKm)+1e-9);
+      // Bélib’ is a network operated by TotalEnergies. Match the exact EVSE rules before pagination.
+      const belibRules=ruleItems.filter(({rule})=>text(rule.id).startsWith('belib-')&&rule.evseIds?.length);
+      const belibStations=new Set();
+      if(belibRules.length){
+        for(const station of applyOfferRules(inRadius.filter(st=>st.countryCode==='FR'),belibRules)){
+          if(station.offers.some(offer=>text(offer.id).startsWith('belib-')))belibStations.add(station.id);
+        }
+      }
+      const baseFiltered=inRadius.filter(st=>stationMatchesFilters(st,query.filters||{},belibStations));
       const stationLimit=Math.floor(number(query.stationLimit)||0),selected=stationLimit>0&&baseFiltered.length>stationLimit?selectRoutingCandidates(baseFiltered,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2}).slice(0,stationLimit):baseFiltered;
       const availableOperators=deriveOperators(baseFiltered),subscriptionOfferPool=baseFiltered.flatMap(st=>(st.offers||[]).filter(offer=>text(offer?.subscriptionId))); // unbounded subscription census before result cap
+      if(baseFiltered.some(st=>belibStations.has(st.id)))availableOperators.push({id:'belib',name:'Bélib’'});
       const filtered=applyOfferRules(selected,ruleItems),operators=deriveOperators(filtered),routingCandidates=selectRoutingCandidates(filtered,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2});
       return{query:clone(query),stations:filtered,operators,availableOperators,subscriptionOfferPool,routingCandidates,freshness:{generatedAt:new Date().toISOString()},diagnostics:{...diagnostics,fragmentCount:items.length,offerRuleCount:ruleItems.length,mergedStationCount:resolved.length,inRadiusCount:inRadius.length,filteredCount:baseFiltered.length,sourceStationCount:baseFiltered.length,stationLimitApplied:stationLimit>0&&baseFiltered.length>stationLimit,stationLimit:stationLimit>0?stationLimit:null,routingCandidateCount:routingCandidates.length}};
     }

@@ -20,3 +20,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.55.1
       - run: node tests/france-published-user-search.mjs
+        env:
+          TCC_CANDIDATE: ${{ github.event_name == 'pull_request' && '1' || '0' }}
