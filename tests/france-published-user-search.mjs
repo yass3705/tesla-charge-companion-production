@@ -38,6 +38,10 @@ try{
         };
         await simulate();
         if(city==='Paris'){
+          console.log(JSON.stringify(await page.evaluate(()=>({
+            networks:[...document.querySelector('#simOperatorFilter').options].map(o=>[o.value,o.textContent]),
+            example:window.searchArea.stations.filter(s=>s.offers?.some(o=>o.id?.startsWith('belib-'))).slice(0,1).map(s=>[s.id,s.physicalOperator,s.networkBrand])
+          }))));
           await page.locator('#v9OperatorDropdown summary').click();
           await page.locator('#v9OperatorDropdown input[type=search]').fill('belib');
           const options=page.locator('.v9-operator-choices label:visible input');
