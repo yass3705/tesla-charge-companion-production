@@ -1,0 +1,55 @@
+name: FR isolated release
+on:
+  push:
+    branches: [qualify/fr-only-release]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live baseline and compile French identity transitions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17236618672/zip > previous.zip
+          echo '2ebf05593d7339f0040464218c8f99636249718051c01319c20bfa6e66e22986  previous.zip' | sha256sum -c
+          unzip -q previous.zip
+          mv v9-global-preview baseline
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data > tip
+          git fetch -q --depth=1 "$url" $(cut -f1 tip)
+          git show FETCH_HEAD:current.json > pointer.json
+          git fetch -q --depth=1 "$url" $(jq -r .revision pointer.json)
+          mkdir live old proof
+          git archive FETCH_HEAD | tar -x -C live
+          git -C old init -q
+          git -C old fetch -q --depth=1 --filter=blob:none https://github.com/yass3705/tesla-charge-companion-data-lab.git 045283b7c074255485138cb9960a678acfffa85b
+          git -C old remote add origin https://github.com/yass3705/tesla-charge-companion-data-lab.git
+          git -C old config remote.origin.promisor true
+          git -C old checkout -q FETCH_HEAD -- data/national/france-irve-static-v9/{all.json.gz,manifest.json}
+          python scripts/fr_only.py
+          node tests/fr-emsp-zero.cjs
+      - name: Exercise assembled sites on localhost
+        run: |
+          set -eu
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 > /tmp/server 2>&1 &
+          node tests/fr-local-build.mjs
+          git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fr-isolated-site
+          path: candidate/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification
+          path: proof/
+          retention-days: 30
