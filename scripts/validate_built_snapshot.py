@@ -416,7 +416,11 @@ def main():
     labels={x["label"] for x in ma["sources"]}
     base_labels={"EVGO","FastVolt","FastVolt tariff","Kilowatt inventory","Kilowatt native","Kilowatt overlay","EVOne policy"}
     assert base_labels <= labels
-    assert ma["knownSourceCounts"]["EVGO"]["stations"]==17
+    evgo = load(root/"snapshot-inputs/MA/sources/evgo-production.json")
+    count = len(evgo["stations"])
+    points = sum(len(st["evses"]) for st in evgo["stations"])
+    assert count >= 17 and points >= 43
+    assert ma["knownSourceCounts"]["EVGO"] == {"stations":count,"evses":points}
     assert ma["knownSourceCounts"]["FastVolt"]["productionCandidates"]==97
     assert ma["knownSourceCounts"]["Kilowatt"]["tariffResolvedStations"]==43
     assert (root/"snapshot-inputs/MA/sources/evgo-production.json").exists()

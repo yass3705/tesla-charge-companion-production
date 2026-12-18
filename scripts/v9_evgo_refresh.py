@@ -34,7 +34,10 @@ def qualify(old, data, receipt):
             or next_data.get("source_host") != "cp.evgo.ma" or next_data.get("schema_version") != 4
             or utc(next_data["generated_at"]) < utc(old["generated_at"])):
         raise ValueError("Source generation mismatch or older than fallback")
-    if not coverage(next_data):
+    prior, latest = coverage(old), coverage(next_data)
+    if any(not ids.issubset(latest.get(sid, set())) for sid, ids in prior.items()):
+        raise ValueError("EVGO identity regression")
+    if not latest:
         raise ValueError("Empty source inventory")
     return next_data
 

@@ -17,6 +17,24 @@ MANIFEST = "national/manifest.json"
 PROJECTION = "projections/generation.json"
 
 
+class SwissNationalEmpty(ValueError):
+    """The verified archive has no eligible Swiss physical records."""
+
+
+def eligible_inventory(feed):
+    entries = swiss.collect_national(feed)
+    selected = []
+    for entry in entries:
+        _, _, _, record = entry
+        country = (record.get("Address") or {}).get("Country")
+        lat, lon = swiss.coords(record)
+        if country in ("CH", "CHE") and lat is not None and lon is not None and 45.7 <= lat <= 47.9 and 5.9 <= lon <= 10.6:
+            selected.append(entry)
+    if not selected:
+        raise SwissNationalEmpty("Swiss national archive contains no eligible inventory")
+    return entries, selected
+
+
 def prepare(raw, artifact):
     if len(raw) != artifact["size_in_bytes"] or ("sha256:" + sha(raw)) != artifact["digest"]:
         raise ValueError("Invalid Swiss archive hash")
@@ -36,6 +54,7 @@ def prepare(raw, artifact):
             or report["freshTariffProof"] is not False
             or utc(national["retrievedAt"]) > utc(artifact["created_at"])):
         raise ValueError("Swiss national proof differs from its publication")
+    eligible_inventory(json.loads(raw_national))
     files = {NATIONAL: raw_national, MANIFEST: raw_manifest}
     receipt = {"source": SOURCE, "state": "accepted", "runId": ref["id"],
                "sourceCommit": ref["head_sha"], "artifactId": artifact["id"],
@@ -84,17 +103,12 @@ def retain_tariffs(original, prior_index, latest_index):
 
 def compile_inventory(collection, baseline_static, baseline_offers, output):
     receipt = json.loads((collection / "source-receipt.json").read_bytes())
-    feed = json.loads((collection / NATIONAL).read_bytes())
-    entries = swiss.collect_national(feed)
-    candidates = []
-    for entry in entries:
-        _, _, _, record = entry
-        country = (record.get("Address") or {}).get("Country")
-        lat, lon = swiss.coords(record)
-        if country in ("CH", "CHE") and lat is not None and lon is not None and 45.7 <= lat <= 47.9 and 5.9 <= lon <= 10.6:
-            candidates.append(entry)
-    if not candidates or not baseline_offers.exists():
-        raise ValueError("Swiss inventory cannot be requalified")
+    incumbent = json.loads((baseline_static / "manifest.json").read_bytes())
+    if utc(receipt["sourceRetrievedAt"]) <= utc(incumbent["generatedAt"]):
+        raise ValueError("Swiss national archive does not advance the prior inventory")
+    entries, candidates = eligible_inventory(json.loads((collection / NATIONAL).read_bytes()))
+    if not baseline_offers.exists():
+        raise ValueError("Swiss inventory cannot be requalified without baseline offers")
     directory = output / "switzerland-static"
     existing_root = getattr(swiss, "OUT_DIR", None)
     try:

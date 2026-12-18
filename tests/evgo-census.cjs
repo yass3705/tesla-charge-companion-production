@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const adapter=require('../runtime-owned/assets/v9/adapters/morocco-public.js');
+const raw=JSON.parse(require('fs').readFileSync(process.argv[2]));
+const clone=structuredClone(raw.stations[0]);
+clone.locationId='new-site';
+clone.evses=Array.from({length:2},(_,i)=>({...clone.evses[0],id:'new-'+i}));
+raw.stations.push(clone);
+assert.throws(()=>adapter.normalizeEvgoDataset(raw),/census/);
+raw.summary.station_count++;
+raw.summary.evse_count+=2;
+assert.equal(adapter.normalizeEvgoDataset(raw).length,raw.summary.station_count);
+clone.evses[0].id=raw.stations[0].evses[0].id;
+assert.throws(()=>adapter.normalizeEvgoDataset(raw),/identity/);

@@ -547,18 +547,22 @@ def main():
 
     import refresh_swiss_national as swiss
     from refresh_v9_sources import collection_root
+    data_root = out/"runtime/data/v9"
+    swiss_incumbent_path = data_root/"switzerland-static/manifest.json"
+    swiss_incumbent_manifest = load_json(swiss_incumbent_path) if swiss_incumbent_path.is_file() else {}
+    swiss_incumbent_proof = {"state":"preserved_last_good",
+                            "bundleGeneratedAt":swiss_incumbent_manifest.get("generatedAt"),
+                            "sourceRetrievedAt":swiss_incumbent_manifest.get("sourceRetrievedAt")}
     swiss_proofs = {}
     swiss_staged = collection_root(a.collections_root, swiss.SOURCE)
     if swiss_staged:
-        data_root = out/"runtime/data/v9"
         with tempfile.TemporaryDirectory() as work:
             prepared = pathlib.Path(work)
             try:
                 inventory, rates = swiss.compile_inventory(swiss_staged, data_root/"switzerland-static",
                                                           data_root/"switzerland-offers.json", prepared)
             except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
-                swiss_proofs["switzerland-national"] = {"state":"preserved_last_good", "reason":type(error).__name__,
-                    "sourceRetrievedAt":load_json(data_root/"switzerland-static/manifest.json").get("generatedAt")}
+                swiss_proofs["switzerland-national"] = {**swiss_incumbent_proof, "reason":type(error).__name__}
             else:
                 shutil.rmtree(data_root/"switzerland-static")
                 shutil.move(prepared/"switzerland-static", data_root/"switzerland-static")
@@ -566,6 +570,8 @@ def main():
                     copy_file(prepared/file, data_root/file)
                 write_json(overlays/"CH/national-renewal.json", inventory)
                 swiss_proofs={"switzerland-national":inventory,"switzerland-verified-offers":rates}
+    elif a.collections_root and swiss_incumbent_manifest:
+        swiss_proofs["switzerland-national"] = {**swiss_incumbent_proof, "reason":"no_admissible_staged_archive"}
 
     # Persist country progress ledgers beside their data so every snapshot is
     # self-describing and auditable.
@@ -1208,13 +1214,14 @@ def main():
             else:
                 copy_file(src,ma/"sources"/dst_name)
             present.append(entry)
+    evgo_counts = load_json(ma/"sources/evgo-production.json")["summary"]
     write_json(ma/"manifest.json",{
       "schemaVersion":1,
       "country":"MA",
       "coverage":"partial-cpo-consolidated",
       "sources":present,
       "knownSourceCounts":{
-        "EVGO":{"stations":17,"evses":43},
+        "EVGO":{"stations":evgo_counts["station_count"],"evses":evgo_counts["evse_count"]},
         "FastVolt":{"productionCandidates":97},
         "Kilowatt":{"productionStations":43,"tariffResolvedStations":43},
         "TotalEnergies":{"stations":18,"connectors":38,"pricedConnectors":38,"liveStatusConnectors":38}
