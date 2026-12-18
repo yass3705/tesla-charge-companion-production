@@ -34,7 +34,14 @@ jobs:
           set -euo pipefail
           [[ "$TCC_RUN" =~ ^[0-9]+$ ]]
           if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TCC_RUN/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -Eq '^[0-9]+$'; then
-            echo "id=$TCC_RUN" >> "$GITHUB_OUTPUT"
+            snapshot_run=$TCC_RUN
+            path=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TCC_RUN" --jq .path)
+            if [[ "$path" == ".github/workflows/deploy-exact-reve-ui-handoff.yml" ]]; then
+              title=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TCC_RUN" --jq .display_title)
+              [[ "$title" =~ ^Guarded\ Pages\ handoff\ from\ ([0-9]+)$ ]]
+              snapshot_run=${BASH_REMATCH[1]}
+            fi
+            echo "id=$snapshot_run" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             echo "::error::This run did not publish Pages."
             exit 1
