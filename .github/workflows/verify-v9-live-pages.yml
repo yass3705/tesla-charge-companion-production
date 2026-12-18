@@ -25,6 +25,9 @@ jobs:
     outputs:
       run_id: ${{ steps.run.outputs.id }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Require a successful Pages deployment job
         id: run
         env:
@@ -34,7 +37,8 @@ jobs:
           set -euo pipefail
           [[ "$TCC_RUN" =~ ^[0-9]+$ ]]
           if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TCC_RUN/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -Eq '^[0-9]+$'; then
-            echo "id=$TCC_RUN" >> "$GITHUB_OUTPUT"
+            snapshot_run=$(bash scripts/pages_snapshot_run.sh "$TCC_RUN")
+            echo "id=$snapshot_run" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             echo "::error::This run did not publish Pages."
             exit 1
