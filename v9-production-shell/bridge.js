@@ -2067,24 +2067,48 @@ return {buildIndex,keyFor,TAG};
     });
   }
 
-  function powerLaneSummary(group,lane,fxRates,include){
+  function directSubscriptionApplies(source,item,pdc){
+    if(!source||source.kind!=='subscription'||source.subscriptionId!==item.subscriptionId)return false;
+    const metadata=source.metadata||{};
+    // Only subscriptions with evidence that they belong to the operator's own channel.
+    const belib=['belib-resident','belib-nonresident'].includes(source.subscriptionId)&&
+      metadata.network==='Belib'&&metadata.verifiedScope==='exact_evse'&&source.evseIds?.length;
+    const electra=ELECTRA_PLUS_PLANS.some(plan=>plan.id===source.subscriptionId)&&
+      text(metadata.baseOfferId).startsWith('electra-direct-exact:')&&metadata.verified===true;
+    if(!belib&&!electra)return false;
+    const tokens=[pdc.id,...pdc.evses.flatMap(evse=>[evse.id,evse.evseId,evse.officialEvseId,...(evse.aliases||[])])];
+    const connectors=pdc.evses.flatMap(evse=>(evse.connectors||[]).map(c=>c.id||c.connectorId));
+    return offerAppliesToEvseGroup(source,tokens,connectors);
+  }
+  function powerLaneSummary(group,lane,fxRates,include,selectedSubscriptions=[]){
     const states=group.variants.flatMap(row=>row.pdcEntries.map(pdc=>{
-      const scoped={...row.station,evses:pdc.evses},state=tariffLaneState(row.evaluation,scoped,lane);
-      if(state.item?.congestion?.available)state.item=adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,lane),row.evaluation.recoveredKm,include);
-      return state;
+      const scoped={...row.station,evses:pdc.evses};
+      const read=category=>{
+        const state=tariffLaneState(row.evaluation,scoped,category);
+        if(state.item?.congestion?.available)state.item=adjustedItem(state.item,congestionLaneKey(scoped,row.evaluation,category),row.evaluation.recoveredKm,include);
+        return state;
+      };
+      if(lane==='direct'){
+        const applicable=[...new Set(selectedSubscriptions)].map(id=>read('subscription:'+id))
+          .filter(state=>state.status==='priced'&&directSubscriptionApplies(
+            scoped.offers?.find(offer=>text(offer.id||offer.offerId)===text(state.item.offerId)),state.item,pdc))
+          .sort((a,b)=>a.item.total-b.item.total);
+        if(applicable.length)return {...applicable[0],subscribed:true};
+      }
+      return read(lane);
     }));
     if(!states.length||states.every(state=>state.status==='missing'))return'Prix non disponible';
     if(states.every(state=>state.status==='priced')){
       // Offer identities remain per PDC, but do not imply different scenario totals.
-      const signatures=new Set(states.map(({item})=>JSON.stringify([
-        text(item.currency).toUpperCase(),text(item.targetCurrency||'EUR').toUpperCase(),
+      const signatures=new Set(states.map(({item,subscribed})=>JSON.stringify([
+        Boolean(subscribed),text(item.currency).toUpperCase(),text(item.targetCurrency||'EUR').toUpperCase(),
         num(item.total),displayAmount(item,fxRates)
       ])));
       if(signatures.size===1){
         const fees=new Set(states.map(({item})=>item.congestion?.feeAmount));
         const fee=states[0].item.congestion?.feeAmount;
         const note=fees.size===1&&fee>0?' · '+(include?'dont ':'hors ')+fee.toFixed(2).replace('.',',')+' '+(states[0].item.targetCurrency||'EUR')+' de congestion':'';
-        return 'Prix calculé · '+displayAmount(states[0].item,fxRates)+note;
+        return 'Prix calculé · '+displayAmount(states[0].item,fxRates)+(states[0].subscribed?' · avec abonnement':'')+note;
       }
     }
     if(states.every(state=>state.status==='ambiguous'||state.status==='unresolved'))return'Tarif incalculable';
@@ -2116,7 +2140,7 @@ return {buildIndex,keyFor,TAG};
     const powerHtml=card.powerGroups.map(group=>{
       const lanes=[['direct','Direct','#f4a64a'],['electra','Electra','#74d7ec'],['electroverse','Electroverse','#c9b3f4']];
       const summary='<span class="v9-power-lane-grid">'+lanes.map(([id,label,color])=>
-        '<span class="v9-power-lane" style="border-color:'+color+'"><b>'+label+'</b><small>'+esc(powerLaneSummary(group,id,fx,include))+'</small></span>').join('')+'</span>';
+        '<span class="v9-power-lane" style="border-color:'+color+'"><b>'+label+'</b><small>'+esc(powerLaneSummary(group,id,fx,include,subs))+'</small></span>').join('')+'</span>';
       const byPdc=new Map();
       for(const row of group.variants)for(const pdc of row.pdcEntries){
         const variants=byPdc.get(pdc.id)||[];variants.push({row,pdc});byPdc.set(pdc.id,variants);
