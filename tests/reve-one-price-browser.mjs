@@ -40,6 +40,13 @@ async function test(site){
    await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
    await page.locator('nav button[data-tab="compare"]').click();
    await page.locator('#v9AllNetworks').click();
+   await page.evaluate(()=>{
+     document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true);
+     for(const id of ['simNow','simTarget','simDate','simTime']){
+       const d=document.getElementById(id)?.closest('details');
+       if(d)d.open=true;
+     }
+   });
    for(const [k,v] of Object.entries({simOrigin:'43.265143, -2.948088',simMaxDistance:'2',simNow:'20',simTarget:'80',simDate:'2026-12-19',simTime:'14:30'}))
      await page.locator('#'+k).fill(v);
    const report=await page.evaluate(async({prefix,tile,id,digest})=>{
