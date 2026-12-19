@@ -287,9 +287,12 @@ if __name__=="__main__":
             raise ValueError("Production anchor or provider frontier advanced")
         site_manifest=args.out/"candidate/manifest.json"
         verify_bundle(args.out/"candidate")
-        if (sha(site_manifest.read_bytes())!=args.approved_site
-                or sha((args.out/"exact-data/data-manifest.json").read_bytes())!=args.approved_public):
+        exact_data=args.out/"exact-data"
+        source_manifest=(exact_data/"data-manifest.json").read_bytes()
+        if sha(site_manifest.read_bytes())!=args.approved_site or sha(source_manifest)!=args.approved_public:
             raise ValueError("Approved artifact hashes changed after preflight")
+        if any(sha((exact_data/safe(path)).read_bytes())!=digest for path,digest in json.loads(source_manifest)["files"].items()):
+            raise ValueError("Approved data bytes changed before official Pages deployment")
         if subprocess.check_output(["git","ls-remote","--exit-code",SITE,"refs/heads/main"],text=True,timeout=40).split()[0]!=os.environ["GITHUB_SHA"]:
             raise ValueError("Main writer revision changed after approval")
     else:
