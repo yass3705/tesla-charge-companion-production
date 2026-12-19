@@ -1,0 +1,62 @@
+name: Qualify one frozen newer REVE frontier without publication
+on:
+  pull_request:
+    branches: ['qualify/reve-one-price-rebind-20261219']
+    paths:
+      - '.github/workflows/qualify-reve-frontier-rebind.yml'
+      - 'scripts/qualify_reve_frontier_rebind.py'
+      - 'tests/reve-frontier-browser.mjs'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  rebind:
+    if: github.event.pull_request.head.ref == 'qualify/reve-frozen-frontier-20261219' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify the exact previously qualified package and proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expected_head=6a6b0badad9b2272c132271b66bd3c3300f4698d
+          endpoint="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$endpoint/runs/50487444861" | jq -e --arg h "$expected_head" '.event=="pull_request" and .head_sha==$h and .run_attempt==1 and .conclusion=="success"'
+          gh api "$endpoint/artifacts/17309353683" | jq -e '.workflow_run.id==50487444861 and .name=="tcc-v9-spain-rebind-not-published" and .expired==false'
+          gh api "$endpoint/artifacts/17310135111" | jq -e '.workflow_run.id==50487444861 and .name=="tcc-v9-spain-rebind-proof" and .expired==false'
+          gh api "$endpoint/artifacts/17309353683/zip" > site.zip
+          gh api "$endpoint/artifacts/17310135111/zip" > prior-proof.zip
+          echo 'ce5b089901c42f41b045b4fd02955118c3d4b7b98d65e2eb03153f76bc7af090  site.zip' | sha256sum -c
+          echo '04608f141ef31be1ce46ec5596488e0c8949ee850e01550ca37a2410ccfbd4f1  prior-proof.zip' | sha256sum -c
+      - name: Apply exact Spain-only REVE archive without extraction or publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/qualify_reve_frontier_rebind.py --site-archive site.zip --proof-archive prior-proof.zip --work reve-frontier
+      - name: Replay all changed Spanish offers in the real browser engine
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python3 -m http.server 8793 --bind 127.0.0.1 --directory reve-frontier >/tmp/reve-one-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8793/candidate/manifest.json >/dev/null && break; sleep 1; done
+          node tests/reve-frontier-browser.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tcc-v9-spain-frozen-frontier-not-published
+          path: reve-frontier/candidate/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tcc-v9-spain-frozen-frontier-proof
+          path: |
+            reve-frontier/reve-frontier-proof.json
+            reve-frontier/reve-frontier-browser-proof.json
+            reve-frontier/after-data/data-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
