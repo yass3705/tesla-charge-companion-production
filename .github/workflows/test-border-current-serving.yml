@@ -1,0 +1,58 @@
+name: Check border recipe on the current serving data
+on:
+  push:
+    branches: [qualify/tcc-border-clean-20261219]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  border-no-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact currently served data and prepared border engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = yass3705/tesla-charge-companion-production
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/v9-public-data > public-tip.txt
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17300602029/zip" > exact-prep.zip
+          echo 'b8827d02281892777ccd3577236dd4193ae2eb0ce0bdd31cf1b5f0af5ce43a19  exact-prep.zip' | sha256sum -c
+          mkdir unpack
+          unzip -q exact-prep.zip -d unpack
+          mv unpack/v9-global-preview candidate
+          python scripts/verify_candidate_manifest.py candidate
+          python - <<'PY'
+          import json, pathlib
+          p=json.load(open('unpack/reve-ui-handoff.json'))
+          tip=pathlib.Path('public-tip.txt').read_text().split()[0]
+          assert p['branchTip']==tip
+          assert p['pointer']['revision']=='c08dc4666e82df99f9617259cffb79525e13e153'
+          pathlib.Path('serving-receipt.json').write_text(json.dumps(p,indent=2))
+          PY
+          cmp candidate/runtime/assets/v9/data-engine.js runtime-overrides/assets/v9/data-engine.js
+          cmp candidate/v9-production-shell/bridge.js v9-production-shell/bridge.js
+          cp -a --reflink=auto candidate before
+          git archive e4b3fa3a18b188016619ff6ea80a5bd886f5e949 runtime-overrides/assets/v9/data-engine.js >/dev/null 2>&1 || git fetch --no-tags --depth=1 origin e4b3fa3a18b188016619ff6ea80a5bd886f5e949
+          git show e4b3fa3a18b188016619ff6ea80a5bd886f5e949:runtime-overrides/assets/v9/data-engine.js > before/runtime/assets/v9/data-engine.js
+          git show e4b3fa3a18b188016619ff6ea80a5bd886f5e949:v9-production-shell/bridge.js > before/v9-production-shell/bridge.js
+      - name: Compare live-packaged border and inland results
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
+          node tests/tcc-border-shared-candidate.mjs
+          git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/v9-public-data | cmp - public-tip.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: border-current-serving-evidence-no-publication
+          path: |
+            border-shared-proof.json
+            serving-receipt.json
+          if-no-files-found: error
+          retention-days: 7
