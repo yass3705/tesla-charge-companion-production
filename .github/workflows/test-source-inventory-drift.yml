@@ -1,0 +1,22 @@
+name: Verify source inventory drift (no publication)
+on:
+  pull_request:
+    paths:
+      - runtime-owned/assets/v9/adapters/morocco-public.js
+      - scripts/source_inventory_drift.py
+      - scripts/v9_evgo_refresh.py
+      - tests/v9-source-volume-drift.test.cjs
+      - tests/test_v9_evgo_refresh.py
+      - .github/workflows/test-source-inventory-drift.yml
+permissions:
+  contents: read
+jobs:
+  qualify-source-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/v9-source-volume-drift.test.cjs
+      - run: python3 -m unittest discover -s tests -p test_v9_evgo_refresh.py

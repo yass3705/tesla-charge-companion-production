@@ -8,6 +8,34 @@
   const number=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
   const slug=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
   const validMoroccoGps=(lat,lon)=>lat!=null&&lon!=null&&lat>=20&&lat<=37&&lon>=-18&&lon<=0;
+  // Historical volume is diagnostic; same-generation integrity is separate.
+  function checkCoverage(source,metric,observed,reference){
+    if(!Number.isSafeInteger(observed)||observed<=0)throw new Error(`${source}: empty or invalid ${metric}`);
+    if(observed!==reference&&typeof console!=='undefined'&&typeof console.warn==='function')
+      console.warn(`${source}: ${metric} ${reference} → ${observed} (volume drift)`);
+  }
+  function uniqueIdSet(rows,key,label){
+    if(!Array.isArray(rows)||!rows.length)throw new Error(`Empty ${label}`);
+    const ids=new Map();
+    for(const row of rows){
+      const id=text(row?.[key]);
+      if(!id||ids.has(id))throw new Error(`Missing or duplicate ${label} identifier ${id}`);
+      ids.set(id,row);
+    }
+    return ids;
+  }
+  function evgoInventoryCoverage(stations,label){
+    const byStation=uniqueIdSet(stations,'locationId',`${label} stations`),all=new Set(),byEvseByStation=new Map();
+    for(const [sid,st] of byStation){
+      const evses=uniqueIdSet(st.evses,'id',`${label} EVSE at ${sid}`);
+      byEvseByStation.set(sid,evses);
+      for(const id of evses.keys()){
+        if(all.has(id))throw new Error(`Duplicate ${label} EVSE identifier ${id}`);
+        all.add(id);
+      }
+    }
+    return {byStation,byEvseByStation,count:all.size};
+  }
   async function fetchJson(url,fetchImpl){const f=fetchImpl||(typeof fetch==='function'?fetch.bind(globalThis):null);if(!f)throw new Error('fetch unavailable');const r=await f(url,{cache:'no-cache'});if(!r.ok)throw new Error(`resource unavailable (${r.status}): ${url}`);return r.json();}
 
   function evgoClassify(evse){
@@ -27,23 +55,30 @@
   }
   function applyEvgoStatusOverlay(dataset,overlay){
     const base=JSON.parse(JSON.stringify(dataset||{})),baseStations=Array.isArray(base.stations)?base.stations:[],freshStations=Array.isArray(overlay?.stations)?overlay.stations:[];
-    if(baseStations.length!==17||freshStations.length!==17)throw new Error(`EVGO overlay expected 17/17 stations, got ${baseStations.length}/${freshStations.length}`);
-    const byLocation=new Map(freshStations.map(st=>[text(st.locationId),st]));let overlayEvseCount=0;
+    const baseIds=evgoInventoryCoverage(baseStations,'EVGO inventory'),freshIds=evgoInventoryCoverage(freshStations,'EVGO overlay');
+    if(baseIds.byStation.size!==freshIds.byStation.size)throw new Error('EVGO overlay station identities differ from inventory');
     for(const st of baseStations){
-      const fresh=byLocation.get(text(st.locationId));if(!fresh)throw new Error(`EVGO overlay missing station ${st.locationId}`);
-      const freshEvses=Array.isArray(fresh.evses)?fresh.evses:[];overlayEvseCount+=freshEvses.length;
-      const byEvse=new Map(freshEvses.map(e=>[text(e.id),e]));
+      const sid=text(st.locationId),fresh=freshIds.byStation.get(sid);if(!fresh)throw new Error(`EVGO overlay missing station ${sid}`);
+      const byEvse=freshIds.byEvseByStation.get(sid);
+      if(baseIds.byEvseByStation.get(sid).size!==byEvse.size)throw new Error(`EVGO overlay EVSE identities differ at ${sid}`);
       st.evses=(st.evses||[]).map(e=>{const next=byEvse.get(text(e.id));if(!next)throw new Error(`EVGO overlay missing EVSE ${st.locationId}/${e.id}`);const merged={...e,status:next.status,isAvailable:next.isAvailable,isLongTermUnavailable:next.isLongTermUnavailable,isTemporarilyUnavailable:next.isTemporarilyUnavailable};merged.operational_class=evgoClassify(merged);return merged;});
       st.updatedAt=fresh.updatedAt||st.updatedAt||overlay?.source_generated_at||null;
     }
-    if(overlayEvseCount!==43)throw new Error(`EVGO overlay expected 43 EVSE, got ${overlayEvseCount}`);
     return base;
   }
   function normalizeEvgoDataset(dataset,{sourceId='morocco-evgo-native',statusFresh=true,statusGeneratedAt=null}={}){
-    const stations=Array.isArray(dataset?.stations)?dataset.stations:[],errors=[];let evseCount=0;
-    if(stations.length!==17)errors.push(`expected 17 EVGO stations, got ${stations.length}`);
-    for(const st of stations){if(!validMoroccoGps(number(st.latitude),number(st.longitude)))errors.push(`invalid EVGO GPS ${st.locationId}`);for(const e of st.evses||[]){evseCount++;if(text(e.operational_class)!==evgoClassify(e))errors.push(`EVGO status mismatch ${st.locationId}/${e.id}`);}}
-    if(evseCount!==43)errors.push(`expected 43 EVGO EVSE, got ${evseCount}`);if(errors.length)throw new Error(errors.join('; '));
+    const stations=dataset?.stations,errors=[];
+    const coverage=evgoInventoryCoverage(stations,'EVGO inventory');
+    if(dataset.summary&&(dataset.summary.station_count!==stations.length||dataset.summary.evse_count!==coverage.count))
+      throw new Error('EVGO census disagrees with source manifest');
+    for(const st of stations){
+      if(!validMoroccoGps(number(st.latitude),number(st.longitude)))errors.push(`invalid EVGO GPS ${st.locationId}`);
+      for(const e of st.evses){
+        if(text(e.operational_class)!==evgoClassify(e))errors.push(`EVGO status mismatch ${st.locationId}/${e.id}`);
+        if(e.tariffId!=null&&(e.isFree===true||number(e.priceMAD)===0))errors.push(`EVGO referenced tariff cannot be free ${st.locationId}/${e.id}`);
+      }
+    }
+    if(errors.length)throw new Error(errors.join('; '));
     return stations.map(st=>{
       const evses=(st.evses||[]).map(e=>({id:`evgo:${text(e.id)}`,aliases:[`evgo-evse:${text(e.id)}`],label:text(e.identifier)||text(e.id),connectors:(e.connectors||[{id:e.id,name:text(e.currentType)}]).map((c,i)=>({id:`evgo:${text(e.id)}:connector:${text(c?.id)||i}`,kind:text(e.currentType).toUpperCase()==='DC'?'DC':'AC',powerKw:number(e.maxPower)??number(e.powerCandidateKW),powerSource:number(e.maxPower)!=null?'native':number(e.powerCandidateKW)!=null?text(e.powerCandidateSource)||'candidate':null,plugName:text(c?.name)||null})),status:{state:statusFresh?evgoClassify(e):'unknown',nativeState:text(e.status),isAvailable:e.isAvailable===true,isLongTermUnavailable:e.isLongTermUnavailable===true,isTemporarilyUnavailable:e.isTemporarilyUnavailable===true,freshness:statusFresh?'fresh':'stale'},model:text(e.chargePointModel)||null}));
       const free=(st.evses||[]).length>0&&(st.evses||[]).every(e=>e?.isFree===true&&number(e?.priceMAD)===0);
@@ -54,10 +89,10 @@
   const FASTVOLT_OVERRIDE={W00057:{siteBrand:'Afriquia',connectors:[...Array.from({length:4},(_,i)=>({id:`fastvolt:W00057:ccs:${i+1}`,kind:'DC',plugName:'CCS2',powerKw:360,powerSource:'native_app_verified'})),...Array.from({length:2},(_,i)=>({id:`fastvolt:W00057:type2:${i+1}`,kind:'AC',plugName:'Type 2',powerKw:22,powerSource:'native_app_verified'}))]}};
   function fastVoltPublicConnectors(row){const out=[],max=number(row?.max_output);const add=(count,kind,plug)=>{for(let i=0;i<Number(count||0);i++)out.push({id:`fastvolt:${text(row.charger_id)}:${slug(plug)}:${i+1}`,kind,plugName:plug,powerKw:max,powerSource:'public_map_station_max_output'});};add(row?.ccs_count,'DC','CCS');add(row?.chademo_count,'DC','CHAdeMO');add(row?.type2_count,'AC','Type 2');return out;}
   function fastVoltOffers(id){return[{id:`fastvolt-direct-dc:${id}`,provider:'FastVolt direct',kind:'direct',countries:['MA'],currency:'MAD',connectorKinds:['DC'],pricing:{type:'rules',rules:[{scope:'allDay',billing:'minute',currency:'MAD',pricePerMinute:2.5}]},metadata:{tariffChannel:'FastVolt direct',source:'official FastVolt HowIts/FAQ'}},{id:`fastvolt-direct-ac:${id}`,provider:'FastVolt direct',kind:'direct',countries:['MA'],currency:'MAD',connectorKinds:['AC'],pricing:{type:'rules',rules:[{scope:'allDay',billing:'minute',currency:'MAD',pricePerMinute:0.5}]},metadata:{tariffChannel:'FastVolt direct',source:'official FastVolt HowIts/FAQ'}}];}
-  function normalizeFastVoltDataset(dataset,{sourceId='morocco-fastvolt-public'}={}){const rows=Array.isArray(dataset?.chargers)?dataset.chargers:[],production=rows.filter(r=>r?.production_candidate===true);if(rows.length!==100||production.length!==97)throw new Error(`FastVolt expected 100/97, got ${rows.length}/${production.length}`);return production.map(row=>{const id=text(row.charger_id),lat=number(row.latitude),lon=number(row.longitude);if(!id||!validMoroccoGps(lat,lon))throw new Error(`invalid FastVolt station ${id}`);const override=FASTVOLT_OVERRIDE[id];const connectors=override?.connectors||fastVoltPublicConnectors(row);return{canonicalId:`MA:fastvolt:${id}`,aliases:[`fastvolt-charger:${id}`],sourceStationId:id,countryCode:'MA',name:text(row.charger_name||row.label)||`FastVolt ${id}`,address:[text(row.address_line_1),text(row.address_line_2),text(row.city)].filter(Boolean).join(', '),latitude:lat,longitude:lon,physicalOperator:{name:'FastVolt / Afrimobility'},networkBrand:'FastVolt',access:{kind:'public',limited:false,siteBrand:override?.siteBrand??(row.site_brand==null?null:text(row.site_brand)),appSource:'FastVolt public web map',accessNetwork:'FastVolt'},status:{state:'unknown',sourceId,statusSource:null,updatedAt:null},evses:[{id:`fastvolt:${id}`,aliases:[`fastvolt-evse:${id}`],connectors}],offers:fastVoltOffers(id)};});}
+  function normalizeFastVoltDataset(dataset,{sourceId='morocco-fastvolt-public'}={}){const rows=Array.isArray(dataset?.chargers)?dataset.chargers:[],production=rows.filter(r=>r?.production_candidate===true);checkCoverage('FastVolt','rows',rows.length,100);checkCoverage('FastVolt','eligible stations',production.length,97);uniqueIdSet(production,'charger_id','FastVolt stations');return production.map(row=>{const id=text(row.charger_id),lat=number(row.latitude),lon=number(row.longitude);if(!id||!validMoroccoGps(lat,lon))throw new Error(`invalid FastVolt station ${id}`);const override=FASTVOLT_OVERRIDE[id];const connectors=override?.connectors||fastVoltPublicConnectors(row);return{canonicalId:`MA:fastvolt:${id}`,aliases:[`fastvolt-charger:${id}`],sourceStationId:id,countryCode:'MA',name:text(row.charger_name||row.label)||`FastVolt ${id}`,address:[text(row.address_line_1),text(row.address_line_2),text(row.city)].filter(Boolean).join(', '),latitude:lat,longitude:lon,physicalOperator:{name:'FastVolt / Afrimobility'},networkBrand:'FastVolt',access:{kind:'public',limited:false,siteBrand:override?.siteBrand??(row.site_brand==null?null:text(row.site_brand)),appSource:'FastVolt public web map',accessNetwork:'FastVolt'},status:{state:'unknown',sourceId,statusSource:null,updatedAt:null},evses:[{id:`fastvolt:${id}`,aliases:[`fastvolt-evse:${id}`],connectors}],offers:fastVoltOffers(id)};});}
 
   function kilowattState(v){const s=text(v).toLowerCase();return s==='available'?'available':s==='occupied'||s==='charging'?'occupied':['faulted','offline','unknown','unavailable'].includes(s)?'out_of_service':'unknown';}
-  function normalizeKilowattDataset(dataset,{sourceId='morocco-kilowatt-public'}={}){const rows=Array.isArray(dataset?.stations)?dataset.stations:[],production=rows.filter(r=>r?.production_candidate===true);if(rows.length!==47||production.length!==43)throw new Error(`Kilowatt expected 47/43, got ${rows.length}/${production.length}`);return production.map(st=>{const lat=number(st.latitude),lon=number(st.longitude);if(!validMoroccoGps(lat,lon))throw new Error(`invalid Kilowatt GPS ${st.id}`);const connectors=(st.connectors||[]).map((c,i)=>({id:`kilowatt:${st.id}:connector:${i}`,kind:(text(c?.type).toUpperCase().includes('CCS')||text(c?.type).toUpperCase().includes('CHADEMO'))?'DC':'AC',powerKw:number(c?.power_kw),plugName:text(c?.type)||null}));return{canonicalId:`MA:kilowatt:${text(st.id)}`,aliases:[`kilowatt-station:${text(st.id)}`],sourceStationId:text(st.id),countryCode:'MA',name:text(st.name)||'Kilowatt',address:text(st.address),latitude:lat,longitude:lon,physicalOperator:{name:'Kilowatt'},networkBrand:'Kilowatt',access:{kind:'public',limited:false,siteBrand:st.site_brand==null?null:text(st.site_brand),appSource:'Kilowatt public web map',accessNetwork:'Kilowatt'},evses:[{id:`kilowatt:${text(st.id)}`,connectors}],status:{state:kilowattState(st.status),sourceId,statusSource:text(st.status_source)||'Kilowatt public web map',updatedAt:null},offers:[]};});}
+  function normalizeKilowattDataset(dataset,{sourceId='morocco-kilowatt-public'}={}){const rows=Array.isArray(dataset?.stations)?dataset.stations:[],production=rows.filter(r=>r?.production_candidate===true);checkCoverage('Kilowatt public','rows',rows.length,47);checkCoverage('Kilowatt public','eligible stations',production.length,43);uniqueIdSet(production,'id','Kilowatt public stations');return production.map(st=>{const lat=number(st.latitude),lon=number(st.longitude);if(!validMoroccoGps(lat,lon))throw new Error(`invalid Kilowatt GPS ${st.id}`);const connectors=(st.connectors||[]).map((c,i)=>({id:`kilowatt:${st.id}:connector:${i}`,kind:(text(c?.type).toUpperCase().includes('CCS')||text(c?.type).toUpperCase().includes('CHADEMO'))?'DC':'AC',powerKw:number(c?.power_kw),plugName:text(c?.type)||null}));return{canonicalId:`MA:kilowatt:${text(st.id)}`,aliases:[`kilowatt-station:${text(st.id)}`],sourceStationId:text(st.id),countryCode:'MA',name:text(st.name)||'Kilowatt',address:text(st.address),latitude:lat,longitude:lon,physicalOperator:{name:'Kilowatt'},networkBrand:'Kilowatt',access:{kind:'public',limited:false,siteBrand:st.site_brand==null?null:text(st.site_brand),appSource:'Kilowatt public web map',accessNetwork:'Kilowatt'},evses:[{id:`kilowatt:${text(st.id)}`,connectors}],status:{state:kilowattState(st.status),sourceId,statusSource:text(st.status_source)||'Kilowatt public web map',updatedAt:null},offers:[]};});}
 
 
   function kilowattNativeConnectorState(connector,parentById){
@@ -100,8 +135,8 @@
     const base=normalizeKilowattDataset(inventory,{sourceId});
     const rows=Array.isArray(native?.stations)?native.stations:[];
     const stationFloor=number(minStations)??43,connectorFloor=number(minConnectors)??80;
-    if(rows.length<stationFloor)throw new Error(`Kilowatt native expected at least ${stationFloor} stations, got ${rows.length}`);
-    const byId=new Map(rows.map(x=>[text(x?.station_id),x]));
+    checkCoverage('Kilowatt native','stations',rows.length,stationFloor);
+    const byId=uniqueIdSet(rows,'station_id','Kilowatt native stations');
     let connectorCount=0;
     const stations=base.map(st=>{
       const nativeStation=byId.get(text(st.sourceStationId));
@@ -149,7 +184,7 @@
         updatedAt:statusGeneratedAt||text(native?.generated_at)||null,freshness:statusFresh?'fresh':'stale'
       },updatedAt:statusGeneratedAt||text(native?.generated_at)||null};
     });
-    if(connectorCount<connectorFloor)throw new Error(`Kilowatt native expected at least ${connectorFloor} connectors, got ${connectorCount}`);
+    checkCoverage('Kilowatt native','matched connectors',connectorCount,connectorFloor);
     return stations;
   }
 
@@ -183,7 +218,7 @@
   function normalizeTotalNativeDataset(dataset,{sourceId='morocco-totalenergies-hosts',statusFresh=true,statusGeneratedAt=null,minStations=18,minConnectors=38}={}){
     const rows=Array.isArray(dataset?.results)?dataset.results:[];
     const stationFloor=number(minStations)??18,connectorFloor=number(minConnectors)??38;
-    if(rows.length<stationFloor)throw new Error(`TotalEnergies native expected at least ${stationFloor} stations, got ${rows.length}`);
+    checkCoverage('TotalEnergies native','stations',rows.length,stationFloor);
     let connectorCount=0;
     const stations=rows.map(st=>{
       const sid=text(st?.station_id??st?.detail?.ChargeStationID),lat=number(st?.detail?.ChargeStationLat??st?.lat),lon=number(st?.detail?.ChargeStationLong??st?.lon);
@@ -253,7 +288,7 @@
         offers,updatedAt:statusGeneratedAt||text(dataset?.generated_at)||null
       };
     });
-    if(connectorCount<connectorFloor)throw new Error(`TotalEnergies native expected at least ${connectorFloor} connectors, got ${connectorCount}`);
+    checkCoverage('TotalEnergies native','connectors',connectorCount,connectorFloor);
     return stations;
   }
 
@@ -262,7 +297,7 @@
     const corrected=text(links?.reconciliation?.corrected_second_tamesna_label),coords=new Map((links?.official_link_coordinates||[]).map(x=>[text(x.site_name),{lat:number(x.latitude),lon:number(x.longitude)}]));
     const grouped=new Map();let tamesnaSeen=0;
     for(const row of official.rows){let name=text(row.site_name);if(!name)continue;if(name==='TAMESNA'){tamesnaSeen++;if(tamesnaSeen===2&&corrected)name=corrected;}if(!grouped.has(name))grouped.set(name,[]);grouped.get(name).push(row);}
-    if(grouped.size!==18)throw new Error(`TotalEnergies expected 18 reconciled hosts, got ${grouped.size}`);
+    checkCoverage('TotalEnergies public','reconciled hosts',grouped.size,18);
     const exact=alWaha?.station||{},exactId=text(exact.kilowatt_station_id);
     const diagnostics=[];const stations=[];
     for(const [name,rows] of grouped){const geo=coords.get(name);if(!geo||!validMoroccoGps(geo.lat,geo.lon)){diagnostics.push({name,reason:'missing_official_link_coordinates'});continue;}const isAlWaha=name==='AL WAHA'&&exact.operator_cpo==='Kilowatt'&&exactId;const connectors=[];for(const row of rows){const count=Math.max(1,Number(row.charger_count||0));const kind=text(row.current_class).toUpperCase().includes('DC')?'DC':'AC';for(let i=0;i<count;i++)connectors.push({id:`totalenergies:${slug(name)}:${kind.toLowerCase()}:${i+1}`,kind,powerKw:number(row.power_kw),plugName:null,powerSource:'TotalEnergies official public table'});}stations.push({canonicalId:isAlWaha?`MA:kilowatt:${exactId}`:`MA:totalenergies-host:${slug(name)}`,aliases:[`totalenergies-host:${slug(name)}`,...(isAlWaha?[`kilowatt-station:${exactId}`]:[])],sourceStationId:`totalenergies:${slug(name)}`,countryCode:'MA',name:isAlWaha?(text(exact.canonical_name)||'TotalEnergies AL WAHA'):name,address:'',latitude:geo.lat,longitude:geo.lon,physicalOperator:isAlWaha?{name:'Kilowatt'}:null,networkBrand:isAlWaha?'Kilowatt':null,access:{kind:'public',limited:false,siteBrand:'TotalEnergies',appSource:isAlWaha?'Kilowatt public web map':'TotalEnergies official public website',accessNetwork:isAlWaha?'Kilowatt':null},evses:[{id:isAlWaha?`kilowatt:${exactId}`:`totalenergies:${slug(name)}`,connectors}],status:isAlWaha?{state:'available',sourceId,statusSource:'Kilowatt public web map',updatedAt:null}:{state:'unknown',sourceId,statusSource:null,updatedAt:null},offers:[]});}

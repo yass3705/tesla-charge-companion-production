@@ -8,11 +8,13 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import v9_evgo_refresh as evgo
 import stage_v9_collection as stage
+from source_inventory_drift import compare_inventory
 
 
 def payload(at, points):
     return {"schema_version": 4, "source_host": "cp.evgo.ma", "generated_at": at,
-            "stations": [{"locationId": 10, "evses": points}],
+            "stations": [{"locationId": 10, "latitude": 33.6, "longitude": -7.6,
+                          "evses": [{"operational_class": "unknown", **point} for point in points]}],
             "summary": {"station_count": 1, "evse_count": len(points)}}
 
 
@@ -64,6 +66,52 @@ class EvgoTests(unittest.TestCase):
             self.assertEqual(receipt["artifactId"], 1)
             self.assertEqual(receipt["rejectedNewerArchives"], [{"artifactId": 2, "reason": "ValueError"}])
             self.assertEqual(json.loads((out / evgo.REL).read_bytes()), generations[1])
+
+    def test_small_volume_changes_and_same_count_identity_replacement(self):
+        old = {str(i): {str(i * 2), str(i * 2 + 1)} for i in range(17)}
+        grown = {**old, "22": {"66", "67"}}
+        report = compare_inventory(old, grown)
+        self.assertEqual(report["decision"], "accept_with_warning")
+        self.assertEqual(report["metrics"]["stations"]["delta"], 1)
+        self.assertEqual(report["metrics"]["evse"]["delta"], 2)
+
+        one_missing = dict(old)
+        del one_missing["3"]
+        self.assertEqual(compare_inventory(old, one_missing)["decision"], "accept_with_warning")
+
+        many_replaced = {str(i + 100): points for i, points in enumerate(old.values())}
+        result = compare_inventory(old, many_replaced)
+        self.assertEqual(result["metrics"]["stations"]["delta"], 0)
+        self.assertEqual(result["decision"], "accept_with_warning")
+        self.assertEqual(compare_inventory(old, {})["decision"], "preserve_last_good")
+
+    def test_large_verified_change_is_allowed_but_empty_preserves_evgo(self):
+        old = payload("2026-12-10T00:00:00Z", [{"id": str(i)} for i in range(15)])
+        new = payload("2026-12-11T04:48:08Z", [{"id": "0"}])
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            baseline = root / "baseline.json"
+            expected = json.dumps(old).encode()
+            baseline.write_bytes(expected)
+            candidate = root / "candidate"
+            path = candidate / evgo.REL
+            path.parent.mkdir(parents=True)
+            body = json.dumps(new).encode()
+            path.write_bytes(body)
+            receipt = {"source": evgo.SOURCE, "sourceRetrievedAt": new["generated_at"],
+                       "dataSha256": evgo.sha(body), "publication": False}
+            (candidate / "source-receipt.json").write_text(json.dumps(receipt))
+            chosen, report = evgo.select(baseline, candidate)
+            self.assertEqual(chosen, body)
+            self.assertEqual(report["inventoryDrift"]["decision"], "accept_with_warning")
+            empty = dict(new, stations=[], summary={"station_count": 0, "evse_count": 0})
+            empty_body = json.dumps(empty).encode()
+            path.write_bytes(empty_body)
+            receipt["dataSha256"] = evgo.sha(empty_body)
+            (candidate / "source-receipt.json").write_text(json.dumps(receipt))
+            chosen, report = evgo.select(baseline, candidate)
+            self.assertEqual(chosen, expected)
+            self.assertEqual(report["state"], "preserved_last_good")
 
     def test_reference_cannot_silently_become_free(self):
         with self.assertRaisesRegex(ValueError, "must not be relabelled"):
