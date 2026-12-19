@@ -10,7 +10,7 @@ const places=[["ES-Irun",43.339,-1.789],["FR-Hendaye",43.358,-1.774],["CH-Geneve
  ['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['GB',51.5072,-.1276],['MA',33.5731,-7.5898],
  ['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
 const matrix=[];
-async function run(site,width,binding){
+async function run(site,width,binding,cities){
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,serviceWorkers:'block'});
  const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
  const pointer=JSON.parse(fs.readFileSync('proof/bindings.json'))[binding].pointer;
@@ -37,7 +37,7 @@ async function run(site,width,binding){
  await page.locator('nav button[data-tab="compare"]').click();
  await page.evaluate(()=>{const run=window.compare;window.compare=async(...args)=>window.resultArea=await run(...args)});
  const data={};
- for(const [city,lat,lon] of places){
+ for(const [city,lat,lon] of cities){
   await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true)});
   for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:city.includes("-")&&!city.startsWith("FR-L")&&!city.startsWith("FR-M")&&!city.startsWith("FR-Hon")?"10":"5",simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
   await page.getByRole('button',{name:'Simuler',exact:true}).click();
@@ -61,7 +61,7 @@ async function run(site,width,binding){
   assert.ok(proof.country===city.slice(0,2)&&proof.ids.length&&proof.cards&&!proof.overflow&&proof.ranking==='costPerKm');
   data[city]=proof;
  }
- if(site==='candidate'){
+ if(site==='candidate'&&data['ES-Irun']){
   for(const kind of ['Ac','Dc']){
    await page.evaluate(kind=>{
     window.resultArea=null;
@@ -78,7 +78,7 @@ async function run(site,width,binding){
    assert.ok(check[1]>0&&check[1]<data['ES-Irun'].ids.length);
   }
  }
- if(site==='candidate'){
+ if(site==='candidate'&&data['ES-Irun']){
   const id=await page.evaluate(()=>{
    const id=window.TCCV9DataEngine.operatorId(window.resultArea.stations[0].physicalOperator);
    window.resultArea=null;
@@ -100,7 +100,7 @@ async function run(site,width,binding){
  if(!remote)assert.equal(fetched.size,0);
  const embedded=await page.evaluate(()=>document.body.textContent.includes('données embarquées dans le site'));
  assert.equal(embedded,!remote);
- matrix.push({width,site,binding,remote,embedded,fetched:fetched.size,places:Object.keys(data).length});
+ matrix.push({width,site,binding,remote,embedded,fetched:fetched.size,places:Object.keys(data)});
  fs.writeFileSync('proof/matrix.json',JSON.stringify(matrix,null,2));
  console.log('MATRIX',width,site,binding,remote?'remote':'fallback',fetched.size);
  await page.close();
@@ -114,7 +114,15 @@ try{
  for(const width of [1280,390]){
   const results={};
   for(const binding of ['baseline','candidate']){
-   const pair=await Promise.all(['baseline','candidate'].map(site=>run(site,width,binding)));
+   const pair=[];
+   for(const site of ['baseline','candidate']){
+    const data={};
+    for(let i=0;i<places.length;i+=5){
+     Object.assign(data,await run(site,width,binding,places.slice(i,i+5)));
+    }
+    assert.equal(Object.keys(data).length,places.length);
+    pair.push(data);
+   }
    results[binding]=pair;
   }
   for(let i=0;i<2;i++)for(const [city,a] of Object.entries(results.baseline[i])){
