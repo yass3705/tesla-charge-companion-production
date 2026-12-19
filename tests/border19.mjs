@@ -9,6 +9,7 @@ const places=[["ES-Irun",43.339,-1.789],["FR-Hendaye",43.358,-1.774],["CH-Geneve
  ['FR',48.864,2.34],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],
  ['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['GB',51.5072,-.1276],['MA',33.5731,-7.5898],
  ['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
+const matrix=[];
 async function run(site,width,binding){
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,serviceWorkers:'block'});
  const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
@@ -99,6 +100,8 @@ async function run(site,width,binding){
  if(!remote)assert.equal(fetched.size,0);
  const embedded=await page.evaluate(()=>document.body.textContent.includes('données embarquées dans le site'));
  assert.equal(embedded,!remote);
+ matrix.push({width,site,binding,remote,embedded,fetched:fetched.size,places:Object.keys(data).length});
+ fs.writeFileSync('proof/matrix.json',JSON.stringify(matrix,null,2));
  console.log('MATRIX',width,site,binding,remote?'remote':'fallback',fetched.size);
  await page.close();
  return data;
