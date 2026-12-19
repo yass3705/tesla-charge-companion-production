@@ -1,0 +1,22 @@
+name: G9 live Pages receipts
+on:
+  push:
+    branches: [audit/nine-live19]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.55.1
+          node tests/live9.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reads
+          path: reads.json
