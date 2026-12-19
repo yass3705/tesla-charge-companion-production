@@ -26,7 +26,9 @@ jobs:
           done
           PYTHONPATH=scripts python - <<'PY'
           from pathlib import Path
-          import os, json
+          import os, json, gzip
+          from collections import Counter
+          from build_switzerland_v9 import collect_national, norm_eid
           from refresh_swiss_national import prepare, compile_inventory, index_inventory
           tmp=Path(os.environ["RUNNER_TEMP"])
           base=tmp/"runtime/data/v9"
@@ -44,6 +46,24 @@ jobs:
                   out.mkdir()
                   inventory,rates=compile_inventory(collection,base/"switzerland-static",base/"switzerland-offers.json",out)
                   old,new=(index_inventory(path) for path in (base/"switzerland-static",out/"switzerland-static"))
+                  review=json.loads(gzip.decompress((out/"switzerland-tariff-review.json.gz").read_bytes()))
+                  incumbent=json.loads((base/"switzerland-offers.json").read_bytes())
+                  offer_owners={x["id"]:str(x.get("operator") or x.get("brand") or x.get("providerId") or x.get("source") or "unknown") for k in ("directOffers","subscriptionOffers","emspOffers") for x in incumbent.get(k, [])}
+                  recategorized=Counter()
+                  for entry in review:
+                      keys={norm_eid(v) for v in entry["evseIds"]}
+                      if not keys:
+                          bucket="missing identity"
+                      elif any(not new.get(k) for k in keys):
+                          bucket="missing exact identity"
+                      elif any(len(new[k])!=1 for k in keys):
+                          bucket="multiple current placements"
+                      elif all({m[1:] for m in old.get(k,set())}=={m[1:] for m in new[k]} for k in keys):
+                          bucket="same connector and power / station ID changed"
+                      else:
+                          bucket="connector or power changed"
+                      recategorized[bucket]+=1
+                  print(json.dumps({"artifact":id,"rawNationalRecords":len(collect_national(feed)),"holdGroups":recategorized,"topAffectedSources":Counter(offer_owners.get(x["offerId"],"unknown") for x in review).most_common(10)}))
                   print(json.dumps({"artifact":id,"disposition":"qualified_for_review","date":receipt["sourceRetrievedAt"],"rawEvse":len(feed.get("EVSEData", [])),"sites":inventory["stationCount"],"evse":inventory["evseCount"],"addedExactIds":len(new.keys()-old.keys()),"removedExactIds":len(old.keys()-new.keys()),"retainedTariffProof":rates},sort_keys=True))
               except (ValueError, KeyError) as e:
                   print(json.dumps({"artifact":id,"disposition":"rejected","reason":str(e),"rawEvse":len(feed.get("EVSEData",[])) if 'feed' in locals() else None}))
