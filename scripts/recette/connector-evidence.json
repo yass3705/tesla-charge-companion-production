@@ -1,0 +1,88 @@
+{
+  "source": "data/electroverse/tariff_cache/shard-002.json",
+  "dataLabCommit": "80d25f26e309181d2e4ef8849214b3083be61ca2",
+  "sha256": "803a94fcbe7129c3e0f636bd586e8549e357a65af1fdbaf39087c54c64ffae57",
+  "observedAt": "2026-10-04T09:19:51.247Z",
+  "links": [
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:01",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288917",
+      "raw": "FRALLEGO900428-1",
+      "connector": 3740480,
+      "standard": "IEC_62196_T2_COMBO",
+      "kw": 150,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:02",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288925",
+      "raw": "FRALLEGO900428-2",
+      "connector": 5140572,
+      "standard": "IEC_62196_T2_COMBO",
+      "kw": 150,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:03",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288899",
+      "raw": "FRALLEGO900434-1",
+      "connector": 3740460,
+      "standard": "IEC_62196_T2_COMBO",
+      "kw": 150,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:04",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288908",
+      "raw": "FRALLEGO900434-2",
+      "connector": 5142469,
+      "standard": "IEC_62196_T2_COMBO",
+      "kw": 150,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:05",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288932",
+      "raw": "FRALLEGO900702-1",
+      "connector": 3740494,
+      "standard": "IEC_62196_T2",
+      "kw": 22,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:06",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288946",
+      "raw": "FRALLEGO900702-2",
+      "connector": 3740507,
+      "standard": "IEC_62196_T2",
+      "kw": 22,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:07",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288956",
+      "raw": "FRALLEGO900733-1",
+      "connector": 3740518,
+      "standard": "IEC_62196_T2",
+      "kw": 22,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    },
+    {
+      "point": "TCC:FR:carrefour-fecamp-leborgne:08",
+      "provider": "Electroverse",
+      "offer": "electroverse-evse:4063540:3288967",
+      "raw": "FRALLEGO900733-2",
+      "connector": 3740529,
+      "standard": "IEC_62196_T2",
+      "kw": 22,
+      "tariffHash": "900a4bfaf7b80796d3968bfb135e3919825dc5ba0f10fe48affb613566093072"
+    }
+  ]
+}

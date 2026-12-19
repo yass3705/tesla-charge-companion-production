@@ -173,6 +173,26 @@
           };
         }
       }
+      // Dated app observation with four independently matched CCS identities.
+      // No rate is inferred from the source JSON site-level tariff group.
+      function fecampEnergyObservation(query){
+        if(!pointInBounds(49.75425,.37232,queryBounds(query)))return[];
+        const ids=['9004281','9004282','9004341','9004342'];
+        return ids.map(suffix=>({
+          id:'electra-observed-fecamp-20261219-'+suffix,provider:'Electra',offerKind:'emsp',
+          currency:'EUR',countries:['FR'],operatorIds:['allego'],
+          stationIds:['irve-station:FREVCP000155','irve-station:FRALLPEVCARSFCAMP'],
+          evseIds:['FREVCE'+suffix,'FRALLEGO'+suffix],connectorKinds:['DC'],
+          minPowerKw:150,maxPowerKw:150,validFrom:'2026-12-19',validThrough:'2026-12-19',
+          validityBasis:'whole_session_local_date',
+          metadata:{source:'Application Electra, observation datée ; frais de stationnement et déclenchement non confirmés',
+            collectedAt:'2026-12-19',incompletePricingReason:'parking_scope_and_trigger_unconfirmed',
+            tariffAmbiguous:true,observationOnly:true},
+          pricing:{type:'rules',timeZone:'Europe/Paris',rules:[
+            {scope:'allDay',start:'00:00',end:'24:00',billing:'kwh',currency:'EUR',pricePerKwh:.49}
+          ]}
+        }));
+      }
       for(const source of registry.sources||[]){
         const load=loaders[source.id];
         if(!load||source.id!=='france-electra-platform')continue;
@@ -191,7 +211,11 @@
             offer.pricing.verifiedTimeBands=terms;
             for(const r of rules)if(r.afterMinutesRate>0)r.afterMinutesComponent='CONNECTED_TIME';
           }
-          return result;
+          const existing=result.offerRules||[];
+          // Prefer the provider whenever it supplies an admitted connector rule.
+          const observed=fecampEnergyObservation(query).filter(rule=>!existing.some(other=>
+            other.evseIds?.some(id=>rule.evseIds.includes(String(id).toUpperCase().replace(/[ *-]/g,'')))));
+          return observed.length?{...result,offerRules:[...existing,...observed]}:result;
         };
       }
       let irveReview;

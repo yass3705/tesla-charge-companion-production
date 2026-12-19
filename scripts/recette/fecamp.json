@@ -1,0 +1,112 @@
+{
+  "artifact": 16813384995,
+  "sha256": "828aaa617c7d773f38d321a3d89dbc9691a2968fabd0197ee57fe1aef0d5b833",
+  "sourceSha256": "cd9269512b55f9c8ac68d0042f19f3464d785dab3b97c2158add7568fb710d4e",
+  "run": 50471033928,
+  "archivedOn": "2026-12-14",
+  "site": "069cc584-3292-4939-88c3-9a763107f809",
+  "operator": "Allego",
+  "country": "FR",
+  "address": "Rue Charles Leborgne",
+  "city": "Fecamp",
+  "evses": [
+    [
+      "FRALLEGO9004282",
+      "FRALLEGO900428-2"
+    ],
+    [
+      "FRALLEGO9007021",
+      "FRALLEGO900702-1"
+    ],
+    [
+      "FRALLEGO9004341",
+      "FRALLEGO900434-1"
+    ],
+    [
+      "FRALLEGO9004342",
+      "FRALLEGO900434-2"
+    ],
+    [
+      "FRALLEGO9007332",
+      "FRALLEGO900733-2"
+    ],
+    [
+      "FRALLEGO9007022",
+      "FRALLEGO900702-2"
+    ],
+    [
+      "FRALLEGO9004281",
+      "FRALLEGO900428-1"
+    ],
+    [
+      "FRALLEGO9007331",
+      "FRALLEGO900733-1"
+    ]
+  ],
+  "historic": [
+    {
+      "currency": "EUR",
+      "energy": 0.49,
+      "parkingRaw": [
+        [
+          0,
+          2700,
+          0
+        ],
+        [
+          2700,
+          13500,
+          27
+        ],
+        [
+          13500,
+          null,
+          0
+        ]
+      ]
+    },
+    {
+      "currency": "EUR",
+      "energy": 0.36,
+      "parkingRaw": [
+        [
+          0,
+          3600,
+          0
+        ],
+        [
+          3600,
+          18000,
+          3
+        ],
+        [
+          18000,
+          null,
+          0
+        ]
+      ]
+    }
+  ],
+  "observation": {
+    "source": "Sentinel_322dea69b0448191b69e33e28545693f",
+    "approxParis": "2026-12-19T10:29:00+01:00",
+    "label": "Carrefour Energies by Allego",
+    "address": "Rue Charles Leborgne",
+    "city": "Fécamp",
+    "groups": [
+      {
+        "kind": "CCS",
+        "count": 4,
+        "maxKw": 150,
+        "eurKwh": 0.49
+      },
+      {
+        "kind": "Type 2",
+        "count": 4,
+        "maxKw": 7,
+        "eurKwh": 0.36
+      }
+    ],
+    "parkingEurHour": 3
+  }
+}
