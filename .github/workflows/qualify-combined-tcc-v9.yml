@@ -1,0 +1,216 @@
+name: Qualify combined TCC V9 without publishing
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/qualify-combined-tcc-v9.yml'
+      - 'scripts/prepublication_tcc_candidate.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tcc-v9-qualification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  verify-candidate:
+    if: github.event.pull_request.head.ref == 'qualify/final-tcc-v9-20261219' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Resolve immutable source commits
+        id: pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          stable=$(git ls-remote https://github.com/yass3705/tesla-charge-companion-stable.git refs/heads/main | cut -f1)
+          lab=$(git ls-remote https://github.com/yass3705/tesla-charge-companion-data-lab.git refs/heads/main | cut -f1)
+          [[ "$stable" =~ ^[0-9a-f]{40}$ && "$lab" =~ ^[0-9a-f]{40}$ ]]
+          echo "stable_sha=$stable" >> "$GITHUB_OUTPUT"
+          echo "datalab_sha=$lab" >> "$GITHUB_OUTPUT"
+          echo "snapshot_id=$(TZ=Europe/Paris date +%Y-%m-%d)-r${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          path: production
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-stable
+          ref: ${{ steps.pins.outputs.stable_sha }}
+          path: stable
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: ${{ steps.pins.outputs.datalab_sha }}
+          path: datalab
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout preview last-good inputs (immutable source)
+        uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 94d4fc6785a0c1d2ed4df1d01b5a30d203bd4cd3
+          path: datalab-preview-last-good
+          sparse-checkout: data/national
+          persist-credentials: false
+      - name: Checkout validated E55C exact tariffs (immutable source)
+        uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 3a49cc95537dc0a7771251b51e88caa44f8b74de
+          path: datalab-e55c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Stage all registered source renewals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 production/scripts/refresh_v9_sources.py --datalab datalab --out current-collections
+      - name: Admit IRVE, REVE and the latest verified EVGO incumbent without collection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 production/scripts/prepublication_tcc_candidate.py stage --collections current-collections --work prepublication
+      - name: Build and validate current global preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C stable rev-parse HEAD)" = "${{ steps.pins.outputs.stable_sha }}"
+          test "$(git -C datalab rev-parse HEAD)" = "${{ steps.pins.outputs.datalab_sha }}"
+          python production/scripts/build_refresh_candidate_config.py \
+            --base production/config/snapshots/2026-10-06-r14-complete-left-join.json \
+            --stable-sha "${{ steps.pins.outputs.stable_sha }}" \
+            --datalab-sha "${{ steps.pins.outputs.datalab_sha }}" \
+            --snapshot-id "${{ steps.pins.outputs.snapshot_id }}" \
+            --use-stable-tesla-data --use-country-tesla-priority --use-datalab-nl \
+            --out production/config/snapshots/global-mac-preview.json
+          PYTHONPATH=production/scripts python - <<'PY'
+          import json
+          from pathlib import Path
+          from tesla_mac_source import verify
+          path=Path("production/config/snapshots/global-mac-preview.json")
+          config=json.loads(path.read_text(encoding="utf-8"))
+          lab_sha=config["sources"]["dataLab"]["sha"]
+          proof, _ = verify(Path("datalab"), lab_sha)
+          last_good=json.loads(Path("datalab/data/tesla/mac/last-good.json").read_text())
+          if not isinstance(last_good.get("updaterRunId"), int) or last_good["updaterRunId"] <= 0:
+              raise SystemExit("Data Lab Tesla catalogue is not from a real validated Mac run")
+          config["sources"]["teslaMacDataLab"]={"repo":"yass3705/tesla-charge-companion-data-lab","sha":lab_sha}
+          tesla=next(d for d in config["datasets"] if d["id"]=="TESLA")
+          tesla.update(primarySource="teslaMacDataLab",path="data/tesla/mac/catalogue.json",
+                       catalogueSha256=proof["catalogueSha256"])
+          config["sourceSelection"]["safeguards"]=[
+              "Tesla inventory comes from the verified Data Lab Mac catalogue; country tariff priority is unchanged."
+              if item.startswith("Tesla station inventory comes from pinned Stable Mac") else item
+              for item in config["sourceSelection"]["safeguards"]
+          ]
+          print("Tesla source:", last_good["updaterRunId"], proof["catalogueSha256"], proof["stationCount"])
+          config["franceE55cExactCandidate"]={
+              "sourceRepo":"yass3705/tesla-charge-companion-data-lab",
+              "sourceCommit":"3a49cc95537dc0a7771251b51e88caa44f8b74de",
+              "relativePath":"data/national/electric55_stations_france.json",
+              "expectedStationCount":649,
+              "expectedEvseCount":1977,
+              "expectedDirectTariffEvseCount":1923,
+              "publicDeployment":True
+          }
+          path.write_text(json.dumps(config,ensure_ascii=False,indent=2),encoding="utf-8")
+          PY
+          test "$(git -C datalab-e55c rev-parse HEAD)" = "3a49cc95537dc0a7771251b51e88caa44f8b74de"
+          python production/scripts/validate_snapshot.py production/config/snapshots/global-mac-preview.json
+          python production/scripts/validate_electra_platform_overlay.py datalab
+          python production/scripts/build_snapshot.py --stable stable --datalab datalab --tesla-mac-datalab datalab --e55c-datalab datalab-e55c --preview-last-good-datalab datalab-preview-last-good --collections-root current-collections \
+            --config production/config/snapshots/global-mac-preview.json --out dist/v9-global-preview
+          python production/scripts/validate_built_snapshot.py dist/v9-global-preview "${{ steps.pins.outputs.snapshot_id }}" --preview-last-good
+          cmp dist/v9-global-preview/runtime/data/tesla_stations.json dist/v9-global-preview/data/tesla_stations.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("dist/v9-global-preview")
+          source=json.loads((root/"snapshot-inputs/TESLA/mac-stations.json").read_text())
+          runtime=json.loads((root/"runtime/data/tesla_stations.json").read_text())
+          assert {row["id"]:row.get("access") for row in source} == {
+              row["id"]:row.get("access") for row in runtime
+          }, "Tesla station inventory or access hours changed during runtime assembly"
+          PY
+          python production/scripts/validate_stable_parity.py stable dist/v9-global-preview --allow-nl-override --allow-country-tesla-priority --allow-pinned-mac-handoff --allow-pricing-engine-override --allow-production-owned-runtime --allow-reviewed-spain --allow-reviewed-switzerland
+          python -m unittest discover -s production/tests -p 'test_tesla_tariff_priority.py'
+          node production/tests/v9-e55c-exact.test.mjs dist/v9-global-preview
+          python production/scripts/validate_browser_asset_graph.py dist/v9-global-preview
+          python production/scripts/verify_candidate_manifest.py dist/v9-global-preview
+          if [ -f dist/v9-global-preview/snapshot-inputs/MA/evgo-refresh-receipt.json ]; then
+            cat dist/v9-global-preview/snapshot-inputs/MA/evgo-refresh-receipt.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Bind exact offered and held bytes to the tested manifest
+        run: |
+          python3 production/scripts/qualify_evgo_public_tip.py --check-built dist/v9-global-preview --lock prepublication/evgo-public-tip.json
+          python3 production/scripts/prepublication_tcc_candidate.py finalize --root dist/v9-global-preview --work prepublication
+          python3 production/scripts/verify_candidate_manifest.py dist/v9-global-preview
+          python3 production/scripts/package_v9_public_data.py dist/v9-global-preview dist/v9-public-qualification
+      - name: Multi-country runtime smoke
+        env:
+          REQUIRE_ELECTRA_PLATFORM: "1"
+        run: |
+          node production/tests/v9-shell-grouping.test.mjs
+          node production/tests/v9-venissieux-identity.test.cjs
+          node production/tests/v9-mennorode-site.test.cjs
+          TCC_STABLE_ROOT=stable node production/tests/france-irve-power-units.test.mjs dist/v9-global-preview
+          node production/tests/v9-common-station-links.test.mjs
+          node production/tests/v9-pricing-time-zone.test.mjs
+          node production/tests/v9-spie-neuilly-post-charge.test.mjs
+          node production/tests/v9-applied-tariff-description.test.mjs
+          node production/tests/v9-tariff-lanes.test.mjs
+          node production/tests/v9-tesla-matosinhos-runtime.test.mjs dist/v9-global-preview
+          node production/tests/v9-strict-ranking.test.mjs
+          node production/tests/v9-electra-plus-direct.test.mjs dist/v9-global-preview
+
+          node production/tests/v9-ocpi-component-coverage.test.mjs dist/v9-global-preview
+          node production/tests/v9-congestion-soc80.test.mjs dist/v9-global-preview
+          python -m unittest discover -s production/tests -p "test_electra_direct_ocpi.py"
+          node production/tests/offer-identity-index.test.mjs dist/v9-global-preview
+          node production/tests/runtime-e2e-smoke.mjs dist/v9-global-preview --preview-last-good
+          node production/tests/national-snapshot-smoke.mjs dist/v9-global-preview
+          node production/tests/electroverse-rich-pricing.test.mjs dist/v9-global-preview
+      - name: Install browser test dependency
+        run: npm install --no-save --no-package-lock playwright@1.55.1
+      - name: Serve preview locally
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist/v9-global-preview >/tmp/tcc-global-preview-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/v9-production-shell/shell-config.json >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/tcc-global-preview-server.log
+          exit 1
+      - name: Browser journey
+        run: node production/tests/runtime-browser-journey-global.mjs
+      - name: Recheck public anchors and record proof before retention
+        run: |
+          python3 production/scripts/prepublication_tcc_candidate.py check-live --work prepublication
+          python3 production/scripts/qualify_evgo_public_tip.py --check-built dist/v9-global-preview --lock prepublication/evgo-public-tip.json
+          cat prepublication/candidate-sources.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-tcc-v9-candidate-not-published
+          path: dist/v9-global-preview/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-tcc-v9-source-proof
+          path: |
+            prepublication/candidate-sources.json
+            prepublication/irve-proof.json
+            prepublication/reve-proof.json
+            prepublication/live-anchor.json
+            prepublication/evgo-public-tip.json
+          retention-days: 7
+          if-no-files-found: warn
