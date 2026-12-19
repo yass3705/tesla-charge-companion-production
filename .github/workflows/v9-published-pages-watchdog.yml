@@ -6,6 +6,8 @@ on:
     - cron: '42 */2 * * *'
   pull_request:
     paths:
+      - 'scripts/pages_snapshot_run.sh'
+      - 'scripts/tcc_refresh_exact_handoff_resolver.py'
       - 'scripts/check_published_pages.py'
       - 'tests/test_check_published_pages.py'
       - '.github/workflows/v9-published-pages-watchdog.yml'
@@ -30,7 +32,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_check_published_pages.py'
-      - run: python -m py_compile scripts/check_published_pages.py
+      - run: python -m py_compile scripts/check_published_pages.py scripts/tcc_refresh_exact_handoff_resolver.py
+      - run: bash -n scripts/pages_snapshot_run.sh
+      - name: Replay exact deployed Pages and signed successor on the official site (read only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/watchdog-exact-release-provenance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          snapshot_run=$(bash scripts/pages_snapshot_run.sh 50510629736)
+          test "$snapshot_run" = 50483344124
+          python scripts/check_published_pages.py --publish-run "$snapshot_run"
 
   observe:
     if: github.event_name != 'pull_request'
