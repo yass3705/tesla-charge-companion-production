@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from reve_partial_runtime import overlay_verified, historical_bindings, sha
@@ -152,3 +153,57 @@ class TestWriter(unittest.TestCase):
                              ["stable",["national"],"station"])
             self.assertEqual((base/self.fr).read_bytes(),b"France byte-for-byte")
             self.assertEqual((base/self.static).read_bytes(),b"trusted static")
+
+class TestQuotaWaitLineage(unittest.TestCase):
+    def setUp(self):
+        import stage_reve_public_delta as stager
+        self.module=stager
+        self.receipt={"state":"partial","cycleId":4,"parentRunId":10,"parentGeneration":"1"*64}
+        self.state={"updatedAt":"2026-12-19T08:08:00Z","quotaUntil":"2026-12-19T08:25:00Z",
+                    "cooldownUntil":None,"complete":False}
+        self.report={"note":"Waiting for REVE Retry-After or hourly quota","mode":"collect",
+                     "integrationStatus":"PRE_INTEGRATION_ONLY","plan":[],"requests":[],
+                     "requestsAttempted":0,"requestsSucceeded":0,"stateAfter":self.state}
+        self.stocks={name:gzip.compress(b"{}",mtime=0) for name in stager.FILES[:2]}
+
+    def blobs(self):
+        _,_,state,report=self.module.FILES
+        return {**self.stocks,state:json.dumps(self.state).encode(),report:json.dumps(self.report).encode()}
+
+    def test_wait_requires_exact_report_without_progress_and_future_deadline(self):
+        recognize=self.module.verified_wait
+        self.assertTrue(recognize(self.blobs(),self.receipt))
+        self.report["requestsAttempted"]=False
+        with self.assertRaisesRegex(ValueError,"quota wait"):
+            recognize(self.blobs(),self.receipt)
+        self.report["requestsAttempted"]=0
+        self.state["quotaUntil"]="2026-12-19T08:07:00Z"
+        with self.assertRaisesRegex(ValueError,"quota wait"):
+            recognize(self.blobs(),self.receipt)
+        self.report.pop("note")
+        self.assertFalse(recognize(self.blobs(),self.receipt))
+
+    def test_parent_must_be_exact_same_cycle_same_stock_and_older(self):
+        parent={"id":10}
+        artifact={"id":2}
+        stock={n:gzip.compress(b"{}",mtime=1) for n in self.stocks}
+        parent_receipt={"generation":"1"*64,"cycleId":4}
+        with patch.object(self.module,"prove_run",return_value=(parent,artifact)) as prove, \
+                patch.object(self.module,"verified_archive",return_value=(b"a",stock,parent_receipt)):
+            self.assertEqual(self.module.verified_parent({"id":11},self.blobs(),self.receipt)[0],parent)
+            prove.assert_called_once_with(10)
+            parent_receipt["generation"]="2"*64
+            with self.assertRaisesRegex(ValueError,"parent data"):
+                self.module.verified_parent({"id":11},self.blobs(),self.receipt)
+            parent_receipt["generation"]="1"*64
+            parent_receipt["cycleId"]=5
+            with self.assertRaisesRegex(ValueError,"parent data"):
+                self.module.verified_parent({"id":11},self.blobs(),self.receipt)
+            parent_receipt["cycleId"]=4
+            stock[next(iter(stock))]=gzip.compress(b'{"new":true}',mtime=1)
+            with self.assertRaisesRegex(ValueError,"parent data"):
+                self.module.verified_parent({"id":11},self.blobs(),self.receipt)
+            with self.assertRaisesRegex(ValueError,"parent identity"):
+                self.module.verified_parent({"id":10},self.blobs(),self.receipt)
+
+
