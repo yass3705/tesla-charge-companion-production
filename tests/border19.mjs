@@ -24,20 +24,41 @@ async function run(site,width){
   for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:city.includes("-")&&!city.startsWith("FR-L")&&!city.startsWith("FR-M")&&!city.startsWith("FR-Hon")?"10":"5",simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
   await page.getByRole('button',{name:'Simuler',exact:true}).click();
   await page.waitForFunction(()=>window.resultArea?.stations);
-  const proof=await page.evaluate(()=>{
+  const proof=await page.evaluate(async city=>{
     const a=window.resultArea;
-    const stations=a.stations;
+    const pages=[a];
+    if(city==='CH-Geneve'){
+      for(let i=1;i*160<a.mapRankingRows.length;i++)pages.push(await a.navigateToPage(i,20));
+    }
+    const stations=pages.flatMap(p=>p.stations);
     const quotes=stations.flatMap(s=>{
-      const e=a.sessionEvaluations?.[s.id];
+      const e=pages.find(p=>p.sessionEvaluations?.[s.id])?.sessionEvaluations[s.id];
       return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete&&Number.isFinite(q.total)).map(q=>[s.id,q.kind==='emsp'?q.provider:q.kind,q.offerId,q.evseId,q.connectorId,q.total]);
     });
-    return {countries:[...new Set(stations.map(s=>s.countryCode))].sort(),country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
+    return {pages:pages.length,map:[...new Set(a.mapStations.map(s=>s.countryCode))].sort(),countries:[...new Set(stations.map(s=>s.countryCode))].sort(),country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
       plans:[...document.querySelectorAll('#v9SubscriptionChoices input')].map(i=>i.value),
       cards:document.querySelectorAll('#results .v9-result-card').length,ranking:document.querySelector('#simRanking').value,overflow:document.documentElement.scrollWidth>innerWidth};
-  });
+  },city);
   console.log(site,width,city,proof.countries,proof.ids.length,proof.quotes.length,proof.cards);
   assert.ok(proof.country===city.slice(0,2)&&proof.ids.length&&proof.cards&&!proof.overflow&&proof.ranking==='costPerKm');
   data[city]=proof;
+ }
+ if(site==='candidate'){
+  for(const kind of ['Ac','Dc']){
+   await page.evaluate(kind=>{
+    window.resultArea=null;
+    document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true);
+    for(const k of ['Ac','Dc'])document.querySelector('#simPower'+k).checked=k===kind;
+   },kind);
+   await page.locator('#simOrigin').fill('43.339, -1.789');
+   await page.locator('#simMaxDistance').fill('10');
+   await page.getByRole('button',{name:'Simuler',exact:true}).click();
+   await page.waitForFunction(()=>window.resultArea?.stations);
+   const check=await page.evaluate(()=>[window.resultArea.query.filters.connectorKinds,window.resultArea.stations.length]);
+   console.log('POWER',width,kind,check);
+   assert.deepEqual(check[0],[kind.toUpperCase()]);
+   assert.ok(check[1]>0&&check[1]<data['ES-Irun'].ids.length);
+  }
  }
  await page.close();
  return data;
@@ -51,12 +72,16 @@ try{
   const [before,after]=await Promise.all(['baseline','candidate'].map(site=>run(site,width)));
   for(const [city,a] of Object.entries(before)){
    const b=after[city],losses=diff(a.quotes,b.quotes);
-   report.push({city,width,countries:b.countries,stations:b.ids.length,before:stats(a.quotes),after:stats(b.quotes),plans:b.plans,losses:stats(losses)});
+   report.push({city,width,pages:b.pages,map:b.map,countries:b.countries,stations:b.ids.length,before:stats(a.quotes),after:stats(b.quotes),plans:b.plans,losses:stats(losses)});
    fs.writeFileSync('proof/comparison.json',JSON.stringify(report,null,2));
    console.log('DIFF',JSON.stringify(report.at(-1)));
    assert.equal(new Set(b.ids).size,b.ids.length);
    if(['ES-Irun','FR-Hendaye','CH-Geneve'].includes(city))assert.deepEqual(b.countries,city==='CH-Geneve'?['CH','FR']:['ES','FR']);
    else {assert.deepEqual(a.ids,b.ids);assert.deepEqual(a.plans,b.plans);assert.deepEqual(a.quotes,b.quotes)}
+   if(['ES-Irun','FR-Hendaye','CH-Geneve'].includes(city)){
+     assert.deepEqual(b.map,b.countries);
+     assert.equal(losses.length,0);
+   }
    if(city==='FR-Leclerc')assert.equal(new Set(b.quotes.filter(q=>moves.includes(q[2])).map(q=>q[2])).size,52);
   }
  }

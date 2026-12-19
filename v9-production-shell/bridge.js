@@ -2398,7 +2398,7 @@ return {buildIndex,keyFor,TAG};
         const v=calculated.venissieux;
         const isVenissieux=v&&[v.old,v.current].includes(id);
         const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(row.station);
-        const key=site?'FR|site:'+site.key:row.station.sharedSiteKey||id;
+        const key=site?'FR|site:'+site.key:row.station.countryCode+'|'+(row.station.sharedSiteKey||id);
         const previous=sites.get(key);
         if(previous){
           previous.stationIds.push(id);
