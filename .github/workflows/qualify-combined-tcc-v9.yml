@@ -154,6 +154,7 @@ jobs:
           python3 production/scripts/prepublication_tcc_candidate.py finalize --root dist/v9-global-preview --work prepublication
           python3 production/scripts/verify_candidate_manifest.py dist/v9-global-preview
           python3 production/scripts/package_v9_public_data.py dist/v9-global-preview dist/v9-public-qualification
+          python3 production/scripts/prepublication_tcc_candidate.py seal --public dist/v9-public-qualification --work prepublication
       - name: Multi-country runtime smoke
         env:
           REQUIRE_ELECTRA_PLATFORM: "1"
@@ -197,12 +198,17 @@ jobs:
           mkdir -p dist/border-proof
           cp -a --reflink=auto dist/v9-global-preview dist/border-proof/before
           cp -a --reflink=auto dist/v9-global-preview dist/border-proof/candidate
+          ln -s "$PWD/dist/v9-public-qualification" dist/border-proof/live
           git -C production fetch --depth 1 origin 644acbb9486d60c1f0bbff3e17487bca0f8cc01f
           git -C production show FETCH_HEAD:runtime-overrides/assets/v9/data-engine.js > dist/border-proof/before/runtime/assets/v9/data-engine.js
           git -C production show FETCH_HEAD:v9-production-shell/bridge.js > dist/border-proof/before/v9-production-shell/bridge.js
           python3 -m http.server 8791 --bind 127.0.0.1 --directory dist/border-proof >/tmp/tcc-border-proof-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8791/candidate/manifest.json >/dev/null && break; sleep 1; done
           TCC_BORDER_PROOF=prepublication/border-shared-proof.json node production/tests/tcc-border-shared-candidate.mjs
+      - name: Replay nine countries and tariff controls with exact candidate bytes
+        run: node production/tests/tcc-prepublication-g9.mjs
+      - name: Require exact Fecamp scoped energy, no fabricated total or next-day claims
+        run: node production/tests/france-verified-tariff.cjs dist/v9-global-preview dist/v9-global-preview/runtime/assets/v9
       - name: Recheck public anchors and record proof before retention
         run: |
           python3 production/scripts/prepublication_tcc_candidate.py check-live --work prepublication
@@ -219,6 +225,9 @@ jobs:
         with:
           name: combined-tcc-v9-source-proof
           path: |
+            dist/v9-public-qualification/data-manifest.json
+            prepublication/france-published-renumberings.json
+            prepublication/browser-g9/
             prepublication/border-shared-proof.json
             prepublication/candidate-sources.json
             prepublication/irve-proof.json

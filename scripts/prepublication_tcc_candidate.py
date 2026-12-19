@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import gzip
 import json
 from pathlib import Path
 import subprocess
@@ -84,6 +85,16 @@ def stage_reve(work, tip):
     if sha(public)!=pointer["manifestSha256"]:
         raise ValueError("Unexpected changed published manifest")
     (base/"data-manifest.json").write_bytes(public)
+    reviewed="snapshot-inputs/FR/irve-source-review.json.gz"
+    review=read(pointer["revision"],reviewed)
+    if sha(review)!=live["files"].get(reviewed):
+        raise ValueError("Current France offer-rebinding evidence checksum differs")
+    prices=json.loads(gzip.decompress(review))
+    old={key:sorted({v["offerId"] for v in prices["platforms"][key]["verifiedRenumberings"]})
+         for key in ("electra","electroverse")}
+    if not all(len(offers)==26 for offers in old.values()):
+        raise ValueError("Current Leclerc Fécamp proof has changed scope")
+    write(work/"france-published-renumberings.json",old)
     def get(row):
         path,digest=row
         b=read(pointer["revision"],path)
@@ -126,7 +137,10 @@ def finalize(root,work):
     require_current(work/"live-anchor.json", live_tip())
     irve=json_file(work/"irve-proof.json")
     actual=json_file(root/"snapshot-inputs/FR/irve-renewal.json")
-    if actual.get("runId")!=irve["runId"] or actual.get("dynamicSha256")!=irve["dynamicSha256"]:
+    dynamic_path="runtime/data/v9/france-irve-dynamic-status.json.gz"
+    if (actual.get("state")!="accepted" or actual.get("runId")!=irve["runId"]
+            or actual.get("dynamicSha256")!=irve["dynamicSha256"]
+            or sha((root/dynamic_path).read_bytes())!=irve["dynamicSha256"]):
         raise ValueError(f"Built IRVE proof does not match exact qualified source: {actual}")
     manifest=json_file(root/"manifest.json")
     entries={x["path"]:x for x in manifest["files"]}
@@ -192,7 +206,7 @@ def finalize(root,work):
     manifest["bytes"]=sum(x["bytes"] for x in entries.values())
     write(root/"manifest.json",manifest)
     proof={
-        "publication":False,"base":live,"irve":irve,"reve":receipt,
+        "publication":False,"base":live,"irve":{**irve,"candidateFile":dynamic_path},"reve":receipt,
         "newReveMarker":current["reveOverlay"],"candidateManifestSha256":sha((root/"manifest.json").read_bytes()),
         "candidateEngine":engine,"spainDataFiles":len(new_files),
         "spainChangedFiles":sum(old_files[p]!=new_files[p] for p in old_files),
@@ -202,11 +216,33 @@ def finalize(root,work):
     print(json.dumps(proof,ensure_ascii=False,sort_keys=True))
 
 
+def seal(public_dir,work):
+    proof=json_file(work/"candidate-sources.json")
+    path=public_dir/"data-manifest.json"
+    catalogue=json_file(path)
+    if catalogue["engine"]!=proof["candidateEngine"]:
+        raise ValueError("Packed engine mismatches tested candidate")
+    for p,digest in catalogue["files"].items():
+        local=public_dir/safe(p)
+        with local.open("rb") as f:
+            if hashlib.file_digest(f,"sha256").hexdigest()!=digest:
+                raise ValueError("Wrong packed candidate bytes: "+p)
+    catalogue["reveOverlay"]=proof["newReveMarker"]
+    write(path,catalogue)
+    proof["publicManifestSha256"]=sha(path.read_bytes())
+    proof["publicFileCount"]=len(catalogue["files"])
+    write(work/"candidate-sources.json",proof)
+    # Opaque browser-local path routed to our exact inspected data only.
+    write(work/"browser-pointer.json",{"schemaVersion":1,"revision":"a"*40,
+                                      "manifestSha256":proof["publicManifestSha256"]})
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase",choices=["stage","finalize","check-live"])
+    parser.add_argument("phase",choices=["stage","finalize","seal","check-live"])
     parser.add_argument("--root",type=Path)
     parser.add_argument("--collections",type=Path)
+    parser.add_argument("--public",type=Path)
     parser.add_argument("--work",required=True,type=Path)
     args=parser.parse_args()
     if args.phase=="stage":
@@ -216,6 +252,8 @@ def main():
             "--slot",str(args.collections/"MA_evgo"),"--lock",str(args.work/"evgo-public-tip.json")],check=True)
     elif args.phase=="finalize":
         finalize(args.root,args.work)
+    elif args.phase=="seal":
+        seal(args.public,args.work)
     else:
         require_current(args.work/"live-anchor.json",live_tip())
 
