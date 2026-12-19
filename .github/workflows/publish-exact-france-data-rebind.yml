@@ -80,7 +80,7 @@ jobs:
                 .total_count == (.workflow_runs | length) and
                 ([.workflow_runs[] | select(.id != $own) |
                   select(.path | split("@")[0] |
-                    test("^\\.github/workflows/(deploy-v9-global-mac-preview|deploy-exact-reve-ui-handoff)\\.yml$"))
+                    test("^\[.]github/workflows/(deploy-v9-global-mac-preview|deploy-exact-reve-ui-handoff)\[.]yml$"))
                 ] | length == 0)' >/dev/null
           done
           get "$site/manifest.json?final=$GITHUB_RUN_ID" pages-final.json
