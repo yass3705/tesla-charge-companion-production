@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "scripts"))
 import preserve_last_served_evgo as keep
 import stage_v9_collection as stage
+import qualify_evgo_public_tip as lock
 
 TIP = "81c47255000ec7006da233e3153a8f64f2859377"
 ENGINE = "fa78c1ce5b1c38a460d00cfaf352d82161b46f42386c8c911346944c180d6cf6"
@@ -108,6 +109,25 @@ class Isolation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"engine_mismatch"):
             self.preserve()
         self.assertEqual((self.slot/keep.REL).read_bytes(),new)
+
+    def test_exact_tip_lock_rejects_rebinding_and_checks_built_source(self):
+        observed = lambda: (self.pin,self.engine)
+        lock_file = self.root / "evgo.lock.json"
+        report = lock.prepare(self.slot,lock_file,observed=observed,fetch=lambda r,f:self.objects[r,f])
+        self.assertEqual(report["publicTip"],self.pin)
+        self.assertEqual(report["selectedDataSha256"],keep.sha(self.raw))
+        built = self.root / "built"
+        for path, data in ((keep.PUBLIC_DATA,self.raw),
+                           (keep.PUBLIC_RECEIPT,(self.slot/"source-receipt.json").read_bytes())):
+            dst=built/path
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            dst.write_bytes(data)
+        self.assertTrue(lock.check(built,lock_file,observed=observed)["snapshotMatches"])
+        with self.assertRaisesRegex(ValueError,"public_tip_or_engine_changed"):
+            lock.check(built,lock_file,observed=lambda:("5"*40,self.engine))
+        (built/keep.PUBLIC_DATA).write_bytes(b"unexpected preexisting pinned payload")
+        with self.assertRaisesRegex(ValueError,"builder_did_not_use_qualified_evgo"):
+            lock.check(built,lock_file,observed=observed)
 
 
 def replay_live():
