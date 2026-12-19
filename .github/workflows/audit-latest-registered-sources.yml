@@ -1,0 +1,46 @@
+name: Audit newer registered source archives
+on:
+  pull_request:
+    paths: ['.github/workflows/audit-latest-registered-sources.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify archived source pairs without collection or publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 17305662677 17327222875 17239383753 17313899598 17239397175 17314911809 17243034407 17316334054; do
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id" > "$RUNNER_TEMP/$id.json"
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+          done
+          curl -fsS https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/628940825e0b6cb74874730be97aab3fd05ecea5/snapshot-inputs/MA/sources/evgo-production.json -o "$RUNNER_TEMP/ma.json"
+          PYTHONPATH=scripts python - <<'PY'
+          import json, os, gzip
+          from pathlib import Path
+          from stage_v9_collection import stage_available
+          from build_spie_metropolis_direct_offers import stage_grid, SOURCE as MET
+          import build_driveco_public_offers as driveco
+          root=Path(os.environ["RUNNER_TEMP"])
+          fresh=[("MA:evgo",17305662677,17327222875,{"evgo_baseline":json.loads((root/"ma.json").read_bytes())}),(MET,17239383753,17313899598,{"prepare":stage_grid}),(driveco.SOURCE,17239397175,17314911809,{"prepare":driveco.prepare}),("FR:labornebleue_direct",17243034407,17316334054,{})]
+          for source,a,b,opts in fresh:
+              found=[]
+              for id in (a,b):
+                  try:
+                      out=root/f"staged-{id}"
+                      receipt=stage_available([json.loads((root/f"{id}.json").read_bytes())],source,out,fetch=lambda artifact_id: (root/f"{artifact_id}.zip").read_bytes(),**opts)
+                      found.append(receipt.get("files",{}))
+                      print(json.dumps({"source":source,"artifact":id,"disposition":"staged","receipt":receipt},sort_keys=True))
+                  except (ValueError, KeyError, TypeError, OSError) as exc:
+                      found.append(None)
+                      print(json.dumps({"source":source,"artifact":id,"disposition":"rejected","reason":str(exc)}))
+              if all(found):
+                  print(json.dumps({"source":source,"identicalStagedFiles":sorted(k for k in found[0] if found[0][k]==found[1].get(k)),"changedStagedFiles":sorted(k for k in found[1] if found[1][k]!=found[0].get(k))}))
+          PY
