@@ -1,0 +1,43 @@
+name: Verify France rebind publication policy
+on:
+  push:
+    branches: [qualify/france-public-data-rebind-20261219]
+    paths:
+      - '.github/workflows/check-france-rebind-policy.yml'
+      - '.github/workflows/publish-exact-france-data-rebind.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify writer guard and bash syntax without dispatching
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -ryaml <<'RB'
+          path = '.github/workflows/publish-exact-france-data-rebind.yml'
+          spec = YAML.safe_load_file(path)
+          event = spec['on'] || spec[true]
+          raise 'not manual only' unless event.keys == ['workflow_dispatch']
+          raise 'unscoped defaults' unless spec['permissions'] == {}
+          raise 'wrong Pages lock' unless spec['concurrency']['group'] == 'v9-global-pages-publish'
+          job = spec['jobs'].fetch('publish')
+          raise 'missing input and main guards' unless [
+            "github.ref == 'refs/heads/main'", "github.event_name == 'workflow_dispatch'",
+            "github.run_attempt == 1", "inputs.manifest_sha =="
+          ].all? { |s| job['if'].include?(s) }
+          raise 'wrong data lock' unless job['concurrency']['group'] == 'v9-public-data-publication'
+          raise 'too broad permissions' unless job['permissions'] == {'contents'=>'write','actions'=>'read'}
+          script = job['steps'].last.fetch('run')
+          push = script.lines.select { |line| line.match?(/git .* push /) }
+          raise 'unexpected write path' unless push == [%Q(git -C public push "$repo" "$staged:refs/heads/v9-public-data"\n)]
+          raise 'fast forward checks missing or out of order' unless script.rindex('[[ "$(tip)" == "$TIP" ]]') < script.index(push.first) &&
+            script.index(push.first) < script.index('[[ "$(tip)" == "$staged" ]]')
+          raise 'missing lock cancellation safeguard' unless [spec,job].all? { |x| x['concurrency']['cancel-in-progress'] == false }
+          File.write('/tmp/fr-rebind-policy.sh', script)
+          RB
+          bash -n /tmp/fr-rebind-policy.sh
