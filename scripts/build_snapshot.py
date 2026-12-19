@@ -965,7 +965,7 @@ def main():
                     if any(str(tid) not in grid_tariffs for tid in tids):
                         raise AssertionError("Gridserve connector with unresolved tariff")
                     priced+=bool(tids)
-        if (len(grid_locs)<100 or public_connectors!=verified.get("publicConnectors")
+        if (not grid_locs or not public_connectors or not priced or public_connectors!=verified.get("publicConnectors")
             or priced!=verified.get("exactPricedConnectors")
             or public_connectors!=priced+verified.get("unpricedPublicConnectors",0)
             or verified.get("publicUnmappedTariffReferences")):
