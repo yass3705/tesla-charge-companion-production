@@ -57,12 +57,38 @@ def deployed_snapshot(manifest, publish_run):
     return snapshot
 
 
+def resolve_exact_deployment(run):
+    # Bind the deployment selected by the watchdog to the exact receipt on
+    # one public-data ref. The shared resolver then proves that same
+    # snapshot, official writer, live shell and signed engine ancestry.
+    from prepare_reve_ui_handoff import live_tip, read, read_live
+    from tcc_refresh_exact_handoff_resolver import RELEASE_PREFIX, resolve
+    from verify_tcc_exact_pages_readonly import HEX64
+    tip = live_tip()
+    _, public, _ = read_live(tip)
+    engine = public["engine"]
+    if not HEX64.fullmatch(engine):
+        raise ValueError("Malformed official Pages engine")
+    receipt = json.loads(read(tip, RELEASE_PREFIX + engine + ".json"))["receipt"]
+    if receipt["deploymentRun"] != run:
+        raise ValueError("Exact receipt does not bind the selected Pages deployment")
+    snapshot = receipt["candidateSnapshotId"]
+    resolve(expected_snapshot=snapshot)
+    if live_tip() != tip:
+        raise ValueError("Current public-data pointer advanced while checking Pages")
+    return snapshot
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=BASE_URL)
     parser.add_argument("--policy", type=Path, default=Path("config/refresh-policy.json"))
     parser.add_argument("--publish-run")
+    parser.add_argument("--resolve-exact-deployment", type=int)
     args = parser.parse_args()
+    if args.resolve_exact_deployment is not None:
+        print(resolve_exact_deployment(args.resolve_exact_deployment))
+        return
     if args.publish_run and not args.publish_run.isdecimal():
         parser.error("--publish-run must be a GitHub Actions run ID")
     base = args.base_url.rstrip("/") + "/"

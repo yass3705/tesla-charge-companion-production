@@ -6,6 +6,7 @@ on:
     - cron: '42 */2 * * *'
   pull_request:
     paths:
+      - 'scripts/pages_snapshot_run.sh'
       - 'scripts/check_published_pages.py'
       - 'tests/test_check_published_pages.py'
       - '.github/workflows/v9-published-pages-watchdog.yml'
@@ -31,6 +32,21 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_check_published_pages.py'
       - run: python -m py_compile scripts/check_published_pages.py
+      - run: bash -n scripts/pages_snapshot_run.sh
+      - name: Replay exact deployed Pages and signed successor on the official site (read only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/watchdog-exact-release-provenance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          snapshot_run=$(bash scripts/pages_snapshot_run.sh 50510629736)
+          test "$snapshot_run" = 50483344124
+          if wrong=$(python scripts/check_published_pages.py --resolve-exact-deployment 50483344124 2>&1); then
+            echo "Preparation run was incorrectly trusted as a deployment" >&2
+            exit 1
+          fi
+          grep -Fq "Exact receipt does not bind the selected Pages deployment" <<<"$wrong"
+          python scripts/check_published_pages.py --publish-run "$snapshot_run"
 
   observe:
     if: github.event_name != 'pull_request'
