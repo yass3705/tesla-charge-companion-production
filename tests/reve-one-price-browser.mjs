@@ -69,8 +69,9 @@ try{
  const before=await test('before'), after=await test('candidate');
  assert.deepEqual(before.sites,after.sites);
  assert.equal(before.night.totalEur,after.night.totalEur);
- assert.equal(before.noon.components.parkingTime??0,0);
- assert.ok(Math.abs((after.noon.components.parkingTime??0)-.90)<.00001);
+ const parking=quote=>quote.components.componentGroups.find(g=>g.kind==='PARKING_TIME')?.costEur??0;
+ assert.equal(parking(before.noon),0);
+ assert.ok(Math.abs(parking(after.noon)-.90)<.00001);
  assert.ok(Math.abs(after.noon.totalEur-before.noon.totalEur-.90)<.00001);
  const doc={before,after};
  fs.writeFileSync(root+'reve-one-browser-proof.json',JSON.stringify(doc));
