@@ -1,0 +1,26 @@
+name: Verify dynamic UK and French handoff coverage
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/test-dynamic-coverage-uk-fr.yml"
+      - "scripts/compile_uk_direct_batch.py"
+      - "scripts/verify_zephyre_offer_source.py"
+      - "scripts/verify_zewatt_offer_source.py"
+      - "tests/test_uk_dynamic_coverage.py"
+      - "tests/test_uk_direct_source_isolation.py"
+      - "tests/test_zephyre_offer_handoff.py"
+      - "tests/test_zewatt_offer_handoff.py"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python -m unittest discover -s tests -p test_uk_dynamic_coverage.py -v
+          python -m unittest discover -s tests -p test_uk_direct_source_isolation.py -v
+          python -m unittest discover -s tests -p test_zephyre_offer_handoff.py -v
+          python -m unittest discover -s tests -p test_zewatt_offer_handoff.py -v
