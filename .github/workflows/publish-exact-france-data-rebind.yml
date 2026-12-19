@@ -79,8 +79,10 @@ jobs:
               jq -e --argjson own "$GITHUB_RUN_ID" '
                 .total_count == (.workflow_runs | length) and
                 ([.workflow_runs[] | select(.id != $own) |
-                  select(.path | split("@")[0] |
-                    test("^\[.]github/workflows/(deploy-v9-global-mac-preview|deploy-exact-reve-ui-handoff)\[.]yml$"))
+                  select((.path | split("@")[0]) as $path |
+                    $path == ".github/workflows/deploy-v9-global-mac-preview.yml" or
+                    $path == ".github/workflows/deploy-exact-reve-ui-handoff.yml" or
+                    ($path == ".github/workflows/deploy-v9-iphone-preview.yml" and .event == "workflow_dispatch"))
                 ] | length == 0)' >/dev/null
           done
           get "$site/manifest.json?final=$GITHUB_RUN_ID" pages-final.json
