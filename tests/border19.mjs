@@ -9,9 +9,26 @@ const places=[["ES-Irun",43.339,-1.789],["FR-Hendaye",43.358,-1.774],["CH-Geneve
  ['FR',48.864,2.34],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],
  ['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['GB',51.5072,-.1276],['MA',33.5731,-7.5898],
  ['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
-async function run(site,width){
+async function run(site,width,binding){
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,serviceWorkers:'block'});
- await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8791/'+site+'/')?route.continue():route.abort());
+ const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
+ const pointer=JSON.parse(fs.readFileSync('proof/bindings.json'))[binding].pointer;
+ const file=binding==='baseline'?'proof/public.json':'proof/isolated.json';
+ const files=JSON.parse(fs.readFileSync(file)).files;
+ const fetched=new Set();
+ let selected=false;
+ await page.route('**/*',route=>{
+  const url=route.request().url();
+  if(url.startsWith('http://127.0.0.1:8791/'+site+'/'))return route.continue();
+  const send=body=>route.fulfill({body,headers:{'access-control-allow-origin':'*','content-type':'application/json'}});
+  if(url===raw+'v9-public-data/current.json')return send(JSON.stringify(pointer));
+  if(!url.startsWith(raw+pointer.revision+'/'))return route.abort();
+  const key=url.slice((raw+pointer.revision+'/').length);
+  if(key==='data-manifest.json'){selected=true;return send(fs.readFileSync(file))}
+  if(!Object.hasOwn(files,key))return route.abort();
+  fetched.add(key);
+  return send(fs.readFileSync('live/'+key));
+ });
  await page.addInitScript(places=>{for(const [code,lat,lon] of places)sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),code.slice(0,2))},places);
  page.on('pageerror',e=>console.log('PAGE',e.message.slice(0,160)));
  await page.goto('http://127.0.0.1:8791/'+site+'/v9-production-shell/',{waitUntil:'domcontentloaded'});
@@ -75,6 +92,14 @@ async function run(site,width){
   console.log('NETWORK',width,id,operators.length);
   assert.deepEqual([...new Set(operators)],[id]);
  }
+ assert.ok(selected);
+ const remote=site===binding;
+ assert.equal(fetched.has('runtime/data/v9/source-registry.json'),remote);
+ assert.equal(fetched.has('runtime/data/v9/vehicle-profiles.json'),remote);
+ if(!remote)assert.equal(fetched.size,0);
+ const embedded=await page.evaluate(()=>document.body.textContent.includes('données embarquées dans le site'));
+ assert.equal(embedded,!remote);
+ console.log('MATRIX',width,site,binding,remote?'remote':'fallback',fetched.size);
  await page.close();
  return data;
 }
@@ -84,7 +109,15 @@ return a.filter(q=>{const k=JSON.stringify(q);if(!counts.get(k))return true;coun
 function stats(items){const out={};for(const [,name] of items)out[name]=(out[name]||0)+1;return out}
 try{
  for(const width of [1280,390]){
-  const [before,after]=await Promise.all(['baseline','candidate'].map(site=>run(site,width)));
+  const results={};
+  for(const binding of ['baseline','candidate']){
+   const pair=await Promise.all(['baseline','candidate'].map(site=>run(site,width,binding)));
+   results[binding]=pair;
+  }
+  for(let i=0;i<2;i++)for(const [city,a] of Object.entries(results.baseline[i])){
+   assert.ok(JSON.stringify(a)===JSON.stringify(results.candidate[i][city]),'fallback differs '+city);
+  }
+  const [before,after]=results.candidate;
   for(const [city,a] of Object.entries(before)){
    const b=after[city],losses=diff(a.quotes,b.quotes);
    report.push({city,width,pages:b.pages,map:b.map,countries:b.countries,stations:b.ids.length,before:stats(a.quotes),after:stats(b.quotes),plans:b.plans,losses:stats(losses)});
