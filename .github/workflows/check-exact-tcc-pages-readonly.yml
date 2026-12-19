@@ -1,0 +1,33 @@
+name: Check exact TCC Pages handoff without publication
+on:
+  pull_request:
+    branches: ['qualify/final-tcc-v9-20261219']
+    paths:
+      - '.github/workflows/check-exact-tcc-pages-readonly.yml'
+      - 'scripts/verify_tcc_exact_pages_readonly.py'
+      - 'tests/test_proposed_tcc_handoff_resolver.py'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify-only:
+    if: github.event.pull_request.head.ref == 'qualify/exact-tcc-pages-readonly-20261219' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test future receipt/resolver with positive and rejected synthetic scenarios
+        run: PYTHONPATH=scripts:. python3 -m unittest discover -s tests -p test_proposed_tcc_handoff_resolver.py
+      - name: Inspect exact artifacts and the still-live legacy Pages anchor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_tcc_exact_pages_readonly.py --out exact-preflight
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-tcc-pages-readonly-preflight
+          path: exact-preflight/exact-pages-readonly-preflight.json
+          retention-days: 7
+          if-no-files-found: error
