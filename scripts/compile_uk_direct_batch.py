@@ -221,8 +221,13 @@ def wenea(data, filename, blob):
     return result
 
 
+# Retain the immutable historical representation only for its exact pinned bytes.
+IONITY_IMMUTABLE_SHA256 = "189ac55822585ae848556919781e229ca6e8fd910bec77f0cf6e7a7686454f61"
+
+
 def ionity(data, filename, blob):
     locations, tariffs = [], []
+    frozen = hashlib.sha256(blob).hexdigest() == IONITY_IMMUTABLE_SHA256
     for station in data["locations"]:
         if station.get("country") != "GB" or station.get("cpoIdentifier") != "IONITY_CPO":
             raise AssertionError("IONITY: non-UK/non-operated station")
@@ -235,8 +240,16 @@ def ionity(data, filename, blob):
             tid = "ionity-uk:" + cid
             if price is not None:
                 tariffs.append(tariff(tid, price))
+            physical_id = connector.get("sourceEvseId")
+            if physical_id:
+                identity = {"evse_id": str(physical_id)}
+            elif frozen:
+                identity = {"evse_id": "GB*ION*E" + cid}
+            else:
+                # The adapter accepts uid as an internal key, not a physical EVSE ID.
+                identity = {"uid": cid}
             evses.append({
-                "evse_id": str(connector.get("sourceEvseId") or "GB*ION*E" + cid),
+                **identity,
                 "status": "UNKNOWN",
                 "connectors": [{
                     "id": cid, "standard": str(connector.get("type") or "UNKNOWN"),
