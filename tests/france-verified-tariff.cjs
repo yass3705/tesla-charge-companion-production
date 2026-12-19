@@ -9,11 +9,11 @@ require('../runtime-overrides/assets/v9/production-loader-extension.js').install
 const reg=require(root+'/runtime/data/v9/source-registry.json');
 const rows=new Map(JSON.parse(zlib.gunzipSync(fs.readFileSync(root+'/runtime/data/v9/france-static/all.json.gz'))).map(r=>[r[0],r]));
 const normalize=s=>s.toUpperCase().replace(/[ *.-]/g,'');
-async function read(id,origin){
+async function read(id,origin,startAt='2026-12-19T12:00:00Z'){
  const registry={sources:reg.sources.filter(s=>s.id===id)};
  const loaders=base.createRegistryLoaders({registry,basePath:root+'/runtime',adapters:{directOffers:adapter},
    fetchImpl:async file=>new Response(fs.readFileSync(file))});
- const {offerRules}=await loaders[id]({origin,radiusKm:2,countryCode:'FR'});
+ const {offerRules}=await loaders[id]({origin,radiusKm:2,countryCode:'FR',session:{startAt}});
  return offerRules;
 }
 const history=require('../scripts/recette/history.json');
@@ -166,6 +166,8 @@ async function test(){
  assert.equal(JSON.stringify(inventory),source);
  assert.equal(rules.Electra.filter(r=>r.metadata?.observationOnly).length,4);
  assert.equal(bump.filter(r=>r.metadata?.observationOnly).length,0);
+ const later=await read(channels.Electra,origin,'2026-12-19T23:00:00Z');
+ assert.ok(!later.some(r=>r.metadata?.observationOnly));
  console.log('4 loaded CCS observations, AC group only, no ranked additions');
  console.log('PILOT',ids.size,offers.size,'unchanged; Electra additions 0');
  fs.writeFileSync('alias-proof.json',JSON.stringify(results,null,2));

@@ -176,6 +176,8 @@
       // Dated app observation with four independently matched CCS identities.
       // No rate is inferred from the source JSON site-level tariff group.
       function fecampEnergyObservation(query){
+        const date=new Date(query?.session?.startAt||NaN);
+        if(!Number.isFinite(date.getTime())||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(date)!=='2026-12-19')return[];
         if(!pointInBounds(49.75425,.37232,queryBounds(query)))return[];
         const ids=['9004281','9004282','9004341','9004342'];
         return ids.map(suffix=>({
