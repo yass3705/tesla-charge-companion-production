@@ -21,3 +21,17 @@ print('Verified',len(public['files']),pointer)
 put('proof/registry.json',json.load(open(live/'runtime/data/v9/source-registry.json')))
 for f in sorted(public['files']):
     if any(k in f for k in ['receipt','freshness','provenance','review','status','summary','ledger']):print(f)
+
+# Served PUN v4 has the EVSE identifier in slot 0. A new format must
+# independently prove identity and price parity before any switch.
+import gzip
+it=live/'runtime/data/v9'
+inventory=json.loads(gzip.decompress((it/'italy-static/all.json.gz').read_bytes()))
+ids=[g[0] for row in inventory for g in row[8]]
+assert len(set(ids))==len(ids)==75025
+known=set(ids)
+prices=json.loads((it/'italy-offers.json').read_bytes())
+for key,total in [('directOffers',54383),('subscriptionOffers',53134),('emspOffers',1678)]:
+    rows=prices[key]
+    assert len(rows)==total and all(o['evseIds'] and set(o['evseIds'])<=known for o in rows)
+    print('PUN',key,total,len({e for o in rows for e in o['evseIds']}))

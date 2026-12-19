@@ -73,7 +73,16 @@ async function run(site,width){
     const eligible=Object.values(a.sessionEvaluations).flatMap(e=>[e.best,...e.alternatives]).filter(q=>q?.comparable);
     const fees=eligible.filter(q=>Object.entries(q.result.components||{}).some(([k,v])=>/fee|parking|idle|postCharge/i.test(k)&&(v?.costEur??v)>0)).length;
     const cards=[...document.querySelectorAll('#results .v9-result-card')];
-    const zones=cards.map(c=>c.dataset.v9ZoneIds.split(' ').filter(Boolean));
+    // Some national identifiers contain spaces. Never infer multiple sites
+    // when the entire value is a known identifier.
+    const known=new Set(stations.map(s=>s.id));
+    const zones=cards.map(c=>{
+      const raw=c.dataset.v9ZoneIds;
+      if(known.has(raw))return [raw];
+      const ids=raw.split(' ').filter(Boolean);
+      if(!ids.length||ids.some(id=>!known.has(id)))throw Error('Unresolved zone '+raw);
+      return ids;
+    });
     const toggles=cards.filter(c=>c.querySelector('.v9-card-congestion')).length;
     const totals=[...document.querySelectorAll('#results [data-v9-included-total]')].map(n=>[Number(n.dataset.v9IncludedTotal),Number(n.dataset.v9ExcludedTotal)]);
     return {zones,toggles,totals,fees,country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
@@ -87,6 +96,18 @@ async function run(site,width){
   const flat=proof.zones.flat();
   const duplicates=flat.length-new Set(flat).size;
   console.log('GROUPS',width,city,proof.cards,proof.zones.filter(a=>a.length>1).length,duplicates,proof.toggles,proof.totals.length);
+  assert.equal(duplicates,0);
+  if(city==='FR-Chooz'){
+   const sites=JSON.parse(zlib.gunzipSync(fs.readFileSync('live/runtime/data/v9/france-static/all.json.gz')));
+   const park=new Map(sites.filter(s=>s[1].startsWith('CNPE CHOOZ')).map(s=>['FR:national:'+s[0],s[1]]));
+   const seen=new Set();
+   for(const group of proof.zones){
+    const names=new Set(group.map(id=>park.get(id)).filter(Boolean));
+    assert.ok(names.size<=1);
+    if(names.size){assert.ok(group.every(id=>park.has(id)));seen.add([...names][0])}
+   }
+   console.log('CHOOZ',width,[...seen]);
+  }
   assert.ok(proof.totals.every(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)&&a>=b&&b>=0));
   if(proof.toggles){
    const toggle=page.locator('#results .v9-card-congestion:visible:not(:disabled)').first();
