@@ -1,0 +1,18 @@
+name: G9 served Electra Plus terms
+on:
+  push:
+    branches: [qualify/g9-plans19]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git fetch --depth=2 https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data
+          test "$(git rev-parse FETCH_HEAD)" = 81c47255000ec7006da233e3153a8f64f2859377
+          node tests/g9-plans.cjs
+          node --test tests/v9-electra-plus-direct.test.mjs tests/direct-subscription-summary.test.mjs tests/v9-shell-grouping.test.mjs tests/v9-reviewed-physical-sites.test.cjs tests/v9-spie-neuilly-post-charge.test.mjs
