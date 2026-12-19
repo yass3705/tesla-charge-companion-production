@@ -1,8 +1,8 @@
-name: External route qualification
+name: Irun to Hendaye city centre
 on:
   push:
-    branches: [qualify/border-real-19]
-    paths: ['tests/border-real.mjs','.github/workflows/border-real.yml']
+    branches: [qualify/border-hendaye-19]
+    paths: ['tests/border-hendaye.mjs','.github/workflows/border-real.yml']
 permissions:
   contents: read
   actions: read
@@ -27,7 +27,7 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1.55.1
           python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
-          node tests/border-real.mjs
+          node tests/border-hendaye.mjs
       - if: always()
         run: git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
       - uses: actions/upload-artifact@v4
