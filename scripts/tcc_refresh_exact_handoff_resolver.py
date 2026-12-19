@@ -76,7 +76,7 @@ if __name__=="__main__":
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expected-snapshot")
-    args=parser.parse_args()
     parser.add_argument("--expected-deployment", type=int,
                         help="Return the verified served snapshot ID for this exact deployment run")
+    args=parser.parse_args()
     print(resolve(args.expected_snapshot, args.expected_deployment))
