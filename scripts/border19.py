@@ -22,3 +22,39 @@ for src,target in [('runtime-overrides/assets/v9/data-engine.js','runtime/assets
     assert (dest/target).exists()
     shutil.copyfile(src,dest/target)
 put('proof/base.json',pointer)
+cfg="v9-production-shell/shell-config.json"
+def refresh(folder):
+    files=[]
+    for p in sorted(folder.rglob('*')):
+        if p.is_file() and p!=folder/'manifest.json':
+            files.append(dict(path=p.relative_to(folder).as_posix(),sha256=sha(p),bytes=p.stat().st_size))
+    obj={**m,'files':files,'fileCount':len(files),'bytes':sum(f['bytes'] for f in files)}
+    put(folder/'manifest.json',obj)
+    return obj
+refresh(base)
+config=json.load(open(dest/cfg))
+config['publicDataEngine']=engine_fingerprint(refresh(dest))
+put(dest/cfg,config)
+final=refresh(dest)
+updated=package(dest,Path('export'))
+assert updated['files']==public['files']
+assert updated['engine']!=public['engine']
+for key in public:
+    if key!='engine':updated[key]=public[key]
+put('export/data-manifest.json',updated)
+before=json.load(open(base/'manifest.json'))
+def hashes(obj):return {i['path']:i['sha256'] for i in obj['files']}
+a,b=hashes(before),hashes(final)
+assert a.keys()==b.keys()
+diff=sorted(f for f in a if a[f]!=b[f])
+assert diff==sorted([cfg,'runtime/assets/v9/data-engine.js','v9-production-shell/bridge.js']),diff
+assert {**json.load(open(base/cfg)),'publicDataEngine':updated['engine']}==config
+assert all(a[f]==b[f]==h for f,h in public['files'].items())
+for file,label in [(base/'manifest.json','before'),(dest/'manifest.json','after'),(live/'data-manifest.json','public'),(Path('export/data-manifest.json'),'isolated')]:
+    shutil.copyfile(file,'proof/'+label+'.json')
+ma=json.load(open(dest/'snapshot-inputs/MA/sources/evgo-production.json'))['stations']
+report=dict(commit=os.environ['GITHUB_SHA'],pointer=pointer,tip=Path('tip').read_text().split()[0],
+    changes=diff,dataChanges=0,verified=len(public['files']),total=len(a),engine=updated['engine'],
+    manifest=sha(dest/'manifest.json'),reve=public['reveOverlay'],evgo=[len(ma),sum(len(s['evses']) for s in ma)])
+print('VERIFIED',json.dumps(report))
+put('proof/report.json',report)

@@ -1,7 +1,7 @@
-name: Border offline
+name: Isolated border package
 on:
   push:
-    branches: [qualify/fr-cross-border-19]
+    branches: [qualify/isolated-border-19]
 permissions:
   contents: read
   actions: read
@@ -29,13 +29,28 @@ jobs:
           mkdir live old proof
           git archive FETCH_HEAD | tar -x -C live
           python scripts/border19.py
+          for f in runtime/assets/v9/data-engine.js v9-production-shell/bridge.js v9-production-shell/shell-config.json; do
+            curl -fsSL --retry 3 "https://yass3705.github.io/tesla-charge-companion-production/$f" | cmp - "baseline/$f"
+          done
+          tar -cf border.tar candidate
+          sha256sum border.tar | tee proof/archive.sha256
+          mv candidate assembled
+          tar -xf border.tar
+          diff -qr candidate assembled
       - name: Exercise assembled sites on localhost
         run: |
           set -eu
           npm install --no-save --no-package-lock playwright@1.55.1
           python -m http.server 8791 --bind 127.0.0.1 > /tmp/server 2>&1 &
           node tests/border19.mjs
+          diff -qr candidate assembled
+          sha256sum -c proof/archive.sha256
           git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-border-review
+          path: border.tar
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
