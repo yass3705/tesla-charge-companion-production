@@ -81,6 +81,6 @@ def examine(r):
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     rows=list(pool.map(examine,reg['sources']))
 with (BASE/'sources.csv').open('w') as f:
-    writer=csv.DictWriter(f,fieldnames=rows[0].keys());writer.writeheader();writer.writerows(rows)
+    writer=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator="\n");writer.writeheader();writer.writerows(rows)
 print('Sources',len(rows),'fichiers vérifiés',sum(bool(r['fichiers_sha256_verifies']) for r in rows),
       'artefacts vérifiés',sum(bool(r['artefact_source']) for r in rows),'UTC',datetime.datetime.now(datetime.timezone.utc))

@@ -33,7 +33,7 @@ async function run(site,width){
     const stations=pages.flatMap(p=>p.stations);
     const quotes=stations.flatMap(s=>{
       const e=pages.find(p=>p.sessionEvaluations?.[s.id])?.sessionEvaluations[s.id];
-      return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete&&Number.isFinite(q.total)).map(q=>[s.id,q.kind==='emsp'?q.provider:q.kind,q.offerId,q.evseId,q.connectorId,q.total]);
+      return [e?.best,...(e?.alternatives||[])].filter(q=>q?.result?.complete&&Number.isFinite(q.total)).map(q=>[s.id,q.kind==='emsp'?q.provider:q.kind,q.offerId,q.evseId,q.connectorId,q.total,q.currency,q.targetCurrency]);
     });
     return {pages:pages.length,map:[...new Set(a.mapStations.map(s=>s.countryCode))].sort(),countries:[...new Set(stations.map(s=>s.countryCode))].sort(),country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
       plans:[...document.querySelectorAll('#v9SubscriptionChoices input')].map(i=>i.value),
@@ -60,6 +60,21 @@ async function run(site,width){
    assert.ok(check[1]>0&&check[1]<data['ES-Irun'].ids.length);
   }
  }
+ if(site==='candidate'){
+  const id=await page.evaluate(()=>{
+   const id=window.TCCV9DataEngine.operatorId(window.resultArea.stations[0].physicalOperator);
+   window.resultArea=null;
+   document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true);
+   document.querySelector('#simPowerDc').checked=false;
+   return id;
+  });
+  await page.locator('#simOperatorFilter').selectOption(id,{force:true});
+  await page.getByRole('button',{name:'Simuler',exact:true}).click();
+  await page.waitForFunction(()=>window.resultArea?.stations);
+  const operators=await page.evaluate(()=>window.resultArea.stations.map(st=>window.TCCV9DataEngine.operatorId(st.physicalOperator)));
+  console.log('NETWORK',width,id,operators.length);
+  assert.deepEqual([...new Set(operators)],[id]);
+ }
  await page.close();
  return data;
 }
@@ -75,6 +90,10 @@ try{
    report.push({city,width,pages:b.pages,map:b.map,countries:b.countries,stations:b.ids.length,before:stats(a.quotes),after:stats(b.quotes),plans:b.plans,losses:stats(losses)});
    fs.writeFileSync('proof/comparison.json',JSON.stringify(report,null,2));
    console.log('DIFF',JSON.stringify(report.at(-1)));
+   if(city==='CH-Geneve'){
+     assert.deepEqual([...new Set(b.quotes.map(q=>q[6]))].sort(),['CHF','EUR']);
+     assert.ok(b.quotes.every(q=>q[7]==='CHF'));
+   }
    assert.equal(new Set(b.ids).size,b.ids.length);
    if(['ES-Irun','FR-Hendaye','CH-Geneve'].includes(city))assert.deepEqual(b.countries,city==='CH-Geneve'?['CH','FR']:['ES','FR']);
    else {assert.deepEqual(a.ids,b.ids);assert.deepEqual(a.plans,b.plans);assert.deepEqual(a.quotes,b.quotes)}
