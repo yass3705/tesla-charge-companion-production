@@ -1,0 +1,10 @@
+name: Verify border preparation without publishing
+on:
+  push:
+    branches: [qualify/border-prep-19, qualify/border-wiring-19]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare-border-only:
+    uses: ./.github/workflows/border19.yml

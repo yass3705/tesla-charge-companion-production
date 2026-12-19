@@ -1,44 +1,80 @@
-name: Border offline
+name: Isolated border preparation
 on:
-  push:
-    branches: [qualify/fr-cross-border-19]
+  workflow_call:
 permissions:
-  contents: read
   actions: read
+  contents: read
 jobs:
-  replay:
+  prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
+      - name: Reject incompatible preparation or publication inputs
+        env:
+          SAFE: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event.inputs.prepare_border_only == 'true' && github.event.inputs.publish == 'false' && github.event.inputs.refresh_data == 'false' && github.event.inputs.prepare_france_only == 'false' && github.event.inputs.prepare_reve_handoff == 'false' && !github.event.inputs.snapshot_id && !github.event.inputs.stable_sha && !github.event.inputs.datalab_sha) }}
+        run: test "$SAFE" = true
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify live baseline and assemble candidate
+      - name: Verify active shell and pinned public pair
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
+          set -euo pipefail
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data >tip
+          test "$(cut -f1 tip)" = 81c47255000ec7006da233e3153a8f64f2859377
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17277455546/zip > previous.zip
           echo 'c1ad4e405d4ffa9b3c54d04373feabfd72f34719666f23333537969fb75a6744  previous.zip' | sha256sum -c
           unzip -q previous.zip
           mv v9-global-preview baseline
-          url=https://github.com/$GITHUB_REPOSITORY.git
-          git ls-remote "$url" refs/heads/v9-public-data > tip
-          git fetch -q --depth=1 "$url" $(cut -f1 tip)
-          git show FETCH_HEAD:current.json > pointer.json
-          git fetch -q --depth=1 "$url" $(jq -r .revision pointer.json)
-          mkdir live old proof
-          git archive FETCH_HEAD | tar -x -C live
-          python scripts/border19.py
-      - name: Exercise assembled sites on localhost
+          python scripts/verify_candidate_manifest.py baseline
+          for f in runtime/assets/v9/data-engine.js v9-production-shell/{index.html,bridge.js,shell-config.json}; do
+            curl -fsSL --retry 2 "https://yass3705.github.io/tesla-charge-companion-production/$f?prep=$GITHUB_RUN_ID" | cmp - "baseline/$f"
+          done
+          git init -q live
+          git -C live fetch -q --depth=2 "$url" "$(cut -f1 tip)"
+          git -C live checkout -q --detach FETCH_HEAD
+          cp live/current.json pointer.json
+          mkdir proof
+          BORDER_SNAPSHOT="$(TZ=Europe/Paris date +%F)-r$GITHUB_RUN_ID" python scripts/border19.py
+          python scripts/verify_candidate_manifest.py candidate
+          python scripts/rehearse_border.py
+          node tests/fr-emsp-zero.cjs
+          PYTHONPATH=scripts python -m unittest discover -s tests -p test_prepare_reve_ui_handoff.py
+          python -m unittest discover -s tests -p test_v9_pages_publish_gate.py
+      - name: Test four engine and pointer pairs without external services
         run: |
-          set -eu
+          set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.55.1
-          python -m http.server 8791 --bind 127.0.0.1 > /tmp/server 2>&1 &
+          python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
           node tests/border19.mjs
-          git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - name: Recheck Spain pointer after testing the artifact
+        run: |
+          set -euo pipefail
+          mkdir dist
+          mv candidate dist/v9-global-preview
+          python scripts/prepare_reve_ui_handoff.py --root dist/v9-global-preview --receipt dist/reve-ui-handoff.json
+          jq -e --arg tip "$(cut -f1 tip)" --slurpfile pointer pointer.json '.branchTip == $tip and .pointer == $pointer[0]' dist/reve-ui-handoff.json
+          python - <<'PY'
+          import json
+          def hashes(file):
+              return {r['path']:r['sha256'] for r in json.load(open(file))['files']}
+          assert hashes('proof/after.json')==hashes('dist/v9-global-preview/manifest.json')
+          PY
+          python scripts/verify_candidate_manifest.py dist/v9-global-preview
+          python scripts/prepare_reve_ui_handoff.py --check-current --receipt dist/reve-ui-handoff.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && 'guarded-reve-ui-handoff-not-published' || 'border-branch-recette-only' }}
+          path: |
+            dist/v9-global-preview/
+            dist/reve-ui-handoff.json
+          retention-days: 2
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: qualification
+          name: border-matrix
           path: proof/
-          retention-days: 30
+          retention-days: 14
