@@ -1,0 +1,46 @@
+name: IRVE alias pilot (read only)
+on:
+  push:
+    branches: [qualify/irve-alias-pilot]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current public data, without provider access
+        run: |
+          set -euo pipefail
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data > tip
+          test "$(cut -f1 tip)" = 81c47255000ec7006da233e3153a8f64f2859377
+          git fetch --quiet --depth=2 "$url" "$(cut -f1 tip)"
+          git show FETCH_HEAD:current.json >pointer.json
+          revision=$(jq -r .revision pointer.json)
+          test "$revision" = c08dc4666e82df99f9617259cffb79525e13e153
+          mkdir live modules
+          git archive "$revision" data-manifest.json runtime/data/v9/{source-registry.json,france-static/all.json.gz} snapshot-inputs/FR/{irve-source-review.json.gz,platforms} | tar xf - -C live
+          python - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path('live')
+          m=root/'data-manifest.json'
+          def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+          assert sha(m)==json.load(open('pointer.json'))['manifestSha256']
+          files=json.loads(m.read_bytes())['files']
+          checked=[p for p in root.rglob('*') if p.is_file() and p!=m]
+          assert all(sha(p)==files[p.relative_to(root).as_posix()] for p in checked)
+          print('Verified public inputs',len(checked))
+          PY
+          cp runtime-owned/assets/v9/offer-engine.js runtime-overrides/assets/v9/{pricing-engine,session-engine}.js modules/
+          node tests/alias-pilot.cjs live modules
+          git ls-remote "$url" refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alias-pilot
+          path: |
+            pointer.json
+            alias-proof.json
+          if-no-files-found: error

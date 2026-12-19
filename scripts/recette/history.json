@@ -1,0 +1,183 @@
+{
+  "status": "observed_together",
+  "observedOn": "2026-12-19",
+  "replacementDate": null,
+  "country": "FR",
+  "operator": "ALLEGO",
+  "site": "carrefour-fecamp-leborgne",
+  "commissionedOn": "2022-08-09",
+  "report": "https://github.com/yass3705/tesla-charge-companion-data-lab/blob/8a6af280b971545910bc56a2e8e29b619cfb0549/docs/v9-rebuild/irve-alias-pilot-carrefour-fecamp.md",
+  "reportSha256": "29c334b9f29f927b09e580b2e8530766bd3eb3d113e91df9bf80af887539da3a",
+  "sources": {
+    "evCars": {
+      "url": "https://www.data.gouv.fr/datasets/irve-statique-organisation-ev-cars",
+      "sha256": "03b608f1fbf86810ed5bab904b2bd080b0d7c0bf2fbc6bcef985ecb98db869e3",
+      "declaredOn": "2026-03-05",
+      "resource": "d95d848b-699b-4087-aed7-22792d30c588"
+    },
+    "qualiCharge": {
+      "url": "https://www.data.gouv.fr/datasets/infrastructures-de-recharge-pour-vehicules-electriques-donnees-ouvertes",
+      "sha256": "52b48e41fd118c4291ccfaf9577dbffa15c615cad7c9073ee606bacc6a98f153",
+      "consolidatedRowDate": "2026-12-10",
+      "resource": "8bb0a6e2-1016-42ba-aaee-f72f55c82e9f"
+    },
+    "pan": {
+      "url": "https://transport.data.gouv.fr/resources/84013",
+      "sha256": "41704a835bd1ab971e24d2cd95fb78e0fe1a99800d248fd0a7a412cec8a7e13c"
+    }
+  },
+  "points": [
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:01",
+      "kind": "CCS",
+      "kw": 150,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9004281",
+          "normalized": "FRALLEGO9004281"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9004281",
+          "normalized": "FREVCE9004281"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:02",
+      "kind": "CCS",
+      "kw": 150,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9004282",
+          "normalized": "FRALLEGO9004282"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9004282",
+          "normalized": "FREVCE9004282"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:03",
+      "kind": "CCS",
+      "kw": 150,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9004341",
+          "normalized": "FRALLEGO9004341"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9004341",
+          "normalized": "FREVCE9004341"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:04",
+      "kind": "CCS",
+      "kw": 150,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9004342",
+          "normalized": "FRALLEGO9004342"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9004342",
+          "normalized": "FREVCE9004342"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:05",
+      "kind": "Type 2",
+      "kw": 22,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9007021",
+          "normalized": "FRALLEGO9007021"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9007021",
+          "normalized": "FREVCE9007021"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:06",
+      "kind": "Type 2",
+      "kw": 22,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9007022",
+          "normalized": "FRALLEGO9007022"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9007022",
+          "normalized": "FREVCE9007022"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:07",
+      "kind": "Type 2",
+      "kw": 22,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9007331",
+          "normalized": "FRALLEGO9007331"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9007331",
+          "normalized": "FREVCE9007331"
+        }
+      ]
+    },
+    {
+      "id": "TCC:FR:carrefour-fecamp-leborgne:08",
+      "kind": "Type 2",
+      "kw": 22,
+      "codes": [
+        {
+          "source": "evCars",
+          "station": "FRALLPEVCARSFCAMP",
+          "raw": "FRALLEGO9007332",
+          "normalized": "FRALLEGO9007332"
+        },
+        {
+          "source": "qualiCharge",
+          "station": "FREVCP000155",
+          "raw": "FREVCE9007332",
+          "normalized": "FREVCE9007332"
+        }
+      ]
+    }
+  ]
+}
