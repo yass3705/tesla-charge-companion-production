@@ -83,7 +83,7 @@
       }else if(source.adapter==='france-crosswalk-json'&&adapters.franceCrosswalk?.createLoader&&source.path){
         loaders[source.id]=adapters.franceCrosswalk.createLoader({url:join(basePath,source.path),fetchImpl});
       }else if(source.adapter==='france-irve-status-json'&&adapters.franceIrveStatus?.createLoader&&source.path){
-        loaders[source.id]=adapters.franceIrveStatus.createLoader({url:join(basePath,source.path),fetchImpl,maxAgeMinutes:num(source.freshnessMaxMinutes)??120});
+        loaders[source.id]=adapters.franceIrveStatus.createLoader({url:join(basePath,source.path),fetchImpl,maxAgeMinutes:num(source.freshnessMaxMinutes)??120,statusPolicy:source.statusPolicy});
       }else if(source.adapter==='morocco-public-v1'&&adapters.moroccoPublic?.createLoader){
         const prepared=adapters.moroccoPublic.createLoader({source:source.path?{...source,url:join(basePath,source.path)}:source,fetchImpl});
         loaders[source.id]=async query=>{const loader=await prepared;return loader(query);};

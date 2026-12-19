@@ -50,9 +50,43 @@
     else raw=new TextDecoder().decode(bytes);
     return JSON.parse(raw);
   }
-  function createLoader({url,fetchImpl,maxAgeMinutes=120}={}){
+  // Only an independently pinned registry receipt can replace the local clock.
+  // Neither the raw payload nor the browser can opt itself in.
+  const dated=v=>typeof v==='string'&&/(Z|[+-]\d\d:\d\d)$/i.test(v)&&Number.isFinite(Date.parse(v));
+  async function daily(payload,policy,now){
+    const r=policy?.lastGood;
+    const unknown=reason=>({stationFragments:[],metadata:{state:'unknown',reason,
+      lastGoodAt:r?.retrievedAt||null,runId:r?.runId||null}});
+    if(policy?.mode!=='checked-pdc-daily-v1'||r?.source!=='FR:irve_national'||
+       !Number.isSafeInteger(r.runId)||r.runId<=0||!Number.isSafeInteger(r.artifactId)||r.artifactId<=0||
+       r.complete!==true||r.result!=='PASS'||r.pdcFreshnessChecked!==true||r.exactOwnershipChecked!==true||
+       !dated(r.retrievedAt)||!dated(r.validUntil)||r.retrievedAt!==payload?.generatedAt||
+       !Array.isArray(payload?.records)||!payload.records.length||r.rows!==payload.records.length||
+       payload.country!=='FR')return unknown('unverified_receipt');
+    const start=Date.parse(r.retrievedAt),end=Date.parse(r.validUntil);
+    if(!(start<=now&&now<end&&end-start<=86400000))return unknown('outside_source_window');
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    const digest=Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes)),
+      n=>n.toString(16).padStart(2,'0')).join('');
+    if(digest!==r.payloadSha256)return unknown('receipt_mismatch');
+    const ids=new Set();
+    for(const row of payload.records){
+      const id=pdcKey(row);
+      if(!id||ids.has(id)||!stationKey(row)||!dated(row?.horodatage)||Date.parse(row.horodatage)>start||
+         !['hors_service','en_service','inconnu'].includes(row.etat_pdc))return unknown('invalid_pdc');
+      ids.add(id);
+    }
+    const result=normalizePayload(payload,{now,maxAgeMinutes:null});
+    // A partially reported site cannot inherit the state of one PDC.
+    for(const fragment of result.stationFragments)fragment.status.state='unknown';
+    Object.assign(result.metadata,{runId:r.runId,artifactId:r.artifactId,validUntil:r.validUntil,
+      lastGoodAt:r.retrievedAt,live:false});
+    return result;
+  }
+  function createLoader({url,fetchImpl,maxAgeMinutes=120,statusPolicy}={}){
     const f=fetchImpl||(typeof fetch==='function'?fetch.bind(globalThis):null);if(!f)throw new Error('fetch unavailable for France IRVE status adapter');
-    return async function(){const r=await f(url,{cache:'no-cache'});return normalizePayload(await jsonMaybeGzip(r),{maxAgeMinutes});};
+    return async function(){const r=await f(url,{cache:'no-cache'});const data=await jsonMaybeGzip(r);
+      return statusPolicy===undefined?normalizePayload(data,{maxAgeMinutes}):daily(data,statusPolicy,Date.now());};
   }
   return{stateOf,normalizePayload,createLoader,jsonMaybeGzip};
 });
