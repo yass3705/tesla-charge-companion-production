@@ -19,7 +19,7 @@ def verify(root, expected_sha=None):
     if digest != manifest.get("catalogueSha256") or len(raw) != manifest.get("catalogueBytes"):
         raise ValueError("Tesla Mac catalogue SHA-256 or byte count mismatch")
     rows = json.loads(raw)
-    if not isinstance(rows, list) or len(rows) != manifest.get("stationCount") or len(rows) < 1100:
+    if not isinstance(rows, list) or len(rows) != manifest.get("stationCount") or not rows:
         raise ValueError("Tesla Mac station count mismatch")
     ids = [row.get("id") for row in rows if isinstance(row, dict)]
     if len(ids) != len(rows) or len(ids) != len(set(ids)) or any(not value for value in ids):

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -43,6 +44,37 @@ class TeslaMacSourceTest(unittest.TestCase):
             shutil.copyfile(self.source / "data/tesla/mac/catalogue.json", target / "catalogue.json")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 verify(temporary)
+
+
+class TeslaMacDynamicCoverageTest(unittest.TestCase):
+    def test_signed_census_is_not_required_to_match_historical_total(self):
+        countries = "BE CH DE ES FR GB IT LU MA NL PT".split()
+        rows = [{"id": country, "countryCode": country, "pricing": {},
+                 "chargingConfigurations": [{"powerKw": 120}]}
+                for country in countries]
+        with tempfile.TemporaryDirectory() as work:
+            target = Path(work) / "data/tesla/mac"
+            target.mkdir(parents=True)
+
+            def write_generation(current):
+                raw = json.dumps(current).encode()
+                (target / "catalogue.json").write_bytes(raw)
+                (target / "last-good.json").write_text(json.dumps({
+                    "schemaVersion": 1, "status": "last-good",
+                    "cataloguePath": "data/tesla/mac/catalogue.json",
+                    "catalogueSha256": hashlib.sha256(raw).hexdigest(),
+                    "catalogueBytes": len(raw), "stationCount": len(current),
+                    "countryDates": {c: "2026-12-19" for c in countries},
+                }))
+
+            write_generation(rows)
+            self.assertEqual(verify(work)[0]["stationCount"], len(countries))
+            write_generation(rows[:-1])
+            with self.assertRaisesRegex(ValueError, "missing a historic country"):
+                verify(work)
+            write_generation([])
+            with self.assertRaisesRegex(ValueError, "station count mismatch"):
+                verify(work)
 
 
 if __name__ == "__main__":

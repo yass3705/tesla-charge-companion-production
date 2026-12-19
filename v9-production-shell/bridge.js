@@ -2260,6 +2260,24 @@ return {buildIndex,keyFor,TAG};
       ...(input?.maxPowerKw!=null?{maxPowerKw:Number(input.maxPowerKw)}:{})
     };
   }
+  // Coarse envelopes only select loaders. National engines still enforce
+  // the exact radius, operator and connector rules independently.
+  function borderCountries(code,origin,radius,scope){
+    const edges=[
+      ['FR','ES',42.3,43.4,-1.82,3.2],['FR','CH',45.8,47.52,5.94,7.62],
+      ['FR','IT',43.75,45.94,6.58,7.75],['FR','DE',47.5,49.48,6.35,8.26],
+      ['FR','BE',49.48,51.1,2.5,5.83],['BE','NL',50.74,51.57,3.34,6.11],
+      ['BE','DE',50.12,50.93,6,6.42],['NL','DE',50.74,53.6,5.84,7.25],
+      ['DE','CH',47.45,47.83,7.5,9.6],['IT','CH',45.81,46.65,6.98,10.5]
+    ];
+    const dy=radius/110,dx=dy/Math.cos((Math.abs(origin.lat)+dy)*Math.PI/180);
+    const codes=[code];
+    for(const [a,b,s,n,w,e] of edges){
+      const other=a===code?b:b===code?a:null;
+      if(other&&(!scope?.length||scope.includes(other))&&origin.lat>=s-dy&&origin.lat<=n+dy&&origin.lon>=w-dx&&origin.lon<=e+dx)codes.push(other);
+    }
+    return codes;
+  }
   function countryQueryMode(countryCode,scope,operatorIds=[]){
     if(!scope?.length||scope.includes(countryCode))return'full';
     if(operatorIds.some(id=>text(id).toLowerCase()!=='tesla'))throw new Error(`country outside V9 shell scope: ${countryCode}`);
@@ -2286,7 +2304,7 @@ return {buildIndex,keyFor,TAG};
   async function rankedPage(w,engine,query,input,origin,selected,diagnosticOptions={}){
     const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
-    const franceIndex=query.countryCode==='FR'&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
+    const franceIndex=(query.countryCodes||[query.countryCode]).includes('FR')&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
       const venissieux=compact?null:venissieuxPair(rows);
@@ -2380,7 +2398,7 @@ return {buildIndex,keyFor,TAG};
         const v=calculated.venissieux;
         const isVenissieux=v&&[v.old,v.current].includes(id);
         const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(row.station);
-        const key=site?'FR|site:'+site.key:row.station.sharedSiteKey||id;
+        const key=site?'FR|site:'+site.key:row.station.countryCode+'|'+(row.station.sharedSiteKey||id);
         const previous=sites.get(key);
         if(previous){
           previous.stationIds.push(id);
@@ -2435,7 +2453,8 @@ return {buildIndex,keyFor,TAG};
     }
     if(queryMode==='tesla-only')filters.operatorIds=['tesla'];
     const selected=selectedSubscriptionsForConfig(w,cfg);
-    const {area,rows}=await rankedPage(w,engine,{countryCode,origin:{lat:Number(origin.lat),lon:Number(origin.lon)},radiusKm:queryRadius,filters,session,vehicleProfileId:'generic-ev-preview',selectedSubscriptions:selected,subscriptionFilters:{countryCodes:[countryCode],coverageMode:'any'},globalRouting:true,routingBudget:80,perOperatorFloor:2,stationLimit:160,stationOffset:Math.max(0,Math.floor(Number(input.stationOffset)||0)),sortBy:'finalCost'},input,origin,selected,diagnosticOptions);
+    const countryCodes=queryMode==="full"?borderCountries(countryCode,origin,queryRadius,scope):[countryCode];
+    const {area,rows}=await rankedPage(w,engine,{countryCode,countryCodes,origin:{lat:Number(origin.lat),lon:Number(origin.lon)},radiusKm:queryRadius,filters,session,vehicleProfileId:'generic-ev-preview',selectedSubscriptions:selected,subscriptionFilters:{countryCodes,coverageMode:'any'},globalRouting:true,routingBudget:80,perOperatorFloor:2,stationLimit:160,stationOffset:Math.max(0,Math.floor(Number(input.stationOffset)||0)),sortBy:'finalCost'},input,origin,selected,diagnosticOptions);
     if(queryMode==='tesla-only'&&!area.stations?.some(isTeslaStation))throw new Error(`no Tesla V9 station in ${countryCode}`);
     area.selectedSubscriptions=selected;area.preproductionCandidate=engine.__tccPreparedCandidate||null;
     area.displayFxRates=session.fxRates;area.assumedFullTarget=input.assumedFullTarget===true;return{area,rows,origin,countryCode,queryRadius,partialRadius:!(input.radiusKm>0),selectedSubscriptions:selected};

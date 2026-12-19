@@ -1,8 +1,10 @@
 """Prepare an isolated Spain-only delta from an exact, successful Data Lab REVE run."""
 import argparse
 import gzip
+import io
 import json
 from pathlib import Path
+from datetime import datetime
 import re
 import subprocess
 import zipfile
@@ -74,8 +76,58 @@ def build_identity_bridge():
         return {}
 
 
-def prepare(base, target, run_id):
-    import io, zipfile
+def verified_archive(artifact):
+    archive = api(f"actions/artifacts/{artifact['id']}/zip")
+    if len(archive) != artifact["size_in_bytes"] or "sha256:"+sha(archive) != artifact["digest"]:
+        raise ValueError("REVE artifact digest differs")
+    with zipfile.ZipFile(io.BytesIO(archive)) as zip_file:
+        if zip_file.getinfo("current.json").file_size > 8192:
+            raise ValueError("REVE pointer too large")
+    blobs, receipt = verify_checkpoint(archive, artifact)
+    return archive, blobs, receipt
+
+
+def verified_wait(blobs, receipt):
+    report = json.loads(blobs[FILES[3]])
+    if report.get("note") != "Waiting for REVE Retry-After or hourly quota":
+        return False
+    state = json.loads(blobs[FILES[2]])
+    updated = datetime.fromisoformat(state["updatedAt"].replace("Z", "+00:00"))
+    deadlines = (state.get("quotaUntil"), state.get("cooldownUntil"))
+    if (report.get("stateAfter") != state or report.get("mode") != "collect"
+            or report.get("integrationStatus") != "PRE_INTEGRATION_ONLY"
+            or report.get("stoppedAfterError") is True
+            or report.get("plan") != [] or report.get("requests") != []
+            or any(type(report.get(key)) is not int or report[key] != 0
+                   for key in ("requestsAttempted", "requestsSucceeded"))
+            or state.get("complete") is not False
+            or receipt["state"] not in {"partial", "quota"}
+            or not any(value and datetime.fromisoformat(value.replace("Z", "+00:00")) > updated
+                       for value in deadlines)):
+        raise ValueError("Invalid REVE quota wait checkpoint")
+    return True
+
+
+def verified_parent(run, blobs, receipt):
+    parent_id, parent_generation = receipt.get("parentRunId"), receipt.get("parentGeneration")
+    if (type(parent_id) is not int or not 0 < parent_id < run["id"]
+            or not isinstance(parent_generation, str) or not IDENTITY.fullmatch(parent_generation)
+            or type(receipt.get("cycleId")) is not int):
+        raise ValueError("Invalid REVE wait parent identity")
+    proofs = prove_run(parent_id)
+    if proofs is None:
+        raise ValueError("REVE wait parent archive is unavailable")
+    parent, artifact = proofs
+    archive, parent_blobs, parent_receipt = verified_archive(artifact)
+    if (parent_receipt["generation"] != parent_generation
+            or parent_receipt.get("cycleId") != receipt["cycleId"]
+            or any(gzip.decompress(blobs[name]) != gzip.decompress(parent_blobs[name])
+                   for name in FILES[:2])):
+        raise ValueError("REVE wait does not preserve its proved parent data")
+    return parent, artifact, archive, parent_blobs, parent_receipt
+
+
+def prepare(base, target, run_id, *, follow_wait=False):
     pointer = json.loads((base / "current.json").read_bytes())
     original = (base / "data-manifest.json").read_bytes()
     if pointer["manifestSha256"] != sha(original):
@@ -94,18 +146,23 @@ def prepare(base, target, run_id):
     if set(expected) != {p.name for p in local.iterdir() if p.is_file()} or not all(
             sha((local / p).read_bytes()) == digest for p,digest in expected.items()):
         raise ValueError("Live Spain assets mismatch")
-    archive = api(f"actions/artifacts/{artifact['id']}/zip")
-    if len(archive) != artifact["size_in_bytes"] or "sha256:"+sha(archive) != artifact["digest"]:
-        raise ValueError("REVE artifact digest differs")
-    with zipfile.ZipFile(io.BytesIO(archive)) as zip_file:
-        if zip_file.getinfo("current.json").file_size > 8192:
-            raise ValueError("REVE pointer too large")
-        generation = json.loads(zip_file.read("current.json"))["generation"]
-    if not IDENTITY.fullmatch(generation):
-        raise ValueError("REVE generation format differs")
+    archive, blobs, checkpoint = verified_archive(artifact)
+    wait_runs = []
+    if follow_wait:
+        while verified_wait(blobs, checkpoint):
+            if len(wait_runs) == 4:
+                raise ValueError("REVE quota wait lineage exceeded the limit")
+            wait_runs.append(run_id)
+            run, artifact, archive, blobs, checkpoint = verified_parent(run, blobs, checkpoint)
+            run_id = run["id"]
+            if int(prior_marker.get("runId") or 0) >= run_id:
+                return {"state":"already_processed", "waitRuns":wait_runs}
+    generation = checkpoint["generation"]
     delta, receipt = exact_overlay(local, archive, artifact, run_id=run_id, head=run["head_sha"],
                                    artifact_id=artifact["id"], generation=generation,
                                    bridge=build_identity_bridge() if run_id > 49677624425 else None)
+    if wait_runs:
+        receipt["waitRuns"] = wait_runs
     if not delta:
         return receipt
     if not delta.keys() <= expected.keys():
@@ -127,4 +184,4 @@ if __name__ == "__main__":
     p.add_argument("--run-id", type=int)
     args = p.parse_args()
     run_id = args.run_id or select_run()
-    print(json.dumps(prepare(args.base,args.output,run_id) if run_id else {"state":"no_run"}, sort_keys=True))
+    print(json.dumps(prepare(args.base,args.output,run_id,follow_wait=args.run_id is None) if run_id else {"state":"no_run"}, sort_keys=True))

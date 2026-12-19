@@ -3,6 +3,35 @@ import json
 from pathlib import Path
 
 from stage_v9_collection import sha, utc
+from source_inventory_drift import compare_inventory
+
+
+def evgo_status(point):
+    if point.get("isLongTermUnavailable") is True or point.get("isTemporarilyUnavailable") is True:
+        return "out_of_service"
+    native = str(point.get("status") or "").strip()
+    if native in {"charging", "suspendedEV", "finishing", "preparing"}:
+        return "occupied_or_active_session"
+    if native == "available" and point.get("isAvailable") is True:
+        return "available"
+    if native in {"unavailable", "faulted", "offline", "unknown"}:
+        return "out_of_service"
+    return "unknown"
+
+
+def runtime_coverage(payload):
+    identities = coverage(payload)
+    for station in payload["stations"]:
+        try:
+            lat, lon = float(station["latitude"]), float(station["longitude"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("Invalid EVGO GPS") from error
+        if not (20 <= lat <= 37 and -18 <= lon <= 0):
+            raise ValueError("Invalid EVGO GPS")
+        if any(str(point.get("operational_class") or "").strip() != evgo_status(point)
+               for point in station["evses"]):
+            raise ValueError("EVGO runtime status mismatch")
+    return identities
 
 SOURCE = "MA:evgo"
 REL = "reports/morocco/evgo/latest-production-stations.json"
@@ -12,9 +41,10 @@ def coverage(payload):
     stations = {}
     all_evses = set()
     for station in payload["stations"]:
-        sid = station["locationId"]
-        evses = [str(point["id"]) for point in station["evses"]]
-        if sid in stations or not evses or len(evses) != len(set(evses)) or all_evses.intersection(evses):
+        raw_sid = station["locationId"]
+        sid = str(raw_sid).strip() if raw_sid is not None else ""
+        evses = [str(point["id"]).strip() if point["id"] is not None else "" for point in station["evses"]]
+        if not sid or sid in stations or not evses or "" in evses or len(evses) != len(set(evses)) or all_evses.intersection(evses):
             raise ValueError("Invalid source identities")
         stations[sid] = set(evses)
         all_evses.update(evses)
@@ -34,7 +64,8 @@ def qualify(old, data, receipt):
             or next_data.get("source_host") != "cp.evgo.ma" or next_data.get("schema_version") != 4
             or utc(next_data["generated_at"]) < utc(old["generated_at"])):
         raise ValueError("Source generation mismatch or older than fallback")
-    if not coverage(next_data):
+    report = compare_inventory(coverage(old), runtime_coverage(next_data))
+    if report["decision"] == "preserve_last_good":
         raise ValueError("Empty source inventory")
     return next_data
 
@@ -46,8 +77,9 @@ def select(baseline, candidate):
         candidate = Path(candidate)
         data = (candidate / REL).read_bytes()
         receipt = json.loads((candidate / "source-receipt.json").read_text())
-        qualify(old, data, receipt)
-        return data, {"state": "accepted_preview", **receipt}
+        next_data = qualify(old, data, receipt)
+        drift = compare_inventory(coverage(old), coverage(next_data))
+        return data, {"state": "accepted_preview", **receipt, "inventoryDrift": drift}
     except (OSError, EOFError, KeyError, TypeError, ValueError) as error:
         return old_bytes, {"state": "preserved_last_good", "source": SOURCE,
                            "sourceRetrievedAt": old.get("generated_at"),
