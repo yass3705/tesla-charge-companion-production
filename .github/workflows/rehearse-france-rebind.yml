@@ -38,8 +38,8 @@ jobs:
           git -C public config user.name rehearsal
           git -C public config user.email rehearsal@example.invalid
           mkdir -p "review/$(dirname "$fr")"
-          cp public/{current.json,data-manifest.json} .
-          mv data-manifest.json old-manifest.json
+          cp public/current.json pointer.json
+          cp public/data-manifest.json old-manifest.json
           get "$site/manifest.json?rehearse=$GITHUB_RUN_ID" pages-manifest.json
           get "$site/v9-production-shell/shell-config.json?rehearse=$GITHUB_RUN_ID" shell-config.json
           get "$site/$fr?rehearse=$GITHUB_RUN_ID" "review/$fr"
