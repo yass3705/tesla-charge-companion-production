@@ -38,6 +38,7 @@ jobs:
           PYTHONPATH=deployed-engine/scripts python - <<'PY'
           from pathlib import Path
           import gzip, json, os
+          from collections import Counter
           import build_driveco_public_offers as d
           import build_spie_metropolis_direct_offers as m
           import v9_evgo_refresh as ma
@@ -87,5 +88,6 @@ jobs:
           def points(v):
               return {(str(s["locationId"]),str(e["id"])):(e.get("priceMAD"), e.get("isFree"),e.get("tariffId"),ma.evgo_status(e)) for s in v["stations"] for e in s["evses"]}
           a,b=points(old),points(new)
+          print(json.dumps({"evgoEconomicAndStatusDelta":{"priceChanges":sum(a[k][:2]!=b[k][:2] for k in a.keys()&b.keys()),"tariffReferenceChanges":sum(a[k][2]!=b[k][2] for k in a.keys()&b.keys()),"statusTransitions":Counter(f"{a[k][3]} -> {b[k][3]}" for k in a.keys()&b.keys() if a[k][3]!=b[k][3]),"withPriceBefore":sum(v[0] is not None or v[1] is True for v in a.values()),"withPriceAfter":sum(v[0] is not None or v[1] is True for v in b.values())}}))
           print(json.dumps({"source":"EVGO","status":"selected","before":len(a),"after":len(b),"added":len(b.keys()-a.keys()),"removed":len(a.keys()-b.keys()),"priceOrStatusChanges":sum(a[k]!=b[k] for k in a.keys()&b.keys())}))
           PY
