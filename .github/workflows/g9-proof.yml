@@ -1,0 +1,32 @@
+name: G9 card overlap audit
+on:
+  push:
+    branches: [qualify/g9-proof19]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17304325159/zip >proof.zip
+          echo '3d6dcd8919121f4c6fe59617f39b1188fae138d4bc1b898d086a2399ee409e66  proof.zip' | sha256sum -c
+          python - <<'PY'
+          from collections import Counter
+          import json,zipfile
+          z=zipfile.ZipFile('proof.zip')
+          for width in (390,1280):
+              r=[x for x in json.loads(z.read('base%d.json'%width)) if x['width']==width]
+              assert len(r)==17
+              for a in r:
+                  p=a['proof']
+                  counts=Counter(i for group in p['zones'] for i in group)
+                  for i,n in counts.items():
+                      if n>1:print('OVERLAP',width,a['city'],i,[g for g in p['zones'] if i in g],len([q for q in p['quotes'] if q[0]==i]))
+                  if a['city'] in ['FR-Chooz','FR-Venissieux','FR-Fenestrelay','FR-Leclerc','BE']:
+                      print('MULTI',width,a['city'],[g for g in p['zones'] if len(g)>1])
+                  if p['totals']:print('FEES',width,a['city'],len(p['totals']),sum(a>b for a,b in p['totals']))
+          PY
