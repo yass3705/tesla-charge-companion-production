@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
 const places=[
  ['FR',48.864,2.34],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],
  ['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['GB',51.5072,-.1276],['MA',33.5731,-7.5898],
- ['FR-Serris',48.8371,2.80079],['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324]];
+ ['FR-Serris',48.8371,2.80079],['FR-Leclerc',49.726,.366],['FR-M2108',49.4944,.1079],['FR-Honfleur',49.4197,.2324],['FR-Venissieux',45.705,4.89],['FR-Fenestrelay',47.09,2.45],['FR-Chooz',50.103,4.806],['IT-AC',41.9028,12.4964]];
 async function run(site,width){
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width===390,serviceWorkers:'block'});
  await page.clock.setFixedTime(simulatedAt);
@@ -56,6 +56,11 @@ async function run(site,width){
  for(const [city,lat,lon] of places){
   await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true)});
   for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:'5',simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
+  if(city==='IT-AC'){
+   await page.locator('#simPowerAc').check();
+   await page.locator('#simPowerDc').uncheck();
+   await page.evaluate(()=>window.resultArea=null);
+  }
   await page.getByRole('button',{name:'Simuler',exact:true}).click();
   await page.waitForFunction(()=>window.resultArea?.stations);
   const proof=await page.evaluate(()=>{
@@ -67,16 +72,36 @@ async function run(site,width){
     });
     const eligible=Object.values(a.sessionEvaluations).flatMap(e=>[e.best,...e.alternatives]).filter(q=>q?.comparable);
     const fees=eligible.filter(q=>Object.entries(q.result.components||{}).some(([k,v])=>/fee|parking|idle|postCharge/i.test(k)&&(v?.costEur??v)>0)).length;
-    return {fees,country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
+    const cards=[...document.querySelectorAll('#results .v9-result-card')];
+    const zones=cards.map(c=>c.dataset.v9ZoneIds.split(' ').filter(Boolean));
+    const toggles=cards.filter(c=>c.querySelector('.v9-card-congestion')).length;
+    const totals=[...document.querySelectorAll('#results [data-v9-included-total]')].map(n=>[Number(n.dataset.v9IncludedTotal),Number(n.dataset.v9ExcludedTotal)]);
+    return {zones,toggles,totals,fees,country:a.query.countryCode,ids:stations.map(s=>s.id).sort(),quotes,
       plans:[...document.querySelectorAll('#v9SubscriptionChoices input')].map(i=>i.value),
       cards:document.querySelectorAll('#results .v9-result-card').length,ranking:document.querySelector('#simRanking').value,overflow:document.documentElement.scrollWidth>innerWidth};
   });
   console.log(site,width,city,proof.ids.length,proof.quotes.length,proof.cards);
-  assert.ok(proof.country===city.slice(0,2)&&proof.ids.length&&proof.cards&&!proof.overflow&&proof.ranking==='costPerKm');
+  assert.ok(proof.country===city.slice(0,2)&&proof.ids.length&&(proof.cards||city==='FR-Chooz')&&!proof.overflow&&proof.ranking==='costPerKm');
   console.log('BASE',width,city,JSON.stringify({fees:proof.fees,unique:new Set(proof.ids).size,channels:stats(proof.quotes)}));
   assert.equal(new Set(proof.ids).size,proof.ids.length);
+  const flat=proof.zones.flat();
+  const duplicates=flat.length-new Set(flat).size;
+  console.log('GROUPS',width,city,proof.cards,proof.zones.filter(a=>a.length>1).length,duplicates,proof.toggles,proof.totals.length);
+  assert.ok(proof.totals.every(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)&&a>=b&&b>=0));
+  if(proof.toggles){
+   const toggle=page.locator('#results .v9-card-congestion:visible:not(:disabled)').first();
+   if(await toggle.count()){
+    const initial=await toggle.isChecked();
+    await toggle.click();
+    assert.notEqual(await toggle.isChecked(),initial);
+    await toggle.click();
+    assert.equal(await toggle.isChecked(),initial);
+    console.log('FEE_ROUNDTRIP',width,city);
+   }
+  }
   report.push({width,city,proof});
   fs.writeFileSync('proof/base'+width+'.json',JSON.stringify(report));
+  if(city==='IT-AC')assert.ok(proof.cards);
   for(const id of proof.plans){
     async function select(active){
       await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-subscription-list').forEach(d=>d.open=true)});
@@ -116,5 +141,6 @@ try{
  for(const a of report.filter(r=>r.width===1280)){
   const b=report.find(r=>r.width===390&&r.city===a.city);
   assert.deepEqual(a.proof.quotes,b.proof.quotes);
+  assert.deepEqual(a.proof.zones,b.proof.zones);
  }
 }finally{await browser.close()}
