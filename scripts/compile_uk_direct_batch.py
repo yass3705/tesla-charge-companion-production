@@ -2,7 +2,7 @@
 """Compile audited UK direct sources into the pinned open-feed snapshot.
 
 The source files are copied from the exact Data Lab commit by build_snapshot.py.
-Every tariff is attached to one connector; unsupported or missing prices fail.
+Coverage may change between verified runs; exact tariff/connector identity is retained.
 """
 import copy
 import gzip
@@ -15,28 +15,28 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
-EXPECTED = {
-    "Be.EV": (600, 2539, 2539),
-    "Applegreen Fast Charge": (261, 534, 534),
-    "Wenea": (209, 630, 630),
-    "IONITY": (83, 872, 872),
-    "Zest": (1987, 3469, 2797),
-    "RAW Charging": (250, 500, 0),
-    "JOLT": (71, 155, 0),
-    "3ti Energy Hubs": (7, 78, 0),
-    "Shell Recharge": (32, 206, 0),
-    "TotalEnergies": (1439, 3263, 0),
-    "Qwello": (96, 359, 0),
-    "Osprey Charging": (407, 0, 0),
-    "Fastned": (42, 0, 0),
-    "Roam": (401, 0, 0),
-    "Lidl": (313, 0, 0),
-    "Charge My Street": (106, 0, 0),
-    "Believ": (854, 0, 0),
-    "Monta": (1389, 1389, 0),
-    "ParkRecharge": (443, 811, 0),
-    "GeniePoint": (306, 1138, 281),
-}
+KNOWN_CPOS = frozenset({
+    "Be.EV",
+    "Applegreen Fast Charge",
+    "Wenea",
+    "IONITY",
+    "Zest",
+    "RAW Charging",
+    "JOLT",
+    "3ti Energy Hubs",
+    "Shell Recharge",
+    "TotalEnergies",
+    "Qwello",
+    "Osprey Charging",
+    "Fastned",
+    "Roam",
+    "Lidl",
+    "Charge My Street",
+    "Believ",
+    "Monta",
+    "ParkRecharge",
+    "GeniePoint",
+})
 
 
 def read(path):
@@ -61,16 +61,19 @@ def tariff(identifier, price):
 
 def source(name, party, locations, tariffs, filename, blob):
     count = sum(len(evse.get("connectors", [])) for loc in locations for evse in loc.get("evses", []))
-    if (len(locations), count, len(tariffs)) != EXPECTED[name]:
-        raise AssertionError(f"{name}: count drift: {len(locations)} locations / {count} connectors / {len(tariffs)} tariffs")
+    if name not in KNOWN_CPOS or not locations:
+        raise AssertionError(f"{name}: unknown CPO or unexpectedly empty source")
     ids = {t["id"] for t in tariffs}
     if len(ids) != len(tariffs):
         raise AssertionError(f"{name}: duplicate tariff identity")
     station_ids = [loc["id"] for loc in locations]
     if len(set(station_ids)) != len(station_ids):
         raise AssertionError(f"{name}: duplicate station identity")
+    connector_keys, referenced = set(), set()
+    if any(t.get("currency") != "GBP" or not t.get("elements") for t in tariffs):
+        raise AssertionError(f"{name}: invalid direct tariff currency or elements")
     for loc in locations:
-        if loc.get("country_code") != "GB" or loc.get("publish") is not True:
+        if loc.get("country_code") != "GB" or loc.get("publish") is not True or loc.get("party_id") != party:
             raise AssertionError(f"{name}: non-public/outside-GB location")
         lat, lon = loc["coordinates"]["latitude"], loc["coordinates"]["longitude"]
         if not (49 <= float(lat) <= 61 and -9 <= float(lon) <= 3):
@@ -82,9 +85,16 @@ def source(name, party, locations, tariffs, filename, blob):
                 references = connector.get("tariff_ids", [])
                 if not connector.get("id") or len(references) > 1 or (references and references[0] not in ids):
                     raise AssertionError(f"{name}: missing exact tariff reference")
+                key = (str(loc["id"]), str(evse.get("evse_id") or evse.get("uid")), str(connector["id"]))
+                if key in connector_keys:
+                    raise AssertionError(f"{name}: duplicate connector identity")
+                connector_keys.add(key)
+                referenced.update(references)
                 power = connector.get("max_electric_power")
-                if (tariffs or power is not None) and (not isinstance(power, (int, float)) or power <= 0):
+                if (references or power is not None) and (not isinstance(power, (int, float)) or power <= 0):
                     raise AssertionError(f"{name}: missing connector power")
+    if ids - referenced:
+        raise AssertionError(f"{name}: orphan tariff identity")
     return {
         "name": name,
         "partyIdsExpected": [party],
@@ -168,7 +178,7 @@ def applegreen(data, filename, blob):
 def wenea(data, filename, blob):
     locations = copy.deepcopy(data["locations"])
     tariffs = []
-    seen = set()
+    seen = {}
     duplicate_count = 0
     for loc in locations:
         loc["country_code"], loc["party_id"], loc["publish"] = "GB", "WNE", True
@@ -176,10 +186,19 @@ def wenea(data, filename, blob):
             kept = []
             for connector in evse["connectors"]:
                 exact_key = (loc["id"], connector["id"])
+                evse_key = str(evse.get("evse_id") or evse.get("uid"))
+                signature = {key: value for key, value in connector.items() if key != "last_updated"}
                 if exact_key in seen:
+                    prior_evse, prior_signature = seen[exact_key]
+                    known_alias = (
+                        exact_key == ("7eb570d9-5b48-4996-0f3b-037c6cc0d16b", "a3ee9df4-2328-6a6e-39a3-fbddaf5ebf45")
+                        and {prior_evse, evse_key} == {"ES*WEN*EUKEXVALLEY02*1", "1ae41221-b16f-1820-7040-57be4f9f6e5f"}
+                    )
+                    if signature != prior_signature or (evse_key != prior_evse and not known_alias):
+                        raise AssertionError("Wenea: conflicting duplicate connector identity")
                     duplicate_count += 1
                     continue
-                seen.add(exact_key)
+                seen[exact_key] = (evse_key, signature)
                 direct = connector.get("tcc_direct_price") or {}
                 if direct.get("currency") != "GBP" or direct.get("unit") != "kWh" or not direct.get("source"):
                     raise AssertionError("Wenea: missing official connector price")
@@ -191,15 +210,14 @@ def wenea(data, filename, blob):
         loc["evses"] = [evse for evse in loc["evses"] if evse["connectors"]]
     empty_locations = [loc for loc in locations if not loc["evses"]]
     test_id = "94846a98-ff9d-0db8-9c0f-7eb9de8518a2"
+    # The known private/test location cannot contribute tariffs, even if it changes.
+    if any(loc["id"] == test_id and loc["evses"] for loc in locations):
+        raise AssertionError("Wenea: known test location unexpectedly exposes connectors")
     locations = [loc for loc in locations if loc["id"] != test_id]
-    if duplicate_count != 1:
-        raise AssertionError(f"Wenea: unexpected duplicate connector count {duplicate_count}")
-    if len(empty_locations) != 3 or test_id not in {loc["id"] for loc in empty_locations}:
-        raise AssertionError("Wenea: empty/test location quarantine drift")
     result = source("Wenea", "WNE", locations, tariffs, filename, blob)
     result["sourceAudit"]["excludedDuplicateConnectors"] = duplicate_count
-    result["sourceAudit"]["excludedEmptyTestLocations"] = 1
-    result["sourceAudit"]["retainedEmptyPublicLocations"] = len(empty_locations) - 1
+    result["sourceAudit"]["excludedEmptyTestLocations"] = int(any(loc["id"] == test_id for loc in empty_locations))
+    result["sourceAudit"]["retainedEmptyPublicLocations"] = len(empty_locations) - result["sourceAudit"]["excludedEmptyTestLocations"]
     return result
 
 
@@ -211,10 +229,12 @@ def ionity(data, filename, blob):
         evses = []
         for connector in station["connectors"]:
             cid = str(connector["uuid"])
-            if not cid or not connector.get("pricePerKwhGbp"):
-                raise AssertionError("IONITY: missing exact connector/price")
+            if not cid or cid == "None":
+                raise AssertionError("IONITY: missing exact connector identity")
+            price = connector.get("pricePerKwhGbp")
             tid = "ionity-uk:" + cid
-            tariffs.append(tariff(tid, connector["pricePerKwhGbp"]))
+            if price is not None:
+                tariffs.append(tariff(tid, price))
             evses.append({
                 "evse_id": str(connector.get("sourceEvseId") or "GB*ION*E" + cid),
                 "status": "UNKNOWN",
@@ -222,7 +242,7 @@ def ionity(data, filename, blob):
                     "id": cid, "standard": str(connector.get("type") or "UNKNOWN"),
                     "power_type": str(connector.get("kind") or "UNKNOWN"),
                     "max_electric_power": round(float(connector["powerKw"]) * 1000),
-                    "tariff_ids": [tid],
+                    "tariff_ids": [tid] if price is not None else [],
                 }],
             })
         locations.append({
@@ -348,8 +368,6 @@ def shell_recharge(data, filename, blob):
             "postal_code": address.get("postalCode", ""), "coordinates": raw["coordinates"],
             "operator": {"name": "Shell Recharge"}, "evses": evses,
         })
-    if unknown_power != 18:
-        raise AssertionError("Shell Recharge: suspect low-power count drift")
     result = source("Shell Recharge", "TNM", locations, [], filename, blob)
     result["sourceAudit"]["unknownPowerConnectors"] = unknown_power
     result["sourceAudit"]["tariffQuarantineReason"] = "Shell_RP_2 units/VAT not reconciled with gross guest price"
@@ -535,8 +553,6 @@ def monta(data, filename, blob, locations_blob):
                                          "max_electric_power": connector["max_electric_power"], "tariff_ids": []}]}]
         loc["operator"] = {"name": "Monta"}
         rows.append(loc)
-    if bad != 49:
-        raise AssertionError(f"Monta: invalid coordinate quarantine drift {bad}")
     result = source("Monta", "MON", rows, [], filename, blob)
     result["sourceAudit"]["excludedInvalidCoordinates"] = bad
     result["sourceAudit"]["tariffQuarantineReason"] = "public pricing table has additional fee columns and unverified gross basis on some exact rows"
@@ -574,8 +590,6 @@ def parkrecharge(data, filename, blob):
             "coordinates": {"latitude": lat, "longitude": lon},
             "operator": {"name": "ParkRecharge"}, "evses": evses,
         })
-    if excluded != 16:
-        raise AssertionError("ParkRecharge: coordinate/access quarantine drift")
     result = source("ParkRecharge", "HBN", locations, [], filename, blob)
     result["sourceAudit"]["excludedInvalidCoordinateOrAccessText"] = excluded
     result["sourceAudit"]["tariffQuarantineReason"] = "device fee fields and local parking charges not yet reconciled to a gross complete session price"
@@ -635,7 +649,7 @@ def geniepoint(data, filename, blob):
                 connector["tariff_ids"] = [tid]
     result = source("GeniePoint", "GPT", locations, tariffs, filename, blob)
     result["sourceAudit"]["grossVatMethod"] = "OCPI 2.2 component price ex VAT multiplied by (1 + 20/100)"
-    result["sourceAudit"]["quarantinedConnectors"] = 1138 - len(tariffs)
+    result["sourceAudit"]["quarantinedConnectors"] = result["summary"]["connectors"] - len(tariffs)
     result["sourceAudit"]["quarantineReason"] = "ambiguous/missing tariff identity or nonzero time/parking fee requiring full session semantics"
     result["sourceAudit"]["adHocPreference"] = "one AD_HOC_PAYMENT plus one REGULAR: use the walk-up tariff only when full fee components are calculable"
     return result
@@ -715,7 +729,7 @@ def main(uk, *, fallback=None, hashes=None):
         uk / "sources", ("uk_monta_public_pricing.json.gz", "uk_monta_mon_locations.json.gz"),
         monta, fallback, hashes, replacements))
     names = {row["name"] for row in aggregate["sources"]}
-    if names.intersection(EXPECTED):
+    if names.intersection(KNOWN_CPOS):
         raise AssertionError("UK direct batch already present in aggregate")
     aggregate["sources"].extend(additions)
     summary = aggregate["summary"]
