@@ -26,12 +26,28 @@ jobs:
           done
           PYTHONPATH=scripts python - <<'PY'
           from pathlib import Path
-          import os, json, gzip
+          import os, json, gzip, math, unicodedata, re
           from collections import Counter
           from build_switzerland_v9 import collect_national, norm_eid
           from refresh_swiss_national import prepare, compile_inventory, index_inventory
           tmp=Path(os.environ["RUNNER_TEMP"])
           base=tmp/"runtime/data/v9"
+          def station_rows(directory):
+              manifest=json.loads((directory/"manifest.json").read_bytes())
+              stations={}
+              for tile in manifest["tiles"]:
+                  for row in json.loads(gzip.decompress((directory/tile["file"]).read_bytes())):
+                      if row[0] in stations and row != stations[row[0]]:
+                          stations[row[0]]=None
+                      else:
+                          stations[row[0]]=row
+              return stations
+          def norm(s):
+              return re.sub(r"[^\w]+"," ", unicodedata.normalize("NFKC",str(s or "")).casefold()).strip()
+          def distance(a,b):
+              lat1,lon1,lat2,lon2=map(math.radians,(a[3],a[4],b[3],b[4]))
+              h=math.sin((lat2-lat1)/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
+              return 12742000*math.asin(math.sqrt(h))
           for id in (17299766639,17207827776,17095146676,17005385939):
               try:
                   collection=tmp/f"archive-{id}"
@@ -50,6 +66,7 @@ jobs:
                   incumbent=json.loads((base/"switzerland-offers.json").read_bytes())
                   offer_owners={x["id"]:str(x.get("operator") or x.get("brand") or x.get("providerId") or x.get("source") or "unknown") for k in ("directOffers","subscriptionOffers","emspOffers") for x in incumbent.get(k, [])}
                   recategorized=Counter()
+                  alias_candidates=[]
                   for entry in review:
                       keys={norm_eid(v) for v in entry["evseIds"]}
                       if not keys:
@@ -60,9 +77,49 @@ jobs:
                           bucket="multiple current placements"
                       elif all({m[1:] for m in old.get(k,set())}=={m[1:] for m in new[k]} for k in keys):
                           bucket="same connector and power / station ID changed"
+                          alias_candidates.append((entry,keys))
                       else:
                           bucket="connector or power changed"
                       recategorized[bucket]+=1
+                  old_rows,new_rows=map(station_rows,(base/"switzerland-static",out/"switzerland-static"))
+                  pairs=set()
+                  plausible=[]
+                  bad=Counter()
+                  for entry,keys in alias_candidates:
+                      checks=[]
+                      for k in keys:
+                          if len(old.get(k,()))!=1 or len(new.get(k,()))!=1:
+                              checks.append(("ambiguous old/new identity",None))
+                              continue
+                          (oid,otype,opower),=old[k]
+                          (nid,ntype,npower),=new[k]
+                          if oid==nid:
+                              continue
+                          a,b=old_rows.get(oid),new_rows.get(nid)
+                          if not a or not b:
+                              checks.append(("ambiguous station row",None))
+                          elif not norm(a[5]) or norm(a[5]) != norm(b[5]):
+                              checks.append(("operator mismatch",None))
+                          elif not norm(a[2]) or norm(a[2]) != norm(b[2]):
+                              checks.append(("address mismatch",None))
+                          elif a[7]!=b[7]:
+                              checks.append(("access differs",None))
+                          elif distance(a,b)>20:
+                              checks.append(("over 20 m apart",None))
+                          elif (otype,opower)!=(ntype,npower):
+                              checks.append(("connector/power differs",None))
+                          else:
+                              checks.append((None,(oid,nid)))
+                      problems={reason for reason,pair in checks if reason}
+                      if problems or not checks:
+                          bad.update(problems or ["no changed identity"])
+                          continue
+                      offer_pairs={pair for reason,pair in checks}
+                      pairs.update(offer_pairs)
+                      plausible.append((entry["offerId"],offer_pairs))
+                  forward,reverse=Counter(a for a,b in pairs),Counter(b for a,b in pairs)
+                  exact=[(offer,edges) for offer,edges in plausible if all(forward[a]==reverse[b]==1 for a,b in edges)]
+                  print(json.dumps({"artifact":id,"aliasAudit":{"tested":len(alias_candidates),"independentStrictRelationshipOffers":len(exact),"distinctOneToOneStationPairs":len(set().union(*(edges for offer,edges in exact))),"failedCriteria":bad,"ambiguousStationMigrationOffers":len(plausible)-len(exact)}}))
                   print(json.dumps({"artifact":id,"rawNationalRecords":len(collect_national(feed)),"holdGroups":recategorized,"topAffectedSources":Counter(offer_owners.get(x["offerId"],"unknown") for x in review).most_common(10)}))
                   print(json.dumps({"artifact":id,"disposition":"qualified_for_review","date":receipt["sourceRetrievedAt"],"rawEvse":len(feed.get("EVSEData", [])),"sites":inventory["stationCount"],"evse":inventory["evseCount"],"addedExactIds":len(new.keys()-old.keys()),"removedExactIds":len(old.keys()-new.keys()),"retainedTariffProof":rates},sort_keys=True))
               except (ValueError, KeyError) as e:
