@@ -186,6 +186,29 @@
     const sources=(registry.sources||[]).map(clone),loaderMap=new Map(Object.entries(loaders||{}));let api;
     function registerLoader(sourceId,loader){if(typeof loader!=='function')throw new Error('loader must be a function');loaderMap.set(sourceId,loader);return api;}
     async function queryArea(query={}){
+      if(query.countryCodes?.length>1){
+        const areas=await Promise.all(query.countryCodes.map(countryCode=>
+          queryArea({...query,countryCode,countryCodes:undefined,stationLimit:0})));
+        const stations=[],seen=new Set(),diagnostics={sources:{},errors:[]};
+        for(const area of areas){
+          const code=area.query.countryCode;
+          for(const st of area.stations){
+            if(st.countryCode!==code)continue;
+            if(seen.has(st.id))throw new Error('Conflicting station ID '+st.id);
+            stations.push(st);seen.add(st.id);
+          }
+          for(const [id,value] of Object.entries(area.diagnostics.sources))diagnostics.sources[code+':'+id]=value;
+          diagnostics.errors.push(...area.diagnostics.errors);
+          for(const key of ['fragmentCount','offerRuleCount','mergedStationCount','inRadiusCount'])
+            diagnostics[key]=(diagnostics[key]||0)+area.diagnostics[key];
+        }
+        const operators=deriveOperators(stations);
+        const routingCandidates=selectRoutingCandidates(stations,{origin:query.origin,budget:query.routingBudget??80,perOperatorFloor:query.perOperatorFloor??2});
+        return {query:clone(query),stations,operators,availableOperators:[...new Map(areas.flatMap(a=>a.availableOperators).map(o=>[o.id,o])).values()],
+          subscriptionOfferPool:stations.flatMap(st=>st.offers.filter(o=>o.subscriptionId)),routingCandidates,
+          freshness:{generatedAt:new Date().toISOString()},diagnostics:{...diagnostics,filteredCount:stations.length,sourceStationCount:stations.length,
+            stationLimitApplied:false,stationLimit:null,routingCandidateCount:routingCandidates.length}};
+      }
       const applicable=sources.filter(s=>sourceApplies(s,query));
       const settled=await Promise.allSettled(applicable.map(async source=>{
         const loader=loaderMap.get(source.id);if(typeof loader!=='function')return{source,fragments:[],offerRules:[],skipped:'loader_missing'};
