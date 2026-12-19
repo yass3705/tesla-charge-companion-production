@@ -10,8 +10,8 @@ on:
       bundle:
         type: choice
         description: Exact qualifying artifact, not a reconstruction
-        options: [overlay, base]
-        default: overlay
+        options: [frontier, overlay, base]
+        default: frontier
       approved_site_manifest:
         type: string
         description: Exact separately approved Pages manifest SHA-256
@@ -26,7 +26,7 @@ on:
         required: false
       approved_reve_frontier:
         type: string
-        description: Approved checked REVE run ID; unqualified newer prices block cutover
+        description: Exact separately approved, frozen REVE source run in the chosen bundle
         required: false
   pull_request:
     branches: [main]
@@ -57,7 +57,7 @@ jobs:
       - name: Verify the actual archive digests, prior Pages rollback and latest qualified REVE frontier
         env:
           GH_TOKEN: ${{ github.token }}
-          BUNDLE: ${{ inputs.bundle || 'overlay' }}
+          BUNDLE: ${{ inputs.bundle || 'frontier' }}
         run: |
           set -euo pipefail
           python3 scripts/guarded_tcc_exact_release.py prepare --choice "$BUNDLE" --out exact-release

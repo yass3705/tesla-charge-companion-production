@@ -5,6 +5,7 @@ import unittest
 
 from scripts import guarded_tcc_exact_release as cut
 from scripts import tcc_refresh_exact_handoff_resolver as resolver
+from scripts.write_v9_public_data import writer, OFFERS
 
 
 class VerifyCutoverAndRollback(unittest.TestCase):
@@ -62,9 +63,37 @@ class VerifyCutoverAndRollback(unittest.TestCase):
             self.assertTrue((tree/"old.json").exists())
             self.assertEqual(cut.git(tree,"rev-parse",rolled+"^"),new_head)
 
+    def test_later_verified_spain_delta_advances_after_frozen_release_without_touching_other_data(self):
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            own, later=root/"selected",root/"future"
+            own.mkdir()
+            later.mkdir()
+            tiles=[OFFERS+"manifest.json",OFFERS+"offers_43_-3.json.gz"]
+            old={p:cut.sha(b"old"+p.encode()) for p in [*tiles,"runtime/data/v9/france.json"]}
+            new={**old,**{p:cut.sha(b"new"+p.encode()) for p in tiles}}
+            for p in old:
+                (own/p).parent.mkdir(parents=True,exist_ok=True)
+                (own/p).write_bytes(b"old"+p.encode())
+            for p in tiles:
+                (later/p).parent.mkdir(parents=True,exist_ok=True)
+                (later/p).write_bytes(b"new"+p.encode())
+            shape={"schemaVersion":1,"engine":"e"*64,"snapshotId":"2026-12-19-r50483344124"}
+            cut.write(own/"data-manifest.json",{**shape,"files":old,
+                "reveOverlay":{"runId":100,"artifactId":200,"generation":"a"*64}})
+            cut.write(later/"data-manifest.json",{**shape,"files":new,
+                "reveOverlay":{"runId":101,"artifactId":201,"generation":"b"*64}})
+            writer(own,later,delta=True)
+            after=cut.doc(own/"data-manifest.json")
+            self.assertEqual(after["reveOverlay"]["runId"],101)
+            self.assertEqual(cut.sha((own/"runtime/data/v9/france.json").read_bytes()),old["runtime/data/v9/france.json"])
+            self.assertEqual(after["engine"],shape["engine"])
+            with self.assertRaisesRegex(ValueError,"stale"):
+                writer(own,later,delta=True)
+
     def test_explicit_approval_binds_both_hashes_tip_and_frontier(self):
         req={"siteManifestSha256":"a"*64,"publicManifestSha256":"b"*64,
-             "expectedPublicTip":"c"*40,"observedReveFrontier":99}
+             "expectedPublicTip":"c"*40,"approvedFrozenReveCutoff":99}
         p={"readyForActivation":True,"approvalRequired":req}
         cut.require_approval(p,"a"*64,"b"*64,"c"*40,99)
         for args in (("9"*64,"b"*64,"c"*40,99),("a"*64,"b"*64,"c"*40,100)):

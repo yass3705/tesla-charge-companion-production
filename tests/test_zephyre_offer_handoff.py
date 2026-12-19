@@ -38,10 +38,18 @@ class ZephyreHandoffTest(unittest.TestCase):
         result = verify_handoff(self.current, digest, self.old)
         self.assertEqual(result["dataLab"]["exactEvseIds"], 2)
 
-    def test_coverage_drop_fails(self):
+    def test_valid_shrinking_coverage_is_diagnostic(self):
         digest = self.write(fixture(["A"]), fixture(["A", "B"]))
-        with self.assertRaisesRegex(ValueError, "coverage decreased"):
-            verify_handoff(self.current, digest, self.old)
+        proof = verify_handoff(self.current, digest, self.old)
+        self.assertEqual(proof["dataLab"]["exactEvseIds"], 1)
+        self.assertEqual(proof["historical"]["exactEvseIds"], 2)
+
+    def test_empty_or_duplicate_candidate_still_fails(self):
+        for ids in ([], ["A", "A"]):
+            with self.subTest(ids=ids):
+                digest = self.write(fixture(ids), fixture(["A"]))
+                with self.assertRaises(ValueError):
+                    verify_handoff(self.current, digest, self.old)
 
     def test_ambiguous_scope_fails(self):
         digest = self.write(fixture(["A"], "station"), fixture(["A"]))

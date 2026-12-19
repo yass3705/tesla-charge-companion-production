@@ -1,5 +1,7 @@
 """Exact TCC release staging; writes to public data only in separately approved main cutover."""
 import argparse
+import gzip
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -11,7 +13,7 @@ import time
 import zipfile
 
 from package_v9_public_data import package
-from prepare_reve_ui_handoff import live_tip, read_live, safe
+from prepare_reve_ui_handoff import live_tip, read_live, read, safe
 from tcc_release_reve_reader import select_run, prepare as prepare_reve
 from verify_candidate_manifest import main as verify_bundle
 from verify_tcc_exact_pages_readonly import (ALLOWLIST, BASE, HEX40, HEX64, ORIGIN,
@@ -23,6 +25,14 @@ PREFLIGHT_ARTIFACT=17311185899
 PREFLIGHT_DIGEST="940827bdc4aa0ef33a62d6730f05c6191209a19fb12b4d685dff3d063b0d3eaa"
 PREFLIGHT_SHA="725f70b1beef79997d443d55b832a7bfeba0cb670f347958ecb104865b8f62a6"
 PREFLIGHT_HEAD="47b6a1077ebe98ae33d197ba8429ecb82006ec83"
+FRONTIER_RUN=50502693299
+FRONTIER_HEAD="de3702849444097fcc5f2075836bdfa2507a0974"
+FRONTIER_SITE=17315298102
+FRONTIER_SITE_DIGEST="d0ececa34a7ae06ee76f71ccf577c1799cbee3fb700e8d966105a401275f0683"
+FRONTIER_PROOF=17315676962
+FRONTIER_PROOF_DIGEST="414231367ed0a384a37142c4d1c83c04274f2209213136596acdb1779f41df7e"
+ES_STATIC="runtime/data/v9/spain-static/"
+ES_OFFERS="runtime/data/v9/spain-reve-offers/"
 ROLLBACK_RUN=50409687671
 ROLLBACK_ARTIFACT=17277455546
 ROLLBACK_DIGEST="c1ad4e405d4ffa9b3c54d04373feabfd72f34719666f23333537969fb75a6744"
@@ -70,6 +80,44 @@ def pinned_receipt(work):
 
 
 def selected_proof(work,evidence,choice):
+    if choice=="frontier":
+        run=gh(f"actions/runs/{FRONTIER_RUN}")
+        if (run["path"]!=".github/workflows/qualify-reve-frontier-rebind.yml"
+                or run["head_branch"]!="qualify/reve-frozen-frontier-20261219"
+                or run["head_sha"]!=FRONTIER_HEAD or run["event"]!="pull_request"
+                or run["run_attempt"]!=1 or run["conclusion"]!="success"
+                or run["repository"]["full_name"]!=REPO or run["head_repository"]["full_name"]!=REPO):
+            raise ValueError("Frozen Spain candidate source run differs")
+        site=prove_artifact(run,"tcc-v9-spain-frozen-frontier-not-published",FRONTIER_SITE,FRONTIER_SITE_DIGEST)
+        proof=prove_artifact(run,"tcc-v9-spain-frozen-frontier-proof",FRONTIER_PROOF,FRONTIER_PROOF_DIGEST)
+        site_zip=fetch_archive(site,work/"frontier-site.zip")
+        proof_zip=fetch_archive(proof,work/"frontier-proof.zip")
+        verified=verify_candidate(site_zip,proof_zip,"reve-frontier-proof.json")
+        receipt=verified["receipt"]
+        if (receipt["beforeArtifact"]!=evidence["overlay"]["siteArtifact"]
+                or receipt["beforeManifestSha256"]!=evidence["overlay"]["siteManifestSha256"]
+                or receipt["previous"]!=evidence["overlay"]["reveOverlay"]
+                or receipt["qualification"]["counts"]["material_updated"]!=5
+                or receipt["qualification"]["offersAfter"]!=28753
+                or receipt["qualification"]["offersBefore"]!=28753
+                or not all(p.startswith(ES_OFFERS) for p in receipt["changedFiles"])
+                or verified["shellFiles"]!=evidence["overlay"]["shell"]
+                or verified["engine"]!=evidence["overlay"]["engine"]):
+            raise ValueError("New frozen Spain frontier is not the exact isolated qualified candidate")
+        candidate={"run":run["id"],"head":run["head_sha"],"siteArtifact":site["id"],
+                   "siteArtifactSha256":site["digest"],"siteManifestSha256":verified["siteManifestSha256"],
+                   "publicManifestSha256":verified["publicManifestSha256"],"engine":verified["engine"],
+                   "shell":verified["shellFiles"],"reveOverlay":verified["reveOverlay"],
+                   "expiresAt":site["expires_at"],"cutoff":receipt["sourceAt"]}
+        extract(site_zip,work/"candidate")
+        package(work/"candidate",work/"exact-data")
+        rebuilt=doc(work/"exact-data/data-manifest.json")
+        with zipfile.ZipFile(proof_zip) as p:
+            encoded=p.read(only(verify_layout(p),"data-manifest.json"))
+        if {k:v for k,v in json.loads(encoded).items() if k!="reveOverlay"}!=rebuilt:
+            raise ValueError("Frozen Spain repack differs")
+        (work/"exact-data/data-manifest.json").write_bytes(encoded)
+        return candidate,verified
     candidate=evidence[choice]
     if choice=="overlay" and candidate["state"]!="qualified_spain_only":
         raise ValueError("Spain-only overlay is not independently qualified")
@@ -138,22 +186,114 @@ def frontier(work):
     return {"run":latest,"admissible":proved,"materialTariffChangesPending":count,"replay":delta}
 
 
+def scoped(files, prefix):
+    return {p:h for p,h in files.items() if p.startswith(prefix)}
+
+
+def prove_live_advancement(previous,live):
+    if any(previous[key]!=live[key] for key in ("engine","shell","snapshotId","resolver")):
+        raise ValueError("Official engine or release changed since read-only anchor")
+    oldptr,old,_=read_live(previous["branchTip"])
+    ptr,now,_=read_live(live["branchTip"])
+    if oldptr!=previous["pointer"] or ptr!=live["pointer"]:
+        raise ValueError("Immutable public pointer does not match guard")
+    if previous["branchTip"]!=live["branchTip"]:
+        ancestry=gh(f"compare/{previous['branchTip']}...{live['branchTip']}")
+        if ancestry["status"]!="ahead" or ancestry["merge_base_commit"]["sha"]!=previous["branchTip"]:
+            raise ValueError("Public tip did not advance by ordinary fast-forward")
+        if ({p:h for p,h in old["files"].items() if not p.startswith(ES_OFFERS)}!=
+                {p:h for p,h in now["files"].items() if not p.startswith(ES_OFFERS)}):
+            raise ValueError("Non-REVE published data advanced; qualification must preserve those updates too")
+    return ptr,now
+
+
+def normalized_pricing_row(value):
+    out=dict(value)
+    metadata=dict(out.get("metadata") or {})
+    observed=metadata.pop("sourceRetrievedAt",None)
+    revision=metadata.get("sourceTariffUpdatedAt")
+    out["metadata"]=metadata
+    return out,observed,revision
+
+
+def prove_no_price_regression(local,live_ptr,published):
+    candidate=doc(local/"data-manifest.json")
+    live_static=scoped(published["files"],ES_STATIC)
+    if not live_static or live_static!=scoped(candidate["files"],ES_STATIC):
+        raise ValueError("Published Spanish identities differ from the frozen package")
+    live_offers=scoped(published["files"],ES_OFFERS)
+    new_offers=scoped(candidate["files"],ES_OFFERS)
+    if set(live_offers)!=set(new_offers):
+        raise ValueError("Published Spanish offer tile set differs from the frozen package")
+    if published["reveOverlay"]["runId"]>candidate["reveOverlay"]["runId"]:
+        raise ValueError("Production already serves a newer verified REVE generation")
+    if published["reveOverlay"]["runId"]==candidate["reveOverlay"]["runId"] and published["reveOverlay"]!=candidate["reveOverlay"]:
+        raise ValueError("Same run published REVE marker is different")
+    def check_item(item):
+        path, digest=item
+        local_bytes=(local/safe(path)).read_bytes()
+        if sha(local_bytes)!=new_offers[path]:
+            raise ValueError("Frozen Spain data hash mismatch")
+        if digest==new_offers[path]:
+            return (0,0,0)
+        live_bytes=read(live_ptr["revision"],path)
+        if sha(live_bytes)!=digest:
+            raise ValueError("Live Spain data hash mismatch")
+        if not path.endswith(".json.gz"):
+            left=json.loads(live_bytes)
+            right=json.loads(local_bytes)
+            # Tile manifests differ only in provenance or their tracked tile byte hashes
+            # if every actual offer's structure and price agree.
+            if [x["file"] for x in left["tiles"]]!=[x["file"] for x in right["tiles"]]:
+                raise ValueError("Live/frozen Spain manifest tile identities differ")
+            return (0,0,0)
+        left={r["id"]:r for r in json.loads(gzip.decompress(live_bytes))["directOffers"]}
+        right={r["id"]:r for r in json.loads(gzip.decompress(local_bytes))["directOffers"]}
+        if set(left)!=set(right):
+            raise ValueError("Live/frozen Spanish offer identities differ")
+        price=provenance=regression=0
+        for key,row in left.items():
+            current,current_observed,current_provider=normalized_pricing_row(row)
+            target,target_observed,target_provider=normalized_pricing_row(right[key])
+            if current!=target:
+                price+=1
+                if current_provider and (not target_provider or current_provider>=target_provider):
+                    regression+=1
+            elif current_observed!=target_observed:
+                provenance+=1
+        return price,provenance,regression
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        result=list(pool.map(check_item,live_offers.items()))
+    price,metadata,regression=map(sum,zip(*result))
+    if regression:
+        raise ValueError(f"{regression} existing Spanish tariffs would go backward or change without newer timestamp")
+    if published["reveOverlay"]==candidate["reveOverlay"] and price:
+        raise ValueError("Frozen and live exact REVE generation disagree on effective prices")
+    return {"publishedMarker":published["reveOverlay"],"frozenMarker":candidate["reveOverlay"],
+            "effectivePriceRecordChanges":price,"sourceObservationOnlyChanges":metadata,
+            "staticPathsPreserved":len(live_static),"offerPaths":len(live_offers),
+            "regressions":regression,"offerCount":doc(local/ES_OFFERS/"manifest.json")["offerCount"]}
+
+
 def preflight(work,choice):
     work.mkdir(parents=True)
     frozen=pinned_receipt(work)
     current=live_anchor()
-    if frozen["publication"] or frozen["live"]!=current:
-        raise ValueError("Initial anchor advanced, refresh read-only preflight first")
+    if frozen["publication"]:
+        raise ValueError("Read-only qualification receipt required")
+    live_ptr,live_data=prove_live_advancement(frozen["live"],current)
     candidate,verified=selected_proof(work,frozen,choice)
+    no_regression=prove_no_price_regression(work/"exact-data",live_ptr,live_data)
     backup=rollback_proof(work,current)
     latest=frontier(work)
     result={"publication":False,"baseReceiptSha256":PREFLIGHT_SHA,"choice":choice,"oldLive":current,
             "candidate":candidate,"candidateSnapshotId":verified["snapshotId"],"rollback":backup,
-            "frontier":latest,
+            "frontier":latest,"spanishParity":no_regression,
+            "cutoffPolicy":"Owner approves one exact verified REVE generation. Later collected data remain available to native signed REVE delta polling and are not injected into this artifact.",
             "approvalRequired":{"artifactDigest":candidate["siteArtifactSha256"],
              "siteManifestSha256":candidate["siteManifestSha256"],"publicManifestSha256":candidate["publicManifestSha256"],
-             "expectedPublicTip":current["branchTip"],"observedReveFrontier":latest["run"]},
-            "readyForActivation":latest["admissible"] and latest["materialTariffChangesPending"]==0}
+             "expectedPublicTip":current["branchTip"],"approvedFrozenReveCutoff":candidate["reveOverlay"]["runId"]},
+            "readyForActivation":latest["admissible"] and no_regression["regressions"]==0}
     write(work/"activation-plan.json",result)
     print(canon(result).decode())
 
@@ -166,7 +306,7 @@ def require_approval(plan,approved_site,approved_public,expected_tip,expected_wo
     req=plan["approvalRequired"]
     if (not plan["readyForActivation"] or approved_site!=req["siteManifestSha256"]
             or approved_public!=req["publicManifestSha256"] or expected_tip!=req["expectedPublicTip"]
-            or int(expected_worker)!=req["observedReveFrontier"]):
+            or int(expected_worker)!=req["approvedFrozenReveCutoff"]):
         raise ValueError("Release not explicitly approved for exact ready hashes and checked frontier")
 
 
@@ -272,7 +412,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("phase",choices=["prepare","pre-deploy","publish"])
     p.add_argument("--out",required=True,type=Path)
-    p.add_argument("--choice",choices=["base","overlay"],default="overlay")
+    p.add_argument("--choice",choices=["base","overlay","frontier"],default="frontier")
     p.add_argument("--approved-site")
     p.add_argument("--approved-public")
     p.add_argument("--expected-tip")
@@ -283,8 +423,8 @@ if __name__=="__main__":
     elif args.phase=="pre-deploy":
         pdoc=doc(args.out/"activation-plan.json")
         require_approval(pdoc,args.approved_site,args.approved_public,args.expected_tip,args.expected_worker)
-        if live_anchor()!=pdoc["oldLive"] or select_run()!=int(args.expected_worker):
-            raise ValueError("Production anchor or provider frontier advanced")
+        if live_anchor()!=pdoc["oldLive"]:
+            raise ValueError("Production anchor advanced after qualification; do not overwrite newer live data")
         site_manifest=args.out/"candidate/manifest.json"
         verify_bundle(args.out/"candidate")
         exact_data=args.out/"exact-data"
