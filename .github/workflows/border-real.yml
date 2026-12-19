@@ -1,0 +1,37 @@
+name: External route qualification
+on:
+  push:
+    branches: [qualify/border-real-19]
+    paths: ['tests/border-real.mjs','.github/workflows/border-real.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data >tip
+          test "$(cut -f1 tip)" = 81c47255000ec7006da233e3153a8f64f2859377
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17298912408/zip > b.zip
+          echo '4370fc81f3d8095632165442e847231f405dc9cdbf0c2d9b4406e0fea3082fc2  b.zip'|sha256sum -c
+          unzip -q b.zip
+          echo 'd13bf10d4ddd5fa80afc804a836d98452c73e0a19fad961cf86df413dbd74cb0  border.tar' |sha256sum -c
+          tar xf border.tar
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
+          node tests/border-real.mjs
+      - if: always()
+        run: git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-routing
+          path: routes.json
