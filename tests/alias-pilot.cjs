@@ -21,7 +21,7 @@ const {links}=require('../scripts/recette/connector-evidence.json');
 const {lookup,buildIndex,byPoint}=require('../scripts/recette/aliases.cjs');
 const inventory=[...rows.values()];
 const channels={Electra:'france-electra-platform',Electroverse:'france-electroverse-r8'};
-function quote(p,rule){
+function quote(p,rule,partial){
  const c=p.codes[1],r=rows.get(c.station);
  const station=national.normalizeRow(r,{countryCode:'FR',sourceId:'france-national',queryDate:'2026-12-19'});
  const config=r[8].find(g=>g[1].includes(p.kind)&&g[6].includes(c.raw)&&g[3]===p.kw);
@@ -32,10 +32,42 @@ function quote(p,rule){
  const [result]=engine.applyOfferRules([scoped],[{rule,source:{id:channels.Electroverse}}]);
  const q=session.evaluateStation(result,{startAt:'2026-12-19T12:00:00Z',energyKwh:5,durationMinutes:60,chargingMinutes:60,targetCurrency:'EUR'});
  assert.equal(q.best?.offerId,rule.id);
+ if(partial){
+  const offer={id:'recette-'+p.id,kind:partial.kind,provider:partial.provider,currency:'EUR',
+    metadata:{incompletePricingReason:'parking_scope_and_trigger_unconfirmed'},
+    pricing:{type:'rules',timeZone:'Europe/Paris',rules:[{scope:'allDay',start:'00:00',end:'24:00',
+      billing:'kwh',currency:'EUR',pricePerKwh:partial.eurKwh}]}};
+  for(const [energyKwh,durationMinutes,postChargeMinutes,base] of [[5,30,0,2.45],[20,240,70,9.8]]){
+   const scenario={startAt:'2026-12-19T12:00:00Z',energyKwh,durationMinutes,
+     chargingMinutes:durationMinutes,postChargeMinutes,targetCurrency:'EUR'};
+   const only=session.evaluateStation({...scoped,offers:[offer]},scenario);
+   assert.equal(only.best,null);
+   assert.equal(only.comparableOfferCount,0);
+   const [item]=only.incomplete;
+   assert.equal(item.result.totalEur,base);
+   assert.equal(item.total,null);
+   assert.deepEqual(require('../v9-production-shell/bridge.js').rankRows(only.incomplete),[]);
+   const mixed=session.evaluateStation({...result,offers:[...result.offers,offer]},scenario);
+   assert.deepEqual(mixed.best,session.evaluateStation(result,scenario).best);
+  }
+ }
  return q.best.total;
 }
 async function test(){
  const index=buildIndex(history,inventory);
+ const {qualify}=require('../scripts/recette/fecamp-energy.cjs');
+ const day='2026-12-19T09:29:00Z';
+ const pilot=qualify(index,day);
+ assert.equal(pilot.points.size,4);
+ assert.equal(pilot.acGroupOnly.eurKwh,.36);
+ assert.equal(pilot.acGroupOnly.total,null);
+ assert.equal(qualify(index,'2026-12-19T23:00:00Z'),null);
+ for(const mutate of [x=>x.evses.pop(),x=>x.evses[0]=x.evses[1],x=>x.operator='Other',
+   x=>x.observation.groups.push(x.observation.groups[0]),x=>x.historic[1]=x.historic[0]]){
+  const proof=structuredClone(require('../scripts/recette/fecamp.json'));
+  mutate(proof);
+  assert.equal(qualify(index,day,proof),null);
+ }
  const source=JSON.stringify(inventory);
  const neighbour=rows.get('FRALNP25011134');
  assert.ok(neighbour);
@@ -64,6 +96,14 @@ async function test(){
   assert.ok(!physical.tariffId&&!physical.tariffIds&&!physical.connectors);
   for(const c of p.codes){
    const q=query(p,c);
+   const partial=pilot.lookup(q);
+   if(p.kind==='CCS'){
+    assert.equal(partial.provider,'Electra');
+    assert.equal(partial.kind,'emsp');
+    assert.equal(partial.eurKwh,.49);
+    assert.strictEqual(partial,pilot.points.get(p.id));
+    quote(p,existing,partial);
+   }else assert.equal(partial,null);
    ids.add(index.resolve(q).id);
    const found=lookup(index,q,'Electroverse',[...rules.Electroverse,existing],links);
    assert.equal(found.length,1);assert.strictEqual(found[0],existing);
@@ -86,7 +126,7 @@ async function test(){
   }
   assert.equal(index.resolve({...query(p,left),code:physical.physicalReference.toLowerCase()}).id,p.id);
   assert.equal(JSON.stringify(existing),original);
-  results.push({point:p.id,existingOffer:existing.id,unchanged:true,queries:p.codes.map(c=>c.raw)});
+  results.push({point:p.id,energyOnly:pilot.points.get(p.id)??null,existingOffer:existing.id,unchanged:true,queries:p.codes.map(c=>c.raw)});
  }
  const queries=history.points.flatMap(p=>p.codes.map(c=>query(p,c)));
  const grouped=byPoint(index,queries,rules,links);
@@ -97,6 +137,7 @@ async function test(){
  const [one,two]=history.points;
  const collision={...one,id:'additional',codes:[one.codes[0],two.codes[1]]};
  const blocked=buildIndex({...history,points:[...history.points,collision]},inventory);
+ assert.equal(qualify(blocked,day),null);
  for(const point of [one,two])for(const c of point.codes)assert.equal(blocked.resolve(query(point,c)),null);
  const drift=structuredClone(rows.get(one.codes[0].station));
  drift[8].find(g=>g[6].includes(one.codes[0].raw))[3]=4;
@@ -108,6 +149,7 @@ async function test(){
   assert.deepEqual(lookup(index,{country:'FR',operator:'BUMP',station:'FRBMPP790620P',code,kind:'Type 2',kw:22},'Electra',bump,links),[]);
  }
  assert.equal(JSON.stringify(inventory),source);
+ console.log('4 CCS energy only, AC group only, no ranked additions');
  console.log('PILOT',ids.size,offers.size,'unchanged; Electra additions 0');
  fs.writeFileSync('alias-proof.json',JSON.stringify(results,null,2));
 }
