@@ -5,6 +5,8 @@ on:
       - ".github/workflows/deploy-exact-reve-ui-handoff.yml"
       - ".github/workflows/test-guarded-reve-cutover.yml"
       - ".github/workflows/deploy-v9-global-mac-preview.yml"
+      - ".github/workflows/deploy-verified-tcc-handoff.yml"
+      - "tests/test_v9_pages_publish_gate.py"
 permissions:
   contents: read
 jobs:

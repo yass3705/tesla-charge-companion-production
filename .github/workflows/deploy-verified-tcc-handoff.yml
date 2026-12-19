@@ -1,0 +1,154 @@
+name: Prepare or separately approve an exact official TCC Pages handoff
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Read-only by default; cutover is a separate approved operation
+        options: [preflight, cutover]
+        default: preflight
+      bundle:
+        type: choice
+        description: Exact qualifying artifact, not a reconstruction
+        options: [frontier, overlay, base]
+        default: frontier
+      approved_site_manifest:
+        type: string
+        description: Exact separately approved Pages manifest SHA-256
+        required: false
+      approved_public_manifest:
+        type: string
+        description: Exact separately approved signed public-data manifest SHA-256
+        required: false
+      expected_public_tip:
+        type: string
+        description: Approved compare-and-swap public data tip
+        required: false
+      approved_reve_frontier:
+        type: string
+        description: Exact separately approved, frozen REVE source run in the chosen bundle
+        required: false
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-verified-tcc-handoff.yml'
+      - 'scripts/guarded_tcc_exact_release.py'
+      - 'scripts/tcc_refresh_exact_handoff_resolver.py'
+      - 'tests/test_guarded_tcc_exact_release.py'
+permissions: {}
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'cutover' && 'v9-global-pages-publish' || format('tcc-exact-release-preflight-{0}', github.ref) }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'yass3705/tesla-charge-companion-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Prove synthetic exact release, rollback, and later refresh ancestry without network writes
+        run: PYTHONPATH=scripts:. python3 -m unittest discover -s tests -p test_guarded_tcc_exact_release.py
+      - name: Verify the actual archive digests, prior Pages rollback and latest qualified REVE frontier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ inputs.bundle || 'frontier' }}
+        run: |
+          set -euo pipefail
+          python3 scripts/guarded_tcc_exact_release.py prepare --choice "$BUNDLE" --out exact-release
+          cat exact-release/activation-plan.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep exact candidate and tested rollback bytes, without publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-tcc-pages-and-data-staged-not-published
+          path: |
+            exact-release/candidate/
+            exact-release/exact-data/
+            exact-release/rollback-site/
+            exact-release/activation-plan.json
+          retention-days: 30
+          if-no-files-found: error
+  cutover:
+    if: >-
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == 1 &&
+      inputs.mode == 'cutover' &&
+      vars.TCC_EXACT_RELEASE_ENABLED == 'true' &&
+      inputs.approved_site_manifest != '' &&
+      inputs.approved_public_manifest != '' &&
+      inputs.expected_public_tip != '' &&
+      inputs.approved_reve_frontier != ''
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TCC_EXACT_RELEASE_ENABLED: ${{ vars.TCC_EXACT_RELEASE_ENABLED }}
+      SITE_SHA: ${{ inputs.approved_site_manifest }}
+      PUBLIC_SHA: ${{ inputs.approved_public_manifest }}
+      EXPECTED_TIP: ${{ inputs.expected_public_tip }}
+      EXPECTED_WORKER: ${{ inputs.approved_reve_frontier }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-tcc-pages-and-data-staged-not-published
+          path: exact-release
+      - name: Check exact approvals and unchanged production anchor
+        run: |
+          set -euo pipefail
+          python3 scripts/guarded_tcc_exact_release.py pre-deploy --out exact-release \
+            --approved-site "$SITE_SHA" --approved-public "$PUBLIC_SHA" --expected-tip "$EXPECTED_TIP" --expected-worker "$EXPECTED_WORKER"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: exact-release/candidate
+          name: tcc-exact-guarded-pages-${{ github.run_attempt }}
+      - name: Wait for the exact Pages artifact
+        run: |
+          set -euo pipefail
+          name="tcc-exact-guarded-pages-${GITHUB_RUN_ATTEMPT}"
+          for attempt in $(seq 1 12); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$name" |
+              jq -e --arg name "$name" '.total_count == 1 and .artifacts[0].name == $name and .artifacts[0].expired == false and .artifacts[0].size_in_bytes > 0' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Approved Pages artifact not visible; no deployment sent.'
+          exit 1
+      - name: Deploy approved exact Pages bytes
+        id: deploy
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: tcc-exact-guarded-pages-${{ github.run_attempt }}
+      - name: Verify official Pages hashes and select matching signed data
+        run: |
+          set -euo pipefail
+          python3 scripts/guarded_tcc_exact_release.py publish --out exact-release \
+            --approved-site "$SITE_SHA" --approved-public "$PUBLIC_SHA" --expected-tip "$EXPECTED_TIP" --expected-worker "$EXPECTED_WORKER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-pages-release-receipt
+          path: exact-release/active-release-receipt.json
+          retention-days: 30
+          if-no-files-found: error

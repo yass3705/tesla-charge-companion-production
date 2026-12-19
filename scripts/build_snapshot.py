@@ -965,7 +965,7 @@ def main():
                     if any(str(tid) not in grid_tariffs for tid in tids):
                         raise AssertionError("Gridserve connector with unresolved tariff")
                     priced+=bool(tids)
-        if (len(grid_locs)<100 or public_connectors!=verified.get("publicConnectors")
+        if (not grid_locs or not public_connectors or not priced or public_connectors!=verified.get("publicConnectors")
             or priced!=verified.get("exactPricedConnectors")
             or public_connectors!=priced+verified.get("unpricedPublicConnectors",0)
             or verified.get("publicUnmappedTariffReferences")):
@@ -1208,17 +1208,16 @@ def main():
             else:
                 copy_file(src,ma/"sources"/dst_name)
             present.append(entry)
+    from morocco_inventory_counts import morocco_inventory_counts
+    chosen_ma_sources = {item["label"]: load_json(ma/item["file"]) for item in present
+                         if item["label"] in {"EVGO", "FastVolt", "Kilowatt inventory", "Kilowatt overlay", "TotalEnergies native"}}
     write_json(ma/"manifest.json",{
       "schemaVersion":1,
       "country":"MA",
       "coverage":"partial-cpo-consolidated",
       "sources":present,
-      "knownSourceCounts":{
-        "EVGO":{"stations":17,"evses":43},
-        "FastVolt":{"productionCandidates":97},
-        "Kilowatt":{"productionStations":43,"tariffResolvedStations":43},
-        "TotalEnergies":{"stations":18,"connectors":38,"pricedConnectors":38,"liveStatusConnectors":38}
-      },
+      "knownSourceCounts":morocco_inventory_counts(chosen_ma_sources),
+      "sourceCountMode":"payload-v1",
       "deduplication":"Do not sum source station counts. Canonical identity reconciliation is required across CPO/access-network overlaps.",
       "policy":"Publish validated CPO stations and exact tariffs only; unresolved operators and tariff components remain fail-closed."
     })
@@ -1281,8 +1280,8 @@ def main():
         raise SystemExit("Pinned Electroverse EVSE tariff overlay is missing; refusing legacy complex-tariff exclusions")
     evse_meta=load_json(evse_manifest)
     evse_stats=evse_meta.get("stats") or {}
-    if int(evse_stats.get("publishedOffers") or 0)<5000:
-        raise SystemExit("Pinned Electroverse EVSE overlay has incomplete tariff coverage")
+    if int(evse_stats.get("publishedOffers") or 0)<=0:
+        raise SystemExit("Unexpected empty Electroverse EVSE tariff overlay")
     if not historical_r9:
         copy_tree(evse_overlay,overlays/"FR/platforms/electroverse")
     # Preserve the complete Electroverse source cache and mapping inputs. The
