@@ -1,0 +1,228 @@
+[
+  {
+    "city": "Irun, España",
+    "cc": "ES",
+    "target": "FR",
+    "events": [
+      [
+        "/search",
+        200
+      ],
+      [
+        "/reverse",
+        200
+      ],
+      [
+        "/route/v1/driving/-1.7888095,43.3383176;-1.67704,43.37455",
+        200
+      ]
+    ],
+    "lookup": {
+      "lat": 43.3383176,
+      "lon": -1.7888095,
+      "label": "Irun, Guipuscoa, Pays basque autonome, Espagne"
+    },
+    "geocoded": true,
+    "destination": {
+      "id": "FR:national:FRENTP4966704675304598363",
+      "lat": 43.37455,
+      "lon": -1.67704
+    },
+    "ui": {
+      "country": "ES",
+      "route": {
+        "distanceKm": 13.2365,
+        "driveMinutes": 13.973333,
+        "detourKm": null,
+        "detourMinutes": null,
+        "provider": "osrm-public",
+        "rawId": null,
+        "approachEnergyKwh": 1.985475
+      },
+      "cards": 20
+    },
+    "sent": true,
+    "pass": true
+  },
+  {
+    "city": "Hendaye, France",
+    "cc": "FR",
+    "target": "ES",
+    "events": [
+      [
+        "/search",
+        200
+      ],
+      [
+        "/reverse",
+        200
+      ],
+      [
+        "/route/v1/driving/-1.7616499,43.3641518;-1.7894085,43.3386392",
+        200
+      ]
+    ],
+    "lookup": {
+      "lat": 43.3641518,
+      "lon": -1.7616499,
+      "label": "Hendaye, Bayonne, Pyrénées-Atlantiques, Nouvelle-Aquitaine, France métropolitaine, 64700, France"
+    },
+    "geocoded": true,
+    "destination": {
+      "id": "ES:national:0e9a8330-a7cc-4381-bbb1-9bcc708b24fd",
+      "lat": 43.3386392,
+      "lon": -1.7894085
+    },
+    "ui": {
+      "country": "FR",
+      "route": {
+        "distanceKm": 4.3559,
+        "driveMinutes": 7.265,
+        "detourKm": null,
+        "detourMinutes": null,
+        "provider": "osrm-public",
+        "rawId": null,
+        "approachEnergyKwh": 0.653385
+      },
+      "cards": 20
+    },
+    "sent": true,
+    "pass": true
+  },
+  {
+    "city": "Genève, Suisse",
+    "cc": "CH",
+    "target": "FR",
+    "events": [
+      [
+        "/search",
+        200
+      ],
+      [
+        "/reverse",
+        200
+      ],
+      [
+        "/route/v1/driving/6.1466014,46.2017559;6.12305,46.13616",
+        200
+      ]
+    ],
+    "lookup": {
+      "lat": 46.2017559,
+      "lon": 6.1466014,
+      "label": "Genève, Suisse"
+    },
+    "geocoded": true,
+    "destination": {
+      "id": "FR:national:FR0NXPOOLKQ44E",
+      "lat": 46.13616,
+      "lon": 6.12305
+    },
+    "ui": {
+      "country": "CH",
+      "route": {
+        "distanceKm": 9.206,
+        "driveMinutes": 16.083333,
+        "detourKm": null,
+        "detourMinutes": null,
+        "provider": "osrm-public",
+        "rawId": null,
+        "approachEnergyKwh": 1.3809
+      },
+      "cards": 20
+    },
+    "sent": true,
+    "pass": true
+  },
+  {
+    "city": "Paris, France",
+    "cc": "FR",
+    "target": "FR",
+    "events": [
+      [
+        "/search",
+        200
+      ],
+      [
+        "/reverse",
+        200
+      ],
+      [
+        "/route/v1/driving/2.320041,48.8588897;2.3398,48.83111",
+        200
+      ]
+    ],
+    "lookup": {
+      "lat": 48.8588897,
+      "lon": 2.320041,
+      "label": "Paris, Île-de-France, France métropolitaine, France"
+    },
+    "geocoded": true,
+    "destination": {
+      "id": "FR:national:FR505E1234813927",
+      "lat": 48.83111,
+      "lon": 2.3398
+    },
+    "ui": {
+      "country": "FR",
+      "route": {
+        "distanceKm": 4.3828,
+        "driveMinutes": 12.098333,
+        "detourKm": null,
+        "detourMinutes": null,
+        "provider": "osrm-public",
+        "rawId": null,
+        "approachEnergyKwh": 0.65742
+      },
+      "cards": 20
+    },
+    "sent": true,
+    "pass": true
+  },
+  {
+    "city": "Irun, España",
+    "cc": "ES",
+    "target": "FR",
+    "events": [
+      [
+        "/search",
+        200
+      ],
+      [
+        "/reverse",
+        200
+      ],
+      [
+        "/route/v1/driving/-1.7888095,43.3383176;-1.7744,43.35756",
+        200
+      ]
+    ],
+    "lookup": {
+      "lat": 43.3383176,
+      "lon": -1.7888095,
+      "label": "Irun, Guipuscoa, Pays basque autonome, Espagne"
+    },
+    "geocoded": true,
+    "destination": {
+      "id": "FR:national:FRPKGP64260001",
+      "lat": 43.35756,
+      "lon": -1.7744
+    },
+    "kmFromHendaye": 1.265685291271109,
+    "ui": {
+      "country": "ES",
+      "route": {
+        "distanceKm": 2.9081,
+        "driveMinutes": 5.555,
+        "detourKm": null,
+        "detourMinutes": null,
+        "provider": "osrm-public",
+        "rawId": null,
+        "approachEnergyKwh": 0.436215
+      },
+      "cards": 20
+    },
+    "sent": true,
+    "pass": true
+  }
+]
