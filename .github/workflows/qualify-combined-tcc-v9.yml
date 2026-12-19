@@ -191,6 +191,18 @@ jobs:
           exit 1
       - name: Browser journey
         run: node production/tests/runtime-browser-journey-global.mjs
+      - name: Verify the exact candidate at the border, desktop and mobile
+        run: |
+          set -euo pipefail
+          mkdir -p dist/border-proof
+          cp -a --reflink=auto dist/v9-global-preview dist/border-proof/before
+          cp -a --reflink=auto dist/v9-global-preview dist/border-proof/candidate
+          git -C production fetch --depth 1 origin 644acbb9486d60c1f0bbff3e17487bca0f8cc01f
+          git -C production show FETCH_HEAD:runtime-overrides/assets/v9/data-engine.js > dist/border-proof/before/runtime/assets/v9/data-engine.js
+          git -C production show FETCH_HEAD:v9-production-shell/bridge.js > dist/border-proof/before/v9-production-shell/bridge.js
+          python3 -m http.server 8791 --bind 127.0.0.1 --directory dist/border-proof >/tmp/tcc-border-proof-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8791/candidate/manifest.json >/dev/null && break; sleep 1; done
+          TCC_BORDER_PROOF=prepublication/border-shared-proof.json node production/tests/tcc-border-shared-candidate.mjs
       - name: Recheck public anchors and record proof before retention
         run: |
           python3 production/scripts/prepublication_tcc_candidate.py check-live --work prepublication
@@ -207,6 +219,7 @@ jobs:
         with:
           name: combined-tcc-v9-source-proof
           path: |
+            prepublication/border-shared-proof.json
             prepublication/candidate-sources.json
             prepublication/irve-proof.json
             prepublication/reve-proof.json
