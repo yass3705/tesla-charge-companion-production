@@ -1,0 +1,17 @@
+name: G9 live Pages receipts
+on:
+  push:
+    branches: [audit/pages-lags19]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.55.1
+          node tests/served19.mjs
