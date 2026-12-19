@@ -281,6 +281,14 @@ jobs:
           echo "stable_sha=$STABLE_SHA_INPUT" >> "$GITHUB_OUTPUT"
           echo "datalab_sha=$DATALAB_SHA_INPUT" >> "$GITHUB_OUTPUT"
           echo "snapshot_id=$SNAPSHOT_ID_INPUT" >> "$GITHUB_OUTPUT"
+      - name: Check out the guarded refresh resolver (read only)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))
+        uses: actions/checkout@v4
+        with:
+          path: deployed-engine-resolver
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
       - name: Resolve the deployed engine for a data-only build
         id: deployed
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))
@@ -295,7 +303,12 @@ jobs:
           run="${BASH_REMATCH[1]}"
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
           sha=$(gh api "$api" --jq 'select(.head_branch == "main" and .event == "workflow_dispatch" and .path == ".github/workflows/deploy-v9-global-mac-preview.yml") | .head_sha')
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            sha=$(python3 deployed-engine-resolver/scripts/tcc_refresh_exact_handoff_resolver.py --expected-snapshot "$version")
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! gh api "$api/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -Eq '^[0-9]+$'; then
             # The guarded cutover retains the prep snapshot ID and verifies exact live shell bytes.
             guarded="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-exact-reve-ui-handoff.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=50" |
