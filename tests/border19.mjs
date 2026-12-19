@@ -17,18 +17,34 @@ async function run(site,width,binding,cities){
  const file=binding==='baseline'?'proof/public.json':'proof/isolated.json';
  const files=JSON.parse(fs.readFileSync(file)).files;
  const fetched=new Set();
+ // Stream immutable files via localhost. The 86 MB Italian JSON exceeds
+ // Chrome DevTools message limits when base64-encoded by route.fulfill.
+ const mirror='http://127.0.0.1:8791/live/';
+ await page.addInitScript(({prefix,mirror})=>{
+  const network=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(typeof input==='string'&&input.startsWith(prefix)&&input!==prefix+'data-manifest.json'){
+    return network(mirror+input.slice(prefix.length),opts);
+   }
+   return network(input,opts);
+  };
+ },{prefix:raw+pointer.revision+'/',mirror});
  let selected=false;
  await page.route('**/*',route=>{
   const url=route.request().url();
   if(url.startsWith('http://127.0.0.1:8791/'+site+'/'))return route.continue();
+  if(url.startsWith(mirror)){
+   const key=url.slice(mirror.length);
+   if(!Object.hasOwn(files,key))return route.abort();
+   fetched.add(key);
+   return route.continue();
+  }
   const send=body=>route.fulfill({body,headers:{'access-control-allow-origin':'*','content-type':'application/json'}});
   if(url===raw+'v9-public-data/current.json')return send(JSON.stringify(pointer));
   if(!url.startsWith(raw+pointer.revision+'/'))return route.abort();
   const key=url.slice((raw+pointer.revision+'/').length);
   if(key==='data-manifest.json'){selected=true;return send(fs.readFileSync(file))}
-  if(!Object.hasOwn(files,key))return route.abort();
-  fetched.add(key);
-  return send(fs.readFileSync('live/'+key));
+  return route.abort();
  });
  await page.addInitScript(places=>{for(const [code,lat,lon] of places)sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),code.slice(0,2))},places);
  page.on('pageerror',e=>console.log('PAGE',e.message.slice(0,160)));
