@@ -1,7 +1,7 @@
 name: IRVE alias pilot (read only)
 on:
   push:
-    branches: [qualify/irve-alias-pilot]
+    branches: [qualify/irve-alias-pilot, qualify/fecamp-energy-19]
 permissions:
   contents: read
 jobs:
