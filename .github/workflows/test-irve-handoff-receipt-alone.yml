@@ -1,0 +1,75 @@
+name: Prove the IRVE handoff from an archived receipt in read-only mode
+on:
+  push:
+    branches: [qualify/irve-next-receipt-alone-20261219]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: c08dc4666e82df99f9617259cffb79525e13e153
+          path: live-data
+          persist-credentials: false
+      - name: Prove the new producer archive and bound its dynamic-only delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          import stage_v9_collection as stage
+          live = Path("live-data")
+          sha = stage.sha
+          manifest_file = live / "data-manifest.json"
+          active = stage.api("/runs/50462423422")
+          assert active["status"] == "completed" and active["conclusion"] == "failure"
+          meta = stage.api("/artifacts/17299955161")
+          chosen = list(stage.candidates([meta], stage.FR, lambda rid: active if rid == active["id"] else {}))
+          assert len(chosen) == 1 and chosen[0]["id"] == 17299955161
+          stage_out = Path(os.environ["RUNNER_TEMP"]) / "irve-stage"
+          candidate = stage.stage_available(chosen, stage.FR, stage_out)
+          assert candidate["publication"] is False
+          receipt_rel = "snapshot-inputs/FR/irve-renewal.json"
+          dynamic_rel = "runtime/data/v9/france-irve-dynamic-status.json.gz"
+          old = json.loads((live / receipt_rel).read_bytes())
+          body = (stage_out / "data/national/france-irve-dynamic-status-v9.json.gz").read_bytes()
+          expected = "bb9b4d38d93b1460b3a0c4501955f296dcd0e0b5243e26deb658f3b83f9d0ef2"
+          assert sha(manifest_file.read_bytes()) == expected
+          manifest = json.loads(manifest_file.read_bytes())
+          files = manifest["files"]
+          assert len(files) == 2185
+          assert files[receipt_rel] == sha((live / receipt_rel).read_bytes())
+          assert files[dynamic_rel] == old["dynamicSha256"] == sha((live / dynamic_rel).read_bytes())
+          assert candidate["dynamicSha256"] == sha(body) != old["dynamicSha256"]
+          assert stage.utc(candidate["sourceRetrievedAt"]) > stage.utc(old["sourceRetrievedAt"])
+          for key in ("allSha256", "stationCount", "pdcCount"):
+              assert candidate[key] == old[key]
+          # This hypothetical file table is not emitted as a deployable artifact.
+          scratch = {**files, dynamic_rel: sha(body)}
+          assert [k for k in files if files[k] != scratch[k]] == [dynamic_rel]
+          report = {
+              "publication": False, "admitToRuntime": False, "supplierCalls": 0,
+              "dataLabParentFailed": True, "productionStagingAccepted": candidate["source"],
+              "archive": candidate["artifactId"], "labRun": candidate["runId"],
+              "servedRevisionAtBaseline": "c08dc4666e82df99f9617259cffb79525e13e153",
+              "testedManifestSha256": expected, "currentStatusAgeQualified": False,
+              "dynamicRetrievedBefore": old["sourceRetrievedAt"],
+              "dynamicRetrievedCandidate": candidate["sourceRetrievedAt"],
+              "dynamicMatchedBefore": old["dynamicMatchedPdc"],
+              "dynamicMatchedCandidate": candidate["dynamicMatchedPdc"],
+              "dynamicShaBefore": old["dynamicSha256"], "dynamicShaCandidate": candidate["dynamicSha256"],
+              "staticAndOtherFilesUnchangedInTest": len(files) - 1, "reveOverlay": manifest.get("reveOverlay")
+          }
+          print(json.dumps(report, indent=2))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("```json\n" + json.dumps(report, indent=2) + "\n```\n")
+          PY
