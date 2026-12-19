@@ -1,0 +1,44 @@
+name: France connector replay
+on:
+  push:
+    branches: [qualify/fr-g5-exact-19]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live baseline and assemble candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17277455546/zip > previous.zip
+          echo 'c1ad4e405d4ffa9b3c54d04373feabfd72f34719666f23333537969fb75a6744  previous.zip' | sha256sum -c
+          unzip -q previous.zip
+          mv v9-global-preview baseline
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data > tip
+          git fetch -q --depth=1 "$url" $(cut -f1 tip)
+          git show FETCH_HEAD:current.json > pointer.json
+          git fetch -q --depth=1 "$url" $(jq -r .revision pointer.json)
+          mkdir live old proof
+          git archive FETCH_HEAD | tar -x -C live
+          bash scripts/g5-local.sh
+      - name: Exercise assembled sites on localhost
+        run: |
+          set -eu
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 > /tmp/server 2>&1 &
+          node tests/g5-browser.mjs
+          git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g5-proof
+          path: proof/
+          retention-days: 30

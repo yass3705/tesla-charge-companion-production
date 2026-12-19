@@ -82,7 +82,22 @@ def transition(before, after):
     return "same_station" if before == after else "relocated_unique"
 
 
-def source_report(root, old, new, *, old_profiles=None, new_profiles=None, moves=None):
+def historical_scope(old_sha, new_sha, platform):
+    # Per-connector proof from Data Lab #405 follow-up, never valid for another census.
+    if (platform != 'electroverse' or
+            old_sha != '45283a8beac85f53e4a74f5aee5bbc10757bcb03a073a977144769f7ed234d2c' or
+            new_sha != '123afe4d273354b82cb8e84a9bc81d3dc8215ed93722c81b530f7815604296ac'):
+        return {}
+    proof = Path(__file__).with_name('g5-fr-19.json')
+    if not proof.is_file():
+        return {}
+    raw = proof.read_bytes()
+    if sha(raw) != '87531ab2c69da7783538b96f17037c33cdbc973b66972370701cb84118af3e03':
+        return {}
+    return {key: (offer, src, dst) for key, offer, src, dst in json.loads(raw)['electroverse']['moves']}
+
+
+def source_report(root, old, new, *, old_profiles=None, new_profiles=None, moves=None, scoped=None):
     manifest_bytes = (root / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
     totals = dict.fromkeys(SAFE, 0)
@@ -107,8 +122,10 @@ def source_report(root, old, new, *, old_profiles=None, new_profiles=None, moves
             profile_changed = old_profiles is not None and any(
                 not old_profiles.get(key) or old_profiles.get(key) != new_profiles.get(key) for key in keys)
             meta = offer.get("metadata") or {}
-            if (change == "relocated_unique" and len(keys) == 1 and moves
-                    and moves.get(keys[0]) == (next(iter(left)), next(iter(right)))
+            if (change == "relocated_unique" and len(keys) == 1
+                    and ((moves or {}).get(keys[0]) == (next(iter(left)), next(iter(right)))
+                         or (provider == 'Electroverse' and meta.get('identityMode') == 'exact_unique_national_irve_pdc'
+                             and (scoped or {}).get(keys[0]) == (offer.get('id'), next(iter(left)), next(iter(right)))))
                     and provider and offer.get("provider") == provider and offer.get("countries") == ["FR"]
                     and meta.get("verified") is True and offer.get("verifiedScope", meta.get("verifiedScope")) == "exact_evse"
                     and norm(meta.get("nationalEvseId") or meta.get("physicalReference")) == keys[0]):
@@ -142,6 +159,7 @@ def qualify(receipt, current, proposed, datalab):
         try:
             platform_reports[key] = source_report(datalab / "data/platforms" / path, old_index, next_index,
                                                   old_profiles=old_profiles, new_profiles=new_profiles,
+                                                  scoped=historical_scope(old_manifest["allSha256"], next_manifest["allSha256"], key),
                                                   moves=verified_moves(previous, current_rows, old_index, next_index))
         except (OSError, EOFError, KeyError, TypeError, ValueError, AssertionError) as error:
             # One failing platform must not suppress the other proof.
