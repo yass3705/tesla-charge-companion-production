@@ -36,7 +36,7 @@ def verify_durable(envelope,observed,official,job,predecessor_ok):
     return receipt["engineCommit"]
 
 
-def resolve(expected_snapshot=None):
+def resolve(expected_snapshot=None, expected_deployment=None):
     tip=live_tip()
     pointer,public,_=read_live(tip)
     shell={p:sha(bytes_url(ORIGIN,p)) for p in ALLOWLIST["assets"]}
@@ -51,6 +51,8 @@ def resolve(expected_snapshot=None):
         raise ValueError("Malformed official Pages engine")
     envelope=json.loads(read(tip,RELEASE_PREFIX+engine+".json"))
     release=envelope["receipt"]
+    if expected_deployment is not None and release["deploymentRun"] != expected_deployment:
+        raise ValueError("Exact receipt does not bind the selected Pages deployment")
     before=release["resultingPointer"]["revision"]
     if not HEX40.fullmatch(before):
         raise ValueError("Malformed candidate data ancestor")
@@ -64,7 +66,10 @@ def resolve(expected_snapshot=None):
     observed={"engine":engine,"snapshotId":config["snapshotId"],"shell":shell}
     if live_tip()!=tip:
         raise ValueError("Current public-data pointer advanced while resolving the engine")
-    return verify_durable(envelope,observed,origin,jobs[0],predecessor_ok)
+    engine_commit=verify_durable(envelope,observed,origin,jobs[0],predecessor_ok)
+    if expected_deployment is not None:
+        return config["snapshotId"]
+    return engine_commit
 
 
 if __name__=="__main__":
@@ -72,4 +77,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expected-snapshot")
     args=parser.parse_args()
-    print(resolve(args.expected_snapshot))
+    parser.add_argument("--expected-deployment", type=int,
+                        help="Return the verified served snapshot ID for this exact deployment run")
+    print(resolve(args.expected_snapshot, args.expected_deployment))
