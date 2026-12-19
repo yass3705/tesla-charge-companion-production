@@ -42,19 +42,15 @@
     }
   },
   "IONITY": {
-    "locations": 83,
-    "connectors": 872,
-    "tariffs": 872,
+    "locations": 84,
+    "connectors": 878,
+    "tariffs": 878,
     "status": "complete",
     "sourceAudit": {
       "sourceFile": "ionity_direct_stations_uk.json.gz",
-      "sourceSha256": "189ac55822585ae848556919781e229ca6e8fd910bec77f0cf6e7a7686454f61",
+      "sourceSha256": "85e82e973aeb05f1c56ba24028854bc7b6f9bfa003596b7ef2e5b7b4a6abfe5f",
       "renewal": {
-        "status": "preserved_last_good",
-        "reason": "source_invariant_failed",
-        "candidateSha256": {
-          "ionity_direct_stations_uk.json.gz": "85e82e973aeb05f1c56ba24028854bc7b6f9bfa003596b7ef2e5b7b4a6abfe5f"
-        }
+        "status": "accepted"
       }
     }
   },

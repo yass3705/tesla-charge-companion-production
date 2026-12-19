@@ -39,8 +39,8 @@
   ],
   "knownSourceCounts": {
     "EVGO": {
-      "stations": 17,
-      "evses": 43
+      "stations": 18,
+      "evses": 45
     },
     "FastVolt": {
       "productionCandidates": 97
@@ -56,6 +56,7 @@
       "liveStatusConnectors": 38
     }
   },
+  "sourceCountMode": "payload-v1",
   "deduplication": "Do not sum source station counts. Canonical identity reconciliation is required across CPO/access-network overlaps.",
   "policy": "Publish validated CPO stations and exact tariffs only; unresolved operators and tariff components remain fail-closed."
 }
