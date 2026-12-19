@@ -54,6 +54,7 @@ function quote(p,rule,partial){
  return q.best.total;
 }
 async function test(){
+ require("./parking-convention.cjs")(require(modules+"/pricing-engine.js"));
  const index=buildIndex(history,inventory);
  const {qualify}=require('../scripts/recette/fecamp-energy.cjs');
  const day='2026-12-19T09:29:00Z';

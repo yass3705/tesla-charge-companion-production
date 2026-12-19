@@ -31,3 +31,13 @@ Le +3 EUR/h observé le 19 ne précise ni groupe ni condition de départ.
 Les zéros historiques sont uniquement des traces de lecture.
 Le script reste hors chargement du site. Le workflow contrôle les fichiers
 publics, exécute tests/alias-pilot.cjs et joint alias-proof.json.
+
+### Convention de stationnement TCC en recette
+
+Décision Sentinel_26b994c1284481918b2ca79bcd8a1dd3. Lorsque le frais est
+mentionné et applicable au canal et groupe, sans autre règle de départ,
+seul le temps encore branché dès la fin de charge est facturable.
+Une franchise ou un seuil explicite prime. Un déclenchement illisible
+reste à qualifier. tests/parking-convention.cjs utilise un tarif fictif
+de 6 EUR/h pour isoler le comportement du moteur. Le +3 EUR/h de Fécamp
+reste sans portée prouvée et ne participe à aucun des calculs.
