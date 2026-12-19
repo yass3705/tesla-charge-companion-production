@@ -6,7 +6,7 @@ import subprocess
 from urllib.request import urlopen
 
 from preserve_last_served_evgo import (
-    BASE, HEX, PUBLIC_DATA, PUBLIC_RECEIPT, REL, REV, get, need, preserve, sha,
+    HEX, PUBLIC_DATA, PUBLIC_RECEIPT, REL, REV, get, need, preserve, sha, validate,
 )
 
 REPOSITORY = "https://github.com/yass3705/tesla-charge-companion-production.git"
@@ -52,6 +52,7 @@ def check(snapshot, lock_path, *, observed=observe):
     receipt = json.loads((snapshot / PUBLIC_RECEIPT).read_bytes())
     need(sha(data) == lock["selectedDataSha256"] == receipt["dataSha256"],
          "builder_did_not_use_qualified_evgo")
+    validate(data, receipt)
     # Read-only: this attests the input path of the candidate, not any deployment.
     return {**lock, "snapshotMatches":True,"publication":False}
 
