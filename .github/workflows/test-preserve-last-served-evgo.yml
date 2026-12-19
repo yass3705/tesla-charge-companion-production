@@ -1,0 +1,26 @@
+name: Verify last-served EVGO handoff without publishing
+on:
+  push:
+    branches: [qualify/evgo-last-served-before-build-20261219]
+    paths:
+      - .github/workflows/test-preserve-last-served-evgo.yml
+      - scripts/preserve_last_served_evgo.py
+      - tests/test_preserve_last_served_evgo.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify the exact public baseline and a later scheduled archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tests/test_preserve_last_served_evgo.py --replay
