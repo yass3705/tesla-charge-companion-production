@@ -41,6 +41,11 @@ jobs:
           set -euo pipefail
           snapshot_run=$(bash scripts/pages_snapshot_run.sh 50510629736)
           test "$snapshot_run" = 50483344124
+          if wrong=$(python scripts/check_published_pages.py --resolve-exact-deployment 50483344124 2>&1); then
+            echo "Preparation run was incorrectly trusted as a deployment" >&2
+            exit 1
+          fi
+          grep -Fq "Exact receipt does not bind the selected Pages deployment" <<<"$wrong"
           python scripts/check_published_pages.py --publish-run "$snapshot_run"
 
   observe:
