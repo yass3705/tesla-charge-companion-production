@@ -1,0 +1,53 @@
+name: Audit retained Swiss national generations
+on:
+  pull_request:
+    paths: ['.github/workflows/audit-swiss-retained-generations.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay latest archives against signed incumbent without supplier calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pin=628940825e0b6cb74874730be97aab3fd05ecea5
+          git fetch origin "$pin"
+          git archive FETCH_HEAD runtime/data/v9/switzerland-static runtime/data/v9/switzerland-offers.json | tar -xf - -C "$RUNNER_TEMP"
+          for id in 17299766639 17207827776 17095146676 17005385939; do
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id" > "$RUNNER_TEMP/$id.json"
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+          done
+          PYTHONPATH=scripts python - <<'PY'
+          from pathlib import Path
+          import os, json
+          from refresh_swiss_national import prepare, compile_inventory, index_inventory
+          tmp=Path(os.environ["RUNNER_TEMP"])
+          base=tmp/"runtime/data/v9"
+          for id in (17299766639,17207827776,17095146676,17005385939):
+              try:
+                  collection=tmp/f"archive-{id}"
+                  files,receipt=prepare((tmp/f"{id}.zip").read_bytes(),json.loads((tmp/f"{id}.json").read_bytes()))
+                  for name,data in files.items():
+                      p=collection/name
+                      p.parent.mkdir(parents=True,exist_ok=True)
+                      p.write_bytes(data)
+                  (collection/"source-receipt.json").write_text(json.dumps(receipt))
+                  feed=json.loads(files["national/national.json"])
+                  out=tmp/f"built-{id}"
+                  out.mkdir()
+                  inventory,rates=compile_inventory(collection,base/"switzerland-static",base/"switzerland-offers.json",out)
+                  old,new=(index_inventory(path) for path in (base/"switzerland-static",out/"switzerland-static"))
+                  print(json.dumps({"artifact":id,"disposition":"qualified_for_review","date":receipt["sourceRetrievedAt"],"rawEvse":len(feed.get("EVSEData", [])),"sites":inventory["stationCount"],"evse":inventory["evseCount"],"addedExactIds":len(new.keys()-old.keys()),"removedExactIds":len(old.keys()-new.keys()),"retainedTariffProof":rates},sort_keys=True))
+              except (ValueError, KeyError) as e:
+                  print(json.dumps({"artifact":id,"disposition":"rejected","reason":str(e),"rawEvse":len(feed.get("EVSEData",[])) if 'feed' in locals() else None}))
+              finally:
+                  if 'feed' in locals():
+                      del feed
+          PY
