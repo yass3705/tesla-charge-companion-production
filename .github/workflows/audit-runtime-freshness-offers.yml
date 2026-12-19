@@ -1,0 +1,91 @@
+name: Compare verified offer runtimes on newest archived sources
+on:
+  pull_request:
+    paths: ['.github/workflows/audit-runtime-freshness-offers.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare-offers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de3702849444097fcc5f2075836bdfa2507a0974
+          path: deployed-engine
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 628940825e0b6cb74874730be97aab3fd05ecea5
+          path: incumbent
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 9037c9625b1ba5c78fed7c2a91c5414f2009a412
+          path: lab
+          sparse-checkout: data/operator_direct
+          persist-credentials: false
+      - name: Replay deployed adapters against signed national inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 17327222875 17313899598 17314911809 17316334054; do
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id" > "$RUNNER_TEMP/$id.json"
+            gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+          done
+          PYTHONPATH=deployed-engine/scripts python - <<'PY'
+          from pathlib import Path
+          import gzip, json, os
+          import build_driveco_public_offers as d
+          import build_spie_metropolis_direct_offers as m
+          import v9_evgo_refresh as ma
+          from stage_v9_collection import stage_available,LBB,LBB_REL
+          from assemble_v9_live_fr_preview import direct_rules
+          from qualify_v9_france_lbb import left_join
+          tmp=Path(os.environ["RUNNER_TEMP"])
+          base=Path("incumbent")
+          france=base/"runtime/data/v9/france-static/all.json.gz"
+          directs=base/"snapshot-inputs/FR/direct"
+          mafile=base/"snapshot-inputs/MA/sources/evgo-production.json"
+          def stage(source,id,**opts):
+              out=tmp/f"staged-{id}"
+              stage_available([json.loads((tmp/f"{id}.json").read_bytes())],source,out,
+                  fetch=lambda i:(tmp/f"{i}.zip").read_bytes(),**opts)
+              return out
+          # Preserve offer semantics; remove only known observation/provenance
+          # timestamp names, not duration, windows, eligibility or price fields.
+          ignored={"generatedAt","observedAt","sourceRetrievedAt","retrievedAt","sourceUpdatedAt","checkedAt"}
+          def stable(v):
+              if isinstance(v,dict): return {k:stable(w) for k,w in v.items() if k not in ignored}
+              if isinstance(v,list): return [stable(w) for w in v]
+              return v
+          def comparison(source,old,new):
+              for k in ("directOffers","subscriptionOffers","emspOffers"):
+                  a,b=({r["id"]:stable(r) for r in i.get(k,[])} for i in (old,new))
+                  if a or b:
+                      assert len(a)==len(old.get(k,[])) and len(b)==len(new.get(k,[])), "Duplicate offer identity"
+                      changed=[i for i in a.keys() & b.keys() if a[i]!=b[i]]
+                      fields=sorted({key for i in changed for key in a[i].keys()|b[i].keys() if a[i].get(key)!=b[i].get(key)})
+                      print(json.dumps({"source":source,"channel":k,"before":len(a),"after":len(b),"added":len(b.keys()-a.keys()),"removed":len(a.keys()-b.keys()),"changed":len(changed),"changedFields":fields}))
+          dr=d.compile_offers(stage(d.SOURCE,17314911809,prepare=d.prepare)/d.DATA,france)
+          comparison("DRIVECO",json.loads((directs/"driveco-direct.json").read_bytes()),dr)
+          mp=m.compile_offers(Path("lab/data/operator_direct/metropolis_spie_official_france.json"),france,stage(m.SOURCE,17313899598,prepare=m.stage_grid)/m.GRID_FILE)
+          comparison("Métropolis",json.loads((directs/"metropolis_spie_direct_offers.json").read_bytes()),mp)
+          l=stage(LBB,17316334054)
+          provider=json.loads(gzip.decompress((l/LBB_REL).read_bytes()))
+          stations,held,total=left_join(provider,json.loads(gzip.decompress(france.read_bytes())))
+          direct,subs,unsupported=direct_rules(stations,provider["scope"].get("subscriptionAnnualFeeEur"))
+          assert direct and len(direct)+len(subs)+sum(held.values())+unsupported==total
+          comparison("La Borne Bleue",json.loads((directs/"labornebleue-direct.json").read_bytes()),{"directOffers":direct,"subscriptionOffers":subs})
+          old=json.loads(mafile.read_bytes())
+          selected,receipt=ma.select(mafile,stage(ma.SOURCE,17327222875,evgo_baseline=old))
+          new=json.loads(selected)
+          assert receipt["artifactId"]==17327222875, "EVGO did not choose the newest qualified archive"
+          for payload in (old,new): ma.runtime_coverage(payload)
+          def points(v):
+              return {(str(s["locationId"]),str(e["id"])):(e.get("priceMAD"), e.get("isFree"),e.get("tariffId"),ma.evgo_status(e)) for s in v["stations"] for e in s["evses"]}
+          a,b=points(old),points(new)
+          print(json.dumps({"source":"EVGO","status":"selected","before":len(a),"after":len(b),"added":len(b.keys()-a.keys()),"removed":len(a.keys()-b.keys()),"priceOrStatusChanges":sum(a[k]!=b[k] for k in a.keys()&b.keys())}))
+          PY
