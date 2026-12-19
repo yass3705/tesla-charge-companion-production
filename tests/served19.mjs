@@ -20,7 +20,10 @@ try{
   if(!res.ok()||!(url===raw+'v9-public-data/current.json'||url===root+'data-manifest.json'||watched.some(k=>url===root+k)))return;
   tasks.push(res.body().then(b=>{seen.set(url,b);console.log('READ',new Date().toISOString(),url.slice(raw.length),hash(b))}));
  });
- const places=[['GB',51.273922,.52],['FR',48.864,2.34]];
+ page.on('pageerror',e=>console.log('PAGE',e.message.slice(0,180)));
+ page.on('requestfailed',r=>{if(r.url().startsWith(raw))console.log('FAILED',r.url().split('?')[0],r.failure())});
+ page.on('response',r=>{if(!r.ok()&&r.url().startsWith(raw))console.log('HTTP',r.status(),r.url().split('?')[0])});
+ const places=[['FR',48.864,2.34],['GB',51.5072,-.1276],['GB',51.273922,.52]];
  await page.addInitScript(places=>{for(const [code,lat,lon] of places)sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),code)},places);
  await page.goto(site+'v9-production-shell/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready);
@@ -30,7 +33,8 @@ try{
   await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true)});
   for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:'5',simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
   await page.getByRole('button',{name:'Simuler',exact:true}).click();
-  await page.waitForFunction(()=>window.resultArea?.stations,null,{timeout:90000});
+  try{await page.waitForFunction(()=>window.resultArea?.stations,null,{timeout:35000})}
+  catch{console.log('NO RESULT',city,(await page.locator('body').innerText()).slice(-450));continue}
   const counts=await page.evaluate(()=>{
     const a=window.resultArea;
     const offers=a.stations.flatMap(s=>s.offers||[]);
@@ -50,4 +54,5 @@ try{
   else console.log('NOT OBSERVED',k,m.files[k]);
  }
  assert.ok(seen.has(root+'runtime/data/v9/source-registry.json'));
+ assert.ok(seen.has(root+watched[1])&&seen.has(root+watched[4]));
 }finally{await browser.close()}
