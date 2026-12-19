@@ -1,4 +1,6 @@
 """Dynamic UK coverage must never relax source or tariff identity."""
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -31,6 +33,30 @@ class DynamicCoverageTest(unittest.TestCase):
         result = ionity(data, "ionity.json.gz", b"receipt")
         self.assertEqual(result["locations"][0]["evses"][0]["connectors"][0]["tariff_ids"], [])
         self.assertEqual(result["tariffs"][0]["elements"][0]["price_components"][0]["price"], 0)
+
+    def test_runtime_keeps_unambiguous_internal_uid_and_exact_price(self):
+        data = ionity_feed(2)
+        del data["locations"][0]["connectors"][0]["sourceEvseId"]
+        compiled = ionity(data, "ionity.json.gz", b"unfrozen input")
+        first = compiled["locations"][0]["evses"][0]
+        self.assertNotIn("evse_id", first)
+        self.assertEqual(first["uid"], "socket-0")
+        second = compiled["locations"][1]["evses"][0]
+        self.assertEqual(second["evse_id"], "GB*ION*E1")
+        adapter = Path(__file__).resolve().parents[1] / "runtime-overrides" / "assets" / "v9" / "adapters" / "uk-open-feeds.js"
+        js = """
+            const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+            const adapter = require(process.argv[1]);
+            console.log(JSON.stringify(adapter.normalizePayload(input, {sourceId:'uk-production-open-feeds'})));
+        """
+        rows = json.loads(subprocess.check_output(
+            ["node", "-e", js, str(adapter)], input=json.dumps({"sources": [compiled]}).encode(),
+        ))
+        self.assertEqual(rows[0]["evses"][0]["id"], "socket-0")
+        self.assertEqual(rows[0]["offers"][0]["evseIds"], ["socket-0"])
+        self.assertEqual(rows[0]["offers"][0]["connectorIds"], ["socket-0"])
+        self.assertEqual(rows[0]["offers"][0]["currency"], "GBP")
+        self.assertNotIn("GB*ION*Esocket-0", json.dumps(rows[0]))
 
     def test_empty_identity_duplicate_and_wrong_country_still_fail(self):
         zero = ionity_feed(0)
