@@ -1,0 +1,47 @@
+name: G9 public read only
+on:
+  push:
+    branches: [qualify/g9-source19]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify active shell and pinned public pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git ls-remote "$url" refs/heads/v9-public-data >tip
+          test "$(cut -f1 tip)" = 81c47255000ec7006da233e3153a8f64f2859377
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17277455546/zip > previous.zip
+          echo 'c1ad4e405d4ffa9b3c54d04373feabfd72f34719666f23333537969fb75a6744  previous.zip' | sha256sum -c
+          unzip -q previous.zip
+          mv v9-global-preview baseline
+          python scripts/verify_candidate_manifest.py baseline
+          for f in runtime/assets/v9/data-engine.js v9-production-shell/{index.html,bridge.js,shell-config.json}; do
+            curl -fsSL --retry 2 "https://yass3705.github.io/tesla-charge-companion-production/$f?prep=$GITHUB_RUN_ID" | cmp - "baseline/$f"
+          done
+          git init -q live
+          git -C live fetch -q --depth=2 "$url" "$(cut -f1 tip)"
+          git -C live checkout -q --detach FETCH_HEAD
+          cp live/current.json pointer.json
+          mkdir proof
+          python scripts/g9verify.py
+          cp pointer.json live/data-manifest.json proof/
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python -m http.server 8791 --bind 127.0.0.1 >/tmp/server 2>&1 &
+          node tests/g9.mjs
+          git ls-remote "$url" refs/heads/v9-public-data | cmp - tip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g9
+          path: proof/
