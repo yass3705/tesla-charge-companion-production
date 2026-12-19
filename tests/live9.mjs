@@ -11,14 +11,23 @@ const watched=['data/exchange_rates.json','runtime/data/v9/france-irve-dynamic-s
 'runtime/data/v9/france-ionity-offers.json','snapshot-inputs/FR/direct/ionity_exact_france.json',
 'snapshot-inputs/UK/sources/uk_source_ev_pcpr_v9.json.gz','snapshot-inputs/UK/sources/uk_eco_movement_pcpr_v9.json.gz',
 'runtime/data/v9/source-registry.json','runtime/data/v9/france-static/manifest.json'];
-const seen=new Map(),tasks=[];
+const seen=new Map(),tasks=[],evicted=new Set();
+await page.addInitScript(()=>{
+ window.observedDigests=[];
+ const digest=crypto.subtle.digest.bind(crypto.subtle);
+ crypto.subtle.digest=async(...args)=>{
+  const d=await digest(...args);
+  window.observedDigests.push([...new Uint8Array(d)].map(n=>n.toString(16).padStart(2,'0')).join(''));
+  return d;
+ };
+});
 const hash=b=>createHash('sha256').update(b).digest('hex');
 try{
  await page.route('**/*',r=>[site,raw].some(p=>r.request().url().startsWith(p))?r.continue():r.abort());
  page.on('response',res=>{
   const url=res.url().split('?')[0];
   if(!res.ok()||!(url===raw+'v9-public-data/current.json'||url===root+'data-manifest.json'||url.startsWith(root)))return;
-  tasks.push(res.body().then(b=>{seen.set(url,b);console.log('READ',new Date().toISOString(),url.slice(raw.length),hash(b))}));
+  tasks.push(res.body().then(b=>{seen.set(url,b);console.log('READ',new Date().toISOString(),url.slice(raw.length),hash(b))}).catch(()=>evicted.add(url)));
  });
  page.on('pageerror',e=>console.log('PAGE',e.message.slice(0,180)));
  page.on('requestfailed',r=>{if(r.url().startsWith(raw))console.log('FAILED',r.url().split('?')[0],r.failure())});
@@ -58,6 +67,12 @@ try{
  for(const [url,b] of seen)if(url.startsWith(root)&&!url.endsWith('data-manifest.json')){
   const path=url.slice(root.length);
   assert.equal(hash(b),m.files[path],path);files[path]=hash(b)
+ }
+ const hashes=await page.evaluate(()=>window.observedDigests);
+ for(const url of evicted){
+  const k=url.slice(root.length);
+  assert.ok(hashes.includes(m.files[k]),k);
+  files[k]=m.files[k];console.log('ENGINE HASH',k,m.files[k]);
  }
  console.log('VERIFIED',Object.keys(files).length,m.reveOverlay);
  (await import('node:fs')).writeFileSync('reads.json',JSON.stringify({pointer,files,results},null,2));
