@@ -1,0 +1,11 @@
+# Carrefour Fécamp • historique IRVE en recette
+
+Aucun import du pilote dans le site. Le fichier history.json reprend exclusivement les huit paires du [rapport Data Lab](https://github.com/yass3705/tesla-charge-companion-data-lab/blob/8a6af280b971545910bc56a2e8e29b619cfb0549/docs/v9-rebuild/irve-alias-pilot-carrefour-fecamp.md). Les identifiants TCC sont techniques et persistants. Conserver les entrées lors de futures observations, sans renuméroter les prises. Les dates du 5 mars et du 10 décembre 2026 sont celles des déclarations. Les deux fiches sont observées ensemble le 19 décembre. La date de remplacement reste inconnue.
+
+G5. Même point de livraison, aménageur, opérateur, rue, mise en service et profils selon le PAN. La distance de 52 m seule ne démontre aucune correspondance. Les deux codes doivent rester uniques par station et présenter les profils attendus. Le suffixe ne produit jamais un alias. Toute collision dans le registre ou dérive d’un profil neutralise les paires concernées. Les déclarations AC à double profil EF et Type 2 restent intactes.
+
+La recherche par canal conserve les règles déjà admises par le chargeur TCC et exige une preuve de connecteur séparée. connector-evidence.json identifie uniquement les huit références Electroverse du cache historique du 4 octobre, sans prix. La simulation réutilise la règle originale sur sa cible IRVE d’origine et compare le total pour 5 kWh et 60 minutes. Aucune extension à EF. Cette recette ne confirme pas la validité commerciale actuelle. Aucun usage de la liste de #206.
+
+La recherche positive Electra est synthétique et ne contient aucun montant. Dans les données publiques, les deux grilles de Fécamp ne sont pas affectées aux prises. Bois-d’Arcy ne figure pas dans le registre. Aucune reprise du tarif direct. Les contrôles négatifs comprennent un voisin, un point EF 4 kW, un changement de puissance, une collision, des canaux incompatibles et une règle contradictoire.
+
+Rejouer le workflow irve-alias-pilot.yml sur la sélection épinglée. Les empreintes des données publiques sont vérifiées avant les tests. Les sources PAN et le cache sont documentés par provenance, sans appel fournisseur. Un changement de pointeur impose une nouvelle vérification.
