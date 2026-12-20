@@ -80,7 +80,8 @@ class Destination(Sandbox):
     """Reopen a fixed disposable test service. Never accept a URL or a branch argument."""
     def __init__(self,tip):
         if not TARGET.exists():
-            super().__init__(TARGET,tip)
+            with chdir(LAB):
+                super().__init__(TARGET,tip)
         else:
             self.path=TARGET
         require(TARGET.resolve()==TARGET and not self.git('remote') and

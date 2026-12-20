@@ -44,7 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: PYTHONPATH=. python ../scripts/ev_restore.py
-      - name: Recompute from immutable inputs and rehearse rollback
+      - name: Compile the verified checkpoint without contacting any provider
         working-directory: lab
         run: |
           set -euo pipefail

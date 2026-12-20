@@ -51,6 +51,13 @@ def collect(rid):
     print('EVIDENCE',rid,result['status'],result.get('phase'),admission['phase'],list(admission['rows']),
           [a['id'] for a in (state,phase,decision)],sorted(result))
     validate(run,state,phase,result,admission,provenance)
+    jobs=api(LAB,f'actions/runs/{rid}/jobs?per_page=100')['jobs']
+    for name in ('electroverse-cycle','electroverse-admission'):
+        job,=[j for j in jobs if j['name']==name]
+        require(job['run_id']==rid and job['head_sha']==run['head_sha']
+                and job['conclusion']=='success','failed evidence job')
+        if name=='electroverse-cycle':
+            require(job['id']==provenance['producerJobId'],'different producer job')
     require(result['status']=='checkpoint' and not admission['rows'],'not an unadmitted checkpoint')
     return dict(cycle=result['state'],status=result['status'],run=rid,head=run['head_sha'],
                 job=provenance['producerJobId'],artifacts=[[a['id'],a['digest']] for a in (state,phase,decision)])
