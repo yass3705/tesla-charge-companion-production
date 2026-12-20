@@ -119,4 +119,8 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.55.1
           node scripts/browser20.mjs
           python ../scripts/rehearse_ev121.py
+          mkdir -p qualified/runtime/assets
+          cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
+          cp -r prod/v9-production-shell qualified/
+          node prod/tests/electroverse-rich-pricing.test.mjs qualified
           git ls-remote "$repo" refs/heads/v9-public-data | cmp - ../tip
