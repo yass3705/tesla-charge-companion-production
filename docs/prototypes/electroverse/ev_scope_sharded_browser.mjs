@@ -88,6 +88,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  }
  console.log('DIFF',width,Object.keys(totals).length,gain,change,displayed.filter(k=>eligible.has(k)&&old[k][0]).length,displayed.filter(k=>eligible.has(k)&&totals[k][0]).length);
  assert.equal(displayed.length,allowed.length);assert.equal(gain+change,allowed.length);
+ fs.mkdirSync('proof',{recursive:true});
  fs.writeFileSync('proof/ui-'+width+'.json',JSON.stringify({width,gain,change,examined:displayed.length,eligible:eligible.size}));
  }
 }
