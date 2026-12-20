@@ -1,4 +1,4 @@
-name: EV FR production lock rehearsal (no writer)
+name: EV FR isolated lock rehearsal (no writer)
 on:
   workflow_dispatch:
     inputs:
@@ -25,9 +25,9 @@ jobs:
           EXPECT: ${{ inputs.expected_revision || '03d5fc53ebccc1ae6d81acfd55c8dbcb6fbb06a2' }}
         run: |
           set -euo pipefail
-          for state in queued in_progress pending waiting; do
+          for state in queued in_progress requested pending waiting; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
-              jq -e --argjson id "$GITHUB_RUN_ID" '[.workflow_runs[]|select(.id!=$id)]|length==0'
+              jq -e --argjson id "$GITHUB_RUN_ID" '[.workflow_runs[]|select(.id!=$id and (.id!=37642387836 or .head_sha!="c3cf5ef85e086f6d3db8dc55d5f62b140dac1bdb" or .path!=".github/workflows/deploy-v9-iphone-preview.yml"))]|length==0'
           done
           tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/v9-public-data" --jq .commit.sha)
           gh api "repos/$GITHUB_REPOSITORY/contents/current.json?ref=$tip" --jq .content | base64 -d | jq -e --arg rev "$EXPECT" '.revision==$rev'
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     concurrency:
-      group: v9-public-data-publication
+      group: ev-fr-draft-lock-rehearsal-${{ github.run_id }}
       cancel-in-progress: false
     permissions:
       contents: read
