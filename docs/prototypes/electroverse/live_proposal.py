@@ -117,8 +117,8 @@ def prepare():
     proposal=dict(receipt,batch=key,scope=proof['expectedDiff'],requiresApproval=True,publishable=False)
     save('proof/proposal.json',proposal)
     print('PROPOSAL ONLY',receipt['changed'],receipt['manifest'],hashlib.sha256(encode(proposal)).hexdigest())
-    with open(env['GITHUB_STEP_SUMMARY'],'a') as f:
-        print('Offline only. Full qualification envelope, without tariff rows.\n\n    '+encode(proposal).decode(),file=f)
+    with open(env['GITHUB_OUTPUT'],'a') as f:
+        print('proposal='+hashlib.sha256(encode(proposal)).hexdigest(),file=f)
 
 
 if __name__=='__main__':

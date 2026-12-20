@@ -15,3 +15,20 @@ class Proposal(TestCase):
             args[i]=value
             with self.assertRaises(ValueError):
                 guard(*args)
+
+    def test_output(self):
+        import hashlib
+        from review_proposal import validate_result, OVERLAY, PREFIX, REVIEW, encode
+        paths=sorted(['current.json','data-manifest.json',OVERLAY,REVIEW,PREFIX+'t_89_-2.json.gz'])
+        proposal=dict(mode='simulation',publication=False,publishable=False,requiresApproval=True,
+                      scope=paths,changed=1,checks=['test'])
+        digest=hashlib.sha256(encode(proposal)).hexdigest()
+        ui=[dict(width=w,gain=0,change=1,examined=1) for w in (1366,390)]
+        item=dict(id='test',evseIds=['FR1'],provider='Electroverse',countries=['FR'])
+        def check(rate,files=paths,seal=digest):
+            validate_result(proposal,seal,ui,[(item,dict(item,pricing=dict(rules=[dict(pricePerKwh=rate)])))],files)
+        check(.3)
+        for bad in (None,0,-1,True,float('nan')):
+            with self.assertRaises(ValueError): check(bad)
+        with self.assertRaises(ValueError): check(.3,paths+['other-source'])
+        with self.assertRaises(ValueError): check(.3,seal='wrong')
