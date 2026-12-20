@@ -76,6 +76,8 @@ def gate(b):
     return 'pass'
 selected={}
 sites=collections.defaultdict(set)
+related={}
+reserved=set()
 samples=[]
 completed={}
 for group in groups['groups']:
@@ -96,7 +98,9 @@ for b in base:
     if not key.startswith('FR') or occupancy[key]!=1 or gate(a)!='pass':continue
     row,g,k=irve[key][0]
     sites[(row[3],row[4])].update(g[6])
-    if denied.intersection((sha(norm(row[0]).encode()),sha(loc.encode()))):continue
+    if denied.intersection((sha(norm(row[0]).encode()),sha(loc.encode()))):
+        reserved.update(g[6])
+        continue
     checked=checks.get(loc)
     if not fresh(checked,now) or not n.get('fetchedAt') or not m.get('fetchedAt'):continue
     if not stamp(m['fetchedAt'])<stamp(n['fetchedAt'])<=stamp(checked):continue
@@ -105,11 +109,22 @@ for b in base:
     meta={**m,'tariffHash':n['tariffHash'],'checkedAt':checked,'fetchedAt':n['fetchedAt'],
           'sourceRun':groups['run'],'sourceArtifact':groups['artifact'],'groupOffset':completed[loc]}
     candidate={**b,'metadata':meta,'pricing':a['pricing']}
+    related[k]=set(g[6])
     selected[b['id']]=k
     samples.append([b,candidate])
+# A rendered power group can share evaluation across its PDCs. Do not
+# change even one member when any sibling is outside the verified set.
+original=set(selected.values())
+complete={k for k in original if related[k]<=original}
+held_sites={coords for coords,keys in sites.items() if keys & (original-complete)}
+selected={i:k for i,k in selected.items() if k in complete}
+samples=[(a,b) for a,b in samples if b['id'] in selected]
+print('PARTIAL_GROUP_HOLD',len(original)-len(complete),len(held_sites))
 require(samples and len(set(selected.values()))==len(samples),'empty or ambiguous delta')
 allow={b['id']:b for _,b in samples}
 Path('quotes.json').write_text(json.dumps(samples))
+Path('controls.json').write_text(json.dumps([[*coords,sorted(keys)] for coords,keys in sites.items()
+        if (coords in held_sites or keys & reserved) and not keys & complete]))
 Path('sites.json').write_text(json.dumps([[*coords,sorted(keys)] for coords,keys in sites.items()]))
 Path('allow.json').write_text(json.dumps(list(selected.values())))
 ctrl=Path('qualified')/prefix

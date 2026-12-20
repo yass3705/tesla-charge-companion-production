@@ -44,7 +44,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready);
  await page.locator('nav button[data-tab="compare"]').click();
  await page.evaluate(()=>{const run=window.compare;window.compare=async(...args)=>window.resultArea=await run(...args)});
- const controls=sites.filter(s=>!targets.includes(s)).slice(-2);
+ const controls=json('controls.json');
  for(const [lat,lon,ids,country] of [...targets,...controls,...(mode==='priceonly'?[]:cities.map(([c,a,b])=>[a,b,[],c]))]){
  await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true)});
  for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:country?'5':'1',simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
@@ -76,7 +76,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  for(const [k,t] of Object.entries(totals)){
  assert.deepEqual(t.slice(1),old[k].slice(1));
  if(old[k][0])assert(t[0]);
- if(t[0]!==old[k][0]){assert(eligible.has(k)&&Number(t[0])>0);old[k][0]?change++:gain++;}
+ if(t[0]!==old[k][0]){assert(eligible.has(k)&&Number(t[0])>0,'unexpected PDC change '+hash(k).slice(0,12));old[k][0]?change++:gain++;}
  }
  console.log('DIFF',width,Object.keys(totals).length,gain,change,displayed.filter(k=>eligible.has(k)&&old[k][0]).length,displayed.filter(k=>eligible.has(k)&&totals[k][0]).length);
  assert.equal(displayed.length,allowed.length);assert.equal(gain+change,allowed.length);
