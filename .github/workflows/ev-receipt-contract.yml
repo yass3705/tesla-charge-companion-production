@@ -1,0 +1,20 @@
+name: Electroverse receipt contract (isolated)
+on:
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths: ['.github/workflows/ev-receipt-contract.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate archive and admission provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=scripts python docs/prototypes/electroverse/source_receipt.py 50565059689 50583502505
