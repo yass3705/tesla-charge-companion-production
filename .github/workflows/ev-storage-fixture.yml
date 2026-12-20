@@ -1,0 +1,28 @@
+name: Read offline synthetic Electroverse archive
+on:
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths: ['.github/workflows/ev-storage-fixture.yml', 'docs/prototypes/electroverse/restore_fixture.py']
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 99928c07f6f8bb1a553a3c42a0a7a60f97cab613
+          path: lab
+          persist-credentials: false
+          sparse-checkout: |
+            draft_storage
+            scripts/ev_native_fr.py
+          sparse-checkout-cone-mode: false
+      - run: PYTHONPATH=lab/scripts python lab/draft_storage/fixture.py seed "$RUNNER_TEMP"
+      - run: PYTHONPATH=scripts:lab/scripts:lab/draft_storage python docs/prototypes/electroverse/restore_fixture.py "$RUNNER_TEMP"
+      - run: PYTHONPATH=scripts python -m unittest discover -s docs/prototypes/electroverse

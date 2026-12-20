@@ -34,9 +34,13 @@ def fetch():
 
 
 def verify(r, expected, now, pin):
+    verify_contract(r, expected, now, pin, RUN, HEAD)
+
+
+def verify_contract(r, expected, now, pin, issuer_run, issuer_head):
     require(r==dict(expected,schema='data-lab/ev-fr-batch/v1',country='FR',channel='Electroverse',
                     decision='admit-for-offline-qualification',publication=False,
-                    issuerRun=RUN,issuerHead=HEAD,issuedAt=r.get('issuedAt')),'native contract mismatch')
+                    issuerRun=issuer_run,issuerHead=issuer_head,issuedAt=r.get('issuedAt')),'native contract mismatch')
     require(digest(r)==pin,'modified native receipt')
     require(all(fresh(r[k],now) for k in ('issuedAt','earliest','latest'))
             and datetime.fromisoformat(r['latest'])<=datetime.fromisoformat(r['issuedAt']),
