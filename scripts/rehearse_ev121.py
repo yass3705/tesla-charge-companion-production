@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from ev_freshness import checks, classify, AT
 from write_v9_public_data import digest, writer
 
 PREFIX = 'snapshot-inputs/FR/platforms/electroverse/'
@@ -33,8 +34,10 @@ def git(root, *args):
 
 def main():
     live, stage = map(Path, ('live','scratch'))
-    ref = load(Path('../expected.json'))
-    assert ref == load(Path('group-receipts/final.json'))
+    ref = load(Path('group-receipts/final.json'))
+    assert ref['at']==AT.isoformat() and ref['withheld']==8
+    assert ref['changed']+sum(ref['excluded'].values())==121
+    ledger=checks()
     assert ref['base'] == load(live/'current.json')
     assert git(live,'rev-parse','HEAD') == os.environ['TIP']
     assert git(live,'rev-parse','HEAD^') == ref['base']['revision']
@@ -63,11 +66,13 @@ def main():
             assert prior['pricing']!=after['pricing']
             meta=after['metadata']
             assert meta['sourceArtifact']==17349782019 and meta['sourceRun']==50583502505
+            checked=ledger.get(meta['electroverseLocationPk'])
+            assert classify(checked,AT)=='fresh' and checked==meta['checkedAt']
             stamp=datetime.datetime.fromisoformat
             assert stamp(meta['fetchedAt'])>stamp(prior['metadata']['fetchedAt'])
-            stamps.append(meta['fetchedAt'])
+            stamps.append(checked)
         copy['files'][f]=tile['sha256']
-    assert count==ref['changed']==121
+    assert count==ref['changed'] and 0<count<=121
     print('VERIFIED',count,min(stamps),max(stamps))
     copy['files'][PREFIX+'manifest.json']=ref['manifest']
     # Keep the IRVE source and identity decisions intact. Bind only the derived review.

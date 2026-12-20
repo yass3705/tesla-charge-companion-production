@@ -117,10 +117,19 @@ jobs:
           python scripts/group_candidate19.py
           node scripts/group_quotes.cjs
           npm install --no-save --no-package-lock playwright@1.55.1
-          node scripts/browser20.mjs
+          (cd .. && python -m unittest discover -s tests -p test_ev_freshness.py)
+          python ../scripts/ev_freshness.py
+          cp ../scripts/browser_fresh.mjs scripts/browser_fresh.mjs
+          node scripts/browser_fresh.mjs
           python ../scripts/rehearse_ev121.py
           mkdir -p qualified/runtime/assets
           cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
           cp -r prod/v9-production-shell qualified/
           node prod/tests/electroverse-rich-pricing.test.mjs qualified
           git ls-remote "$repo" refs/heads/v9-public-data | cmp - ../tip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fresh-rehearsal-only
+          path: |
+            lab/group-receipts/final.json
+            lab/group-receipts/ui-*.json
