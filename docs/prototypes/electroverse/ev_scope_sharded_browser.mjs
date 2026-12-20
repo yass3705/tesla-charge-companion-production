@@ -20,13 +20,15 @@ browser.on('disconnected',()=>console.log('BROWSER_DISCONNECTED',shard));
 for(const width of [1366,390])for(const mode of ['live','qualified']){
  const observed=checks[width+mode]={};
  const totals=result[width+mode]={};
- const ptr=json('live/current.json'),m=json(mode+'/data-manifest.json'),files=new Map();
+ const delivered=process.env.EV_DELIVERY==='1'&&mode==='qualified';
+ const ptr=json((delivered?'qualified':'live')+'/current.json'),m=json(mode+'/data-manifest.json'),files=new Map();
  for(const [k,h] of Object.entries(m.files)){
  if(k!=='snapshot-inputs/FR/irve-source-review.json.gz'&&!k.startsWith('snapshot-inputs/FR/platforms/electroverse/'))continue;
  const b=read(mode+'/'+k);files.set(k,b);assert.equal(h,hash(b));
  }
  const body=read(mode+'/data-manifest.json');
- ptr.manifestSha256=hash(body);
+ if(delivered)assert.equal(ptr.manifestSha256,hash(body));
+ else ptr.manifestSha256=hash(body);
  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:900}});
  const start=Date.now();let last='';page.on('response',r=>{last=[r.status(),new URL(r.url()).pathname];});page.on('close',()=>console.log('CLOSE',width,mode,last,Date.now()-start,process.memoryUsage().rss));
  await page.clock.setFixedTime(now);
@@ -52,6 +54,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  if(!u.startsWith(raw))return r.abort();
  const key=u.slice(raw.length).split('/').slice(1).join('/');
  if(key!=='current.json'&&key!=='data-manifest.json'&&!Object.hasOwn(m.files,key)){
+ if(delivered)return r.abort();
  if(!u.startsWith(raw+ptr.revision+'/'))return r.abort();
  return r.continue();
  }
@@ -60,7 +63,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
    assert.equal(m.files[key],hash(read('live/'+key)));
    return r.continue();
  }
- const b=key==='current.json'?Buffer.from(JSON.stringify(ptr)):key==='data-manifest.json'?body:files.get(key)|| (m.files[key]?read('live/'+key):null);
+ const b=key==='current.json'?Buffer.from(JSON.stringify(ptr)):key==='data-manifest.json'?body:files.get(key)|| (m.files[key]?read((delivered?'qualified':'live')+'/'+key):null);
  if(!b)return r.abort();
  if(m.files[key])assert.equal(hash(b),m.files[key]);
  return r.fulfill({body:b,headers:{'access-control-allow-origin':'*','content-type':key.endsWith('.gz')?'application/octet-stream':'application/json'}});

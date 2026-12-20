@@ -51,6 +51,7 @@ def collect(rid):
     print('EVIDENCE',rid,result['status'],result.get('phase'),admission['phase'],list(admission['rows']),
           [a['id'] for a in (state,phase,decision)],sorted(result))
     validate(run,state,phase,result,admission,provenance)
+    require(result['status']=='checkpoint' and not admission['rows'],'not an unadmitted checkpoint')
     return dict(cycle=result['state'],status=result['status'],run=rid,head=run['head_sha'],
                 job=provenance['producerJobId'],artifacts=[[a['id'],a['digest']] for a in (state,phase,decision)])
 

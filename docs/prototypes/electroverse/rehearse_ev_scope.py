@@ -42,6 +42,10 @@ def rehearse(baseline, rebuilt, receipt, rebuilt_receipt, observed_pins, now):
         stamp = datetime.fromisoformat(value)
         require(stamp.tzinfo is not None and now - timedelta(days=7) <= stamp <= now, "Stale or future tariff")
 
+    return verify_tree(baseline, rebuilt, receipt, observed_pins)
+
+
+def verify_tree(baseline, rebuilt, receipt, observed_pins):
     old_bytes, new_bytes = (body(root, MANIFEST) for root in (baseline, rebuilt))
     old, new = map(json.loads, (old_bytes, new_bytes))
     pointer = json.loads(body(baseline, "current.json"))
