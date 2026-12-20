@@ -18,10 +18,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: c2fb7682db594a118931a90d13000ba716125af5
+          path: isolated-lab
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            draft_storage
+            scripts/ev_native_fr.py
       - name: Local Git transport only
         env:
           GIT_ALLOW_PROTOCOL: file
-          PYTHONPATH: scripts
+          EXACT_LAB: isolated-lab
+          PYTHONPATH: scripts:isolated-lab/scripts:isolated-lab/draft_storage
         run: |
           python3 -m unittest discover -v -s docs/prototypes/electroverse
           python3 -m unittest discover -v -s tests -p test_ev_prep_guard.py

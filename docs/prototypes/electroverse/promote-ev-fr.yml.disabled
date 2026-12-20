@@ -30,6 +30,7 @@ jobs:
       - run: PYTHONPATH=scripts python3 docs/prototypes/electroverse/dispatch_exact.py
         env:
           APPROVED: ${{ inputs.approval }}
+          APPROVED_ORIGIN: ${{ vars.EV_ORIGIN }}
           LAB_HEAD: ${{ vars.EV_LAB_HEAD }}
           PREP_HEAD: ${{ vars.EV_PREP_HEAD }}
           READ_TOKEN: ${{ secrets.EV_PREP_READ }}

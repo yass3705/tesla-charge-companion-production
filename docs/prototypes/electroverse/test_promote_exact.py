@@ -120,8 +120,10 @@ class TestPromotion(unittest.TestCase):
 
     def test_origin_to_git(self):
         responses={}
+        self.x['native'].update(fixture=False,head='c'*40,origin=dict(archive='a'*40,index='b'*64,receipt='c'*64,sourceRun=4,sourceHead='c'*40,offset=0))
+        self.x['proposal']['pins'].update(archive='a'*40,index='b'*64,native=digest(encode(self.x['native'])))
         p=self.x['proposal']
-        spec=dict(main='b'*40,tip=self.tip,manifest=p['manifest'])
+        spec=dict(receipt='c'*64,main='b'*40,tip=self.tip,manifest=p['manifest'])
         for key,repo,rid,run,sha,workflow,name,obj in [
             ('issuer',dispatch.LAB,1339783323,8,'d'*40,'ev-native-fr','ev-fr-native',self.x['native']),
             ('prep',dispatch.STORE,1482558092,9,'f'*40,'ev-fr-proposal','ev-fr-proposal',self.x)]:
@@ -137,7 +139,7 @@ class TestPromotion(unittest.TestCase):
             responses[repo,'actions/artifacts/1']=encode(dict(id=1,workflow_run=dict(id=run,head_sha=sha),
                 name=name,expired=False,size_in_bytes=len(raw),digest='sha256:'+digest(raw)))
             responses[repo,'actions/artifacts/1/zip']=raw
-        env=dict(LAB_HEAD='d'*40,PREP_HEAD='f'*40,GITHUB_SHA='b'*40)
+        env=dict(APPROVED_ORIGIN=json.dumps(self.x['native']['origin']),LAB_HEAD='d'*40,PREP_HEAD='f'*40,GITHUB_SHA='b'*40)
         with patch.object(dispatch,'read',side_effect=lambda *k:responses[k]):
             data=dispatch.load(spec,env)
             final=promote(self.remote.as_uri(),'isolated',data,spec['prep']['sha256'],clock=lambda:self.now)

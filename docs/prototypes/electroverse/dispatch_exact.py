@@ -42,6 +42,10 @@ def load(spec,env):
     data=artifact(STORE,1482558092,'ev-fr-proposal','ev-fr-proposal',spec['prep'],env['PREP_HEAD'])
     package=json.loads(data)
     p=package['proposal']
+    require(native.get('fixture') is False and native['origin']==json.loads(env['APPROVED_ORIGIN']) and native['origin']['archive']==p['pins']['archive']
+            and native['origin']['index']==p['pins']['index'] and native['origin']['receipt']==spec['receipt']
+            and native['origin']['sourceRun']==native['run'] and native['origin']['sourceHead']==native['head']
+            and native['origin']['offset']==native['offset'],'fixture or wrong archive')
     require(encode(package['native'])==encode(native) and native['issuerRun']==spec['issuer']['run']
         and native['issuerHead']==env['LAB_HEAD'] and p['run']==spec['prep']['run']
         and p['sha']==env['PREP_HEAD'] and p['pins']['main']==env['GITHUB_SHA']==spec['main']

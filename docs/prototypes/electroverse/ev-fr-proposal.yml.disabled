@@ -1,0 +1,73 @@
+name: Approved FR private proposal only
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.event.repository.private && github.repository_id == '1482558092' && github.ref == 'refs/heads/main' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    environment: ev-fr-preparation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EV_MODE: protected
+      APPROVED_HEAD: ${{ vars.EV_PREP_HEAD }}
+      APPROVED_ORIGIN: ${{ vars.EV_ORIGIN }}
+      LAB_HEAD: ${{ vars.EV_LAB_HEAD }}
+      PRODUCTION_HEAD: ${{ vars.EV_PRODUCTION_HEAD }}
+      APPROVED_ENGINE: ${{ vars.EV_ENGINE }}
+      BASE_TIP: ${{ vars.EV_TIP }}
+      EXPECTED_REVISION: ${{ vars.EV_REVISION }}
+      ISSUER: ${{ vars.EV_ISSUER }}
+      ISSUER_RUN: ${{ fromJSON(vars.EV_ISSUER).run }}
+      NATIVE_SHA256: ${{ fromJSON(vars.EV_ISSUER).sha256 }}
+      PYTHONPATH: production/scripts:lab/scripts:lab/draft_storage:production/docs/prototypes/electroverse
+    steps:
+      - run: test "$APPROVED_HEAD" = "$GITHUB_SHA"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: storage
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: bundle
+          ref: ${{ fromJSON(env.APPROVED_ORIGIN).archive }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          path: lab
+          ref: ${{ env.LAB_HEAD }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-production
+          path: production
+          ref: ${{ env.PRODUCTION_HEAD }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-production
+          path: live
+          ref: ${{ env.BASE_TIP }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Authenticate exact Data Lab artifact
+        env:
+          READ_TOKEN: ${{ secrets.EV_ADMISSION_READ }}
+        run: |
+          python3 - <<'PY'
+          import os,json
+          from dispatch_exact import artifact, LAB
+          data=artifact(LAB,1339783323,'ev-native-fr','ev-fr-native',json.loads(os.environ['ISSUER']),os.environ['LAB_HEAD'])
+          with open('ev-fr-native.json','xb') as out:
+              out.write(data)
+          PY
+      - run: python3 production/docs/prototypes/electroverse/propose_exact.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ev-fr-proposal
+          path: ev-fr-proposal.json
+          if-no-files-found: error
+          retention-days: 7
