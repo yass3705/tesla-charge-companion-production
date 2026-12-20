@@ -88,7 +88,7 @@ jobs:
           cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
           cp -r prod/v9-production-shell qualified/
           node prod/tests/electroverse-rich-pricing.test.mjs qualified
-          cp ../scripts/ev_ui.mjs scripts/
+          cp ../docs/prototypes/electroverse/ev_scope_browser.mjs scripts/ev_ui.mjs
           node scripts/ev_ui.mjs
           cd ..
           python scripts/ev_prep_guard.py finish
