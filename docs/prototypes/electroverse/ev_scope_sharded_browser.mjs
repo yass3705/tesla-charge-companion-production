@@ -30,6 +30,22 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:900}});
  const start=Date.now();let last='';page.on('response',r=>{last=[r.status(),new URL(r.url()).pathname];});page.on('close',()=>console.log('CLOSE',width,mode,last,Date.now()-start,process.memoryUsage().rss));
  await page.clock.setFixedTime(now);
+ // Avoid transporting 86 MB through a single DevTools fulfillment message.
+ // Both builds must read the same immutable file, checked before use.
+ if(shard==='IT')await page.addInitScript(({url,digest})=>{
+   const original=window.fetch.bind(window);
+   window.fetch=async (...args)=>{
+     const response=await original(...args);
+     if(response.url.split('?')[0]===url){
+       const bytes=await response.clone().arrayBuffer();
+       const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+         b=>b.toString(16).padStart(2,'0')).join('');
+       if(actual!==digest)throw Error('Italy digest mismatch');
+       window.__verifiedIT=actual;
+     }
+     return response;
+   };
+ },{url:raw+ptr.revision+'/runtime/data/v9/italy-offers.json',digest:m.files['runtime/data/v9/italy-offers.json']});
  await page.route('**/*',async r=>{
  const u=r.request().url().split('?')[0];
  if(u.startsWith(site))return r.continue();
@@ -38,6 +54,11 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  if(key!=='current.json'&&key!=='data-manifest.json'&&!Object.hasOwn(m.files,key)){
  if(!u.startsWith(raw+ptr.revision+'/'))return r.abort();
  return r.continue();
+ }
+ if(shard==='IT'&&key==='runtime/data/v9/italy-offers.json'){
+   assert.equal(u,raw+ptr.revision+'/'+key);
+   assert.equal(m.files[key],hash(read('live/'+key)));
+   return r.continue();
  }
  const b=key==='current.json'?Buffer.from(JSON.stringify(ptr)):key==='data-manifest.json'?body:files.get(key)|| (m.files[key]?read('live/'+key):null);
  if(!b)return r.abort();
@@ -62,6 +83,11 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  if(country){
  const stats=await page.evaluate(()=>[resultArea.query.countryCode,resultArea.stations.length,Object.values(resultArea.sessionEvaluations||{}).filter(e=>e.best).length]);
  assert.equal(stats[0],country);assert(stats[1]>0);
+ if(country==='IT'){
+   const proof=await page.evaluate(()=>window.__verifiedIT);
+   assert(proof && proof===m.files['runtime/data/v9/italy-offers.json']);
+   console.log('ITALY_DIGEST',proof);
+ }
  observed[country]=stats;
  console.log('COUNTRY',width,mode,...stats);
  continue;

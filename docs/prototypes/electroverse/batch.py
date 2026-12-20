@@ -4,7 +4,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
+import gzip
+from ev_scope_guard import PREFIX
 
 from ev_prep_guard import before_promotion, fresh, require
 from rehearse_ev_scope import body, rehearse
@@ -90,7 +91,32 @@ class Sandbox:
         require(not self.git('diff','--name-only',tip,self.head()),'rollback mismatch')
 
 
-def reviewed_batch(box, key, group, approval, receipt, rebuilt, observe, clock):
+def verify_members(group, checked, paths):
+    batch, = group['groups']
+    changed = set()
+    for path in paths:
+        if not path.startswith(PREFIX) or not path.endswith('.gz'):
+            continue
+        old, new = [json.loads(gzip.decompress(body(Path(root),path))) for root in ('live','qualified')]
+        prior, after = old.pop('emspOffers'), new.pop('emspOffers')
+        require(old==new,'non-offer data changed')
+        for a,b in zip(prior,after,strict=True):
+            if a==b:
+                continue
+            m=b['metadata']
+            loc=m['electroverseLocationPk']
+            require(loc in batch['ids'] and m['groupOffset']==batch['offset']
+                    and m['sourceRun']==group['run'] and m['sourceArtifact']==group['artifact']
+                    and checked[loc]==m['checkedAt'],'offer outside selected group')
+            require(a['id']==b['id'] and b['id'] not in changed and a['evseIds']==b['evseIds']
+                    and a['provider']==b['provider']=='Electroverse' and b['countries']==['FR']
+                    and a['pricing']!=b['pricing'],'wrong or duplicate offer')
+            changed.add(b['id'])
+    return len(changed)
+
+
+def reviewed_batch(box, key, group, approval, receipt, rebuilt, observe, clock,
+                   sealed, checked, expected):
     """For a separately prepared single batch. Approval supplied by a trusted caller."""
     if key in box.consumed():
         return 'duplicate'
@@ -100,9 +126,13 @@ def reviewed_batch(box, key, group, approval, receipt, rebuilt, observe, clock):
     run, artifact, reviewed, digest = approval
     def guard():
         pins, now = observe(), clock()
+        require(any(k==key and state=='ready' and single==group
+                    for k,state,single in pending(sealed,checked,expected,now,box.consumed())),
+                'batch no longer admissible')
         before_promotion(run,artifact,reviewed,receipt,pins,now,rebuilt,digest)
         return pins,now
     proof = rehearse(Path('live'),Path('qualified'),receipt,rebuilt,*guard())
+    require(verify_members(group,checked,proof['changedFiles'])==receipt['changed'],'count mismatch')
     final = box.stage(receipt,proof,key)
     guard()
     box.advance(receipt['pins']['tip'],final)

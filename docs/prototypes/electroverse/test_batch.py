@@ -29,3 +29,38 @@ class Groups(unittest.TestCase):
         for forbidden in ('secrets.',': write','git push','schedule:', 'workflow_dispatch:', 'deploy-pages'):
             self.assertNotIn(forbidden,source)
         self.assertIn('group: '+LOCK,Path('.github/workflows/reve-spain-data-delta.yml').read_text())
+
+    def test_commit_boundary(self):
+        from unittest.mock import Mock, patch
+        from batch import reviewed_batch
+        from ev_prep_guard import REPO, WORKFLOW
+        now=datetime.now(timezone.utc)
+        stamps={'a':now.isoformat()}
+        group=dict(parent='b'*64,run=4,artifact=8,groups=[dict(ids=['a'],offset=0)])
+        expected={0:['a']}
+        key,_,single=next(pending(group,stamps,expected,now,set()))
+        pins=dict(main='head',tip='tip',sourceRun=4,artifact=8)
+        receipt=dict(pins=pins,checks=list(stamps.values()),parent=group['parent'],manifest='c'*64,
+                     sha='head',run=7,mode='prepare',base='rev',engine='engine',batch=key,
+                     irve=3,reveOverlay='es',publication=False,changed=1)
+        repo=dict(full_name=REPO)
+        run=dict(repository=repo,head_repository=repo,head_sha='head',head_branch='main',
+                 event='workflow_dispatch',path=WORKFLOW,run_attempt=1,status='completed',
+                 conclusion='success',actor=dict(login='yass3705'),id=7)
+        art=dict(workflow_run=dict(id=7),name='ev-fr-preparation-not-published',expired=False,
+                 expires_at=(now+timedelta(days=30)).isoformat(),digest='sha256:'+'a'*64,id=8)
+        approved=(run,art,('head',7,8,art['digest'],receipt['manifest'],receipt['parent']),art['digest'])
+        box=Mock()
+        box.consumed.return_value=set()
+        box.stage.return_value='new'
+        def apply(last):
+            return reviewed_batch(box,key,single,approved,receipt,dict(receipt),
+                                  Mock(side_effect=[pins,last]),lambda: now,group,stamps,expected)
+        with patch('batch.rehearse',return_value={'changedFiles':[]}),patch('batch.verify_members',return_value=1):
+            with self.assertRaises(ValueError):
+                apply(dict(pins,tip='concurrent'))
+            box.advance.assert_not_called()
+            self.assertEqual(apply(pins),'new')
+            box.consumed.return_value={key}
+            self.assertEqual(apply(pins),'duplicate')
+            box.advance.assert_called_once_with('tip','new')
