@@ -1,0 +1,94 @@
+name: Electroverse scope rehearsal (draft only)
+on:
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths: ['.github/workflows/rehearse-ev-scope-draft.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: >-
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.run_attempt == 1 &&
+      github.event_name == 'push' && github.ref == 'refs/heads/draft/electroverse-scope-guard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MODE: simulation
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check separation and record current inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_ev_prep_guard.py
+          python scripts/ev_prep_guard.py start
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17364805933/zip" > "$RUNNER_TEMP/receipt.zip"
+          printf '%s  %s\n' 745b72fcb6ed25948cc32332411e32a702c76fbd0542d6269bf3f7772d5a0c63 "$RUNNER_TEMP/receipt.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/receipt.zip" result.json > "$RUNNER_TEMP/exact-ev-receipt.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          pins=json.loads(Path('pins.json').read_bytes())
+          receipt=json.loads((Path(os.environ['RUNNER_TEMP'])/'exact-ev-receipt.json').read_bytes())
+          if receipt.get('pins')!=pins or receipt.get('run')!=50621689693:
+              raise SystemExit('Exact receipt inputs moved; no fallback')
+          PY
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 5afae3e8b612e7b31baa9de7552b56a5465abb75
+          path: lab
+          persist-credentials: false
+      - working-directory: lab
+        run: |
+          python -m pip install PyYAML defusedxml
+          npm install --ignore-scripts --no-save --no-package-lock playwright@1.55.1
+      - name: Verify producer, checkpoint and parent
+        working-directory: lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=. python ../scripts/ev_restore.py
+      - name: Recompute from immutable inputs and rehearse rollback
+        working-directory: lab
+        run: |
+          set -euo pipefail
+          repo=https://github.com/$GITHUB_REPOSITORY.git
+          git init -q live
+          git -C live fetch -q --depth=2 "$repo" "$(jq -r .tip ../pins.json)"
+          git -C live checkout -q --detach FETCH_HEAD
+          git init -q prod
+          git -C prod fetch -q --depth=1 "$repo" de3702849444097fcc5f2075836bdfa2507a0974
+          git -C prod checkout -q --detach FETCH_HEAD
+          (cd state/pending/state && node ../../../prod/scripts/build_electroverse_r9_evse_overlay.mjs ../../../compiled >/dev/null)
+          python ../scripts/ev_select.py
+          python ../scripts/ev_stage.py
+      - name: Refuse changed inputs or expired checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mv lab/proof proof
+          python scripts/ev_prep_guard.py finish
+          python docs/prototypes/electroverse/rehearse_ev_scope.py \
+            --baseline lab/live --rebuilt lab/qualified \
+            --receipt "$RUNNER_TEMP/exact-ev-receipt.json" --rebuilt-receipt proof/result.json \
+            --observed-pins pins.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify the browser and recheck all input pins
+        working-directory: lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p qualified/runtime/assets
+          cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
+          cp -r prod/v9-production-shell qualified/
+          node prod/tests/electroverse-rich-pricing.test.mjs qualified
+          cp ../scripts/ev_ui.mjs scripts/
+          node scripts/ev_ui.mjs
+          cd ..
+          python scripts/ev_prep_guard.py finish
