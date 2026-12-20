@@ -1,0 +1,80 @@
+name: EV FR production lock rehearsal (no writer)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_revision:
+        description: Exact served revision to guard (test only)
+        required: true
+        type: string
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths: ['.github/workflows/ev-lock-probe.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/draft/electroverse-scope-guard' && github.actor == 'yass3705' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    outputs:
+      tip: ${{ steps.observe.outputs.tip }}
+    steps:
+      - id: observe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECT: ${{ inputs.expected_revision || '03d5fc53ebccc1ae6d81acfd55c8dbcb6fbb06a2' }}
+        run: |
+          set -euo pipefail
+          for state in queued in_progress pending waiting; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
+              jq -e --argjson id "$GITHUB_RUN_ID" '[.workflow_runs[]|select(.id!=$id)]|length==0'
+          done
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/v9-public-data" --jq .commit.sha)
+          gh api "repos/$GITHUB_REPOSITORY/contents/current.json?ref=$tip" --jq .content | base64 -d | jq -e --arg rev "$EXPECT" '.revision==$rev'
+          echo "tip=$tip" >> "$GITHUB_OUTPUT"
+  contend:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [one, two]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Exercise expected-old update only in a disposable repository
+        env:
+          TIP: ${{ needs.preflight.outputs.tip }}
+        run: |
+          set -euo pipefail
+          git init -q --bare "$RUNNER_TEMP/probe"
+          cd "$RUNNER_TEMP/probe"
+          export GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          tree=$(git mktree </dev/null)
+          a=$(git commit-tree "$tree" -m "$TIP")
+          b=$(git commit-tree "$tree" -p "$a" -m concurrent)
+          git update-ref refs/heads/test "$a"
+          git update-ref refs/heads/test "$b" "$a"
+          if git update-ref refs/heads/test "$a" "$a" 2>/dev/null; then exit 1; fi
+          test "$(git rev-parse refs/heads/test)" = "$b"
+          sleep 6
+          test "$(git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/v9-public-data | cut -f1)" = "$TIP"
+  verify:
+    needs: contend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python -m unittest discover -s docs/prototypes/electroverse
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" |
+            jq -e '[.jobs[]|select(.name|startswith("contend"))]|sort_by(.started_at)|
+            (length==2 and .[0].completed_at<=.[1].started_at and all(.conclusion=="success"))'
