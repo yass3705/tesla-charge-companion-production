@@ -57,7 +57,7 @@ def recheck(receipt, observed, now):
     require(receipt['checks'] and all(fresh(t,now) for t in receipt['checks']), 'expired or missing evidence')
 
 
-def before_promotion(run, artifact, reviewed, receipt, observed, now):
+def before_promotion(run, artifact, reviewed, receipt, observed, now, rebuilt, downloaded_digest):
     """No writer. The caller must independently verify owner approval and downloaded bytes."""
     require(run['repository']['full_name']==run['head_repository']['full_name']==REPO
             and run['head_sha']==observed['main']==receipt['sha'] and run['head_branch']=='main'
@@ -68,6 +68,10 @@ def before_promotion(run, artifact, reviewed, receipt, observed, now):
     require(artifact['name']=='ev-fr-preparation-not-published' and not artifact['expired']
             and datetime.fromisoformat(artifact['expires_at'])>now
             and re.fullmatch('sha256:[0-9a-f]{64}',artifact['digest']), 'invalid artifact')
+    require(downloaded_digest==artifact['digest'], 'artifact bytes changed')
+    for field in ('pins','parent','manifest','base','engine','irve','reveOverlay','checks','changed'):
+        require(rebuilt[field]==receipt[field], 'rebuild mismatch: '+field)
+    require(receipt['publication'] is False and len(receipt['checks'])==receipt['changed'], 'invalid receipt')
     require(reviewed==(run['head_sha'],run['id'],artifact['id'],artifact['digest'],
                        receipt['manifest'],receipt['parent']), 'different approval')
     recheck(receipt,observed,now)
@@ -78,6 +82,11 @@ if __name__=='__main__':
     if sys.argv[1]=='start':
         Path('pins.json').write_text(json.dumps(observe()))
     elif sys.argv[1]=='finish':
-        recheck(json.loads(Path('proof/result.json').read_bytes()),observe(),datetime.now(timezone.utc))
+        receipt=json.loads(Path('proof/result.json').read_bytes())
+        cycle=json.loads(Path('lab/state/cycle.json').read_bytes())
+        require(cycle['baselineSetSha256']==receipt['parent'], 'different parent')
+        require(sha('lab/qualified/data-manifest.json')==receipt['manifest'], 'manifest changed')
+        require(json.loads(Path('lab/live/current.json').read_bytes())==receipt['base'], 'different pointer')
+        recheck(receipt,observe(),datetime.now(timezone.utc))
     else:
         raise ValueError('invalid action')
