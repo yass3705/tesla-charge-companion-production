@@ -55,8 +55,9 @@ def resolve(offset, pins):
     require(status=='ready','group '+status)
     members=group['groups'][0]['ids']
     require(not set(members).intersection((ledger.get('pending') or {}).get('pks',[])),'partial group')
-    source=dict(schema='tcc-derived-ev-fr/1',offset=offset,count=len(members),
-                membership=digest(encode([[k,checked[k]] for k in members])),evidence=evidence)
+    from native import bind
+    source=bind(ROOT/'native.json',evidence,offset,members,checked,
+                state/'data/electroverse/tariff_cache',now())
     return key,group,source,checked
 
 
@@ -106,12 +107,12 @@ def main():
                 (LAB/name).write_bytes(Path(name).read_bytes())
             with path.open('xb') as out:
                 out.write(encode(receipt))
-            print('DERIVED',args.offset,receipt['source']['count'],receipt['batch'],digest(path.read_bytes()))
+            print('NATIVE BATCH',args.offset,receipt['source']['native']['count'],receipt['batch'],digest(path.read_bytes()))
             return
         raw=path.read_bytes()
         require(digest(raw)==args.reviewed_sha256,'different receipt')
         receipt=json.loads(raw)
-        require(receipt['source']['offset']==args.offset and receipt['pins']==pins,'wrong pins')
+        require(receipt['source']['native']['offset']==args.offset and receipt['pins']==pins,'wrong pins')
         box=Destination(pins['tip'])
         if receipt['batch'] in box.consumed():
             print('DUPLICATE no write',box.head())

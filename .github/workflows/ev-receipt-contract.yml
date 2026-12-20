@@ -21,6 +21,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: PYTHONPATH=scripts python docs/prototypes/electroverse/source_receipt.py 50565059689 50583502505
 
+      - name: Read only the pinned Data Lab native decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: PYTHONPATH=scripts python docs/prototypes/electroverse/native.py
       - name: Pin current revision
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,6 +90,16 @@ jobs:
           test "$(git -C qualified rev-parse HEAD^)" = "$(jq -r .revision qualified/current.json)"
           test "$(jq -r .manifestSha256 qualified/current.json)" = "$(jq -r .manifest batch-12000.json)"
           git -C qualified log -1 --format=%B | grep -Fx "EV-Batch: $(jq -r .batch batch-12000.json)"
+          mv ../native.json "$RUNNER_TEMP/removed-native.json"
+          mv state "$RUNNER_TEMP/removed-state"
+          python - <<'PY'
+          import hashlib,json,subprocess
+          log=subprocess.check_output(['git','-C','qualified','log','-1','--format=%B'],text=True)
+          receipt=json.loads(log.splitlines()[2])['source']['native']
+          raw=json.dumps(receipt,sort_keys=True,separators=(',',':'))
+          assert hashlib.sha256(raw.encode()).hexdigest()=='3343f2d1db21bfce8d24b80835388c6a2f6c5b7b7a17eb51495edad9941e51d2'
+          print('JOURNAL_RESTORED',raw)
+          PY
           cp ../docs/prototypes/electroverse/ev_scope_sharded_browser.mjs scripts/consumer.mjs
           EV_DELIVERY=1 EV_SCOPE_SHARD=FR EV_SCOPE_CLOCK="$(date -u +%FT%TZ)" node scripts/consumer.mjs
       - name: Confirm unchanged public pins
