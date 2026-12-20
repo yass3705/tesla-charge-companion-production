@@ -1,0 +1,27 @@
+name: Electroverse FR isolated Git CAS
+on:
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths:
+      - .github/workflows/ev-cas-fixture.yml
+      - docs/prototypes/electroverse/*exact.py
+      - docs/prototypes/electroverse/promote-ev-fr.yml.disabled
+permissions:
+  contents: read
+jobs:
+  disposable:
+    if: github.ref == 'refs/heads/draft/electroverse-scope-guard'
+    concurrency: ev-fr-cas-fixture-${{ github.run_id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Local Git transport only
+        env:
+          GIT_ALLOW_PROTOCOL: file
+          PYTHONPATH: scripts
+        run: |
+          python3 -m unittest discover -v -s docs/prototypes/electroverse
+          python3 -m unittest discover -v -s tests -p test_ev_prep_guard.py

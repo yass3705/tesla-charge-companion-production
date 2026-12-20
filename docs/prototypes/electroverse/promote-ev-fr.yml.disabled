@@ -1,0 +1,36 @@
+name: Protected exact Electroverse FR promotion
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: Reviewed JSON pins for both artifacts, main, tip and manifest
+        required: true
+        type: string
+permissions: {}
+jobs:
+  promote:
+    if: >-
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yass3705' && github.triggering_actor == 'yass3705' &&
+      github.run_attempt == 1 && vars.EV_FR_ENABLED == 'approved'
+    environment: ev-fr-production
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python3 docs/prototypes/electroverse/dispatch_exact.py
+        env:
+          APPROVED: ${{ inputs.approval }}
+          LAB_HEAD: ${{ vars.EV_LAB_HEAD }}
+          PREP_HEAD: ${{ vars.EV_PREP_HEAD }}
+          READ_TOKEN: ${{ secrets.EV_PREP_READ }}
+          GH_TOKEN: ${{ github.token }}
