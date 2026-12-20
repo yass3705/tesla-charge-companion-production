@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Exercise scope, isolation and batch recovery
+        run: PYTHONPATH=scripts python -m unittest discover -s docs/prototypes/electroverse
       - name: Check separation and record current inputs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,8 +88,6 @@ jobs:
             --observed-pins pins.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify the nine independent browser shards and recheck all input pins
         working-directory: lab
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p qualified/runtime/assets
@@ -96,12 +96,14 @@ jobs:
           node prod/tests/electroverse-rich-pricing.test.mjs qualified
           cp ../docs/prototypes/electroverse/ev_scope_sharded_browser.mjs scripts/ev_ui.mjs
           export EV_SCOPE_CLOCK="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          unset GH_TOKEN
           verdict=0
           for country in IT FR GB NL BE DE ES CH MA; do
             EV_SCOPE_SHARD="$country" timeout 300s node scripts/ev_ui.mjs || { echo "FAILED_SHARD $country"; verdict=1; }
           done
           test "$verdict" = 0
+      - name: Reconcile complete groups at real UTC and simulate atomic Git switch
+        working-directory: lab
+        run: PYTHONPATH=.:../scripts python ../docs/prototypes/electroverse/replay_batch.py
       - name: Confirm exact pins after simulation
         env:
           GH_TOKEN: ${{ github.token }}
