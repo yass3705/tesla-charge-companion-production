@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "asOfDate": "2026-12-19",
+  "asOfDate": "2026-12-20",
   "policy": "MA always Mac; else Mac for age 0-9 calendar days. From day 10 SuC only when matched station observation is strictly newer than Mac; otherwise Mac.",
   "countries": {
     "BE": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 27,
       "macTariffs": 27,
@@ -18,7 +18,7 @@
     },
     "CH": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 71,
+      "ageCalendarDays": 72,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 39,
       "macTariffs": 39,
@@ -31,7 +31,7 @@
     },
     "DE": {
       "macUpdatedOn": "2026-10-10",
-      "ageCalendarDays": 70,
+      "ageCalendarDays": 71,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 327,
       "macTariffs": 327,
@@ -44,7 +44,7 @@
     },
     "ES": {
       "macUpdatedOn": "2026-10-08",
-      "ageCalendarDays": 72,
+      "ageCalendarDays": 73,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 105,
       "macTariffs": 0,
@@ -57,7 +57,7 @@
     },
     "FR": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 284,
       "macTariffs": 284,
@@ -70,7 +70,7 @@
     },
     "GB": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 71,
+      "ageCalendarDays": 72,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 224,
       "macTariffs": 224,
@@ -83,7 +83,7 @@
     },
     "IT": {
       "macUpdatedOn": "2026-10-09",
-      "ageCalendarDays": 71,
+      "ageCalendarDays": 72,
       "preferredTariffSource": "newer SuC Tracker only",
       "stations": 108,
       "macTariffs": 108,
@@ -96,7 +96,7 @@
     },
     "LU": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 1,
       "macTariffs": 1,
@@ -109,7 +109,7 @@
     },
     "MA": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 6,
       "macTariffs": 6,
@@ -122,7 +122,7 @@
     },
     "NL": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 56,
       "macTariffs": 56,
@@ -135,7 +135,7 @@
     },
     "PT": {
       "macUpdatedOn": "2026-12-15",
-      "ageCalendarDays": 4,
+      "ageCalendarDays": 5,
       "preferredTariffSource": "Mac",
       "stations": 11,
       "macTariffs": 11,
