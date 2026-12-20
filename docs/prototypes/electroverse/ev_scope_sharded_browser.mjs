@@ -28,6 +28,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  const body=read(mode+'/data-manifest.json');
  ptr.manifestSha256=hash(body);
  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:900}});
+ const start=Date.now();let last='';page.on('response',r=>{last=[r.status(),new URL(r.url()).pathname];});page.on('close',()=>console.log('CLOSE',width,mode,last,Date.now()-start,process.memoryUsage().rss));
  await page.clock.setFixedTime(now);
  await page.route('**/*',async r=>{
  const u=r.request().url().split('?')[0];
@@ -56,6 +57,7 @@ for(const width of [1366,390])for(const mode of ['live','qualified']){
  await page.evaluate(()=>{window.resultArea=null;document.querySelectorAll('details.v9-filter-group').forEach(d=>d.open=true)});
  for(const [k,v] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:country?'5':'1',simNow:'20',simTarget:'80'}))await page.locator('#'+k).fill(v);
  await page.getByRole('button',{name:'Simuler',exact:true}).click();
+ console.log('CLICK',width,mode,Date.now()-start,last);
  await page.waitForFunction(()=>window.resultArea?.stations,null,{timeout:60000});
  if(country){
  const stats=await page.evaluate(()=>[resultArea.query.countryCode,resultArea.stations.length,Object.values(resultArea.sessionEvaluations||{}).filter(e=>e.best).length]);
