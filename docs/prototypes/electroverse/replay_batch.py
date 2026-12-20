@@ -5,7 +5,9 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from batch import Sandbox, pending, encode, sha256, require
+from batch import Sandbox, pending, encode, sha256, require, verify_members, LOCK
+from contextlib import chdir
+import fcntl
 from rehearse_ev_scope import plain, rehearse
 
 
@@ -70,7 +72,32 @@ def replay():
                 receipt=plain(root/'proof/result.json')
                 receipt['batch']=key
                 (root/'proof/result.json').write_bytes(encode(receipt))
-                print('OFFLINE single group staged',key,receipt['changed'],receipt['manifest'])
+                print('OFFLINE single group staged',key,receipt['changed'],receipt['manifest'],flush=True)
+                browser=Path('scripts/ev_ui.mjs').resolve()
+                with chdir(root):
+                    subprocess.run(['node',str(browser)],check=True,timeout=300,
+                                   env=dict(os.environ,EV_SCOPE_SHARD='FR',
+                                            EV_SCOPE_CLOCK=datetime.now(timezone.utc).isoformat()))
+                    with (Path(os.environ['RUNNER_TEMP'])/LOCK).open('a') as lock:
+                        fcntl.flock(lock,fcntl.LOCK_EX)
+                        live=read('live/data-manifest.json')
+                        new=read('qualified/data-manifest.json')
+                        from ev_scope_guard import validate, OVERLAY, REVIEW
+                        import gzip
+                        manifests=[read(name+'/'+OVERLAY) for name in ('live','qualified')]
+                        reviews=[json.loads(gzip.decompress(Path(name,REVIEW).read_bytes()))
+                                 for name in ('live','qualified')]
+                        paths=[p for p,h in live['files'].items() if new['files'][p]!=h]
+                        diff=sorted(paths+['current.json','data-manifest.json'])
+                        digest=sha256(Path('qualified/data-manifest.json').read_bytes()).hexdigest()
+                        changed=validate(pins['tip'],read('../pins.json')['tip'],receipt['manifest'],
+                                         digest,live,new,*manifests,*reviews,diff)
+                        require(verify_members(single,checked,changed)==receipt['changed'],'group mismatch')
+                        require(any(k==key and s=='ready' for k,s,_ in
+                                    pending(groups,checked,expected,datetime.now(timezone.utc),set())),
+                                'expired during browser run')
+                        exercise(receipt,dict(changedFiles=changed,expectedDiff=diff),key)
+                        print('GROUP_BROWSER_AND_GIT_OK',key,receipt['changed'],flush=True)
     # Exercise Git plumbing independently on the exact historical multi-group fixture.
     r=read('../proof/result.json')
     archived=plain(Path(os.environ['RUNNER_TEMP'])/'exact-ev-receipt.json')

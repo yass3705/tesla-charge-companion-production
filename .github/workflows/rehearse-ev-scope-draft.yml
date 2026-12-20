@@ -88,7 +88,9 @@ jobs:
             --observed-pins pins.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Reconcile complete groups at real UTC and simulate atomic Git switch
         working-directory: lab
-        run: PYTHONPATH=.:../scripts python ../docs/prototypes/electroverse/replay_batch.py
+        run: |
+          cp ../docs/prototypes/electroverse/ev_scope_sharded_browser.mjs scripts/ev_ui.mjs
+          PYTHONPATH=.:../scripts python -u ../docs/prototypes/electroverse/replay_batch.py
       - name: Verify the nine independent browser shards and recheck all input pins
         working-directory: lab
         run: |
@@ -97,7 +99,6 @@ jobs:
           cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
           cp -r prod/v9-production-shell qualified/
           node prod/tests/electroverse-rich-pricing.test.mjs qualified
-          cp ../docs/prototypes/electroverse/ev_scope_sharded_browser.mjs scripts/ev_ui.mjs
           export EV_SCOPE_CLOCK="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           verdict=0
           for country in IT FR GB NL BE DE ES CH MA; do
