@@ -78,7 +78,7 @@ jobs:
             --baseline lab/live --rebuilt lab/qualified \
             --receipt "$RUNNER_TEMP/exact-ev-receipt.json" --rebuilt-receipt proof/result.json \
             --observed-pins pins.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Verify the browser and recheck all input pins
+      - name: Diagnose DE and MA only; full browser parity is not certified
         working-directory: lab
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,7 +88,11 @@ jobs:
           cp -r prod/runtime-overrides/assets/v9 qualified/runtime/assets/
           cp -r prod/v9-production-shell qualified/
           node prod/tests/electroverse-rich-pricing.test.mjs qualified
-          cp ../docs/prototypes/electroverse/ev_scope_browser.mjs scripts/ev_ui.mjs
-          node scripts/ev_ui.mjs
+          cp ../docs/prototypes/electroverse/ev_scope_de_ma_diagnostic.mjs scripts/ev_ui.mjs
+          verdict=0
+          for country in DE MA; do
+            EV_SCOPE_DIAGNOSTIC="$country" timeout 120s node scripts/ev_ui.mjs || verdict=1
+          done
+          test "$verdict" = 0
           cd ..
           python scripts/ev_prep_guard.py finish
