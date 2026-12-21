@@ -8,7 +8,7 @@ on:
       approval:
         type: string
         required: true
-        description: Exact review: native run, artifact, digests and public parent
+        description: 'Exact review: native run, artifact, digests and public parent'
 permissions: {}
 jobs:
   publish:
