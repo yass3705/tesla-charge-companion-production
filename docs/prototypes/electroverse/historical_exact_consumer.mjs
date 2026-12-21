@@ -31,6 +31,8 @@ const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
 const inner=json(base+'/'+prefix+'manifest.json'), innerNew=json(stage+'/inner.json');
 assert.equal(hash(bytes(base+'/'+prefix+'manifest.json')),original.files[prefix+'manifest.json']);
 assert.equal(hash(bytes(stage+'/inner.json')),revised.files[prefix+'manifest.json']);
+assert.deepEqual({...inner,tiles:null},{...innerNew,tiles:null});
+assert.deepEqual(inner.tiles.map(t=>t.file),innerNew.tiles.map(t=>t.file));
 const baseIds=new Set(), newIds=new Set();
 let stored=0;
 const patches=new Map();
@@ -51,6 +53,8 @@ for(const t of inner.tiles){
  const additions=candidate.emspOffers.slice(old.emspOffers.length);
  assert(additions.length>0); assert.equal(t2.count,t.count+additions.length);
  for(const o of additions){
+   assert.equal(o.provider,'Electroverse');
+   assert.deepEqual(o.countries,['FR']);
    assert(o.metadata.previewOnly===true && o.evseIds.length===1 && /^FR[A-Z0-9]+$/.test(norm(o.evseIds[0])));
    const id=norm(o.evseIds[0]); assert(!newIds.has(id));newIds.add(id);
    assert(Number.isInteger(o.previewSessionCents)&&o.previewSessionCents>0);
@@ -85,7 +89,15 @@ const key=hash(JSON.stringify({country:'FR',provider:'Electroverse',journal:'313
 const candidate=commit(git('write-tree'),content,'Electroverse FR local validation only\n\nEV-Validation-Key: '+key);
 const local='refs/tcc-local/ev-fr-validation';
 git('update-ref',local,expected,'0000000000000000000000000000000000000000');
-git('update-ref',local,candidate,expected);
+const apply=()=>{
+ const tip=git('rev-parse',local);
+ if(tip===candidate)return 'unchanged';
+ assert.equal(tip,expected);
+ git('update-ref',local,candidate,expected);
+ return 'applied';
+};
+assert.equal(apply(),'applied');
+assert.equal(apply(),'unchanged');
 assert.throws(()=>git('update-ref',local,expected,expected)); // stale compare-and-set cannot overwrite a concurrent tip
 assert.equal(git('rev-parse',local),candidate);
 const readback=JSON.parse(git('show',local+':current.json'));
