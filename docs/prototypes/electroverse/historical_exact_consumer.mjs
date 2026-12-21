@@ -98,5 +98,8 @@ for(const [path,data] of patches)if(path!=='current.json')assert.equal(hash(exec
 assert.deepEqual(git('diff','--name-only',expected,candidate).split('\n').sort(),[...patches.keys()].sort());
 git('update-ref',local,expected,candidate);
 assert.equal(git('rev-parse',local+'^{tree}'),git('rev-parse',expected+'^{tree}'));
+for(const [dest,path] of [['current.json','current.json'],['outer.json','data-manifest.json'],['inner.json',prefix+'manifest.json'],['review.json.gz',reviewPath],...[...patches.keys()].filter(p=>p.startsWith(prefix+'t_')).map(p=>['tiles/'+p.slice(prefix.length),p])]){
+ put(stage+'/'+dest,execFileSync('git',['-C',base,'show',candidate+':'+path]));
+}
 checkTip();
 console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content}));
