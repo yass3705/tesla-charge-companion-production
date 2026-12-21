@@ -21,13 +21,13 @@ export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,re
  assert.equal(run.actor?.id,302232195);assert.equal(run.triggering_actor?.id,302232195);
  assert.equal(run.event,'workflow_dispatch');assert.equal(run.run_attempt,1);
  assert.equal(run.status,'completed');assert.equal(run.conclusion,'success');
- assert.equal(artifact.id,approval.artifact);assert.equal(artifact.name,'ev-fr-native-existing-admission-v1');
+ assert.equal(artifact.id,approval.artifact);assert.equal(artifact.name,'ev-fr-native-existing-admission-v2');
  assert.equal(artifact.workflow_run?.id,run.id);assert.equal(artifact.workflow_run.head_sha,run.head_sha);
  assert.equal(artifact.expired,false);assert.equal(artifact.digest,'sha256:'+approval.archiveSha);
  assert.equal(fingerprint(archiveBytes),approval.archiveSha);
  assert.equal(fingerprint(receiptBytes),approval.receiptSha);
  const receipt=JSON.parse(receiptBytes);
- assert.equal(receipt.schema,'data-lab/ev-fr-exact-existing-admission/v1');
+ assert.equal(receipt.schema,'data-lab/ev-fr-exact-existing-admission/v2');
  assert.equal(receipt.decision,'admit-for-protected-publication');
  assert.equal(receipt.historicalClock,false);
  assert.equal(receipt.evidence,approval.evidence);assert.equal(receipt.country,'FR');assert.equal(receipt.provider,'Electroverse');
@@ -41,7 +41,8 @@ export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,re
  assert(Number.isFinite(now)&&earliest<=latest&&latest<=issued&&issued<=now&&now-earliest<=7*86400000);
  assert(validTime(run.run_started_at)&&validTime(run.updated_at));
  assert(Date.parse(run.run_started_at)<=issued&&issued<=Date.parse(run.updated_at)&&Date.parse(run.updated_at)<=now);
- assert(Number.isInteger(receipt.count)&&receipt.count===2);
+ assert(Number.isInteger(receipt.count)&&receipt.count>0&&receipt.count<=1000);
+ assert(Number.isInteger(receipt.additions)&&receipt.additions>=0&&Number.isInteger(receipt.replacements)&&receipt.replacements>=0&&receipt.count===receipt.additions+receipt.replacements);
  assert(Number.isInteger(receipt.lot)&&receipt.lot>0&&receipt.lot===approval.lot);
  assert.equal(receipt.publication,false);
  assert.equal(receipt.evidenceByPdc.length,receipt.count);
@@ -50,5 +51,7 @@ export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,re
    assert(/^FR[A-Z0-9]+$/.test(x.pdc)&&validTime(x.observedAt)&&hex(x.rawSha256,64));
    assert(earliest<=Date.parse(x.observedAt)&&Date.parse(x.observedAt)<=latest);
  }
+ assert.equal(Math.min(...receipt.evidenceByPdc.map(x=>Date.parse(x.observedAt))),earliest);
+ assert.equal(Math.max(...receipt.evidenceByPdc.map(x=>Date.parse(x.observedAt))),latest);
  return Object.freeze(receipt);
 }
