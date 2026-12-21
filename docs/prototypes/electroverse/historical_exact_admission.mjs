@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+const repo='yass3705/tesla-charge-companion-data-lab';
+const fingerprint=b=>createHash('sha256').update(b).digest('hex');
+const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
+const validTime=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(s)&&Number.isFinite(Date.parse(s));
+// Only a reviewed source change can register an actual issuer. Never accepts a dispatch input as authority.
+export const OFFICIAL_ISSUER=Object.freeze({id:462917883,path:'.github/workflows/ev-fr-native-admission.yml',head:'020ed35f7bb80bce48e078bfd58272c1d8692d4c'});
+export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,receiptBytes,parent,now}){
+ assert(allowlist,'No approved native Data Lab issuer registered');
+ assert.equal(approval.publication,true);
+ assert.equal(approval.evidence,'historical-exact-verified');
+ assert(hex(parent,40)&&approval.parent===parent);
+ assert(Number.isSafeInteger(approval.run)&&approval.run>0);
+ assert(Number.isSafeInteger(approval.artifact)&&approval.artifact>0);
+ for(const key of ['archiveSha','receiptSha','candidateSha'])assert(hex(approval[key],64));
+ assert.equal(run.id,approval.run);assert.equal(run.repository?.full_name,repo);
+ assert.equal(run.repository.id,1339783323);assert.equal(run.head_repository?.id,1339783323);
+ assert.equal(run.workflow_id,allowlist.id);assert.equal(run.path,allowlist.path);
+ assert.equal(run.head_sha,allowlist.head);assert.equal(run.head_branch,'main');
+ assert.equal(run.actor?.id,302232195);assert.equal(run.triggering_actor?.id,302232195);
+ assert.equal(run.event,'workflow_dispatch');assert.equal(run.run_attempt,1);
+ assert.equal(run.status,'completed');assert.equal(run.conclusion,'success');
+ assert.equal(artifact.id,approval.artifact);assert.equal(artifact.name,'ev-fr-native-admission-v1');
+ assert.equal(artifact.workflow_run?.id,run.id);assert.equal(artifact.workflow_run.head_sha,run.head_sha);
+ assert.equal(artifact.expired,false);assert.equal(artifact.digest,'sha256:'+approval.archiveSha);
+ assert.equal(fingerprint(archiveBytes),approval.archiveSha);
+ assert.equal(fingerprint(receiptBytes),approval.receiptSha);
+ const receipt=JSON.parse(receiptBytes);
+ assert.equal(receipt.schema,'data-lab/ev-fr-native-admission/v1');
+ assert.equal(receipt.decision,'admit-for-protected-publication');
+ assert.equal(receipt.historicalClock,false);
+ assert.equal(receipt.evidence,approval.evidence);assert.equal(receipt.country,'FR');assert.equal(receipt.provider,'Electroverse');
+ assert.equal(receipt.run,run.id);assert.equal(receipt.issuerHead,run.head_sha);
+ assert.equal(receipt.parent,parent);assert.equal(receipt.candidateSha,approval.candidateSha);
+ assert.match(receipt.generation,/^fr-live-\d{8}-\d{2}$/);
+ for(const key of ['journal','irveRevision'])assert(hex(receipt[key],40));
+ for(const key of ['nativeChainSha','irveSha','additionsSha'])assert(hex(receipt[key],64));
+ for(const key of ['earliestObservedAt','latestObservedAt','issuedAt'])assert(validTime(receipt[key]));
+ const [earliest,latest,issued]=['earliestObservedAt','latestObservedAt','issuedAt'].map(k=>Date.parse(receipt[k]));
+ assert(Number.isFinite(now)&&earliest<=latest&&latest<=issued&&issued<=now&&now-earliest<=7*86400000);
+ assert(validTime(run.run_started_at)&&validTime(run.updated_at));
+ assert(Date.parse(run.run_started_at)<=issued&&issued<=Date.parse(run.updated_at)&&Date.parse(run.updated_at)<=now);
+ assert(Number.isInteger(receipt.count)&&receipt.count>0&&receipt.count<=87);
+ return Object.freeze(receipt);
+}

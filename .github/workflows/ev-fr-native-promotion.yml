@@ -1,0 +1,131 @@
+name: Publish the approved native Electroverse France batch
+on:
+  workflow_dispatch:
+    inputs:
+      publication:
+        type: boolean
+        default: false
+      approval:
+        type: string
+        required: true
+        description: 'Exact review: native run, artifact, digests and public parent'
+permissions: {}
+jobs:
+  publish:
+    if: >-
+      inputs.publication && github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    environment: ev-fr-production
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - name: Authenticate immutable official native receipt
+        run: node docs/prototypes/electroverse/historical_exact_dispatch.mjs > "$RUNNER_TEMP/verified-native.json"
+        env:
+          APPROVED: ${{ inputs.approval }}
+          EV_PUBLICATION: ${{ inputs.publication }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 19b79b870e4654bf653a71c3185606aa6701a631
+          path: lab
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Independently recompile and verify the exact reviewed additions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd lab
+          work="$RUNNER_TEMP/tcc-ev-browser"
+          mkdir -p "$work"
+          cp scripts/ev_fr_{historical_identity,historical_replay,pricing_qualification,pricing_rehearsal,browser_qualification,historical_exact_g5_draft}.mjs "$work/"
+          cd "$work"
+          export GIT_TERMINAL_PROMPT=0
+          git -c credential.helper= clone -q --no-checkout --filter=blob:none --single-branch --no-tags -b ev-fr-journal/fr-live-20261221-01 https://github.com/yass3705/tesla-charge-companion-data-lab.git journal
+          git -C journal checkout -q --detach 313b109b2b68558766de941fa3c567b33e959670
+          git -c credential.helper= clone -q --depth=2 --single-branch --no-tags --filter=blob:none --no-checkout -b v9-public-data https://github.com/yass3705/tesla-charge-companion-production.git production
+          git -C production fetch --depth=2 origin e8943fc3e317b649aea4b99d937b2f73101c08ee
+          git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/platforms/electroverse/
+          git -C production checkout -q --detach FETCH_HEAD
+          curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
+          curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
+          curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
+          expected=e8943fc3e317b649aea4b99d937b2f73101c08ee
+          current() { git -C production ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1; }
+          test "$(current)" = "$expected"
+          EV_PUBLICATION=false TCC_NATIVE_ISSUER_MODE=qualification-live-clock TCC_HISTORICAL_G5_DRAFT=1 PRICE_QUAL=1 TCC_BROWSER_REVIEW=1 node ev_fr_pricing_rehearsal.mjs journal production old-map.json > native-producer-summary.json
+          test "$(current)" = "$expected"
+          curl -fsSL --retry 2 --max-time 45 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/4e26c3e582c2b0f97889f12d2dd40c860e81b888/docs/prototypes/electroverse/historical_exact_consumer.mjs -o native-consumer.mjs
+          EV_PUBLICATION=false EV_ASSEMBLY_MODE=protected-candidate-format node native-consumer.mjs production candidate-browser-review native-producer-summary.json > protected-candidate.json
+          test "$(current)" = "$expected"
+          test "$(git -C production ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)" = "$expected"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync as read} from 'node:fs';
+          const parse=p=>JSON.parse(read(p));
+          const a=parse(process.env.RUNNER_TEMP+'/verified-native.json'),p=parse('protected-candidate.json'),d=parse('ev-fr-native-dossier-non-promotable.json');
+          assert(p.deliveryFormat && !p.publication && p.reconstructed===87 && p.retained===89991 && p.files===10);
+          assert.equal(p.candidateSha,a.candidateSha);
+          assert.equal(p.publicParent,a.parent);
+          assert.equal(d.count,a.count);
+          assert.equal(d.origin.journalCommit,a.journal);
+          assert.equal(d.origin.nativeChainSha,a.nativeChainSha);
+          assert.equal(d.origin.irveVersion,a.irveSha);
+          assert.equal(d.productionRevision,a.irveRevision);
+          assert.equal(d.reviewRowsSha256,a.additionsSha);
+          assert.equal(d.earliestObservedAt,a.earliestObservedAt);
+          assert.equal(d.latestObservedAt,a.latestObservedAt);
+          JS
+      - name: Advance only the reviewed FR batch under the shared lock
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tcc-ev-browser"
+          api=https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          ref=refs/heads/v9-public-data
+          prev=$(jq -er .publicParent protected-candidate.json)
+          next=$(jq -er .pointerCommit protected-candidate.json)
+          digest=$(jq -er .candidateSha protected-candidate.json)
+          [[ "$next" =~ ^[0-9a-f]{40}$ && "$prev" =~ ^[0-9a-f]{40}$ ]]
+          current() { git -C production ls-remote --exit-code origin "$ref" | cut -f1; }
+          date -u
+          node -e "let r=require(process.env.RUNNER_TEMP+'/verified-native.json');let t=Date.parse(r.earliestObservedAt);if(!(t<=Date.now()&&Date.now()-t<7*864e5))process.exit(1)"
+          [[ "$(current)" == "$prev" ]]
+          [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          for state in queued in_progress waiting pending requested; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
+              jq -e --argjson own "$GITHUB_RUN_ID" '
+                .total_count == (.workflow_runs | length) and
+                ([.workflow_runs[]|select(.id != $own)|select((.path | split("@")[0]) as $p |
+                $p==".github/workflows/deploy-v9-global-mac-preview.yml" or
+                $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or
+                ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch"))] | length == 0)' >/dev/null
+          done
+          [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
+          [[ "$(current)" == "$prev" ]]
+          git -C production diff --name-only "$prev" "$next" > exact-scope.txt
+          test "$(wc -l < exact-scope.txt)" -eq 10
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
+          export GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          # Only a normal fast-forward from the prevalidated parent; never force-push.
+          git -C production push "$repo" "$next:$ref"
+          [[ "$(current)" == "$next" ]]
+          rollback_tree=$(git -C production rev-parse "$prev^{tree}")
+          echo "Rollback anchor: public parent $prev, tree $rollback_tree. Restore only if public tip is exactly $next; otherwise restage a scoped inverse." >> "$GITHUB_STEP_SUMMARY"
+          pointer=$(curl -fsSL --retry 2 --max-time 30 "$api/$next/current.json")
+          [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
+          jq -c '{publication:true,publicParent,candidateSha,pointerCommit,reconstructed,retained}' protected-candidate.json | tee -a "$GITHUB_STEP_SUMMARY"
