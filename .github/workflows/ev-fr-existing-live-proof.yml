@@ -1,0 +1,24 @@
+name: Electroverse lot 12 live Pages verification
+on:
+  push:
+    branches: [review/ev-fr-existing-live-proof]
+    paths: [.github/workflows/ev-fr-existing-live-proof.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-existing-live-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - run: |
+          work="$RUNNER_TEMP/verify-lot12"
+          mkdir -p "$work"
+          cp docs/prototypes/electroverse/verify_live_lot12.mjs "$work/"
+          cd "$work"
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node verify_live_lot12.mjs
