@@ -1,11 +1,11 @@
 {
   "source": "NL:dotnl",
-  "sourceRetrievedAt": "2026-12-19T09:22:57.427763+00:00",
-  "effectiveTariffDate": "2026-12-19",
-  "allSha256": "3be4315389e7bbe881a378ebb64db0ed070801da79d1f7b6f7a10710c36632a8",
-  "stationCount": 80230,
-  "configurationCount": 91059,
-  "pricedConfigurationCount": 77939,
+  "sourceRetrievedAt": "2026-12-20T09:30:58.284385+00:00",
+  "effectiveTariffDate": "2026-12-20",
+  "allSha256": "05a8dc260cb85504356ba0381335cb6735e27055ad23b727accbfcd38c3daea5",
+  "stationCount": 80286,
+  "configurationCount": 91119,
+  "pricedConfigurationCount": 78001,
   "tileCount": 36,
   "countryFindings": {
     "conflictingCountryEvidence": 10,
@@ -15,15 +15,15 @@
   "publication": false,
   "boundary": {
     "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-    "snapshotAt": "2026-12-20T08:28:17Z",
-    "sha256": "c1d126f595d38ccf57a49283a51d3f2301d27d281c8eb1a3abfb677c09210250",
+    "snapshotAt": "2026-12-21T09:15:17Z",
+    "sha256": "81e45881d347577e851e0b4058ac6b60b9184e11d44ed3ef6441a93d6129740d",
     "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
-    "rawStationCount": 80261,
+    "rawStationCount": 80317,
     "held": 31
   },
-  "runId": 50470248445,
-  "artifactId": 17302911527,
-  "sourceCommit": "720dedf65bc8c248899634743c00a9799f024ae1",
-  "archiveSha256": "6680a09b4b16f781579828eee23334576c794c7225ce6e065a7d3b3edde11b60",
+  "runId": 50607795155,
+  "artifactId": 17358996204,
+  "sourceCommit": "9037c9625b1ba5c78fed7c2a91c5414f2009a412",
+  "archiveSha256": "3dacb12a6e793d79eed25fd7a980e7a58d6ce330dccfa4966bd30c3636f328ad",
   "rejectedNewerArchives": []
 }
