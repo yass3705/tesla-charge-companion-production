@@ -62,7 +62,7 @@ def retain_tariffs(original, prior_index, latest_index):
     review = []
     for channel in ("directOffers", "subscriptionOffers", "emspOffers"):
         retained = []
-        for offer in original.get(channel, []):
+        for position, offer in enumerate(original.get(channel, [])):
             evses = offer.get("evseIds") or []
             keys = [swiss.norm_eid(evse) for evse in evses]
             if not evses:
@@ -75,7 +75,7 @@ def retain_tariffs(original, prior_index, latest_index):
                 retained.append(offer)
                 continue
             excluded[reason] += 1
-            review.append({"offerId": offer["id"], "evseIds": evses, "reason": reason,
+            review.append({"channel":channel, "position":position, "offerId": offer["id"], "evseIds": evses, "reason": reason,
                            "previousStations": sorted({row[0] for key in keys for row in prior_index.get(key, ())}),
                            "currentStations": sorted({row[0] for key in keys for row in latest_index.get(key, ())})})
         carried[channel] = retained
@@ -115,3 +115,16 @@ def compile_inventory(collection, baseline_static, baseline_offers, output):
              "directOffers":len(carried["directOffers"]), "subscriptions":len(carried["subscriptionOffers"]),
              "excluded":excluded, "requalifiedAgainstNationalArtifactId":receipt["artifactId"]}
     return receipt, rates
+
+def select_swiss_bundle(baseline, candidate, review):
+    """Treat station rows and prices as an indivisible pair for release review."""
+    if not candidate or review or not (candidate / "switzerland-static/manifest.json").is_file():
+        return baseline
+    old = json.loads((baseline / "switzerland-offers.json").read_bytes())
+    newer = json.loads((candidate / "switzerland-offers.json").read_bytes())
+    if old != newer or not old.get("directOffers"):
+        return baseline
+    before, after = (index_inventory(d / "switzerland-static") for d in (baseline, candidate))
+    if not before or any(after.get(key) != rows for key, rows in before.items()):
+        return baseline
+    return candidate
