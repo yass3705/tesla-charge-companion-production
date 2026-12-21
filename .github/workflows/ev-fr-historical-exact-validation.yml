@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
-          ref: 9622c3900a13cbc140058e908de034b9ba7f30d1
+          ref: ae919681f38ac76314fce5f9013d145385f6ab67
           path: lab
           persist-credentials: false
           sparse-checkout: |
@@ -74,3 +74,12 @@ jobs:
           script.write_text(s)
           PY
           node ev_fr_browser_qualification.mjs
+      - name: Validate official-format candidate with repository and clock pinned
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tcc-ev-browser"
+          git -C production reset --hard HEAD
+          git -C production update-ref -d refs/tcc-local/ev-fr-validation
+          TCC_NATIVE_ISSUER_MODE=qualification-live-clock TCC_HISTORICAL_G5_DRAFT=1 PRICE_QUAL=1 TCC_BROWSER_REVIEW=1 node ev_fr_pricing_rehearsal.mjs journal production old-map.json > live-producer-summary.json
+          EV_ASSEMBLY_MODE=protected-candidate-format node "$GITHUB_WORKSPACE/docs/prototypes/electroverse/historical_exact_consumer.mjs" production candidate-browser-review live-producer-summary.json
