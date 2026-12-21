@@ -14,6 +14,8 @@ const bytes=(name)=>fs.readFileSync(name);
 const json=(name)=>JSON.parse(bytes(name));
 const put=(name,v)=>fs.writeFileSync(name,typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v));
 const e=JSON.parse(bytes(summaryPath));
+const delivery=process.env.EV_ASSEMBLY_MODE==='protected-candidate-format';
+if(delivery)assert.equal(e.liveClock,true,'publication-shaped artifact requires real clock');
 const prefix='snapshot-inputs/FR/platforms/electroverse/';
 const reviewPath='snapshot-inputs/FR/irve-source-review.json.gz';
 const load=p=>JSON.parse(gunzipSync(bytes(p)));
@@ -36,6 +38,7 @@ assert.deepEqual(inner.tiles.map(t=>t.file),innerNew.tiles.map(t=>t.file));
 const baseIds=new Set(), newIds=new Set();
 let stored=0;
 const patches=new Map();
+const finalInner=structuredClone(innerNew);
 for(const t of inner.tiles){
  assert(/^t_\d+_-?\d+\.json\.gz$/.test(t.file));
  const path=prefix+t.file, before=bytes(base+'/'+path);
@@ -59,13 +62,26 @@ for(const t of inner.tiles){
    const id=norm(o.evseIds[0]); assert(!newIds.has(id));newIds.add(id);
    assert(Number.isInteger(o.previewSessionCents)&&o.previewSessionCents>0);
  }
- patches.set(path,after);
+ if(!delivery)patches.set(path,after);
+ else {
+   const rows=additions.map(({previewSessionCents,...o})=>{
+     const {previewOnly,...metadata}=o.metadata;
+     return {...o,metadata:{...metadata,identityEvidence:'historical-exact-verified'}};
+   });
+   const release=gzipSync(JSON.stringify({...old,emspOffers:[...old.emspOffers,...rows]}));
+   patches.set(path,release);
+   const target=finalInner.tiles.find(v=>v.file===t.file);
+   target.sha256=hash(release);target.bytes=release.length;
+ }
 }
 assert.equal(stored,89991); assert.equal(newIds.size,87); assert.equal(patches.size,6);
 for(const id of newIds)assert(!baseIds.has(id));
 const expectedChanged=[...patches.keys(),prefix+'manifest.json'].sort();
 assert.deepEqual(Object.keys(revised.files).filter(p=>revised.files[p]!==original.files[p]).sort(),expectedChanged);
-patches.set(prefix+'manifest.json',bytes(stage+'/inner.json'));
+const manifestBytes=delivery?Buffer.from(JSON.stringify(finalInner)):bytes(stage+'/inner.json');
+if(delivery)for(const [path,data] of patches)revised.files[path]=hash(data);
+patches.set(prefix+'manifest.json',manifestBytes);
+revised.files[prefix+'manifest.json']=hash(manifestBytes);
 assert.equal(hash(bytes(base+'/'+reviewPath)),original.files[reviewPath]);
 const review=load(base+'/'+reviewPath);
 assert.equal(review.platforms.electroverse.manifestSha256,original.files[prefix+'manifest.json']);
@@ -114,4 +130,4 @@ for(const [dest,path] of [['current.json','current.json'],['outer.json','data-ma
  put(stage+'/'+dest,execFileSync('git',['-C',base,'show',candidate+':'+path],{maxBuffer:32*1024*1024}));
 }
 checkTip();
-console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content}));
+console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content,candidateSha:finalPointer.manifestSha256,deliveryFormat:delivery}));
