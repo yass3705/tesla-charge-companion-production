@@ -34,7 +34,7 @@ jobs:
           import os, json, gzip, math, unicodedata, re
           from collections import Counter
           from build_switzerland_v9 import collect_national, norm_eid
-          from refresh_swiss_national import prepare, compile_inventory, index_inventory
+          from refresh_swiss_national import select_swiss_bundle, prepare, compile_inventory, index_inventory
           tmp=Path(os.environ["RUNNER_TEMP"])
           base=tmp/"runtime/data/v9"
           import hashlib
@@ -126,7 +126,7 @@ jobs:
                           continue
                       offer_pairs={pair for reason,pair in checks}
                       pairs.update(offer_pairs)
-                      plausible.append((entry["offerId"],offer_pairs))
+                      plausible.append(((entry["channel"],entry["position"]),offer_pairs))
                   forward,reverse=Counter(a for a,b in pairs),Counter(b for a,b in pairs)
                   exact=[(offer,edges) for offer,edges in plausible if all(forward[a]==reverse[b]==1 for a,b in edges)]
                   # Remove any surviving candidates contradicted by a second EVSE at the same site.
@@ -135,10 +135,22 @@ jobs:
                   safe={offer for offer,links in exact if all(left[a]==right[b]==1 for a,b in links)}
                   # Incumbent offers and station rows are atomic. No partial replacement.
                   channels=('directOffers','subscriptionOffers','emspOffers')
-                  held={x['offerId'] for x in review}
+                  held={(x['channel'],x['position']) for x in review}
+                  for x in review:
+                      orig=incumbent[x["channel"]][x["position"]]
+                      assert orig["id"]==x["offerId"] and (orig.get("evseIds") or [])==x["evseIds"]
+                  print("CH collisions",len(review)-len({x["offerId"] for x in review}),Counter(x["channel"] for x in review))
+                  retained=json.loads((out/'switzerland-offers.json').read_bytes())
+                  for channel in channels:
+                      assert retained.get(channel,[])==[o for i,o in enumerate(incumbent.get(channel,[])) if (channel,i) not in held]
+                  selected=select_swiss_bundle(base,out,review)
+                  assert selected==base and select_swiss_bundle(base,None,[])==base
+                  assert select_swiss_bundle(base,out,[])==base
+                  assert select_swiss_bundle(base,base,[])==base
+                  assert (selected/'switzerland-offers.json').read_bytes()==(base/'switzerland-offers.json').read_bytes()
                   before=sum(len(incumbent.get(c,[])) for c in channels)
                   assert len(review)==len(held)
-                  assert before==sum(len(incumbent.get(c,[])) for c in channels)
+                  assert before==len(held)+sum(len(retained.get(c,[])) for c in channels)
                   print('CH_PREVIEW',id,'before',before,'blocked',len(held),'strictCandidates',len(safe),'kept',before,'promoted',0)
                   accepted+=1
                   print(json.dumps({"artifact":id,"aliasAudit":{"tested":len(alias_candidates),"independentStrictRelationshipOffers":len(exact),"distinctOneToOneStationPairs":len(set().union(*(edges for offer,edges in exact))),"failedCriteria":bad,"ambiguousStationMigrationOffers":len(plausible)-len(exact)}}))
@@ -149,6 +161,6 @@ jobs:
               finally:
                   if 'feed' in locals():
                       del feed
-          assert accepted>=1
+          assert accepted==2
           PY
           test "$(git ls-remote origin refs/heads/v9-public-data | cut -f1)" = "$pin"
