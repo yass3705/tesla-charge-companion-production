@@ -73,14 +73,30 @@ patches.set('current.json',Buffer.from(JSON.stringify({...pointer,manifestSha256
 for(const [path,data] of patches)put(base+'/'+path,data);
 git('add','--',...patches.keys());
 assert.deepEqual(git('diff','--cached','--name-only').split('\n').sort(),[...patches.keys()].sort());
-const tree=git('write-tree'), make=()=>git('-c','user.name=local rehearsal','-c','user.email=rehearsal@example.invalid','commit-tree',tree,'-p',expected,'-m','Electroverse FR local validation only');
-const candidate=make(), local='refs/tcc-local/ev-fr-validation';
+const commit=(tree,parent,message)=>git('-c','user.name=local rehearsal','-c','user.email=rehearsal@example.invalid','commit-tree',tree,'-p',parent,'-m',message);
+// Production points to the immutable data commit, not the later pointer commit.
+git('restore','--staged','--','current.json');
+const content=commit(git('write-tree'),expected,'Electroverse FR data only in validation');
+const finalPointer={...pointer,revision:content,manifestSha256:hash(patches.get('data-manifest.json'))};
+put(base+'/current.json',finalPointer);
+git('add','--','current.json');
+const key=hash(JSON.stringify({country:'FR',provider:'Electroverse',journal:'313b109b2b68558766de941fa3c567b33e959670',base:expected,
+  manifest:finalPointer.manifestSha256,ids:[...newIds].sort()}));
+const candidate=commit(git('write-tree'),content,'Electroverse FR local validation only\n\nEV-Validation-Key: '+key);
+const local='refs/tcc-local/ev-fr-validation';
 git('update-ref',local,expected,'0000000000000000000000000000000000000000');
 git('update-ref',local,candidate,expected);
-assert.throws(()=>git('update-ref',local,candidate,expected)); // stale CAS refuses, including a peer not in this job
-assert.equal(git('rev-parse',local),candidate); // second application is a no-op
+assert.throws(()=>git('update-ref',local,expected,expected)); // stale compare-and-set cannot overwrite a concurrent tip
+assert.equal(git('rev-parse',local),candidate);
+const readback=JSON.parse(git('show',local+':current.json'));
+assert.deepEqual(readback,finalPointer);
+assert.equal(readback.revision,git('rev-parse',local+'^'));
+assert.equal(hash(execFileSync('git',['-C',base,'show',content+':data-manifest.json'])),readback.manifestSha256);
+assert.equal(git('diff','--name-only',content,candidate),'current.json');
+assert(git('log','-1','--format=%B',local).endsWith('EV-Validation-Key: '+key));
+for(const [path,data] of patches)if(path!=='current.json')assert.equal(hash(execFileSync('git',['-C',base,'show',content+':'+path])),hash(data));
 assert.deepEqual(git('diff','--name-only',expected,candidate).split('\n').sort(),[...patches.keys()].sort());
 git('update-ref',local,expected,candidate);
 assert.equal(git('rev-parse',local+'^{tree}'),git('rev-parse',expected+'^{tree}'));
 checkTip();
-console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse'}));
+console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content}));
