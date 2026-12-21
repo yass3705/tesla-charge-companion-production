@@ -5,7 +5,7 @@ const fingerprint=b=>createHash('sha256').update(b).digest('hex');
 const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
 const validTime=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(s)&&Number.isFinite(Date.parse(s));
 // Only a reviewed source change can register an actual issuer. Never accepts a dispatch input as authority.
-export const OFFICIAL_ISSUER=null; // pinned only after authorized real issuer is verified
+export const OFFICIAL_ISSUER=Object.freeze({id:463025699,path:'.github/workflows/ev-fr-existing-admission.yml',head:'7ef2ea5800fbca4800f8fade30cff5cc27066cfa'});
 export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,receiptBytes,parent,now}){
  assert(allowlist,'No approved native Data Lab issuer registered');
  assert.equal(approval.publication,true);
