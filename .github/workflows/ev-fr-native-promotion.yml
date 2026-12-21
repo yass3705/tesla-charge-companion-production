@@ -117,13 +117,13 @@ jobs:
           done
           [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
           [[ "$(current)" == "$prev" ]]
+          git -C production diff --name-only "$prev" "$next" > exact-scope.txt
+          test "$(wc -l < exact-scope.txt)" -eq 10
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
           export GIT_CONFIG_VALUE_0='!gh auth git-credential'
           # Only a normal fast-forward from the prevalidated parent; never force-push.
           git -C production push "$repo" "$next:$ref"
           [[ "$(current)" == "$next" ]]
-          git -C production diff --name-only "$prev" "$next" > exact-scope.txt
-          test "$(wc -l < exact-scope.txt)" -eq 10
           rollback_tree=$(git -C production rev-parse "$prev^{tree}")
           echo "Rollback anchor: public parent $prev, tree $rollback_tree. Restore only if public tip is exactly $next; otherwise restage a scoped inverse." >> "$GITHUB_STEP_SUMMARY"
           pointer=$(curl -fsSL --retry 2 --max-time 30 "$api/$next/current.json")
