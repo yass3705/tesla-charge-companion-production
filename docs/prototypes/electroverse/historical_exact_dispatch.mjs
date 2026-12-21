@@ -34,15 +34,12 @@ export async function main(){
  const ar=await json('/actions/artifacts/'+a.artifact,tok);
  assert.equal(ar.size_in_bytes>0&&ar.size_in_bytes<=1024*1024,true);
  assert.equal(ar.workflow_run?.id,a.run);
- const redir=await query(API+'/actions/artifacts/'+a.artifact+'/zip',tok);
- assert.equal(redir.status,302);
- const link=new URL(redir.headers.get('location'));
- assert.equal(link.protocol,'https:');
- assert(!link.username&&!link.password&&!link.port&&(link.hostname.endsWith('.blob.core.windows.net')||link.hostname==='objects.githubusercontent.com'));
- const zip=await query(link.href,'','application/octet-stream');assert.equal(zip.status,200);
- assert(zip.body);const chunks=[];let total=0;
- for await(const part of zip.body){total+=part.byteLength;assert(total<=1024*1024);chunks.push(Buffer.from(part));}
- const archiveBytes=Buffer.concat(chunks);
+ // The owner forwards the already downloaded official ZIP bytes; only GitHub's independently
+ // retrieved artifact digest can authenticate those bytes. Never consume a JSON-only assertion.
+ assert(typeof a.archiveBase64==='string' && a.archiveBase64.length<=3000 && /^[A-Za-z0-9+/]+={0,2}$/.test(a.archiveBase64));
+ const archiveBytes=Buffer.from(a.archiveBase64,'base64');
+ assert.equal(archiveBytes.toString('base64'),a.archiveBase64);
+ assert.equal(archiveBytes.length,ar.size_in_bytes);
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'tcc-native-admission-'));
  try{
    const archive=path.join(dir,'admission.zip');await fs.writeFile(archive,archiveBytes,{mode:0o600});
