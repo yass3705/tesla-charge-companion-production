@@ -1,0 +1,38 @@
+# Intentionally not in .github/workflows. Do not copy/enable without the authorized native issuer and live builder.
+name: Protected native Electroverse France additions
+on:
+  workflow_dispatch:
+    inputs:
+      publication:
+        type: boolean
+        default: false
+        required: true
+      approval:
+        type: string
+        description: Reviewed exact native run, artifact, digest, candidate, and public parent
+        required: true
+permissions: {}
+jobs:
+  verify:
+    if: >-
+      false && inputs.publication &&
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yass3705' && github.triggering_actor == 'yass3705' &&
+      github.run_attempt == 1
+    environment: ev-fr-production
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node docs/prototypes/electroverse/historical_exact_dispatch.mjs
+        env:
+          APPROVED: ${{ inputs.approval }}
+          EV_PUBLICATION: ${{ inputs.publication }}
