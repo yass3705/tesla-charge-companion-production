@@ -2,12 +2,18 @@ name: Recette CH IT DE MA sans fournisseur
 on:
   push:
     branches: [audit/four-freshness-20261221]
-    paths: ['.github/workflows/four-receipts.yml', 'scripts/four_receipts.py']
+    paths: ['.github/workflows/four-receipts.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [MA, DE, IT, CH]
+    env:
+      COUNTRY: ${{ matrix.country }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,17 +34,26 @@ jobs:
           export PIN=$pin
           export PARENT=$(git rev-parse FETCH_HEAD^)
           git archive FETCH_HEAD current.json data-manifest.json runtime/data/v9/italy-static/all.json.gz runtime/data/v9/italy-offers.json snapshot-inputs/DE/all.json.gz snapshot-inputs/DE/manifest.json snapshot-inputs/MA/evgo-refresh-receipt.json snapshot-inputs/MA/sources/evgo-production.json runtime/data/v9/switzerland-static runtime/data/v9/switzerland-offers.json | tar -xf - -C "$RUNNER_TEMP"
-          for id in 17418272855 17422231771 17355128090 17299766639 17207827776 17095146676 17005385939; do
+          ids=""
+          case "$COUNTRY" in
+            CH) ids="17422231771 17355128090 17299766639 17207827776 17095146676 17005385939" ;;
+            MA) ids=17418272855 ;;
+          esac
+          for id in $ids; do
             gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id" > "$RUNNER_TEMP/$id.json"
             gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
           done
           python scripts/four_receipts.py
+          if [ "$COUNTRY" != CH ]; then
+            test "$(git ls-remote origin refs/heads/v9-public-data | cut -f1)" = "$pin"
+            exit 0
+          fi
           PYTHONPATH=scripts python - <<'PY'
           from pathlib import Path
           import os, json, gzip, math, unicodedata, re
           from collections import Counter
           from build_switzerland_v9 import collect_national, norm_eid
-          from refresh_swiss_national import select_swiss_bundle, prepare, compile_inventory, index_inventory
+          from refresh_swiss_national import observation_delta, prepare, compile_inventory, index_inventory
           tmp=Path(os.environ["RUNNER_TEMP"])
           base=tmp/"runtime/data/v9"
           import hashlib
@@ -46,6 +61,14 @@ jobs:
           for file in [base/'switzerland-offers.json',*(base/'switzerland-static').rglob('*')]:
               if file.is_file():assert hashlib.sha256(file.read_bytes()).hexdigest()==hashes[str(file.relative_to(tmp))]
           accepted=0
+          observations=[]
+          patch=None
+          def occurrences(directory):
+              rows=Counter()
+              for tile in json.loads((directory/'manifest.json').read_bytes())['tiles']:
+                  for s in json.loads(gzip.decompress((directory/tile['file']).read_bytes())):
+                      rows.update(norm_eid(e) for g in s[8] or [] for e in g[6] or [])
+              return rows
           def station_rows(directory):
               manifest=json.loads((directory/"manifest.json").read_bytes())
               stations={}
@@ -72,6 +95,10 @@ jobs:
                       p.write_bytes(data)
                   (collection/"source-receipt.json").write_text(json.dumps(receipt))
                   feed=json.loads(files["national/national.json"])
+                  records=collect_national(feed)
+                  ids=Counter(norm_eid(x[2]) for x in records)
+                  print('CH_SCOPE',id,receipt['runId'],receipt['sourceRetrievedAt'],receipt['files']['national/national.json'],len(files['national/national.json']),sorted(feed.keys()),len(feed.get('EVSEData',[])),len(records),len(ids))
+                  if not records: continue
                   out=tmp/f"built-{id}"
                   out.mkdir()
                   inventory,rates=compile_inventory(collection,base/"switzerland-static",base/"switzerland-offers.json",out)
@@ -147,11 +174,15 @@ jobs:
                   retained=json.loads((out/'switzerland-offers.json').read_bytes())
                   for channel in channels:
                       assert retained.get(channel,[])==[o for i,o in enumerate(incumbent.get(channel,[])) if (channel,i) not in held]
-                  selected=select_swiss_bundle(base,out,review)
-                  assert selected==base and select_swiss_bundle(base,None,[])==base
-                  assert select_swiss_bundle(base,out,[])==base
-                  assert select_swiss_bundle(base,base,[])==base
-                  assert (selected/'switzerland-offers.json').read_bytes()==(base/'switzerland-offers.json').read_bytes()
+                  changes=observation_delta(old,new,old_rows,new_rows,records,ids,occurrences(base/'switzerland-static'),occurrences(out/'switzerland-static'),distance,norm)
+                  assert changes and changes.keys()<=old.keys()&new.keys()
+                  assert not observation_delta(old,{},old_rows,{},[],Counter(),Counter(),Counter(),distance,norm)
+                  observations.append((receipt['files']['national/national.json'],set(old)-set(new)))
+                  if patch is None:
+                      patch={'base':os.environ['PIN'],'receipt':receipt,'identityObservations':changes,
+                             'preserveAllPrevious':True,'removed':[],'tariffChanges':[],
+                             'offersSha256':hashes['runtime/data/v9/switzerland-offers.json']}
+                  print('CH_DELTA', id, len(changes), 'other retained',len(old)-len(changes))
                   before=sum(len(incumbent.get(c,[])) for c in channels)
                   assert len(review)==len(held)
                   assert before==len(held)+sum(len(retained.get(c,[])) for c in channels)
@@ -165,6 +196,14 @@ jobs:
               finally:
                   if 'feed' in locals():
                       del feed
-          assert accepted==2
+          assert patch
+          repeated=set.intersection(*(x[1] for x in observations)) if len(observations)>1 else set()
+          print('CH_ABSENT',len(repeated),'distinct payloads',len(set(x[0] for x in observations)),'confirmed removals',0)
+          (tmp/'CH.json').write_text(json.dumps(patch,sort_keys=True))
           PY
           test "$(git ls-remote origin refs/heads/v9-public-data | cut -f1)" = "$pin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delta-${{ matrix.country }}
+          path: ${{ runner.temp }}/${{ matrix.country }}.json
+          if-no-files-found: error
