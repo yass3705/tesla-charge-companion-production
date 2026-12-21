@@ -5,6 +5,9 @@ on:
     paths:
       - .github/workflows/ev-fr-historical-exact-validation.yml
       - docs/prototypes/electroverse/historical_exact_consumer.mjs
+      - docs/prototypes/electroverse/historical_exact_admission.mjs
+      - docs/prototypes/electroverse/historical_exact_dispatch.mjs
+      - docs/prototypes/electroverse/test_historical_exact_admission.mjs
 permissions:
   contents: read
 jobs:
@@ -32,6 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          node --test docs/prototypes/electroverse/test_historical_exact_admission.mjs
           cd lab
           node --test tests/ev_fr_historical_identity.test.mjs tests/ev_fr_pricing_qualification.test.mjs tests/ev_fr_historical_exact_g5_draft.test.mjs
           work="$RUNNER_TEMP/tcc-ev-browser"
