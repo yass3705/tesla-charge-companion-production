@@ -122,6 +122,10 @@ jobs:
           # Only a normal fast-forward from the prevalidated parent; never force-push.
           git -C production push "$repo" "$next:$ref"
           [[ "$(current)" == "$next" ]]
+          git -C production diff --name-only "$prev" "$next" > exact-scope.txt
+          test "$(wc -l < exact-scope.txt)" -eq 10
+          rollback_tree=$(git -C production rev-parse "$prev^{tree}")
+          echo "Rollback anchor: public parent $prev, tree $rollback_tree. Restore only if public tip is exactly $next; otherwise restage a scoped inverse." >> "$GITHUB_STEP_SUMMARY"
           pointer=$(curl -fsSL --retry 2 --max-time 30 "$api/$next/current.json")
           [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
           jq -c '{publication:true,publicParent,candidateSha,pointerCommit,reconstructed,retained}' protected-candidate.json | tee -a "$GITHUB_STEP_SUMMARY"
