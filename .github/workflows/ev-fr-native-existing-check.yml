@@ -1,0 +1,75 @@
+name: Electroverse existing guarded handoff preflight
+on:
+  push:
+    branches: [release/ev-fr-existing-promotion-20261221]
+    paths: [.github/workflows/ev-fr-native-existing-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/release/ev-fr-existing-promotion-20261221'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - name: Verify the owner-issued official source receipt
+        run: cp docs/prototypes/electroverse/native_existing_{dispatch,dispatch_fixture}.mjs && sed -i s@refs/heads/main@refs/heads/release/ev-fr-existing-promotion-20261221@g docs/prototypes/electroverse/native_existing_dispatch_fixture.mjs && node docs/prototypes/electroverse/native_existing_dispatch_fixture.mjs > "$RUNNER_TEMP/verified-native.json"
+        env:
+          APPROVED: "{\"publication\":true,\"evidence\":\"historical-exact-verified\",\"parent\":\"d593276b7a42c69472198f80b45dd8a5b62f562c\",\"run\":50898773179,\"artifact\":17478619955,\"archiveSha\":\"ef875666115b7603342e21558b3fbb1a63333cec14ce4fd4d8226125886646d9\",\"receiptSha\":\"7e7afbdd859cc967e1e9db85cc4b72ebf27e3fc588afda70590b1c785b137ed1\",\"candidateSha\":\"fbb9af41c122663affd50b7d7a2cd650b0675d491abc82369d593c9b0e42d126\",\"archiveBase64\":\"UEsDBBQACAAIAKColV0AAAAAAAAAAAAAAAAOAAAAYWRtaXNzaW9uLmpzb27NVE2P3DYMvc+vMHyOG5H6nlsSbNBbg01PKXqgKCqj1BkvZI+bIMh/L+yZ7e6hh/SWiww9vkc+k4S+Hbqun/kkn6k/dn2mhYaR0ktZh9IG+UK8DPKlzks9fxwof67zXKfzyxX6F5syC9cN2LRbdBnK1IaHNi3Ci+Th4ZLGyrRslF1wqvMytco0vhkn/qs/doXGWfbYc/JzXNaa5cyyFXnS38yt0mqpkq/pebqcl/Z1Y769v0IPbdr0bcPuRuGlTau0Wa7RdtlqWRVi8F6Djzta5/ki7VehvKm8FBSyQamSmMz2DYWyaMWlWGb0yjkudKtHTc7L3kwbNXqXPBlkF41HiKEElYzNOZBNDot1yDfrdM410yLvT/soSkqRigEGROc0lZKtSj57Qs7OqqSct9lEoMQBtYtbOY5JicEM6K5ZP8pZ2mNL+9KGsa4yoEIHiDAovNLGaXMM+Hi5F5b6sP+FLQY82UIsqjjDUhK7HLKLCQL6wBF9ZEiIqNFAxoROK3ZsxGGyt0X5NF3amcYtIWA0yqhknZdU0AaxIhQYSZgMgdMqegvmKjzTUld5c6J6vjWGjIVEAJSzzh4AvYsmsNUWTYg+EosHKoGLCymmFI1h0ZFcLsFnum1Kbavcy/rv9uoAJnMJMbGPCj2g0ZgkaXE6J59NLpg10pP6ZidrTASWPPmsrdbaGa+y2AABSkyOIpniSonaOdHBh2KRHZJAgCD+Zudxx19/fZe5P3Z/HLqu677t57ZUO9i/vX/97u5O371SRikDatfuhCnN0lbJr/aZbfMdAAeE31Ed0R0h/gLgPjzxG/39/kRo3d5RNIW1Y01ZE2OKUQEAWe8yRGfJG6VQFVE26Kwt5UiYrA2FHBMK93vW7y9+wLOKP5fnQ9f9eR0AtbHKvPz246b6kZb/qdgflv9gwlHZo1Ifnr1i/bHDw/fDP1BLBwhSJtLEwwIAAKEFAABQSwECLQMUAAgACACgqJVdUibSxMMCAAChBQAADgAAAAAAAAAAACAApIEAAAAAYWRtaXNzaW9uLmpzb25QSwUGAAAAAAEAAQA8AAAA/wIAAAAA\",\"lot\":12}"
+          EV_PUBLICATION: 'true'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 8d97afeb2d0afa5b35a15e7899a3b4b1f97ea3f0
+          path: lab
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Independently re-derive both reviewed prices and protect against overlap
+        shell: bash
+        env:
+          EV_PUBLICATION: 'false'
+          PRICE_QUAL: '1'
+          TCC_BROWSER_REVIEW: '1'
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/verified-native.json"
+          export JOURNAL_SHA=$(jq -er .journal "$receipt") JOURNAL_CHAIN_SHA=$(jq -er .nativeChainSha "$receipt") JOURNAL_LOT=$(jq -er .lot "$receipt") TCC_TIP=$(jq -er .parent "$receipt") CANDIDATE_SHA=$(jq -er .candidateSha "$receipt")
+          cd lab
+          work="$RUNNER_TEMP/ev"
+          mkdir "$work"
+          cp scripts/ev_fr_{incremental_replay,incremental_rehearsal,historical_identity,historical_exact_g5_draft,pricing_qualification,existing_replacement,existing_replacement_cas,existing_replacement_browser}.mjs "$work/"
+          cd "$work"
+          lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
+          prod=https://github.com/yass3705/tesla-charge-companion-production.git
+          [[ "$JOURNAL_SHA" =~ ^[a-f0-9]{40}$ && "$TCC_TIP" =~ ^[a-f0-9]{40}$ && "$JOURNAL_CHAIN_SHA" =~ ^[a-f0-9]{64}$ && "$JOURNAL_LOT" =~ ^[0-9]{1,4}$ ]]
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$(git ls-remote --exit-code "$prod" refs/heads/v9-public-data | cut -f1)" == "$TCC_TIP" ]]
+          git -c credential.helper= clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b ev-fr-journal/fr-live-20261221-02 "$lab" journal
+          git -C journal merge-base --is-ancestor "$JOURNAL_SHA" refs/remotes/origin/ev-fr-journal/fr-live-20261221-02
+          git -C journal checkout -q --detach "$JOURNAL_SHA"
+          git -c credential.helper= clone -q --depth=2 --no-checkout --no-tags --filter=blob:none --single-branch -b v9-public-data "$prod" production
+          git -C production fetch --depth=2 origin "$TCC_TIP"
+          git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/platforms/electroverse/
+          git -C production checkout -q --detach FETCH_HEAD
+          curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
+          curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
+          curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
+          node ev_fr_incremental_rehearsal.mjs journal production old-map.json > qualification.json
+          node ev_fr_existing_replacement.mjs production verified-replacement-inputs-local.json staged-update > staged-report.json
+          jq -e --arg sha "$CANDIDATE_SHA" '.candidateSha==$sha and .publication==false and .replacements==2' staged-report.json
+          node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync as read} from 'node:fs';
+          const p=x=>JSON.parse(read(x));
+          const a=p(process.env.RUNNER_TEMP+'/verified-native.json'), x=p('verified-replacement-inputs-local.json'), e=p('staged-report.json');
+          const origin=p('ev-fr-native-dossier-non-promotable.json').origin;
+          assert.equal(x.lot,a.lot);assert.equal(x.lotReceipt,a.lotReceipt);
+          assert.equal(origin.journalCommit,a.journal);assert.equal(origin.nativeChainSha,a.nativeChainSha);
+          assert.equal(origin.irveVersion,a.irveSha);assert.equal(e.parentRevision,a.irveRevision);
+          assert.deepEqual(x.rows.map(z=>({pdc:z.id,observedAt:z.observedAt,rawSha256:z.sourceRawSha256})),a.evidenceByPdc);
+          assert.equal(e.baselineCount,e.afterCount);assert.equal(e.candidateSha,a.candidateSha);
+          JS
