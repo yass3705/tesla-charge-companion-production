@@ -130,4 +130,4 @@ for(const [dest,path] of [['current.json','current.json'],['outer.json','data-ma
  put(stage+'/'+dest,execFileSync('git',['-C',base,'show',candidate+':'+path],{maxBuffer:32*1024*1024}));
 }
 checkTip();
-console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content,candidateSha:finalPointer.manifestSha256,deliveryFormat:delivery}));
+console.log(JSON.stringify({publication:false,officialAdmission:false,publicParent:expected,reconstructed:87,retained:89991,files:patches.size,rollback:'exact_git_tree',source:'historical-exact-verified',scope:'FR:Electroverse',key,content,candidateSha:finalPointer.manifestSha256,pointerCommit:candidate,deliveryFormat:delivery}));
