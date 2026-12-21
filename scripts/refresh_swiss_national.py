@@ -116,15 +116,25 @@ def compile_inventory(collection, baseline_static, baseline_offers, output):
              "excluded":excluded, "requalifiedAgainstNationalArtifactId":receipt["artifactId"]}
     return receipt, rates
 
-def select_swiss_bundle(baseline, candidate, review):
-    """Treat station rows and prices as an indivisible pair for release review."""
-    if not candidate or review or not (candidate / "switzerland-static/manifest.json").is_file():
-        return baseline
-    old = json.loads((baseline / "switzerland-offers.json").read_bytes())
-    newer = json.loads((candidate / "switzerland-offers.json").read_bytes())
-    if old != newer or not old.get("directOffers"):
-        return baseline
-    before, after = (index_inventory(d / "switzerland-static") for d in (baseline, candidate))
-    if not before or any(after.get(key) != rows for key, rows in before.items()):
-        return baseline
-    return candidate
+
+def observation_delta(old, new, original, latest, feed, raw_counts, old_counts, new_counts, distance, norm):
+    """Attach only identity evidence. No change to a price or its verification date."""
+    updates = {}
+    for _, _, raw_key, record in feed:
+        key = swiss.norm_eid(raw_key)
+        if not key or raw_counts[key] != 1 or old_counts[key] != 1 or new_counts[key] != 1:
+            continue
+        if len(old.get(key, ())) != 1 or old[key] != new.get(key):
+            continue
+        station, current, power = next(iter(old[key]))
+        a, b = original.get(station), latest.get(station)
+        if not a or not b or not current or not power or power <= 0:
+            continue
+        if not all(norm(a[i]) and norm(a[i]) == norm(b[i]) for i in (2,5)):
+            continue
+        if a[7] != b[7] or not distance(a,b) <= 20:
+            continue
+        if (record.get('Address') or {}).get('Country') not in ('CH','CHE'):
+            continue
+        updates[key] = dict(station=station, current=current, power=power, rawId=raw_key)
+    return updates
