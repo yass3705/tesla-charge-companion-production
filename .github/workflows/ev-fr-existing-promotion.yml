@@ -63,12 +63,19 @@ jobs:
           VERIFIED_RECEIPT: ${{ needs.verify_receipt.outputs.receipt }}
         run: |
           set -euo pipefail
-          jq -ce 'select(.schema=="data-lab/ev-fr-exact-existing-admission/v1" and .publication==false and .count==2)' <<< "$VERIFIED_RECEIPT" > "$RUNNER_TEMP/verified-native.json"
+          jq -ce 'select(.schema=="data-lab/ev-fr-exact-existing-admission/v2" and .publication==false and .count>0 and .count==(.additions+.replacements))' <<< "$VERIFIED_RECEIPT" > "$RUNNER_TEMP/verified-native.json"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
           ref: 8d97afeb2d0afa5b35a15e7899a3b4b1f97ea3f0
           path: lab
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 2d23abf31114259707dc9f7007ccf3fb468e8400
+          path: delta
           persist-credentials: false
           sparse-checkout: scripts
       - name: Independently re-derive both reviewed prices and protect against overlap
@@ -85,6 +92,7 @@ jobs:
           work="$RUNNER_TEMP/ev"
           mkdir "$work"
           cp scripts/ev_fr_{incremental_replay,incremental_rehearsal,historical_identity,historical_exact_g5_draft,pricing_qualification,existing_replacement,existing_replacement_cas,existing_replacement_browser}.mjs "$work/"
+          cp "$GITHUB_WORKSPACE"/delta/scripts/ev_fr_{incremental_rehearsal,existing_replacement,existing_replacement_cas}.mjs "$work/"
           cd "$work"
           lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
           prod=https://github.com/yass3705/tesla-charge-companion-production.git
@@ -103,7 +111,7 @@ jobs:
           curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
           node ev_fr_incremental_rehearsal.mjs journal production old-map.json > qualification.json
           node ev_fr_existing_replacement.mjs production verified-replacement-inputs-local.json staged-update > staged-report.json
-          jq -e --arg sha "$CANDIDATE_SHA" '.candidateSha==$sha and .publication==false and .replacements==2' staged-report.json
+          jq -e --arg sha "$CANDIDATE_SHA" '.candidateSha==$sha and .publication==false and .additions>=0 and .replacements>=0 and (.replacements+.additions>0)' staged-report.json
           node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
@@ -114,8 +122,8 @@ jobs:
           assert.equal(x.lot,a.lot);assert.equal(x.lotReceipt,a.lotReceipt);
           assert.equal(origin.journalCommit,a.journal);assert.equal(origin.nativeChainSha,a.nativeChainSha);
           assert.equal(origin.irveVersion,a.irveSha);assert.equal(e.parentRevision,a.irveRevision);
-          assert.deepEqual(x.rows.map(z=>({pdc:z.id,observedAt:z.observedAt,rawSha256:z.sourceRawSha256})),a.evidenceByPdc);
-          assert.equal(e.baselineCount,e.afterCount);assert.equal(e.candidateSha,a.candidateSha);
+          assert.deepEqual([...x.rows,...x.additions].map(z=>({pdc:z.id,observedAt:z.observedAt,rawSha256:z.sourceRawSha256})),a.evidenceByPdc);
+          assert.equal(e.additions,a.additions);assert.equal(e.replacements,a.replacements);assert.equal(e.baselineCount+e.additions,e.afterCount);assert.equal(e.candidateSha,a.candidateSha);
           JS
       - name: Advance only the independently proved preimage under the public lock
         shell: bash
