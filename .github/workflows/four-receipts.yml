@@ -21,6 +21,10 @@ jobs:
           pin=5aafa7662f030679eb005a9d58b662ed0f0453c7
           test "$(git ls-remote origin refs/heads/v9-public-data | cut -f1)" = "$pin"
           git fetch --depth=2 origin "$pin"
+          curl -fsS --retry 2 https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/bridge.js -o "$RUNNER_TEMP/bridge.js"
+          grep -F 'v9-public-data/current.json' "$RUNNER_TEMP/bridge.js"
+          curl -fsS https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/v9-public-data/current.json -o "$RUNNER_TEMP/public.json"
+          git show "$pin:current.json" | cmp - "$RUNNER_TEMP/public.json"
           export PIN=$pin
           export PARENT=$(git rev-parse FETCH_HEAD^)
           git archive FETCH_HEAD current.json data-manifest.json runtime/data/v9/italy-static/all.json.gz runtime/data/v9/italy-offers.json snapshot-inputs/DE/all.json.gz snapshot-inputs/DE/manifest.json snapshot-inputs/MA/evgo-refresh-receipt.json snapshot-inputs/MA/sources/evgo-production.json runtime/data/v9/switzerland-static runtime/data/v9/switzerland-offers.json | tar -xf - -C "$RUNNER_TEMP"
