@@ -2,7 +2,7 @@ name: Recette CH IT DE MA sans fournisseur
 on:
   push:
     branches: [audit/four-freshness-20261221]
-    paths: ['.github/workflows/four-receipts.yml']
+    paths: ['.github/workflows/four-receipts.yml', 'scripts/four_receipts.py', 'scripts/refresh_swiss_national.py']
 permissions:
   contents: read
   actions: read
