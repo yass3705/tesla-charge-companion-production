@@ -15,7 +15,7 @@ const fail=()=>{
 const query=(url,auth,accept='application/vnd.github+json')=>fetch(url,{redirect:'manual',signal:AbortSignal.timeout(30000),headers:{
  accept,'x-github-api-version':'2022-11-28',...(auth?{authorization:'Bearer '+auth}:{})
 }});
-const json=async(s,auth)=>{const r=await query(API+s,auth);assert.equal(r.status,200);return r.json();};
+const json=async(s,auth)=>{const r=await query(API+s,auth);assert.equal(r.status,200,`Official receipt metadata ${s} (rate remaining: ${r.headers.get('x-ratelimit-remaining')??'unknown'})`);return r.json();};
 const run=(bin,args,opts={})=>{
  const r=spawnSync(bin,args,{...opts,maxBuffer:2*1024*1024,timeout:60000});
  assert(!r.error&&r.status===0,'Failed '+bin+' verification');return r.stdout;
@@ -27,7 +27,8 @@ export async function main(){
  assert.equal(process.env.GITHUB_ACTOR,'yass3705');assert.equal(process.env.GITHUB_TRIGGERING_ACTOR,'yass3705');
  const a=JSON.parse(process.env.APPROVED);
  assert(Number.isSafeInteger(a.run)&&a.run>0&&Number.isSafeInteger(a.artifact)&&a.artifact>0);
- const tok='';
+ const tok=process.env.GH_TOKEN;
+ assert(typeof tok==='string'&&tok.length>0,'Expected same-workflow GitHub read token');
  const parent=run('git',['-c','credential.helper=','ls-remote','--exit-code',PUBLIC,ref],{encoding:'utf8'}).split(/\s/)[0];
  assert.equal(parent,a.parent,'public parent changed');
  const rr=await json('/actions/runs/'+a.run,tok);
