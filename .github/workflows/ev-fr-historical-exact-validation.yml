@@ -57,4 +57,16 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/tcc-ev-browser"
           npm install --no-save --ignore-scripts playwright@1.56.1
+          python3 - <<'PY'
+          from pathlib import Path
+          script=Path('ev_fr_browser_qualification.mjs')
+          s=script.read_text()
+          def change(old,new):
+              global s
+              assert s.count(old)==1, old
+              s=s.replace(old,new)
+          change("    const root=prefix+rev+'/';","    const root=prefix+JSON.parse(readFileSync(folder+'/current.json')).revision+'/';")
+          change("    return r.fallback();\n  });","    if(p===root+'snapshot-inputs/FR/irve-source-review.json.gz')return replace(folder+'/review.json.gz','application/octet-stream');\n    if(p.startsWith(root))return r.continue({url:repo+rev+'/'+p.slice(root.length)});\n    return r.fallback();\n  });")
+          script.write_text(s)
+          PY
           node ev_fr_browser_qualification.mjs
