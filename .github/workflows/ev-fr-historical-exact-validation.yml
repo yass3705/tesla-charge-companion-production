@@ -1,0 +1,60 @@
+name: Electroverse France historical exact — production validation only
+on:
+  push:
+    branches: [draft/electroverse-scope-guard]
+    paths:
+      - .github/workflows/ev-fr-historical-exact-validation.yml
+      - docs/prototypes/electroverse/historical_exact_consumer.mjs
+permissions:
+  contents: read
+jobs:
+  qualification:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/draft/electroverse-scope-guard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      EV_PUBLICATION: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: 9622c3900a13cbc140058e908de034b9ba7f30d1
+          path: lab
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+      - name: Verify native Data Lab journal, reconstitute pricing, exercise Production CAS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd lab
+          node --test tests/ev_fr_historical_identity.test.mjs tests/ev_fr_pricing_qualification.test.mjs tests/ev_fr_historical_exact_g5_draft.test.mjs
+          work="$RUNNER_TEMP/tcc-ev-browser"
+          mkdir -p "$work"
+          cp scripts/ev_fr_{historical_identity,historical_replay,pricing_qualification,pricing_rehearsal,browser_qualification,historical_exact_g5_draft}.mjs "$work/"
+          cd "$work"
+          export GIT_TERMINAL_PROMPT=0
+          git -c credential.helper= clone -q --no-tags --no-checkout --filter=blob:none --single-branch -b ev-fr-journal/fr-live-20261221-01 https://github.com/yass3705/tesla-charge-companion-data-lab.git journal
+          git -C journal checkout -q --detach 313b109b2b68558766de941fa3c567b33e959670
+          git -c credential.helper= clone -q --depth=2 --single-branch --no-tags --filter=blob:none --no-checkout -b v9-public-data https://github.com/yass3705/tesla-charge-companion-production.git production
+          git -C production fetch --depth=2 origin e8943fc3e317b649aea4b99d937b2f73101c08ee
+          git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/platforms/electroverse/
+          git -C production checkout -q --detach FETCH_HEAD
+          curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
+          curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
+          curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
+          TCC_HISTORICAL_G5_DRAFT=1 PRICE_QUAL=1 TCC_BROWSER_REVIEW=1 node ev_fr_pricing_rehearsal.mjs journal production old-map.json > producer-summary.json
+          node "$GITHUB_WORKSPACE/docs/prototypes/electroverse/historical_exact_consumer.mjs" production candidate-browser-review producer-summary.json
+
+      - name: Verify TCC Pages entrypoint at desktop and mobile widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tcc-ev-browser"
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node ev_fr_browser_qualification.mjs
