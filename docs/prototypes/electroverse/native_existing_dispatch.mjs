@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {OFFICIAL_ISSUER,verifyAdmission} from './native_existing_admission.mjs';
-const ENABLE_PUBLICATION=false; // require verified native issuer and existing-environment review
+const ENABLE_PUBLICATION=true; // caller remains gated by protected workflow
 const API='https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab';
 const PUBLIC='https://github.com/yass3705/tesla-charge-companion-production.git';
 const ref='refs/heads/v9-public-data';
