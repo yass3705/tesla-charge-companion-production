@@ -11,7 +11,35 @@ on:
         description: 'Exact official native receipt, ZIP digest and current public parent'
 permissions: {}
 jobs:
+  verify_receipt:
+    if: >-
+      inputs.publication && github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      receipt: ${{ steps.official.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - name: Authenticate native receipt using GitHub actions read token only
+        id: official
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED: ${{ inputs.approval }}
+          EV_PUBLICATION: ${{ inputs.publication }}
+        run: |
+          set -euo pipefail
+          node docs/prototypes/electroverse/native_existing_dispatch.mjs > verified-native.json
+          printf 'receipt=%s\n' "$(jq -ce . verified-native.json)" >> "$GITHUB_OUTPUT"
   publish:
+    needs: verify_receipt
     if: >-
       inputs.publication && github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
       github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1
@@ -29,11 +57,13 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: docs/prototypes/electroverse
-      - name: Verify the owner-issued official source receipt
-        run: node docs/prototypes/electroverse/native_existing_dispatch.mjs > "$RUNNER_TEMP/verified-native.json"
+      - name: Bind protected write to the authenticated same-workflow native receipt
+        shell: bash
         env:
-          APPROVED: ${{ inputs.approval }}
-          EV_PUBLICATION: ${{ inputs.publication }}
+          VERIFIED_RECEIPT: ${{ needs.verify_receipt.outputs.receipt }}
+        run: |
+          set -euo pipefail
+          jq -ce 'select(.schema=="data-lab/ev-fr-exact-existing-admission/v1" and .publication==false and .count==2)' <<< "$VERIFIED_RECEIPT" > "$RUNNER_TEMP/verified-native.json"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
