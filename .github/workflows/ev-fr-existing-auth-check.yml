@@ -1,0 +1,37 @@
+name: Electroverse official metadata least privilege check
+on:
+  push:
+    branches: [review/ev-fr-existing-auth-check]
+    paths: [.github/workflows/ev-fr-existing-auth-check.yml]
+permissions:
+  actions: read
+jobs:
+  verify:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-existing-auth-check'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check official source and artifact metadata using existing read-scoped job token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab';
+          const requests=[['run','/actions/runs/50898773179'],['artifact','/actions/artifacts/17478619955']];
+          const records=await Promise.all(requests.map(async ([name,path])=>{
+            const r=await fetch(base+path,{redirect:'error',signal:AbortSignal.timeout(20000),headers:{
+              accept:'application/vnd.github+json','x-github-api-version':'2022-11-28',authorization:'Bearer '+process.env.GH_TOKEN
+            }});
+            const j=await r.json();
+            const failure=String(j.message??'').match(/(?:secondary )?rate limit|Resource not accessible|Bad credentials|Not Found/i)?.[0]??null;
+            console.log(JSON.stringify({name,status:r.status,remaining:r.headers.get('x-ratelimit-remaining'),resource:r.headers.get('x-ratelimit-resource'),failure}));
+            assert.equal(r.status,200,name);
+            return j;
+          }));
+          assert.equal(records[0].id,50898773179);
+          assert.equal(records[0].head_sha,'7ef2ea5800fbca4800f8fade30cff5cc27066cfa');
+          assert.equal(records[1].id,17478619955);
+          assert.equal(records[1].workflow_run.id,records[0].id);
+          assert.equal(records[1].digest,'sha256:ef875666115b7603342e21558b3fbb1a63333cec14ce4fd4d8226125886646d9');
+          JS
