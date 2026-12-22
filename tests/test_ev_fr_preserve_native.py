@@ -24,8 +24,7 @@ class Preservation(unittest.TestCase):
     def test_exact_native_preserves_and_holds(self):
         with tempfile.TemporaryDirectory() as work:
             prior,now=Path(work)/"old",Path(work)/"new"
-            legacy=make_offer("B",.49);legacy["metadata"]={"identityEvidence":"historical-exact-verified","verified":True,"checkedAt":"2026-12-21T01:00:00Z"}
-            old=data(prior,[make_offer("A",.58),legacy,make_offer("C",.37),make_offer("D",.35,False)],"ABCD")
+            old=data(prior,[make_offer("A",.58),make_offer("B",.49),make_offer("C",.37),make_offer("D",.35,False)],"ABCD")
             new=data(now,[make_offer("A",.79,False),make_offer("X",.46,False)],"ABX")
             baseline=new["files"].copy()
             r=preserve(prior,now,old,new)
@@ -50,3 +49,15 @@ class Preservation(unittest.TestCase):
             old=data(prior,[make_offer("A",.58)],"A");new=data(now,[],"A")
             (prior/(PREFIX+"t_97_3.json.gz")).write_bytes(b"tamper")
             with self.assertRaisesRegex(ValueError,"Unverified"):preserve(prior,now,old,new)
+
+    def test_exact_native_v1_allowlist_no_inline_hashes(self):
+        with tempfile.TemporaryDirectory() as work:
+            prior,now=Path(work)/"old",Path(work)/"new"
+            row=make_offer("ALLEGO6000181",.58,False)
+            row["id"]="local-preview:FRALLEGO6000181"
+            row["metadata"]={"identityEvidence":"historical-exact-verified","publication":False,"sourceStatus":"AVAILABLE","checkedAt":"2026-12-21T01:00:00Z"}
+            rogue=make_offer("FAKE99",.49,False)
+            rogue["id"]="local-preview:FRFAKE99";rogue["metadata"]=row["metadata"]
+            old=data(prior,[row,rogue],["ALLEGO6000181","FAKE99"])
+            new=data(now,[],["ALLEGO6000181","FAKE99"])
+            self.assertEqual(preserve(prior,now,old,new)["counts"],{"restored_missing":1})

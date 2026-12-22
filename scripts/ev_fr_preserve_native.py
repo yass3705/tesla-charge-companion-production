@@ -14,6 +14,11 @@ PREFIX="snapshot-inputs/FR/platforms/electroverse/"
 STATIC="runtime/data/v9/france-static/all.json.gz"
 REVIEW="snapshot-inputs/FR/irve-source-review.json.gz"
 HEX=re.compile(r"[a-f0-9]{64}")
+# Exact 87 previously published native v1 offers. Official admission 50878825138,
+# protected deployment 50879569263; immutable public tree d593276b7a42c69472198f80b45dd8a5b62f562c.
+# This allowlist is preservation-only: it does not authorize a new source price.
+LEGACY_V1_PDCS=frozenset("""FRALLEGO6000181 FRALLEGO6000182 FRALLEGO6000221 FRALLEGO6000222 FRALLEGO6000461 FRALLEGO6000462 FRALLEGO6000471 FRALLEGO6000472 FRALLEGO6000601 FRALLEGO6000602 FRALLEGO6000611 FRALLEGO6000612 FRALLEGO6000641 FRALLEGO6000642 FRALLEGO6000681 FRALLEGO6000682 FRALLEGO6001181 FRALLEGO6001182 FRALLEGO6001191 FRALLEGO6001192 FRALLEGO6002111 FRALLEGO6002121 FRALLEGO6002122 FRALLEGO6002321 FRALLEGO6002322 FRALLEGO6002331 FRALLEGO6002332 FRALLEGO8001711 FRALLEGO8001712 FRALLEGO8001721 FRALLEGO8001722 FRALLEGO8001811 FRALLEGO8001812 FRALLEGO8001821 FRALLEGO8001822 FRBPEE3EA0070816 FRBPEE3EA0070817 FRECHECAXKX1 FRECHECAXKX2 FRECHECAXKX3 FRECHECFHNC1 FRECHECFHNC2 FRECHECGRBX1 FRECHECGRBX2 FRECHECGRBX3 FRECHECGREB1 FRECHECGREB2 FRECHECGRGM1 FRECHECGRGM2 FRECHECGRGM3 FRECHECGRHB1 FRECHECGRHB2 FRECHECGRJU1 FRECHECGRJU2 FRECHECGRMI1 FRECHECGRMI2 FRECHECGRMI3 FRECHECNLLK1 FRECHECNLLK2 FRECHECNLLK3 FRECHECNZYS1 FRECHECNZYS2 FRECHECNZYS3 FRECHECPZXP1 FRECHECPZXP2 FRECHECRXMB1 FRECHECRXMB2 FRECHECRXMB3 FRECHECSFFF1 FRECHECSFFF2 FRECHECSFFF3 FRECHECTDEQ1 FRECHECTDEQ2 FRECHECTDEQ3 FRECHECYKLY1 FRECHECYKLY2 FRECHECYKLY3 FRECHECYRPN1 FRECHECYRPN2 FRECHECYRPN3 FRECHECZCHN1 FRS28E310975 FRS28E311311 FRS28E313652 FRSE1ESE91BSCA1 FRSE1ESE91BSCA2 FRSE1ESE91BSCA3""".split())
+assert len(LEGACY_V1_PDCS)==87
 def digest(b): return hashlib.sha256(b).hexdigest()
 def encode(x): return json.dumps(x,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode()
 def normalized(x): return re.sub(r"[^A-Z0-9]","",str(x).upper())
@@ -33,7 +38,10 @@ def checked(offer):
 def admitted(offer):
     m=offer.get("metadata",{})
     evidence=m.get("tariffUpdateEvidence") or {}
-    legacy=(m.get("identityEvidence")=="historical-exact-verified" and m.get("verified") is True
+    key=normalized(offer.get("evseIds",[""])[0]) if len(offer.get("evseIds",[]))==1 else ""
+    legacy=(key in LEGACY_V1_PDCS and offer.get("id")=="local-preview:"+key
+            and m.get("identityEvidence")=="historical-exact-verified" and m.get("publication") is False
+            and m.get("sourceStatus") in ("AVAILABLE","CHARGING")
             and not m.get("lotReceipt") and not m.get("sourceRawSha256") and not evidence)
     receipt=evidence.get("lotReceipt") or m.get("lotReceipt")
     raw=evidence.get("sourceRawSha256") or m.get("sourceRawSha256")
