@@ -9,6 +9,7 @@ from carry_fr_electroverse_exact import carry
 from retain_direct_last_good import retain as retain_direct
 from ev_fr_preserve_native import preserve
 from retain_it_de_native_inventory import retained
+from native_country_source_renewals import annotate as native_footer
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -66,6 +67,7 @@ def writer(target, source, *, delta=False):
             files.update({p: row["sha256"] for p, row in direct_report.items()})
             if direct_report:
                 print(json.dumps({"directLastGoodRetention": direct_report}, separators=(",",":")))
+        native_footer(source, manifest)
         if old and old.get("reveOverlay"):
             old_files = old["files"]
             keep = scoped(old_files, OFFERS)
