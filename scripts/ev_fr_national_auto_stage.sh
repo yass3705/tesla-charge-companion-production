@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=027aae1b43ac0d5e92370f1a47ed447f69f64ff3
+national_issuer=d47efb8d189f0c4cb80a06a7de868c4b7fa74737
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.
@@ -76,7 +76,7 @@ if [[ -z "$JOURNAL_SHA" ]]; then echo "No verified national event yet"; exit 3; 
 git -C national merge-base --is-ancestor "$JOURNAL_SHA" "refs/remotes/origin/$native"
 git -C national checkout -q --detach "$JOURNAL_SHA"
 export JOURNAL_CHAIN_SHA=$(jq -er .statePin national/head.json)
-cp "$NATIONAL_ADMISSION_ROOT"/scripts/ev_fr_{after,national_v2,national_tcc_source,national_tcc_stage,national_exact_g5,incremental_replay_v2,incremental_rehearsal_v2,national_group_qualification,native_mixed_group_writer}.mjs .
+cp "$NATIONAL_ADMISSION_ROOT"/scripts/ev_fr_{after,national_v2,national_tcc_source,national_tcc_stage,national_exact_g5,incremental_replay_v2,incremental_rehearsal_v2,national_group_qualification,national_operator_alias,native_mixed_group_writer}.mjs .
 cat > national-driver.mjs <<'JS'
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -150,8 +150,8 @@ fs.writeFileSync('time-review.json',JSON.stringify({conflicts,older,scopeHeld}))
 JS
   total=$(jq -er '(.rows|length)+(.additions|length)' verified-replacement-inputs-local.json)
   echo "National time/scope review $JOURNAL_LOT: $(cat time-review.json)"
-  echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats}' qualification.json)"
-  jq --slurpfile time time-review.json '{lot,lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats,timeReview:$time[0]}' qualification.json > outcome.json
+  echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats,aliasStats}' qualification.json)"
+  jq --slurpfile time time-review.json '{lot,lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats,aliasStats,timeReview:$time[0]}' qualification.json > outcome.json
   if [[ "$total" == 0 ]]; then
     if [[ "$(jq -er .conflicts time-review.json)" != 0 ]]; then failed=$((failed+1)); record "$receipt" retry; continue; fi
     record "$receipt" no-change
