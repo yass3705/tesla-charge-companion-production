@@ -68,7 +68,13 @@
       const cfgId=text(c?.[0])||`${stationId}:cfg:${index}`,rawLabel=text(c?.[1]),kind=text(c?.[2]||'AC').toUpperCase(),rawPower=Number(c?.[3]||11),powerKw=isFr?francePowerKw(kind,rawPower):rawPower;
       const label=powerKw!==rawPower?rawLabel.replace(/\d+(?:[.,]\d+)?\s*kW$/i,`${powerKw} kW`):rawLabel,provider=providerFromLabel(label),pricing=pricingFromRows(c?.[5],dayIndex),pdcIds=uniq(Array.isArray(c?.[6])?c[6]:[]);
       const evseAliases=isFr?pdcIds.map(id=>`irve-pdc:${id}`):[];
-      evses.push({id:cfgId,aliases:evseAliases,pdcIds:isFr?pdcIds:undefined,label,stalls:Number(c?.[4]||0),connectors:[{id:`${cfgId}:connector`,kind,powerKw}]});
+      const provenance=isIt&&c?.[7]?.origin?.sourceId==='italy-pun'?c[7]:null;
+      const native=provenance?.evses?.[cfgId];
+      const nativeStatus=native?.realtime===true&&native.kind===text(c?.[2]).toUpperCase()&&native.powerKw===Number(c?.[3])&&
+        Number.isFinite(Date.parse(native.sourceObservedAt))&&Date.parse(native.sourceObservedAt)<=Date.now()?
+        ({AVAILABLE:'available',CHARGING:'occupied',RESERVED:'reserved'}[native.sourceStatus]||'unknown'):null;
+      evses.push({...(provenance?{nationalObservation:provenance}:{}),
+        ...(nativeStatus?{status:{state:nativeStatus,sourceId:'italy-pun',updatedAt:native.sourceObservedAt}}:{}),id:cfgId,aliases:evseAliases,pdcIds:isFr?pdcIds:undefined,label,stalls:Number(c?.[4]||0),connectors:[{id:`${cfgId}:connector`,kind,powerKw}]});
       if(pricing.rules.length)offers.push({id:`${sourceId}:${stationId}:${cfgId}`,provider,kind:'national_fallback',subscriptionId:null,countries:[countryCode],currency:pricing.rules[0]?.currency||'EUR',evseIds:uniq([cfgId,...pdcIds]),pricing});
     }
     const aliases=[`${sourceId}:${stationId}`,`national:${cc}:${stationId}`];if(isFr)aliases.push(`irve-station:${stationId}`);
