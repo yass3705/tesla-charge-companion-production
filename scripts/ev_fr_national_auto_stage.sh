@@ -2,11 +2,29 @@
 # National native v2 data-only path. Called inside the isolated legacy staging workspace.
 # The publication job re-runs this exact path using the admitted generation, journal and lot.
 set -euo pipefail
-mode=${1:?}; work=${2:?}; cd "$work/code"
+mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=8f47739c4bba61cb262a3f876fd56e34190ec19f
+national_issuer=283ae9ff731ae995f277eaa129c710487e2e67ed
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
+# Only immutable completed official public Actions metadata is cached within this job.
+# Consumer is a separate job/workspace and independently fetches the same facts.
+export TCC_REAL_GH=$(command -v gh)
+export TCC_OFFICIAL_CACHE="$work/official-run-metadata"
+mkdir -p "$TCC_OFFICIAL_CACHE/bin"
+cat > "$TCC_OFFICIAL_CACHE/bin/gh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$#" == 2 && "$1" == api && "$2" =~ ^repos/yass3705/tesla-charge-companion-data-lab/actions/runs/[0-9]+(/jobs\?per_page=100)?$ ]]; then
+  key=$(printf "%s" "$2" | sha256sum | cut -d' ' -f1); file="$TCC_OFFICIAL_CACHE/$key.json"
+  if [[ -f "$file" ]]; then echo "Official completed-run metadata cache hit: $2" >&2; cat "$file"; exit 0; fi
+  tmp=$(mktemp "$TCC_OFFICIAL_CACHE/tmp.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+  "$TCC_REAL_GH" "$@" > "$tmp"
+  if jq -e 'if (.jobs|type)=="array" then all(.jobs[]; .status=="completed" and .run_attempt==1) else .status=="completed" and .run_attempt==1 end' "$tmp" >/dev/null; then mv "$tmp" "$file"; cat "$file"; else cat "$tmp"; fi
+else exec "$TCC_REAL_GH" "$@"; fi
+SH
+chmod 700 "$TCC_OFFICIAL_CACHE/bin/gh"
+export PATH="$TCC_OFFICIAL_CACHE/bin:$PATH"
 export NATIONAL_INVENTORY_ROOT="$work/national-inventory"
 git clone -q --no-checkout --depth=2 --no-tags --filter=blob:none -b main "$lab" "$NATIONAL_ADMISSION_ROOT"
 git -C "$NATIONAL_ADMISSION_ROOT" fetch -q --depth=1 origin "$national_issuer"
@@ -35,7 +53,19 @@ else
     f=$(jq -er .eventFile <<< "$h")
     run=$(git -C national show "$c:$f" | jq -er .run)
     [[ "$run" =~ ^[0-9]+$ ]]
-    if gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/runs/$run" | jq -e '.status=="completed" and .conclusion=="success"' >/dev/null; then
+    if node --input-type=module - "$run" <<'JS'
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+const root=process.env.NATIONAL_ADMISSION_ROOT;
+const {officialRun}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
+const a=JSON.parse(fs.readFileSync(root+'/config/ev-fr-national-tcc-admission-v2.json'));
+const id=process.argv[2];const endpoint='repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id;
+const get=p=>JSON.parse(execFileSync('gh',['api',p],{encoding:'utf8'}));
+const r=get(endpoint),jobsProof=r.conclusion==='failure'?get(endpoint+'/jobs?per_page=100'):undefined;
+officialRun(r,{id,workflowId:a.workflowId,workflowHead:a.workflowHead,jobsProof});
+JS
+    then
       JOURNAL_SHA="$c"; break
     fi
   done
@@ -60,7 +90,7 @@ const manifest=JSON.parse(fs.readFileSync(e.NATIONAL_ADMISSION_ROOT+'/config/ev-
 assert.equal(digest(manifest),a.manifestPin);
 const g=JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/compare/'+e.NATIONAL_ADMISSION_ISSUER+'...main?per_page=1'],{encoding:'utf8'}));
 assert.equal(g.merge_base_commit.sha,e.NATIONAL_ADMISSION_ISSUER);
-const v=await inspectNational({root:'national',commit:e.JOURNAL_SHA,inventoryRoot:e.NATIONAL_INVENTORY_ROOT,inventoryCommit:e.NATIONAL_INVENTORY_SHA,admission:a,fetchOfficialRun:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id],{encoding:'utf8'}))});
+const v=await inspectNational({root:'national',commit:e.JOURNAL_SHA,inventoryRoot:e.NATIONAL_INVENTORY_ROOT,inventoryCommit:e.NATIONAL_INVENTORY_SHA,admission:a,fetchOfficialRun:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id],{encoding:'utf8'})),fetchOfficialJobs:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id+'/jobs?per_page=100'],{encoding:'utf8'}))});
 if(process.argv[2]==='plan') {
  const plan=queuePlan(v,e.TCC_TIP);
  console.log(JSON.stringify(plan));
@@ -72,14 +102,20 @@ if(process.argv[2]==='plan') {
 JS
 node national-driver.mjs plan > national-plan.json
 state="$work/state/national-$JOURNAL_GENERATION.json"
-# Checkpoints only suppress already decided identical event receipts on exact same public parent.
-if [[ -f "$state" ]] && jq -e --arg tip "$TCC_TIP" --arg g "$JOURNAL_GENERATION" '.parent==$tip and .generation==$g and (.decisions|type)=="array"' "$state" >/dev/null; then :; else
- jq -cn --arg tip "$TCC_TIP" --arg g "$JOURNAL_GENERATION" '{parent:$tip,generation:$g,decisions:[]}' > "$state"
-fi
+# Checkpoints bind exact relevant signed FR bytes, not unrelated foreign-source revisions.
+binding=$(node "$checkpoint" binding production)
+node "$checkpoint" prepare "$state" "$TCC_TIP" "$JOURNAL_GENERATION" "$national_issuer" "$binding" national-plan.json > "$state.tmp"
+mv "$state.tmp" "$state"
+record(){
+  local r=$1 outcome=$2
+  [[ -z "${REQUESTED_LOT:-}" ]] || return 0
+  jq --arg r "$r" --arg outcome "$outcome" --slurpfile detail outcome.json '.outcomes[$r]=($detail[0]+{decision:$outcome})|if $outcome=="retry" then .retries[$r]=([3,((.retries[$r]//0)+1)]|min) else .decisions=([.decisions[],$r]|unique)|del(.retries[$r]) end' "$state" > "$state.tmp"
+  mv "$state.tmp" "$state"
+}
 if [[ -n "${REQUESTED_LOT:-}" ]]; then
  jq -ce --argjson lot "$REQUESTED_LOT" '.qualify[]|select(.lot==$lot)' national-plan.json > national-selected.ndjson
 else
- jq -c --slurpfile state "$state" '.qualify[]|select(.receipt as $r|($state[0].decisions|index($r)|not))' national-plan.json > national-selected.ndjson
+ node "$checkpoint" select national-plan.json "$state" > national-selected.ndjson
 fi
 reviewed=0; failed=0
 while IFS= read -r entry; do
@@ -88,7 +124,7 @@ while IFS= read -r entry; do
   rm -rf staged-update candidate-browser-review
   rm -f verified-replacement-inputs-local.json
   if ! node ev_fr_incremental_rehearsal_v2.mjs national production old-map.json > qualification.json; then
-    echo "::warning::National lot $JOURNAL_LOT held: strict identity replay failed"; failed=$((failed+1)); continue
+    echo "::warning::National lot $JOURNAL_LOT held: strict identity replay failed"; failed=$((failed+1)); jq -cn --argjson lot "$JOURNAL_LOT" '{lot:$lot,reason:"strict_identity_replay_failed"}' > outcome.json; record "$receipt" retry; continue
   fi
   jq -e --arg receipt "$receipt" '.lotReceipt==$receipt and .lotSites>0 and .liveClock and .publication==false and .allOtherSourcesUntouched' qualification.json >/dev/null
   node --input-type=module <<'JS'
@@ -114,22 +150,27 @@ JS
   total=$(jq -er '(.rows|length)+(.additions|length)' verified-replacement-inputs-local.json)
   echo "National time/scope review $JOURNAL_LOT: $(cat time-review.json)"
   echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching}' qualification.json)"
+  jq --slurpfile time time-review.json '{lot,lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,timeReview:$time[0]}' qualification.json > outcome.json
   if [[ "$total" == 0 ]]; then
-    if [[ "$(jq -er .conflicts time-review.json)" != 0 ]]; then failed=$((failed+1)); continue; fi
-    if [[ -z "${REQUESTED_LOT:-}" ]]; then
-      jq --arg r "$receipt" '.decisions+=[$r]|.decisions|=unique' "$state" > "$state.tmp"; mv "$state.tmp" "$state"
-    fi
+    if [[ "$(jq -er .conflicts time-review.json)" != 0 ]]; then failed=$((failed+1)); record "$receipt" retry; continue; fi
+    record "$receipt" no-change
     reviewed=$((reviewed+1)); continue
   fi
-  node national-driver.mjs stage > staged-report.json
+  if ! node national-driver.mjs stage > staged-report.json; then echo "::warning::National lot $JOURNAL_LOT held by exact stager"; failed=$((failed+1)); record "$receipt" retry; continue; fi
   node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json
+  if [[ -z "${REQUESTED_LOT:-}" ]]; then
+    nextBinding=$(node "$checkpoint" binding staged-update)
+    candidate=$(jq -er .candidateSha staged-report.json)
+    jq --arg r "$receipt" --arg next "$nextBinding" --arg sha "$candidate" --slurpfile detail outcome.json '.positive={receipt:$r,nextBinding:$next,candidateSha:$sha}|.outcomes[$r]=($detail[0]+{decision:"staged-not-yet-served"})' "$state" > "$state.tmp"; mv "$state.tmp" "$state"
+  fi
   cp staged-report.json "$work/admission.json"
   cat "$work/admission.json"
   exit 0
 done < national-selected.ndjson
-jq -cn --arg parent "$TCC_TIP" --arg generation "$JOURNAL_GENERATION" --arg journal "$JOURNAL_SHA" --argjson reviewed "$reviewed" --argjson failed "$failed" --argjson held "$(jq '.held|length' national-plan.json)" '{schema:"tcc/ev-fr-native-auto-admission/v2",publication:false,parent:$parent,generation:$generation,journal:$journal,decision:"no-change",reviewed:$reviewed,held:$held,failed:$failed,additions:0,replacements:0}' > "$work/national-no-change.json"
+remainder=$(node "$checkpoint" remaining national-plan.json "$state")
+jq -cn --arg parent "$TCC_TIP" --arg generation "$JOURNAL_GENERATION" --arg journal "$JOURNAL_SHA" --argjson reviewed "$reviewed" --argjson failed "$failed" --argjson held "$(jq '.held|length' national-plan.json)" --argjson rem "$remainder" '{schema:"tcc/ev-fr-native-auto-admission/v2",publication:false,parent:$parent,generation:$generation,journal:$journal,decision:"no-change",reviewed:$reviewed,held:$held,failed:$failed,additions:0,replacements:0}+$rem' > "$work/national-no-change.json"
 cat "$work/national-no-change.json"
-if [[ -n "${REQUESTED_LOT:-}" || "${NATIONAL_ONLY:-}" == 1 ]]; then
+if [[ -n "${REQUESTED_LOT:-}" || "${NATIONAL_ONLY:-}" == 1 || "$(jq -er .remaining <<< "$remainder")" -gt 0 ]]; then
   cp "$work/national-no-change.json" "$work/admission.json"
   exit 0
 fi
