@@ -94,18 +94,25 @@ while IFS= read -r entry; do
   node --input-type=module <<'JS'
 import fs from 'node:fs';
 const path='verified-replacement-inputs-local.json',p=JSON.parse(fs.readFileSync(path));
-let conflicts=0,older=0;
+let conflicts=0,older=0,scopeHeld=0;
+const manifest=JSON.parse(fs.readFileSync('production/snapshot-inputs/FR/platforms/electroverse/manifest.json'));
+const tiles=new Set(manifest.tiles.map(x=>x.file));
+const norm=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const valid=x=>x.provider==='Electroverse'&&x.verifiedScope==='exact_evse'&&x.currency==='EUR'&&!x.subscriptionId&&JSON.stringify(x.countries)==='["FR"]'&&x.evseIds?.length===1;
 p.rows=p.rows.filter(x=>{
+ if(!valid(x.prior)||norm(x.prior.evseIds[0])!==x.id||String(x.prior.metadata?.electroverseLocationPk)!==String(x.locationPk)||String(x.prior.metadata?.electroverseEvsePk)!==String(x.unitPk)){scopeHeld++;return false;}
  const old=Date.parse(x.prior.metadata?.checkedAt??x.prior.metadata?.fetchedAt??'');
  const next=Date.parse(x.observedAt);
  if(!Number.isFinite(old)||!Number.isFinite(next)||old===next){conflicts++;return false;}
  if(next<old){older++;return false;}
  return true;
 });
+p.additions=p.additions.filter(x=>{if(!tiles.has(x.tile)){scopeHeld++;return false;}return true;});
 fs.writeFileSync(path,JSON.stringify(p));
-fs.writeFileSync('time-review.json',JSON.stringify({conflicts,older}));
+fs.writeFileSync('time-review.json',JSON.stringify({conflicts,older,scopeHeld}));
 JS
   total=$(jq -er '(.rows|length)+(.additions|length)' verified-replacement-inputs-local.json)
+  echo "National time/scope review $JOURNAL_LOT: $(cat time-review.json)"
   echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching}' qualification.json)"
   if [[ "$total" == 0 ]]; then
     if [[ "$(jq -er .conflicts time-review.json)" != 0 ]]; then failed=$((failed+1)); continue; fi
