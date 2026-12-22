@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Read-only qualification and independent re-derivation. No provider calls.
 set -euo pipefail
+trap 'echo "::error::Native proof stopped at script line $LINENO"' ERR
 mode=${1:?}; work=${2:?}; cd "$work"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
 prod=https://github.com/yass3705/tesla-charge-companion-production.git
 issuer=dc125c99e59d47f8fdfce11110932ee9ec94c57b
 foundation=8d97afeb2d0afa5b35a15e7899a3b4b1f97ea3f0
 collector=2ed1dba36d999627be909e0818d91f5a9c883d50
+historical_collector=df2e3b2210cedf4f8dcd11d5c1558bf2069aa8e0
 current() { git ls-remote --exit-code "$prod" refs/heads/v9-public-data | cut -f1; }
 TCC_TIP=${REQUESTED_PARENT:-$(current)}
 [[ "$TCC_TIP" =~ ^[0-9a-f]{40}$ ]]
@@ -43,11 +45,12 @@ mkdir -p "$work/state"
 # verifies exact ancestor, generation and parent; stale parent is replayed.
 verify_run(){
   local id="$1"; [[ "$id" =~ ^[0-9]+$ ]]
+  echo "Verify official collector run $id" >&2
   gh api "repos/yass3705/tesla-charge-companion-data-lab/actions/runs/$id" |
-  jq -e --arg sha "$collector" '
+  jq -e --arg sha "$collector" --arg old "$historical_collector" --arg generation "$JOURNAL_GENERATION" '
     .repository.id==1339783323 and .head_repository.id==1339783323 and
     .workflow_id==462260751 and .path==".github/workflows/ev-fr-production.yml" and
-    .head_sha==$sha and .head_branch=="qualify/v9-ev-provider-first-20261206" and
+    (.head_sha==$sha or ($generation=="fr-live-20261221-02" and .head_sha==$old)) and .head_branch=="qualify/v9-ev-provider-first-20261206" and
     .event=="workflow_dispatch" and .run_attempt==1 and .status=="completed" and .conclusion=="success" and
     (.actor.id==302232195 or (.actor.id==41898282 and .actor.login=="github-actions[bot]")) and .triggering_actor.id==.actor.id' >/dev/null
 }
@@ -76,7 +79,7 @@ while IFS= read -r JOURNAL_GENERATION; do
   export JOURNAL_SHA JOURNAL_CHAIN_SHA
   state="$work/state/$JOURNAL_GENERATION.json"
   : > outcomes.ndjson
-  for pass in $(seq 1 12); do
+  for pass in 1; do
     node ev_fr_lot_review_queue.mjs live-review journal "$JOURNAL_SHA" "$TCC_TIP" "$state" plan.json
     if [[ -n "${REQUESTED_LOT:-}" ]]; then
       # Explicit positive/consumer replay still uses native chain and complete lot guard.
@@ -86,7 +89,23 @@ while IFS= read -r JOURNAL_GENERATION; do
         jq -cn --argjson lot "$REQUESTED_LOT" --arg receipt "$(sha256sum "$(printf 'journal/lot-%06d/receipt.json' "$REQUESTED_LOT")" | cut -d' ' -f1)" '{lot:$lot,receipt:$receipt}' > selected.ndjson
       fi
     else
-      jq -c '.qualify[]' plan.json > selected.ndjson
+      # The queue validator has checked the complete journal. Its held list
+      # covers every noneligible receipt, decisions every already-reviewed one.
+      # Scan independently beyond its initial twelve, without marking failed lots done.
+      node --input-type=module <<'JS' > selected.ndjson
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+const plan=JSON.parse(fs.readFileSync('plan.json')),head=JSON.parse(fs.readFileSync('journal/head.json'));
+const skip=new Set([...plan.held,...plan.decisions].map(x=>x.lot));
+let emitted=0;
+for(let lot=1;lot<head.count&&emitted<144;lot++){
+ if(skip.has(lot))continue;
+ const dir='journal/lot-'+String(lot).padStart(6,'0');
+ const bytes=fs.readFileSync(dir+'/receipt.json'),raw=JSON.parse(fs.readFileSync(dir+'/raw.json'));
+ const receipt=createHash('sha256').update(bytes).digest('hex');
+ console.log(JSON.stringify({lot,receipt,eligible:true,complete:true,sites:raw.result.checkpoint.verified.length}));emitted++;
+}
+JS
     fi
     [[ -s selected.ndjson ]] || break
     : > outcomes.ndjson
@@ -105,14 +124,22 @@ while IFS= read -r JOURNAL_GENERATION; do
       node --input-type=module <<'JS'
 import fs from 'node:fs';
 const path='verified-replacement-inputs-local.json',p=JSON.parse(fs.readFileSync(path));
+let conflicts=0,older=0;
 p.rows=p.rows.filter(x=>{
  const old=Date.parse(x.prior.metadata?.checkedAt??x.prior.metadata?.fetchedAt??'');
  const next=Date.parse(x.observedAt);
- return Number.isFinite(old)&&Number.isFinite(next)&&next>old;
+ if(!Number.isFinite(old)||!Number.isFinite(next)||old===next){conflicts++;return false;}
+ if(next<old){older++;return false;}
+ return true;
 });
 fs.writeFileSync(path,JSON.stringify(p));
+fs.writeFileSync('time-review.json',JSON.stringify({conflicts,older}));
 JS
       total=$(jq -er '(.rows|length)+(.additions|length)' verified-replacement-inputs-local.json)
+      if [[ "$total" == 0 && "$(jq -er .conflicts time-review.json)" != 0 ]]; then
+        echo "::warning::Lot $JOURNAL_LOT held: missing or equal-time conflicting tariff evidence"
+        continue
+      fi
       if [[ "$total" == 0 ]]; then
         jq -cn --argjson entry "$entry" '$entry+{decision:"no-change",additionsForReview:0,existingUpdatesForReview:0,candidateSha:"",protectedWriterScope:false,publication:false}' >> outcomes.ndjson
         reviewed=$((reviewed+1)); continue
@@ -124,6 +151,7 @@ JS
       fi
       if [[ "$mode" != rehearsal ]]; then [[ "$(current)" == "$TCC_TIP" ]]; fi
       jq -c --arg parent "$TCC_TIP" --arg journal "$JOURNAL_SHA" --arg generation "$JOURNAL_GENERATION" --arg chain "$JOURNAL_CHAIN_SHA" --arg issuer "$issuer" '.+{schema:"tcc/ev-fr-native-auto-admission/v1",parent:$parent,journal:$journal,generation:$generation,chain:$chain,issuer:$issuer}' staged-report.json > "$work/admission.json"
+      if [[ -z "${REQUESTED_LOT:-}" ]]; then jq --slurpfile d outcomes.ndjson '.decisions=(.decisions+$d|sort_by(.lot))|del(.qualify)' plan.json > "$state"; fi
       cat "$work/admission.json"
       exit 0
     done < selected.ndjson

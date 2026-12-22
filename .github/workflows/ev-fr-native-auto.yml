@@ -22,12 +22,14 @@ jobs:
     permissions: {contents: read, actions: read}
     outputs:
       admission: ${{ steps.stage.outputs.admission }}
+      probe_needed: ${{ steps.checkpoint.outputs.probe_needed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           sparse-checkout: scripts/ev_fr_automatic_stage.sh
       - name: Recover prior same-workflow native checkpoint, safely replay if absent
+        id: checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -41,8 +43,12 @@ jobs:
               if [[ "$n" == 1 ]]; then
                 gh run download -R "$GITHUB_REPOSITORY" "$prior" -n ev-fr-auto-state -D "$RUNNER_TEMP/auto"
               fi
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts" --jq '[.artifacts[]|select(.name=="ev-fr-auto-env-probe" and .expired==false)]|length' | grep -Fxq 1; then
+                touch "$RUNNER_TEMP/auto/state/env-probe.ok"
+              fi
             fi
           fi
+          if [[ -f "$RUNNER_TEMP/auto/state/env-probe.ok" ]]; then echo "probe_needed=false" >> "$GITHUB_OUTPUT"; else echo "probe_needed=true" >> "$GITHUB_OUTPUT"; fi
       - name: Replay genuine saved source and qualify first admissible delta
         id: stage
         env:
@@ -81,12 +87,23 @@ jobs:
           bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/positive"
           jq -e '.publication==false and .lot==12 and .replacements==2 and .additions==0 and .afterCount==.baselineCount' "$RUNNER_TEMP/positive/admission.json"
   environment-probe:
-    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push'
+    needs: qualify
+    if: >-
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' &&
+      needs.qualify.outputs.probe_needed == 'true' &&
+      fromJSON(needs.qualify.outputs.admission).decision == 'no-change'
     environment: ev-fr-production
     runs-on: ubuntu-24.04
     permissions: {contents: read}
     steps:
-      - run: echo "Read-only environment capability proof; no checkout, no data write, no publication."
+      - run: |
+          echo "Read-only environment capability proof; no checkout, no data write, no publication."
+          printf '%s\n' "$GITHUB_RUN_ID" > env-probe.ok
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ev-fr-auto-env-probe
+          path: env-probe.ok
+          retention-days: 7
   publish:
     needs: qualify
     if: >-
