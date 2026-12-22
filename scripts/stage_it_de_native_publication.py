@@ -4,6 +4,7 @@ Caller must verify GitHub artifact origin and active shell engine, then CAS push
 import argparse,gzip,hashlib,json,re,shutil
 from pathlib import Path
 from datetime import datetime
+from native_country_source_renewals import REPORT, annotate as native_footer
 PROFILES={'IT':('runtime/data/v9/italy-static/','runtime/data/v9/italy-static/all.json.gz'),
           'DE':('snapshot-inputs/DE/tiles/','snapshot-inputs/DE/all.json.gz')}
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -65,6 +66,8 @@ def apply(base,candidate,c,active_engine):
         shutil.copyfile(candidate/k,target)
     baseline['files']=new
     baseline.setdefault('nativeDailyReceipts',{})[c]=origin
+    if (base/REPORT).is_file():
+        native_footer(base, baseline)
     (base/'data-manifest.json').write_bytes(canonical(baseline))
     return {'changedCount':len(changed),'source':origin,'country':c,'retainedStations':len(before),'newStations':len(after)-len(before)}
 def main():
