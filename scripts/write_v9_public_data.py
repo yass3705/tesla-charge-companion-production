@@ -6,6 +6,7 @@ import re
 import shutil
 import sys
 from carry_fr_electroverse_exact import carry
+from retain_direct_last_good import retain as retain_direct
 from ev_fr_preserve_native import preserve
 from retain_it_de_native_inventory import retained
 
@@ -60,6 +61,11 @@ def writer(target, source, *, delta=False):
                 report=preserve(target,source,old,manifest)
             if report:
                 print(json.dumps({"electroverseNativeRetention":report},separators=(",",":")))
+        if old:
+            direct_report = retain_direct(source, old["files"], files, lambda p: (target / safe(p)).read_bytes())
+            files.update({p: row["sha256"] for p, row in direct_report.items()})
+            if direct_report:
+                print(json.dumps({"directLastGoodRetention": direct_report}, separators=(",",":")))
         if old and old.get("reveOverlay"):
             old_files = old["files"]
             keep = scoped(old_files, OFFERS)
