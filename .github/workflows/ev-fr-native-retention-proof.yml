@@ -1,0 +1,52 @@
+name: Electroverse native retention proof (isolated)
+on:
+  push:
+    branches: [review/ev-fr-native-retention]
+    paths: [.github/workflows/ev-fr-native-retention-proof.yml, scripts/ev_fr_preserve_native.py, scripts/write_v9_public_data.py, tests/test_ev_fr_preserve_native.py]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-retention' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+      - run: python3 -m unittest discover -s tests -p test_ev_fr_preserve_native.py
+      - name: Replay isolated actual global-refresh regression without publishing
+        run: |
+          set -euo pipefail
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          prior=ac44eeff0dbf53ed04dde22d632dd38caea5fa20
+          after=$(git ls-remote --exit-code "$repo" refs/heads/v9-public-data | cut -f1)
+          [[ "$after" =~ ^[0-9a-f]{40}$ ]]
+          for pair in prior:$prior candidate:$after; do
+            dir=${pair%:*}; sha=${pair#*:}
+            git clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b v9-public-data "$repo" "$dir"
+            git -C "$dir" sparse-checkout set --no-cone /data-manifest.json /current.json /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/irve-source-review.json.gz /snapshot-inputs/FR/platforms/electroverse/
+            git -C "$dir" checkout -q --detach "$sha"
+          done
+          PYTHONPATH=scripts python3 - <<'PY'
+          import json, pathlib
+          from ev_fr_preserve_native import preserve, digest
+          old,cur=pathlib.Path("prior"),pathlib.Path("candidate")
+          a=json.loads((old/"data-manifest.json").read_bytes()); b=json.loads((cur/"data-manifest.json").read_bytes())
+          for root in (old,cur):
+              pointer=json.loads((root/"current.json").read_bytes())
+              assert digest((root/"data-manifest.json").read_bytes())==pointer["manifestSha256"]
+          before=dict(b["files"])
+          report=preserve(old,cur,a,b)
+          files=[k for k in b["files"] if b["files"][k]!=before[k]]
+          print(json.dumps({"publication":False,"report":report,"changedPaths":files},separators=(",",":")))
+          pathlib.Path("proof.json").write_text(json.dumps({"publication":False,"report":report,"changedPaths":files}))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ev-fr-native-retention-proof
+          path: proof.json
+          retention-days: 7

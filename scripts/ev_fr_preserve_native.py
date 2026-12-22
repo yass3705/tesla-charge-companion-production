@@ -1,0 +1,148 @@
+"""Preserve previously admitted Electroverse exact rows across global snapshot refreshes.
+Only prior verified native delta rows, stable exact IRVE identity, and current French scope qualify.
+No provider access; hold mismatched identities without blocking unrelated global sources.
+"""
+import collections
+import datetime as dt
+import gzip
+import hashlib
+import json
+import re
+from pathlib import Path
+
+PREFIX="snapshot-inputs/FR/platforms/electroverse/"
+STATIC="runtime/data/v9/france-static/all.json.gz"
+REVIEW="snapshot-inputs/FR/irve-source-review.json.gz"
+HEX=re.compile(r"[a-f0-9]{64}")
+# Exact 87 previously published native v1 offers. Official admission 50878825138,
+# protected deployment 50879569263; immutable public tree d593276b7a42c69472198f80b45dd8a5b62f562c.
+# This allowlist is preservation-only: it does not authorize a new source price.
+LEGACY_V1_PDCS=frozenset("""FRALLEGO6000181 FRALLEGO6000182 FRALLEGO6000221 FRALLEGO6000222 FRALLEGO6000461 FRALLEGO6000462 FRALLEGO6000471 FRALLEGO6000472 FRALLEGO6000601 FRALLEGO6000602 FRALLEGO6000611 FRALLEGO6000612 FRALLEGO6000641 FRALLEGO6000642 FRALLEGO6000681 FRALLEGO6000682 FRALLEGO6001181 FRALLEGO6001182 FRALLEGO6001191 FRALLEGO6001192 FRALLEGO6002111 FRALLEGO6002121 FRALLEGO6002122 FRALLEGO6002321 FRALLEGO6002322 FRALLEGO6002331 FRALLEGO6002332 FRALLEGO8001711 FRALLEGO8001712 FRALLEGO8001721 FRALLEGO8001722 FRALLEGO8001811 FRALLEGO8001812 FRALLEGO8001821 FRALLEGO8001822 FRBPEE3EA0070816 FRBPEE3EA0070817 FRECHECAXKX1 FRECHECAXKX2 FRECHECAXKX3 FRECHECFHNC1 FRECHECFHNC2 FRECHECGRBX1 FRECHECGRBX2 FRECHECGRBX3 FRECHECGREB1 FRECHECGREB2 FRECHECGRGM1 FRECHECGRGM2 FRECHECGRGM3 FRECHECGRHB1 FRECHECGRHB2 FRECHECGRJU1 FRECHECGRJU2 FRECHECGRMI1 FRECHECGRMI2 FRECHECGRMI3 FRECHECNLLK1 FRECHECNLLK2 FRECHECNLLK3 FRECHECNZYS1 FRECHECNZYS2 FRECHECNZYS3 FRECHECPZXP1 FRECHECPZXP2 FRECHECRXMB1 FRECHECRXMB2 FRECHECRXMB3 FRECHECSFFF1 FRECHECSFFF2 FRECHECSFFF3 FRECHECTDEQ1 FRECHECTDEQ2 FRECHECTDEQ3 FRECHECYKLY1 FRECHECYKLY2 FRECHECFHNC3 FRECHECYRPN1 FRECHECYRPN2 FRECHECYRPN3 FRECHECZCHN1 FRS28E310975 FRS28E311311 FRS28E313652 FRSE1ESE91BSCA1 FRSE1ESE91BSCA2 FRSE1ESE91BSCA3""".split())
+assert len(LEGACY_V1_PDCS)==87
+def digest(b): return hashlib.sha256(b).hexdigest()
+def encode(x): return json.dumps(x,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode()
+def normalized(x): return re.sub(r"[^A-Z0-9]","",str(x).upper())
+def read_verified(root, files, name):
+    data=(root/name).read_bytes()
+    if digest(data)!=files.get(name): raise ValueError(f"Unverified EV preservation input: {name}")
+    return data
+def parsed(root, files, name):
+    data=read_verified(root,files,name)
+    return json.loads(gzip.decompress(data) if name.endswith(".gz") else data)
+def checked(offer):
+    value=offer.get("metadata",{}).get("checkedAt")
+    try:
+        stamp=dt.datetime.fromisoformat(value.replace("Z","+00:00"))
+        return stamp.timestamp() if stamp.tzinfo else None
+    except (ValueError,TypeError,AttributeError): return None
+def admitted(offer):
+    m=offer.get("metadata",{})
+    evidence=m.get("tariffUpdateEvidence") or {}
+    key=normalized(offer.get("evseIds",[""])[0]) if len(offer.get("evseIds",[]))==1 else ""
+    legacy=(key in LEGACY_V1_PDCS and offer.get("id")=="local-preview:"+key
+            and m.get("identityEvidence")=="historical-exact-verified" and m.get("publication") is False
+            and m.get("sourceStatus") in ("AVAILABLE","CHARGING")
+            and not m.get("lotReceipt") and not m.get("sourceRawSha256") and not evidence)
+    receipt=evidence.get("lotReceipt") or m.get("lotReceipt")
+    raw=evidence.get("sourceRawSha256") or m.get("sourceRawSha256")
+    kind=(m.get("identityEvidence")=="historical-exact-verified" or evidence.get("kind")=="historical-exact-verified")
+    native=kind and isinstance(receipt,str) and HEX.fullmatch(receipt) and isinstance(raw,str) and HEX.fullmatch(raw)
+    # Legacy native admissions were already reviewed and published; the row held identityEvidence, not inline receipt.
+    # This preservation-only gate NEVER admits a new source row from outside the last verified public manifest.
+    return ((legacy or native)
+        and offer.get("provider")=="Electroverse" and offer.get("countries")==["FR"] and offer.get("currency")=="EUR"
+        and offer.get("verifiedScope")=="exact_evse" and not offer.get("subscriptionId")
+        and len(offer.get("evseIds",[]))==1 and normalized(offer["evseIds"][0]).startswith("FR")
+        and checked(offer) is not None and not m.get("previewOnly"))
+def station_index(rows):
+    if not isinstance(rows,list): raise ValueError("Unexpected French static identity schema")
+    out=collections.defaultdict(lambda: collections.defaultdict(set))
+    for station in rows:
+        if not isinstance(station,list) or len(station)<9: raise ValueError("Invalid French station row")
+        sid=str(station[0]); lat=float(station[3]); lon=float(station[4]); operator=str(station[5])
+        for config in station[8]:
+            if len(config)<7: raise ValueError("Invalid French connector row")
+            for pdc in config[6]:
+                key=normalized(pdc)
+                if key:
+                    out[key][(sid,lat,lon,operator)].add((config[2],config[3],config[1]))
+    return out
+def offer_tiles(root, files):
+    m=parsed(root,files,PREFIX+"manifest.json")
+    if m.get("country")!="FR": raise ValueError("Invalid EV scope")
+    tilemap={}
+    for t in m["tiles"]:
+        name=t["file"]
+        if not re.fullmatch(r"t_-?\d+_-?\d+\.json\.gz",name): raise ValueError("Invalid EV tile")
+        if t["sha256"]!=files[PREFIX+name]: raise ValueError("EV tile hash differs")
+        tile=parsed(root,files,PREFIX+name)
+        if tile.get("country")!="FR" or t["count"]!=len(tile["emspOffers"]): raise ValueError("EV tile inventory mismatch")
+        if name in tilemap: raise ValueError("Duplicate tile")
+        tilemap[name]=tile
+    return m,tilemap
+
+def preserve(target,source,old,manifest):
+    oldf=old["files"]; newf=manifest["files"]
+    required=(PREFIX+"manifest.json",STATIC,REVIEW)
+    if not all(p in oldf and p in newf for p in required): return None
+    if old["engine"]!=manifest["engine"]: return None
+    _,prior=offer_tiles(target,oldf)
+    candidates=[(name,row) for name,tile in prior.items() for row in tile["emspOffers"] if admitted(row)]
+    if not candidates:return None
+    outer_before=newf.copy()
+    newm,tiles=offer_tiles(source,newf)
+    old_index=station_index(parsed(target,oldf,STATIC))
+    new_index=station_index(parsed(source,newf,STATIC))
+    by_pdc=collections.defaultdict(list); by_id=collections.defaultdict(list)
+    for name,tile in tiles.items():
+        for i,row in enumerate(tile["emspOffers"]):
+            by_id[row.get("id")].append((name,i,row))
+            for pdc in row.get("evseIds",[]):
+                by_pdc[normalized(pdc)].append((name,i,row))
+    report=collections.Counter()
+    held=[];changed=set()
+    for name,row in candidates:
+        key=normalized(row["evseIds"][0])
+        before=old_index.get(key,{});after=new_index.get(key,{})
+        if len(before)!=1 or len(after)!=1 or before!=after:
+            held.append({"pdc":key,"reason":"identity_missing_ambiguous_or_changed"});report["held_identity"]+=1;continue
+        station=next(iter(after));lat,lon=station[1:3]
+        expected="t_"+str(int(lat*2//1))+"_"+str(int(lon*2//1))+".json.gz"
+        if expected!=name or expected not in tiles:
+            held.append({"pdc":key,"reason":"tile_scope_changed_or_missing"});report["held_tile"]+=1;continue
+        current=by_pdc[key]
+        if current:
+            if len(current)!=1 or len(by_id[row["id"]])!=1 or current[0][2]["id"]!=row["id"] or current[0][0]!=expected:
+                held.append({"pdc":key,"reason":"conflicting_current_offer"});report["held_conflict"]+=1;continue
+            t,i,nowrow=current[0]
+            if admitted(nowrow) and checked(nowrow)>=checked(row):
+                report["newer_or_same_verified"]+=1;continue
+            tiles[t]["emspOffers"][i]=row;changed.add(t);report["replaced_older"]+=1
+        else:
+            if by_id[row["id"]]:
+                held.append({"pdc":key,"reason":"offer_id_collision"});report["held_conflict"]+=1;continue
+            tiles[expected]["emspOffers"].append(row);changed.add(expected);report["restored_missing"]+=1
+            by_id[row["id"]].append((expected,len(tiles[expected]["emspOffers"])-1,row))
+            by_pdc[key].append((expected,len(tiles[expected]["emspOffers"])-1,row))
+    if not changed: return {"counts":dict(report),"held":held}
+    for t in newm["tiles"]:
+        name=t["file"]
+        if name not in changed:continue
+        content=gzip.compress(encode(tiles[name]),mtime=0)
+        t["count"]=len(tiles[name]["emspOffers"]);t["bytes"]=len(content)
+        newf[PREFIX+name]=t["sha256"]=digest(content)
+        (source/(PREFIX+name)).write_bytes(content)
+    count=sum(t["count"] for t in newm["tiles"])
+    if "publishedOffers" in newm.get("stats",{}): newm["stats"]["publishedOffers"]=count
+    if "publishedEvses" in newm.get("stats",{}): newm["stats"]["publishedEvses"]=count
+    content=encode(newm)
+    (source/(PREFIX+"manifest.json")).write_bytes(content);newf[PREFIX+"manifest.json"]=digest(content)
+    review=parsed(source,outer_before,REVIEW)
+    platform=review["platforms"]["electroverse"]
+    if platform["manifestSha256"]!=outer_before[PREFIX+"manifest.json"]:raise ValueError("IRVE review does not bind candidate EV manifest")
+    platform["manifestSha256"]=newf[PREFIX+"manifest.json"]
+    platform["preservedPriorExactNative"]={"counts":dict(report),"held":held}
+    content=gzip.compress(encode(review),mtime=0)
+    (source/REVIEW).write_bytes(content);newf[REVIEW]=digest(content)
+    assert all(k.startswith(PREFIX) or k==REVIEW for k in newf if newf[k]!=outer_before[k])
+    return {"counts":dict(report),"held":held}
