@@ -1,0 +1,74 @@
+name: Native group price actual live Pages PC mobile
+on:
+  push:
+    branches: [review/ev-fr-native-group-live-proof]
+permissions: {contents: read}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/prototypes/electroverse
+      - run: |
+          work="$RUNNER_TEMP/verify-national-group"
+          mkdir -p "$work"
+          cat > "$work/verify.mjs" <<'JS'
+          import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {gunzipSync} from 'node:zlib';import {chromium} from 'playwright';
+          const root='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/',start='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
+          const groupRevision='180aa4721a4f0165cc7c0958256bbf58e8aebf74',prefix='snapshot-inputs/FR/platforms/electroverse/';
+          const first={'local-preview:FRIOYE431452':7.8,'local-preview:FRIOYE431451':7.8,'local-preview:FRIOYE431401':11.8,'local-preview:FRIOYE431402':11.8,'local-preview:FRIOYE431403':11.8,'local-preview:FRIOYE431404':11.8};
+          const second={'electroverse-evse:1028654:4344143':11.8,'electroverse-evse:1028654:4344144':11.8,'electroverse-evse:1028655:4344862':11.8,'electroverse-evse:1028655:4344863':11.8};
+          const expected={...first,...second};
+          const get=async u=>{const r=await fetch(u,{cache:'no-store'});assert(r.ok,u);return Buffer.from(await r.arrayBuffer());};
+          const pointer=JSON.parse(await get(root+'v9-public-data/current.json'));
+          const manifest=await get(root+pointer.revision+'/data-manifest.json');assert.equal(createHash('sha256').update(manifest).digest('hex'),pointer.manifestSha256);
+          const f=JSON.parse(manifest).files,rows=[];
+          for(const name of ['t_90_-1.json.gz','t_98_-1.json.gz']){
+            const path=prefix+name,raw=await get(root+pointer.revision+'/'+path);assert.equal(createHash('sha256').update(raw).digest('hex'),f[path]);rows.push(...JSON.parse(gunzipSync(raw)).emspOffers.filter(x=>Object.hasOwn(expected,x.id)));
+          }
+          assert.equal(rows.length,10);
+          for(const o of rows){const m=o.metadata,e=m.groupTariffEvidence;assert(e?.schema==='tcc/ev-fr-station-profile-tariff-equivalent/v2'&&e.physicalCorrespondence===false&&e.perPdcStatusInferred===false&&!('sourceStatus' in m));if(o.id.startsWith('local-preview:'))assert(!('electroverseEvsePk' in m)&&!('physicalReference' in m));}
+          const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
+          try{
+            for(const width of [1280,390]){
+              const c=await browser.newContext({viewport:{width,height:900},hasTouch:width<500,serviceWorkers:'block'});try{
+                const page=await c.newPage(),read=new Set();page.on('response',x=>{if(x.ok())read.add(x.url());});
+                await page.route('https://router.project-osrm.org/**',r=>r.abort());await page.route('https://nominatim.openstreetmap.org/**',r=>r.abort());
+                const locations=[{country:'FR',lat:45.18893,lon:-0.49242,expected:first},{country:'FR',lat:49.1673,lon:-0.2753,expected:second},{country:'CH',lat:47.3769,lon:8.5417,expected:{}}];
+                await page.addInitScript(xs=>{for(const x of xs)sessionStorage.setItem('tcc-v9-country:'+x.lat.toFixed(3)+','+x.lon.toFixed(3),x.country);},locations);
+                assert.equal((await page.goto(start,{waitUntil:'domcontentloaded',timeout:45000})).status(),200);
+                await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready||window.__TCC_V9_SHELL__?.error,null,{timeout:100000});
+                assert(await page.evaluate(()=>window.__TCC_V9_SHELL__?.ready&&!window.__TCC_V9_SHELL__?.error));
+                await page.evaluate(()=>{document.querySelector('nav button[data-tab="compare"]')?.click();document.getElementById('compare')?.classList.add('active');document.querySelectorAll('details.v9-filter-group').forEach(g=>g.open=true);});
+                const checks=[];
+                for(const a of locations){
+                  await page.locator('#simOrigin').fill(a.lat+', '+a.lon);await page.locator('#simMaxDistance').fill(a.country==='FR'?'2':'5');
+                  await page.locator('#simNow').fill('20');await page.locator('#simTarget').fill('80');
+                  const result=await page.evaluate(async(a)=>{const area=await window.compare(),values={};let good=0;
+                    for(const x of area.stations.filter(z=>z.countryCode===a.country)){
+                      if(area.sessionEvaluations?.[x.id]?.best?.result?.complete)good++;
+                      for(const o of x.offers??[])if(Object.hasOwn(a.expected,o.id)){
+                        const t=window.TCCV9PricingEngine.evaluateOffer(o,{startAt:'2026-12-21T10:00:00Z',energyKwh:20,durationMinutes:35,chargingMinutes:35,postChargeMinutes:0,timeZone:'Europe/Paris'});
+                        if(t.complete&&o.provider==='Electroverse')values[o.id]=t.totalEur;
+                      }
+                    }
+                    return {country:area.query.countryCode,values,good};
+                  },a);
+                  assert.equal(result.country,a.country);
+                  if(a.country==='FR'){assert.equal(Object.keys(result.values).length,Object.keys(a.expected).length);for(const [id,p] of Object.entries(a.expected))assert(Math.abs(result.values[id]-p)<1e-8,id);}
+                  else assert.equal(result.good,160);
+                  checks.push(result);
+                }
+                assert([...read].some(u=>u.includes('/'+pointer.revision+'/data-manifest.json')));
+                assert([...read].some(u=>u.includes('/'+pointer.revision+'/snapshot-inputs/FR/platforms/electroverse/')));
+                console.log(JSON.stringify({width,revision:pointer.revision,groupRevision,publicationVerified:true,currentDataIntercepted:false,rawGroupEvidenceNoStatusOrCode:true,checks}));
+              }finally{await c.close();}
+            }
+          }finally{await browser.close();}
+          JS
+          cd "$work"
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node verify.mjs
