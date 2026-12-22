@@ -229,23 +229,23 @@
       ],
       "served": {
         "source": "ES:reve_stream",
-        "runId": 51016330886,
-        "head": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "runId": 51116466764,
+        "head": "6aab2d776807f4170e5bf217ec66de27c7d48b04",
         "state": "partial",
-        "parentRunId": 51004796874,
-        "parentGeneration": "afcef7010e709b3eebd685282c0bf1b5e0fa64b59983070ac04e2d30dc02d393",
+        "parentRunId": 51115614692,
+        "parentGeneration": "938a17b0ce4eb432a6593c8c4dfe794b804f2e55c18534ccd50bf07ce9d9bcc1",
         "cycleId": 49772185585,
-        "generation": "a34fa7264790b677bfe0183309ec89d0d72828634c2cf9b9b1d05457289cd90f",
+        "generation": "fa8b665c18936413b07e81f6ab1821fa31a1f8d8b76fc27e550152df2d1766b8",
         "published": false,
-        "artifactId": 17529446902,
-        "sourceRetrievedAt": "2026-12-22T08:58:42.033396Z",
-        "archiveSha256": "e93c4ec672b582bbac79ac294f6e03a2e26ca68b59960890ed34bfb0dfbe26a9",
+        "artifactId": 17571978069,
+        "sourceRetrievedAt": "2026-12-22T16:59:20.780492Z",
+        "archiveSha256": "bee44a126512a5f924fc5889c1fcd29b451c912ad1a7579eb6b4163de687d41b",
         "complete": false,
-        "directOffers": 11680,
+        "directOffers": 13027,
         "excludedPriorOffers": {
-          "identity_review": 16109,
-          "not_yet_extracted": 15388,
-          "tariff_review": 1104
+          "identity_review": 16386,
+          "not_yet_extracted": 13638,
+          "tariff_review": 1230
         },
         "rejectedNewerArchives": []
       },
@@ -302,20 +302,20 @@
         "collection": "MA:evgo",
         "runtimeSource": "morocco-evgo-native",
         "disposition": "staged",
-        "runId": 50996391194,
-        "artifactId": 17520831686,
-        "sourceRetrievedAt": "2026-12-22T07:05:00.337157+00:00",
+        "runId": 51089471720,
+        "artifactId": 17559058191,
+        "sourceRetrievedAt": "2026-12-22T15:00:33.547107+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "MA:evgo",
-        "runId": 50996391194,
-        "artifactId": 17520831686,
-        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
-        "archiveSha256": "8c1922428ed9a397ef6d7443eeff3660d7d7298588628a7339474bcf7b391dcf",
-        "sourceRetrievedAt": "2026-12-22T07:05:00.337157+00:00",
-        "dataSha256": "49260c5a87f50717b9043b4c5af2e864c24ad0e30f7c52f07c0029b9086a6653",
+        "runId": 51089471720,
+        "artifactId": 17559058191,
+        "sourceCommit": "dc125c99e59d47f8fdfce11110932ee9ec94c57b",
+        "archiveSha256": "476cfcbd3eb6d103b64570e21f718e3997b9fa3a5cc6cb085f6a0071219a3f8e",
+        "sourceRetrievedAt": "2026-12-22T15:00:33.547107+00:00",
+        "dataSha256": "cd19c6af72a7691878a84fd27c149c73a9eabb367e5d146d93be2994a4142069",
         "publication": false,
         "rejectedNewerArchives": [],
         "inventoryDrift": {
@@ -323,17 +323,17 @@
           "metrics": {
             "stations": {
               "previous": 17,
-              "observed": 22,
-              "delta": 5,
+              "observed": 23,
+              "delta": 6,
               "removed": 0,
-              "added": 5
+              "added": 6
             },
             "evse": {
               "previous": 43,
-              "observed": 53,
-              "delta": 10,
+              "observed": 55,
+              "delta": 12,
               "removed": 0,
-              "added": 10
+              "added": 12
             }
           }
         }
@@ -370,22 +370,22 @@
         "collection": "GB:allego_uk_pcpr",
         "runtimeSource": "allego-uk-pcpr-direct",
         "disposition": "staged",
-        "runId": 50783273210,
-        "artifactId": 17429704396,
-        "sourceRetrievedAt": "2026-12-21T10:45:42.698715+00:00",
+        "runId": 51033193012,
+        "artifactId": 17535399692,
+        "sourceRetrievedAt": "2026-12-22T10:23:56.878585+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "GB:allego_uk_pcpr",
-        "runId": 50783273210,
-        "sourceCommit": "a26772594163cefc15aadf2803f54b3998f5380f",
-        "artifactId": 17429704396,
-        "sourceRetrievedAt": "2026-12-21T10:45:42.698715+00:00",
-        "archiveSha256": "def281f3d06c8558333418888d8d7f1180644da9cb15a6f0dc215f5a72a3234b",
+        "runId": 51033193012,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17535399692,
+        "sourceRetrievedAt": "2026-12-22T10:23:56.878585+00:00",
+        "archiveSha256": "870255342098cb7e28e5288f4483b931466dc19e21a4570a3bf7819478f35b8a",
         "files": {
-          "data/national/uk_allego_uk_pcpr_v9.json.gz": "c37cc290dfbe6d29f02e0f0a780170b49a5aca3054eec9413ca2c4822d715029",
-          "reports/uk/allego_uk-pcpr-validation-latest.json": "1584359aa0a2bee88f9367c2ff8aa7791ee7d648e4f7c20647561620f636a3db"
+          "data/national/uk_allego_uk_pcpr_v9.json.gz": "b40f29e2e91bf87d4ebc9a73966568cabcdaf2a3a15d5fb33a9687da95e10a1c",
+          "reports/uk/allego_uk-pcpr-validation-latest.json": "641ac0b8f6715824f737b7776d2ad2cf6fedba7f24666f42ec19dd57d8260768"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -429,32 +429,32 @@
         "collection": "UK:validated_open_feeds",
         "runtimeSource": "uk-production-open-feeds",
         "disposition": "staged",
-        "runId": 50771603790,
-        "artifactId": 17426178387,
-        "sourceRetrievedAt": "2026-12-21T09:37:15.925174+00:00",
+        "runId": 51022820975,
+        "artifactId": 17533960275,
+        "sourceRetrievedAt": "2026-12-22T09:31:14.450530+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "source": "UK:validated_open_feeds",
         "state": "partial",
-        "runId": 50771603790,
-        "sourceCommit": "58a715575a00cca05a6bd5d834a23463c9601b51",
-        "artifactId": 17426178387,
-        "sourceRetrievedAt": "2026-12-21T09:37:15.925174+00:00",
-        "archiveSha256": "5bcdc4ee62fd46aa4764e953a9e1d0f8932a1e6a67a3c8270f082065c9c3bbf2",
+        "runId": 51022820975,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17533960275,
+        "sourceRetrievedAt": "2026-12-22T09:31:14.450530+00:00",
+        "archiveSha256": "c932213a8b0a3b42c2b33ce096ecd42f5ebac1101f3b5715262522ea3c9d129e",
         "coverage": {
           "requestedSources": 12,
           "successfulSources": 12,
           "failedSources": 0,
           "totalLocations": 11504,
-          "totalEvses": 23061,
-          "totalConnectors": 23089,
+          "totalEvses": 23067,
+          "totalConnectors": 23095,
           "completeSources": 8,
           "partialSources": 4
         },
         "files": {
-          "data/national/uk_validated_open_feeds.json.gz": "506642a61cc5ad5b40c04913990e37ff0879737fd1d6f0f87bd2db1ed7c8aa30",
-          "reports/uk/validated-open-feeds-latest.json": "32200302bf6da2f851081300c02f6cb7ac8e104b65e9ce8b9a4fd71b0fb2d1ca"
+          "data/national/uk_validated_open_feeds.json.gz": "6cd38e2aa034e3fc85393655586d5e74269b4270301c7f167f774e440ce2339e",
+          "reports/uk/validated-open-feeds-latest.json": "6acb0f6c6376ab6750d85d6dc542603e187d3682a181e403d936bd2bbf4db02d"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -470,22 +470,22 @@
         "collection": "GB:gridserve_pcpr",
         "runtimeSource": "uk-gridserve-pcpr-direct",
         "disposition": "staged",
-        "runId": 50783681495,
-        "artifactId": 17430695498,
-        "sourceRetrievedAt": "2026-12-21T10:48:25.083959+00:00",
+        "runId": 51033470271,
+        "artifactId": 17535173238,
+        "sourceRetrievedAt": "2026-12-22T10:25:23.405758+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "GB:gridserve_pcpr",
-        "runId": 50783681495,
-        "sourceCommit": "a26772594163cefc15aadf2803f54b3998f5380f",
-        "artifactId": 17430695498,
-        "sourceRetrievedAt": "2026-12-21T10:48:25.083959+00:00",
-        "archiveSha256": "7b879d674fedafdcc49fe791cb3a8257ae03da6875b78ebae8928cd5af34b29d",
+        "runId": 51033470271,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17535173238,
+        "sourceRetrievedAt": "2026-12-22T10:25:23.405758+00:00",
+        "archiveSha256": "030071310be4d51fb74ee751013fd16ec4a6840add31fd6f4ab31f403df44915",
         "files": {
-          "data/national/uk_gridserve_v9.json.gz": "056e219b10a839805ec165f95f63b8ce2da604b83ace67e77c4f61ffe566890d",
-          "reports/uk/gridserve-v9-integration-latest.json": "2face2fc75038d614a8513d301467fda79bfcbfb6faec2d81224970838fdb816"
+          "data/national/uk_gridserve_v9.json.gz": "f1ad75b3787ab84300e6850132eb88782964d9e6fc67ab14a7fddd61d462da62",
+          "reports/uk/gridserve-v9-integration-latest.json": "d5b8701d23659d2759755b42a6f36a56750cf58772a0e71e69ca4db7d4989826"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -531,22 +531,22 @@
         "collection": "GB:blink_pcpr",
         "runtimeSource": "uk-blink-pcpr-direct",
         "disposition": "staged",
-        "runId": 50783681495,
-        "artifactId": 17429777909,
-        "sourceRetrievedAt": "2026-12-21T10:48:00.998856+00:00",
+        "runId": 51033470271,
+        "artifactId": 17535048582,
+        "sourceRetrievedAt": "2026-12-22T10:25:22.853232+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "GB:blink_pcpr",
-        "runId": 50783681495,
-        "sourceCommit": "a26772594163cefc15aadf2803f54b3998f5380f",
-        "artifactId": 17429777909,
-        "sourceRetrievedAt": "2026-12-21T10:48:00.998856+00:00",
-        "archiveSha256": "f230d71fbfed5f5b2cfa34a5b04f8cd3e2f1d471da2c679fdcef1defcc114579",
+        "runId": 51033470271,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17535048582,
+        "sourceRetrievedAt": "2026-12-22T10:25:22.853232+00:00",
+        "archiveSha256": "597b003c0ba34dbceed56fd140321a2ca7260465add64953f9f7c5972e8c1e1a",
         "files": {
-          "data/national/uk_blink_pcpr_v9.json.gz": "4687215183abd5950964bcce8f629dd3abf578f46179298645383150ad7d0578",
-          "reports/uk/blink-pcpr-validation-latest.json": "04bec28c2ec3a1f4dc81b0ea83d00ee22772ff272b7a1cc71013f40893cf4470"
+          "data/national/uk_blink_pcpr_v9.json.gz": "cccfa29bf86cd857d01e2a60a9f520bfe846b193c6fe7d78bfa990da30639d2d",
+          "reports/uk/blink-pcpr-validation-latest.json": "e7c63c77c7b66c486458d2cca5d5229f180787965e484164920a470dea3eb907"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -562,23 +562,23 @@
         "collection": "GB:source_ev_pcpr",
         "runtimeSource": "uk-source-ev-pcpr-direct",
         "disposition": "staged",
-        "runId": 50788010461,
-        "artifactId": 17431442695,
-        "sourceRetrievedAt": "2026-12-21T11:13:45.178170+00:00",
+        "runId": 51038071083,
+        "artifactId": 17537208319,
+        "sourceRetrievedAt": "2026-12-22T10:48:42.071799+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "GB:source_ev_pcpr",
-        "runId": 50788010461,
-        "sourceCommit": "3de014393324c15ed3a97826ebb25fd89197de07",
-        "artifactId": 17431442695,
-        "sourceRetrievedAt": "2026-12-21T11:13:45.178170+00:00",
-        "archiveSha256": "6ad4759913d24df21eb29854b880f56241f4fd06b60632e749903121b7dce134",
+        "runId": 51038071083,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17537208319,
+        "sourceRetrievedAt": "2026-12-22T10:48:42.071799+00:00",
+        "archiveSha256": "cbfda8fab2809980d7464a59ba8676c69f6d29f6271c102a83bcd2d4c11468bb",
         "files": {
-          "data/national/uk_source_ev_pcpr_v9.json.gz": "e4b335d935a6bc3e1ef0b17c02fa2189976cc131c3f14d62467e5287f404925d",
-          "reports/uk/source_ev-pcpr-validation-latest.json": "b4a656292d489c18ac5ee7e8b117a763f9043c628d7ed970294e62688f6c2204",
-          "reports/uk/source_ev-pcpr-latest.json": "94dd706ca923f4ac992b9fb8fc0f6fd1dbe496e56e70e1c0cffe40c31c6ed0e5"
+          "data/national/uk_source_ev_pcpr_v9.json.gz": "6c92f36a836f616c649ae7fe05643a993b74b916eb84eb1cfc3d0e80ecea2aec",
+          "reports/uk/source_ev-pcpr-validation-latest.json": "d7cda6f8cbb0347b75357afee1e84ca7b65cf521f7318d541b807fbeda31ee3c",
+          "reports/uk/source_ev-pcpr-latest.json": "d3153ddeea5cac6db686806438750cf8d9f3ba0041b87bce31d41ed527d69931"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -3026,21 +3026,21 @@
         "collection": "FR:metropolis_official",
         "runtimeSource": "france-spie-metropolis-direct-exact",
         "disposition": "staged",
-        "runId": 50867170506,
-        "artifactId": 17466159766,
-        "sourceRetrievedAt": "2026-12-21T18:21:12.083025Z",
+        "runId": 51106565351,
+        "artifactId": 17568017962,
+        "sourceRetrievedAt": "2026-12-22T16:18:57.085418Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "FR:metropolis_official",
-        "runId": 50867170506,
-        "sourceCommit": "5e967098a995b085ea680028f61e65ee8995b958",
-        "artifactId": 17466159766,
-        "sourceRetrievedAt": "2026-12-21T18:21:12.083025Z",
-        "archiveSha256": "97c52e365881352a98eb53129320dcfc51467f948156bfc3197ee9ade09755d0",
+        "runId": 51106565351,
+        "sourceCommit": "6aab2d776807f4170e5bf217ec66de27c7d48b04",
+        "artifactId": 17568017962,
+        "sourceRetrievedAt": "2026-12-22T16:18:57.085418Z",
+        "archiveSha256": "ab4385de4d7a37a85497ecc8e4818eaeefd1605fb092c62c5e0e94a1ef3e69bc",
         "files": {
-          "data/operator_direct/metropolis_official_grand_paris.json": "3544c473592fdfa9d7a741c45e325b6dedac06e83fdd439164bd761a4885e7c3"
+          "data/operator_direct/metropolis_official_grand_paris.json": "f78a6f832b1e3499df13684d181140adb55b89f1fe974e9a5c9e89b8f8449d9b"
         },
         "publication": false,
         "rejectedNewerArchives": [],
@@ -3064,19 +3064,19 @@
         "collection": "NL:dotnl",
         "runtimeSource": "netherlands-dotnl-national",
         "disposition": "staged",
-        "runId": 50783681495,
-        "artifactId": 17428979347,
-        "sourceRetrievedAt": "2026-12-21T10:48:23.945506+00:00",
+        "runId": 51033470271,
+        "artifactId": 17536147188,
+        "sourceRetrievedAt": "2026-12-22T10:25:58.903246+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "source": "NL:dotnl",
-        "sourceRetrievedAt": "2026-12-21T10:48:23.945506+00:00",
-        "effectiveTariffDate": "2026-12-21",
-        "allSha256": "aaf639df2750fee91dea7392ef0d707a088809db00504cde5e27f6979326504c",
-        "stationCount": 79499,
-        "configurationCount": 90280,
-        "pricedConfigurationCount": 78112,
+        "sourceRetrievedAt": "2026-12-22T10:25:58.903246+00:00",
+        "effectiveTariffDate": "2026-12-22",
+        "allSha256": "b470e85cd086f98313490bed44077284e0faea2a63caa4b886ba01c1b35e72d2",
+        "stationCount": 80482,
+        "configurationCount": 91357,
+        "pricedConfigurationCount": 78229,
         "tileCount": 36,
         "countryFindings": {
           "conflictingCountryEvidence": 10,
@@ -3086,16 +3086,16 @@
         "publication": false,
         "boundary": {
           "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-          "snapshotAt": "2026-12-22T09:14:03Z",
-          "sha256": "73cb913582edfc243818db2abc7e1e4fff69f084df96d73e59bae330cf5de94c",
+          "snapshotAt": "2026-12-22T17:09:20Z",
+          "sha256": "1e13623b7e3b88af8aca7659e8bcd7c1dc09756782fe3db868ec90458e0ed9e4",
           "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
-          "rawStationCount": 79531,
+          "rawStationCount": 80514,
           "held": 32
         },
-        "runId": 50783681495,
-        "artifactId": 17428979347,
-        "sourceCommit": "a26772594163cefc15aadf2803f54b3998f5380f",
-        "archiveSha256": "86e31c2cac54c550e53f20c31cbca79c39e4bc6f16d888651e44bbff888f6b47",
+        "runId": 51033470271,
+        "artifactId": 17536147188,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "archiveSha256": "157fb7afe994b86fea208f4ca66203feffdb8959b448d09792e9816809c368a4",
         "rejectedNewerArchives": []
       },
       "disposition": "accepted"
@@ -3165,22 +3165,22 @@
         "collection": "BE:energyvision",
         "runtimeSource": "energyvision-be-official",
         "disposition": "staged",
-        "runId": 50812678969,
-        "artifactId": 17442257784,
-        "sourceRetrievedAt": "2026-12-21T13:36:57.143607+00:00",
+        "runId": 51063681221,
+        "artifactId": 17549675493,
+        "sourceRetrievedAt": "2026-12-22T13:00:27.331649+00:00",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "accepted",
         "source": "BE:energyvision",
-        "runId": 50812678969,
-        "sourceCommit": "3de014393324c15ed3a97826ebb25fd89197de07",
-        "artifactId": 17442257784,
-        "sourceRetrievedAt": "2026-12-21T13:36:57.143607+00:00",
+        "runId": 51063681221,
+        "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+        "artifactId": 17549675493,
+        "sourceRetrievedAt": "2026-12-22T13:00:27.331649+00:00",
         "dateBasis": "operator_collected_at",
-        "archiveSha256": "8aec27da972d56aca98176079cd122edf65d2f05811da0d98758c3a070e6ded8",
+        "archiveSha256": "fb4bd412e36be21254340878262f47bd235b44afe8aea8940f9fedfd5acdc6c5",
         "files": {
-          "data/belgium/energyvision-official-2026-10-13.json.gz": "136ecd625c5e32ee88f78e383b74e320df02d0808ce80cda8f7e046a735e83f0"
+          "data/belgium/energyvision-official-2026-10-13.json.gz": "87a4e432370c68e8cc578fceabb3369f7e43a59a5cd5bbfd8cd43c09eb8a9596"
         },
         "publication": false,
         "rejectedNewerArchives": []
@@ -3196,21 +3196,21 @@
         "collection": "FR:driveco_evse",
         "runtimeSource": "france-driveco-exact-direct",
         "disposition": "staged",
-        "runId": 50867170506,
-        "artifactId": 17466667777,
-        "sourceRetrievedAt": "2026-12-21T18:16:44.936576Z",
+        "runId": 51106565351,
+        "artifactId": 17568555974,
+        "sourceRetrievedAt": "2026-12-22T16:15:16.943024Z",
         "rejectedNewerArchives": []
       },
       "served": {
         "state": "partial",
         "source": "FR:driveco_evse",
-        "runId": 50867170506,
-        "sourceCommit": "5e967098a995b085ea680028f61e65ee8995b958",
-        "artifactId": 17466667777,
-        "sourceRetrievedAt": "2026-12-21T18:16:44.936576Z",
-        "archiveSha256": "8becfdbe8e5dc27b1b98fa151411d6560f9b58692f8b938e04c4f382d8104b5b",
+        "runId": 51106565351,
+        "sourceCommit": "6aab2d776807f4170e5bf217ec66de27c7d48b04",
+        "artifactId": 17568555974,
+        "sourceRetrievedAt": "2026-12-22T16:15:16.943024Z",
+        "archiveSha256": "90e0593bffb9fc517e9bc2f1a91c9fd6f2652bbbe3caecec15ee2878e99e240b",
         "files": {
-          "data/operator_direct/driveco_evse_tariffs.json": "1ca406ef05138444bc61d7f38cd73ee084ee4e0ee9a730c3031adeffbececf6f"
+          "data/operator_direct/driveco_evse_tariffs.json": "2ef6606dd1c4654170fd265be0bed36dcbd071c7009b6acb63f63ec965df235a"
         },
         "publication": false,
         "rejectedNewerArchives": [],

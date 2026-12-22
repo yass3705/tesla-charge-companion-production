@@ -1,22 +1,22 @@
 {
   "source": "ES:reve_stream",
-  "runId": 51016330886,
-  "head": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
+  "runId": 51116466764,
+  "head": "6aab2d776807f4170e5bf217ec66de27c7d48b04",
   "state": "partial",
-  "parentRunId": 51004796874,
-  "parentGeneration": "afcef7010e709b3eebd685282c0bf1b5e0fa64b59983070ac04e2d30dc02d393",
+  "parentRunId": 51115614692,
+  "parentGeneration": "938a17b0ce4eb432a6593c8c4dfe794b804f2e55c18534ccd50bf07ce9d9bcc1",
   "cycleId": 49772185585,
-  "generation": "a34fa7264790b677bfe0183309ec89d0d72828634c2cf9b9b1d05457289cd90f",
+  "generation": "fa8b665c18936413b07e81f6ab1821fa31a1f8d8b76fc27e550152df2d1766b8",
   "published": false,
-  "artifactId": 17529446902,
-  "sourceRetrievedAt": "2026-12-22T08:58:42.033396Z",
-  "archiveSha256": "e93c4ec672b582bbac79ac294f6e03a2e26ca68b59960890ed34bfb0dfbe26a9",
+  "artifactId": 17571978069,
+  "sourceRetrievedAt": "2026-12-22T16:59:20.780492Z",
+  "archiveSha256": "bee44a126512a5f924fc5889c1fcd29b451c912ad1a7579eb6b4163de687d41b",
   "complete": false,
-  "directOffers": 11680,
+  "directOffers": 13027,
   "excludedPriorOffers": {
-    "identity_review": 16109,
-    "not_yet_extracted": 15388,
-    "tariff_review": 1104
+    "identity_review": 16386,
+    "not_yet_extracted": 13638,
+    "tariff_review": 1230
   },
   "rejectedNewerArchives": []
 }

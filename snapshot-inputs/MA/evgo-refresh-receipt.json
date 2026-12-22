@@ -1,12 +1,12 @@
 {
   "state": "accepted_preview",
   "source": "MA:evgo",
-  "runId": 50996391194,
-  "artifactId": 17520831686,
-  "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
-  "archiveSha256": "8c1922428ed9a397ef6d7443eeff3660d7d7298588628a7339474bcf7b391dcf",
-  "sourceRetrievedAt": "2026-12-22T07:05:00.337157+00:00",
-  "dataSha256": "49260c5a87f50717b9043b4c5af2e864c24ad0e30f7c52f07c0029b9086a6653",
+  "runId": 51089471720,
+  "artifactId": 17559058191,
+  "sourceCommit": "dc125c99e59d47f8fdfce11110932ee9ec94c57b",
+  "archiveSha256": "476cfcbd3eb6d103b64570e21f718e3997b9fa3a5cc6cb085f6a0071219a3f8e",
+  "sourceRetrievedAt": "2026-12-22T15:00:33.547107+00:00",
+  "dataSha256": "cd19c6af72a7691878a84fd27c149c73a9eabb367e5d146d93be2994a4142069",
   "publication": false,
   "rejectedNewerArchives": [],
   "inventoryDrift": {
@@ -14,17 +14,17 @@
     "metrics": {
       "stations": {
         "previous": 17,
-        "observed": 22,
-        "delta": 5,
+        "observed": 23,
+        "delta": 6,
         "removed": 0,
-        "added": 5
+        "added": 6
       },
       "evse": {
         "previous": 43,
-        "observed": 53,
-        "delta": 10,
+        "observed": 55,
+        "delta": 12,
         "removed": 0,
-        "added": 10
+        "added": 12
       }
     }
   }
