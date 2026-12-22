@@ -101,7 +101,9 @@ jobs:
           runtime=$(curl -fsS --max-time 25 "$site/shell-config.json?run=$GITHUB_RUN_ID")
           engine=$(jq -er .publicDataEngine <<<"$runtime")
           [[ "$engine" =~ ^[a-f0-9]{64}$ ]]
-          url="https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/adapters"
+          runtime_base=$(jq -er .runtimeBase <<<"$runtime")
+          [[ "$runtime_base" =~ ^[a-zA-Z0-9_-]+$ ]]
+          url="https://yass3705.github.io/tesla-charge-companion-production/$runtime_base/assets/v9/adapters"
           it=$(curl -fsS --max-time 25 "$url/national-compact.js?run=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
           de=$(curl -fsS --max-time 25 "$url/germany-national.js?run=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
           expected_it=$(sha256sum runtime-owned/assets/v9/adapters/national-compact.js | cut -d' ' -f1)
