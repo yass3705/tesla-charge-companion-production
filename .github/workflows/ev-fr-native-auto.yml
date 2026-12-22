@@ -1,7 +1,7 @@
 name: Electroverse France automatic verified lot integration
 on:
   push:
-    branches: [review/ev-fr-native-auto, review/ev-fr-native-national-auto]
+    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto]
     paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh]
   schedule:
     - cron: '12,32,52 * * * *'
@@ -15,7 +15,7 @@ jobs:
     if: >-
       github.repository_id == '1389080856' && github.run_attempt == 1 &&
       (((github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push') ||
-      (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' ||
+      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -141,7 +141,7 @@ jobs:
   environment-probe:
     needs: qualify
     if: >-
-      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') &&
       needs.qualify.outputs.probe_needed == 'true' &&
       fromJSON(needs.qualify.outputs.admission).decision == 'no-change'
     environment: ev-fr-production
@@ -160,7 +160,7 @@ jobs:
     needs: qualify
     if: >-
       github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
       (fromJSON(needs.qualify.outputs.admission).additions > 0 || fromJSON(needs.qualify.outputs.admission).replacements > 0)
     environment: ev-fr-production
     concurrency:
