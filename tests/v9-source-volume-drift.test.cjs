@@ -78,3 +78,33 @@ test('native Morocco readers tolerate small changes without inventing tariffs',(
   assert.equal(ts.length,17);
   assert.equal(ts.flatMap(s=>s.offers).length,0);
 });
+
+test('EVGO missing tariff never becomes free, including the legacy all-station fallback',async()=>{
+  const payload=evgoPayload(2,0);
+  payload.stations[0].tariff_interpretation='EVGO only: if no native price/tariff is present, treat charging as free (0 MAD).';
+  for(const p of payload.stations[0].evses){p.tariffId=null;p.isFree=true;p.priceMAD=0;}
+  const rows=await loadProductionEvgo(payload);
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].evses.length,2);
+  assert.ok(rows.every(st=>st.offers.length===0));
+  assert.equal(rows[0].evses[0].status.state,'available');
+});
+test('real EVGO published 22-Dec inventory stays intact without unproved offers',{skip:!process.env.EVGO_NATIVE_FIXTURE},async()=>{
+  const payload=JSON.parse(require('node:fs').readFileSync(process.env.EVGO_NATIVE_FIXTURE,'utf8'));
+  const all=payload.stations.flatMap(s=>s.evses);
+  assert.equal(payload.stations.length,22);
+  assert.equal(all.length,53);
+  assert.ok(all.every(p=>p.tariffId==='2'&&p.isFree===false&&p.priceMAD===null));
+  const rows=await loadProductionEvgo(payload);
+  assert.equal(rows.length,22);
+  assert.equal(rows.flatMap(st=>st.evses).length,53);
+  const expected=all.map(p=>'evgo:'+p.id).sort();
+  assert.deepEqual(rows.flatMap(st=>st.evses.map(p=>p.id)).sort(),expected);
+  assert.ok(rows.every(st=>st.offers.length===0));
+  const changed=structuredClone(payload);
+  const s=changed.stations.find(s=>s.locationId===7);
+  assert.ok(s.evses.some(p=>p.id==='15'));
+  for(const p of s.evses){p.tariffId=null;p.isFree=true;p.priceMAD=0;}
+  const absent=await loadProductionEvgo(changed);
+  assert.deepEqual(absent,rows);
+});

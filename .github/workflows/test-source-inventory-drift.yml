@@ -21,6 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Fetch immutable public EVGO fixture (not the provider)
+        run: |
+          set -euo pipefail
+          curl --retry 2 -fsSLo "$RUNNER_TEMP/evgo-fixture.json" https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/6d485e683e169478646698957d87152771b928a9/snapshot-inputs/MA/sources/evgo-production.json
+          printf '%s  %s\n' 49260c5a87f50717b9043b4c5af2e864c24ad0e30f7c52f07c0029b9086a6653 "$RUNNER_TEMP/evgo-fixture.json" | sha256sum -c -
       - run: node --test tests/v9-source-volume-drift.test.cjs
+        env:
+          EVGO_NATIVE_FIXTURE: ${{ runner.temp }}/evgo-fixture.json
       - run: python3 -m unittest discover -s tests -p test_v9_evgo_refresh.py
       - run: python3 -m unittest discover -s tests -p test_tesla_mac_source.py
