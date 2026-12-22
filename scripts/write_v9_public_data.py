@@ -6,6 +6,7 @@ import re
 import shutil
 import sys
 from ev_fr_preserve_native import preserve
+from retain_it_de_native_inventory import retained
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -48,6 +49,7 @@ def writer(target, source, *, delta=False):
                 OFFERS+"manifest.json" not in changed or not all(k.startswith(OFFERS) for k in changed)):
             raise ValueError("Publication delta is not strictly Spain REVE offers")
     else:
+        native_keep=retained(target,old,manifest) if old else set()
         if old:
             report=preserve(target,source,old,manifest)
             if report:
@@ -72,9 +74,9 @@ def writer(target, source, *, delta=False):
                 del files[p]
             files.update(keep)
             manifest["reveOverlay"] = old["reveOverlay"]
-            changed = {k:v for k,v in files.items() if k not in keep}
+            changed = {k:v for k,v in files.items() if k not in keep and k not in native_keep}
         else:
-            changed = dict(files)
+            changed = {k:v for k,v in files.items() if k not in native_keep}
         if old and files == old["files"] and manifest["engine"] == old["engine"]:
             return
     for name,val in changed.items():
