@@ -63,7 +63,7 @@ def it(receipt, files, incumbent):
                     and p['maxPowerKw']==c[3] and ('DC' if p['powerType']=='DC' else 'AC' if str(p['powerType']).startswith('AC') else None)==c[2]
                     and (p['standard']=='IEC_62196_T2_COMBO')==(c[2]=='DC') for p in e['connectors'])
                 if not match:continue
-                adj[k]={'stationId':row[0],'kind':c[2],'powerKw':c[3],'sourceStatus':active[k],'realtime':e['realTime'] is True}
+                adj[k]={'stationId':row[0],'kind':c[2],'powerKw':c[3],'sourceStatus':active[k],'realtime':e['realTime'] is True,'sourceObservedAt':j['generatedAt']}
     return adj,{'raw':len(raw),'active':len(active),'missing':len(missing),'matched':len(adj)},new_it(j,active,incumbent)
 
 def de(receipt, files, incumbent):
@@ -100,9 +100,10 @@ def de(receipt, files, incumbent):
 def main():
     a=argparse.ArgumentParser()
     for p in ['base','work','out']:a.add_argument(p,type=Path)
-    a.add_argument('--it',type=int,required=True)
-    a.add_argument('--de',type=int,required=True)
+    a.add_argument('--it',type=int)
+    a.add_argument('--de',type=int)
     args=a.parse_args(); work=args.work; base=args.base
+    if not(args.it or args.de):a.error('at least one country required')
     pointer=read(base/'current.json');manifest_raw=(base/'data-manifest.json').read_bytes()
     if sha(manifest_raw)!=pointer['manifestSha256']:raise ValueError('parent manifest')
     manifest=json.loads(manifest_raw)
@@ -111,6 +112,7 @@ def main():
     for code,run,paths,name,func,source in (
        ('IT',args.it,{'quality.md','national.json.gz','active.json','missing.json','quality.json'},'runtime/data/v9/italy-static/all.json.gz',it,'italy-pun'),
        ('DE',args.de,{'register.csv','index.json'},'snapshot-inputs/DE/all.json.gz',de,'germany-production-snapshot')):
+        if run is None:continue
         meta=read(work/(code+'.json'))
         receipt, files=archive(work/(code+'.zip'),meta,run,code,paths)
         blob=(base/name).read_bytes()
