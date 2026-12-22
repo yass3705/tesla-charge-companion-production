@@ -29,7 +29,7 @@ jobs:
               earliestObservedAt:([$x.rows[].observedAt]|min),latestObservedAt:([$x.rows[].observedAt]|max),
               issuedAt:(now|floor|todateiso8601),count:($e.replacements+$e.additions),additions:$e.additions,replacements:$e.replacements}' > receipt
           node --input-type=module <<'NODE'
-          import {verifyAdmission} from './docs/prototypes/electroverse/native_existing_admission.mjs';
+          import {verifyAdmission,compatibleIssuer} from './docs/prototypes/electroverse/native_existing_admission.mjs';
           import {readFileSync} from 'node:fs';
           import {createHash} from 'node:crypto';
           import assert from 'node:assert/strict';
@@ -42,6 +42,13 @@ jobs:
             return verifyAdmission({approval:{lot:12,run:1,artifact:3,parent,publication:true,evidence:r.evidence,candidateSha:r.candidateSha,archiveSha,receiptSha:sha(receiptBytes)},allowlist:{id:2,path:'fixture',head:parent},run,artifact,archiveBytes,receiptBytes,parent,now:Date.now(),...extra});
           }
           assert.equal(check().count,3);
+          const trusted={id:2,path:'fixture',head:parent,files:{'workflow.yml':'a'.repeat(40),'module.mjs':'b'.repeat(40)}};
+          const next='c'.repeat(40),comparison={status:'ahead',merge_base_commit:{sha:parent}},files={'workflow.yml':{type:'file',sha:'a'.repeat(40)},'module.mjs':{type:'file',sha:'b'.repeat(40)}};
+          assert.equal(compatibleIssuer({allowlist:trusted,head:parent}).head,parent);
+          assert.equal(compatibleIssuer({allowlist:trusted,head:next,comparison,files}).head,next);
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison:{status:'diverged',merge_base_commit:{sha:parent}},files}));
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison,files:{...files,'module.mjs':{type:'file',sha:'d'.repeat(40)}}}));
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison,files:{'workflow.yml':files['workflow.yml']}}));
           for(const c of [{count:0},{additions:0},{evidenceByPdc:r.evidenceByPdc.map(()=>r.evidenceByPdc[0])},{historicalClock:true},{earliestObservedAt:r.issuedAt}])assert.throws(()=>check(c));
           for(const c of [{parent:'b'.repeat(40)},{now:Date.now()+7*86400000},{archiveBytes:Buffer.alloc(0)},{run:{...run,head_sha:'b'.repeat(40)}}])assert.throws(()=>check({},c));
           NODE

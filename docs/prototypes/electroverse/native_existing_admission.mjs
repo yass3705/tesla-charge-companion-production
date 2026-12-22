@@ -5,7 +5,20 @@ const fingerprint=b=>createHash('sha256').update(b).digest('hex');
 const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
 const validTime=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(s)&&Number.isFinite(Date.parse(s));
 // Only a reviewed source change can register an actual issuer. Never accepts a dispatch input as authority.
-export const OFFICIAL_ISSUER=Object.freeze({id:463025699,path:'.github/workflows/ev-fr-existing-admission.yml',head:'7ef2ea5800fbca4800f8fade30cff5cc27066cfa'});
+export const OFFICIAL_ISSUER=Object.freeze({id:463025699,path:'.github/workflows/ev-fr-existing-admission.yml',head:'dc125c99e59d47f8fdfce11110932ee9ec94c57b',files:Object.freeze({".github/workflows/ev-fr-existing-admission.yml":"030d21944b2399b3a0516ea72a108d176c9b0b2e","scripts/ev_fr_incremental_rehearsal.mjs":"de7f86a41fff2045a69f479fb1759f6452e23edb","scripts/ev_fr_existing_replacement.mjs":"ac51ac4ec561b4db89240cf308fbe1db23422c36","scripts/ev_fr_existing_replacement_cas.mjs":"d6464a7c73244796edf8f19577a0d8d511038dd2"})});
+// A later main commit is accepted only if it descends from the exact reviewed
+// issuer and every mutable executable dependency has identical Git blob bytes.
+// The remaining checkout and price compiler are themselves immutably pinned.
+export function compatibleIssuer({allowlist,head,comparison,files}){
+ assert(hex(head,40)&&allowlist);
+ if(head===allowlist.head)return allowlist;
+ assert(comparison?.status==='ahead'&&comparison.merge_base_commit?.sha===allowlist.head);
+ assert(Object.keys(files).length===Object.keys(allowlist.files).length);
+ for(const [name,sha] of Object.entries(allowlist.files)){
+   assert.equal(files[name]?.type,'file');assert.equal(files[name]?.sha,sha);
+ }
+ return Object.freeze({...allowlist,head});
+}
 export function verifyAdmission({approval,allowlist,run,artifact,archiveBytes,receiptBytes,parent,now}){
  assert(allowlist,'No approved native Data Lab issuer registered');
  assert.equal(approval.publication,true);

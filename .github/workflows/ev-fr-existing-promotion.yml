@@ -74,11 +74,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
-          ref: 2d23abf31114259707dc9f7007ccf3fb468e8400
+          ref: ${{ fromJSON(needs.verify_receipt.outputs.receipt).issuerHead }}
           path: delta
           persist-credentials: false
           sparse-checkout: scripts
-      - name: Independently re-derive both reviewed prices and protect against overlap
+      - name: Independently re-derive exact reviewed prices and protect against overlap
         shell: bash
         env:
           EV_PUBLICATION: 'false'
@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           receipt="$RUNNER_TEMP/verified-native.json"
-          export JOURNAL_SHA=$(jq -er .journal "$receipt") JOURNAL_CHAIN_SHA=$(jq -er .nativeChainSha "$receipt") JOURNAL_LOT=$(jq -er .lot "$receipt") TCC_TIP=$(jq -er .parent "$receipt") CANDIDATE_SHA=$(jq -er .candidateSha "$receipt")
+          export JOURNAL_GENERATION=$(jq -er .generation "$receipt") JOURNAL_SHA=$(jq -er .journal "$receipt") JOURNAL_CHAIN_SHA=$(jq -er .nativeChainSha "$receipt") JOURNAL_LOT=$(jq -er .lot "$receipt") TCC_TIP=$(jq -er .parent "$receipt") CANDIDATE_SHA=$(jq -er .candidateSha "$receipt")
           cd lab
           work="$RUNNER_TEMP/ev"
           mkdir "$work"
@@ -99,9 +99,18 @@ jobs:
           [[ "$JOURNAL_SHA" =~ ^[a-f0-9]{40}$ && "$TCC_TIP" =~ ^[a-f0-9]{40}$ && "$JOURNAL_CHAIN_SHA" =~ ^[a-f0-9]{64}$ && "$JOURNAL_LOT" =~ ^[0-9]{1,4}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{64}$ ]]
           [[ "$(git ls-remote --exit-code "$prod" refs/heads/v9-public-data | cut -f1)" == "$TCC_TIP" ]]
-          git -c credential.helper= clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b ev-fr-journal/fr-live-20261221-02 "$lab" journal
-          git -C journal merge-base --is-ancestor "$JOURNAL_SHA" refs/remotes/origin/ev-fr-journal/fr-live-20261221-02
+          [[ "$JOURNAL_GENERATION" =~ ^fr-live-[0-9]{8}-[0-9]{2}$ && "$JOURNAL_GENERATION" > fr-live-20261221-01 ]]
+          branch="ev-fr-journal/$JOURNAL_GENERATION"
+          git -c credential.helper= clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b "$branch" "$lab" journal
+          git -C journal merge-base --is-ancestor "$JOURNAL_SHA" "refs/remotes/origin/$branch"
+          git -c credential.helper= clone -q --no-checkout --no-tags --single-branch -b "ev-fr-control/$JOURNAL_GENERATION" "$lab" control
+          proof=''
+          for commit in $(git -C control rev-list HEAD); do
+            if git -C control show "$commit:control.json" | jq -e --arg g "$JOURNAL_GENERATION" --arg j "$JOURNAL_SHA" '.generation==$g and .stage=="verified" and .base==$j' >/dev/null; then proof="$commit"; break; fi
+          done
+          test -n "$proof"
           git -C journal checkout -q --detach "$JOURNAL_SHA"
+          [[ "$(jq -er .generation journal/head.json)" == "$JOURNAL_GENERATION" ]]
           git -c credential.helper= clone -q --depth=2 --no-checkout --no-tags --filter=blob:none --single-branch -b v9-public-data "$prod" production
           git -C production fetch --depth=2 origin "$TCC_TIP"
           git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/platforms/electroverse/
