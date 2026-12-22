@@ -2,7 +2,7 @@
 # Read-only qualification and independent re-derivation. No provider calls.
 set -euo pipefail
 trap 'echo "::error::Native proof stopped at script line $LINENO"' ERR
-mode=${1:?}; work=${2:?}; cd "$work"
+mode=${1:?}; work=${2:?}; native_stage=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_auto_stage.sh; cd "$work"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
 prod=https://github.com/yass3705/tesla-charge-companion-production.git
 issuer=dc125c99e59d47f8fdfce11110932ee9ec94c57b
@@ -34,6 +34,12 @@ curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/t
 curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
 curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
 export EV_PUBLICATION=false PRICE_QUAL=1 TCC_BROWSER_REVIEW=1 TCC_TIP
+mkdir -p "$work/state"
+if [[ -z "${REQUESTED_GENERATION:-}" || "$REQUESTED_GENERATION" == fr-live-national-* ]]; then
+  if bash "$native_stage" "$mode" "$work"; then exit 0; else status=$?; fi
+  [[ "$status" == 3 ]] || exit "$status"
+  if [[ -n "${REQUESTED_GENERATION:-}" || "${NATIONAL_ONLY:-}" == 1 ]]; then echo 'No eligible native national event'; exit 3; fi
+fi
 if [[ -n "${REQUESTED_GENERATION:-}" ]]; then
   printf '%s\n' "$REQUESTED_GENERATION" > generations.txt
 else
