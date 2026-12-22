@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+from carry_fr_electroverse_exact import carry
 from ev_fr_preserve_native import preserve
 from retain_it_de_native_inventory import retained
 
@@ -51,7 +52,12 @@ def writer(target, source, *, delta=False):
     else:
         native_keep=retained(target,old,manifest) if old else set()
         if old:
-            report=preserve(target,source,old,manifest)
+            if old["engine"] != manifest["engine"]:
+                carry_report = carry(source, old["files"], files, lambda p: (target / safe(p)).read_bytes())
+                files.update({p: row["sha256"] for p, row in carry_report.items()})
+                report = {"crossEngineExact": sorted(carry_report)} if carry_report else None
+            else:
+                report=preserve(target,source,old,manifest)
             if report:
                 print(json.dumps({"electroverseNativeRetention":report},separators=(",",":")))
         if old and old.get("reveOverlay"):
