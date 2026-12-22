@@ -1,0 +1,49 @@
+// Native relay authority and bounded decision, no network or publication.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
+const repo=1389080856,workflow=464106426,path='.github/workflows/ev-fr-native-auto.yml',generation='fr-live-national-20261222-01';
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+export function verifyUpstream(run,proof,{id,mode}){
+ assert(String(run.id)===String(id)&&run.repository.id===repo&&run.head_repository.id===repo&&run.workflow_id===workflow&&run.path===path&&run.head_branch==='main'&&hex(run.head_sha)&&run.run_attempt===1&&['push','schedule','workflow_dispatch'].includes(run.event),'RELAY_UPSTREAM_ORIGIN');
+ assert(proof.total_count===proof.jobs.length&&proof.jobs.length>0&&new Set(proof.jobs.map(x=>x.id)).size===proof.jobs.length&&new Set(proof.jobs.map(x=>x.name)).size===proof.jobs.length&&proof.jobs.every(x=>x.run_id===run.id&&x.run_attempt===1&&x.head_sha===run.head_sha),'RELAY_JOB_ORIGIN');
+ const jobs=new Map(proof.jobs.map(x=>[x.name,x])),q=jobs.get('qualify'),p=jobs.get('publish'),e=jobs.get('environment-probe'),r=jobs.get('native-relay');
+ assert(q?.status==='completed'&&q.conclusion==='success'&&q.steps?.some(x=>x.name==='Replay genuine saved source and qualify first admissible delta'&&x.status==='completed'&&x.conclusion==='success'),'RELAY_QUALIFICATION_NOT_SUCCESSFUL');
+ assert(p?.status==='completed'&&['success','skipped'].includes(p.conclusion)&&e?.status==='completed'&&['success','skipped'].includes(e.conclusion),'RELAY_PUBLICATION_OR_ENVIRONMENT_NOT_RESOLVED');
+ if(mode==='self'){
+   assert(run.status==='in_progress'&&run.conclusion==null&&r?.status==='in_progress','RELAY_SELF_NOT_CURRENT_JOB');
+   return 'continue';
+ }
+ if(mode==='origin'){
+   assert((run.status==='in_progress'&&r?.status==='in_progress')||(run.status==='completed'&&run.conclusion==='success'&&r?.status==='completed'&&r.conclusion==='success'),'RELAY_SELF_ORIGIN_NOT_VERIFIED');
+   return 'continue';
+ }
+ assert(mode==='external'&&run.status==='completed','RELAY_EXTERNAL_NOT_COMPLETE');
+ if(run.conclusion==='success'){
+   if(r?.status==='completed'&&r.conclusion==='success')return 'skip-native-relay-already-completed';
+   assert(!r||r.conclusion==='skipped','RELAY_EXTERNAL_UNEXPECTED_STATUS');
+   return 'continue';
+ }
+ // A failed self-relay can use the fallback if qualification/publication succeeded;
+ // no other failed/cancelled job may be treated as a successful upstream.
+ assert(run.conclusion==='failure'&&r?.status==='completed'&&r.conclusion==='failure'&&proof.jobs.every(x=>x.name==='native-relay'||(x.status==='completed'&&['success','skipped'].includes(x.conclusion))),'RELAY_EXTERNAL_FAILURE_NOT_RELAY_ONLY');
+ return 'continue';
+}
+export function decision({admission,national,published,current=null,terminal=false}){
+ assert(admission?.publication===false&&['tcc/ev-fr-native-auto-admission/v1','tcc/ev-fr-native-auto-admission/v2'].includes(admission.schema));
+ if(admission.schema==='tcc/ev-fr-native-auto-admission/v2'&&admission.generation===generation&&(admission.additions+admission.replacements)>0){
+   assert(published===true,'RELAY_POSITIVE_NOT_PUBLISHED');
+   return 'successful-positive-check-next-backlog';
+ }
+ if(!national)return 'no-national-checkpoint';
+ assert(national.schema==='tcc/ev-fr-native-auto-admission/v2'&&national.generation===generation&&national.publication===false&&national.decision==='no-change'&&hex(national.journal));
+ if(national.remaining!=null){assert(Number.isSafeInteger(national.remaining)&&national.remaining>=0);if(national.remaining>0)return 'bounded-verified-backlog';}
+ if(current!=null){assert(hex(current));if(current!==national.journal)return 'new-official-verified-event';}
+ return terminal?'terminal-no-new-event':'wait';
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ const [mode,...a]=process.argv.slice(2);
+ if(mode==='verify'){const [kind,id,run,jobs]=a;console.log(verifyUpstream(JSON.parse(fs.readFileSync(run)),JSON.parse(fs.readFileSync(jobs)),{mode:kind,id}));}
+ else if(mode==='decision'){const [admission,national,published,current,terminal]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(decision({admission:read(admission),national:national&&fs.existsSync(national)?read(national):null,published:published==='true',current:current||null,terminal:terminal==='true'}));}
+ else throw Error('Unsupported relay policy mode');
+}
