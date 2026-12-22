@@ -2,20 +2,25 @@
 # Native same-repository relay. It can only request another data-only qualification.
 # No provider calls, no production data write, bounded waiting for a newly completed event.
 set -euo pipefail
-up=${1:?}; dry=${RELAY_DRY_RUN:-0}
-[[ "$up" =~ ^[0-9]+$ && "$dry" =~ ^[01]$ ]]
+up=${1:?}; dry=${RELAY_DRY_RUN:-0}; self=${RELAY_SELF:-0}
+[[ "$up" =~ ^[0-9]+$ && "$dry" =~ ^[01]$ && "$self" =~ ^[01]$ ]]
+policy=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_native_relay_policy.mjs
 repo=yass3705/tesla-charge-companion-production
 lab=yass3705/tesla-charge-companion-data-lab
 gen=fr-live-national-20261222-01
-official=$(gh api "repos/$repo/actions/runs/$up")
-jq -e --argjson id "$up" '.id==$id and .repository.id==1389080856 and .head_repository.id==1389080856 and .workflow_id==464106426 and .path==".github/workflows/ev-fr-native-auto.yml" and .head_branch=="main" and .run_attempt==1 and .status=="completed" and .conclusion=="success" and (.event=="push" or .event=="schedule" or .event=="workflow_dispatch")' <<< "$official" >/dev/null
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/artifact"
+official=$(gh api "repos/$repo/actions/runs/$up"); printf "%s\n" "$official" > "$work/run.json"
+gh api "repos/$repo/actions/runs/$up/jobs?per_page=100" > "$work/jobs.json"
+mode=external; [[ "$self" == 0 ]] || mode=self
+verified=$(node "$policy" verify "$mode" "$up" "$work/run.json" "$work/jobs.json")
+if [[ "$verified" != continue ]]; then echo "$verified; no duplicate relay."; exit 0; fi
 same_main() { [[ "$(gh api "repos/$repo/branches/main" --jq .commit.sha)" == "$(jq -er .head_sha <<< "$official")" ]]; }
 latest() { gh run list -R "$repo" -w ev-fr-native-auto.yml -b main -L 1 --json databaseId --jq '.[0].databaseId // empty'; }
 if [[ "$dry" == 0 ]] && { ! same_main || [[ "$(latest)" != "$up" ]]; }; then echo "Superseded upstream; relay not needed."; exit 0; fi
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 [[ "$(gh api "repos/$repo/actions/runs/$up/artifacts" --jq '[.artifacts[]|select(.name=="ev-fr-auto-state" and .expired==false)]|length')" == 1 ]]
-gh run download -R "$repo" "$up" -n ev-fr-auto-state -D "$work"
-admission="$work/admission.json"; test -f "$admission"
+gh run download -R "$repo" "$up" -n ev-fr-auto-state -D "$work/artifact"
+admission="$work/artifact/admission.json"; test -f "$admission"
 jq -e '(.schema=="tcc/ev-fr-native-auto-admission/v1" or .schema=="tcc/ev-fr-native-auto-admission/v2") and .publication==false' "$admission" >/dev/null
 dispatch(){
   local reason=$1
@@ -24,19 +29,17 @@ dispatch(){
   gh workflow run ev-fr-native-auto.yml -R "$repo" --ref main -f "native_relay_id=$GITHUB_RUN_ID"
   echo "Requested native qualification after $reason"
 }
-if jq -e --arg g "$gen" '.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and (.additions+.replacements>0)' "$admission" >/dev/null; then
-  gh api "repos/$repo/actions/runs/$up/jobs" | jq -e '[.jobs[]|select(.name=="publish" and .status=="completed" and .conclusion=="success")]|length==1' >/dev/null
-  dispatch "successful-positive-check-next-backlog"; exit 0
-fi
-# If no national evidence was considered, this specific generation has nothing to relay.
-national="$work/national-no-change.json"
-if [[ ! -f "$national" ]]; then
-  if jq -e --arg g "$gen" '.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .decision=="no-change"' "$admission" >/dev/null; then national="$admission"; else echo "No verified national checkpoint; schedule fallback."; exit 0; fi
-fi
-previous=$(jq -er --arg g "$gen" 'select(.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .publication==false and .decision=="no-change")|.journal' "$national")
-[[ "$previous" =~ ^[a-f0-9]{40}$ ]]
-# A bounded queue pass may leave already completed lots; drain those before sleeping.
-if jq -e '(.remaining//0)>0 and (.remaining|type)=="number"' "$national" >/dev/null; then dispatch "bounded-verified-backlog"; exit 0; fi
+published=false
+if jq -e '[.jobs[]|select(.name=="publish" and .status=="completed" and .conclusion=="success")]|length==1' "$work/jobs.json" >/dev/null; then published=true; fi
+national="$work/artifact/national-no-change.json"
+if [[ ! -f "$national" ]] && jq -e --arg g "$gen" '.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .decision=="no-change"' "$admission" >/dev/null; then national="$admission"; fi
+choice=$(node "$policy" decision "$admission" "$national" "$published" "" false)
+case "$choice" in
+  successful-positive-check-next-backlog|bounded-verified-backlog) dispatch "$choice"; exit 0 ;;
+  no-national-checkpoint) echo "No verified national checkpoint; schedule fallback."; exit 0 ;;
+  wait) ;;
+  *) echo "Unexpected relay decision" >&2; exit 1 ;;
+esac
 public_file(){ gh api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/$1?ref=$2"; }
 latest_verified(){
   local commit h event seq path run
@@ -64,8 +67,11 @@ latest_verified(){
 for attempt in 0 1 2 3; do
   if [[ "$dry" == 0 ]] && { ! same_main || [[ "$(latest)" != "$up" ]]; }; then echo "Superseded during wait; no duplicate."; exit 0; fi
   if commit=$(latest_verified); then
-    if [[ "$commit" != "$previous" ]]; then dispatch "new-official-verified-event"; exit 0; fi
-    if public_file state.json "$commit" | jq -e '.stage=="verified" and ((.queue|length)==0 or .stop!=null)' >/dev/null; then echo "No new event and generation terminal/held; relay ends."; exit 0; fi
+    terminal=false
+    if public_file state.json "$commit" | jq -e '.stage=="verified" and ((.queue|length)==0 or .stop!=null)' >/dev/null; then terminal=true; fi
+    choice=$(node "$policy" decision "$admission" "$national" "$published" "$commit" "$terminal")
+    if [[ "$choice" == new-official-verified-event ]]; then dispatch "$choice"; exit 0; fi
+    if [[ "$choice" == terminal-no-new-event ]]; then echo "No new event and generation terminal/held; relay ends."; exit 0; fi
   fi
   if [[ "$attempt" == 3 || "$dry" == 1 ]]; then break; fi
   sleep 300
