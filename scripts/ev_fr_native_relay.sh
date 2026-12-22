@@ -35,6 +35,8 @@ if [[ ! -f "$national" ]]; then
 fi
 previous=$(jq -er --arg g "$gen" 'select(.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .publication==false and .decision=="no-change")|.journal' "$national")
 [[ "$previous" =~ ^[a-f0-9]{40}$ ]]
+# A bounded queue pass may leave already completed lots; drain those before sleeping.
+if jq -e '(.remaining//0)>0 and (.remaining|type)=="number"' "$national" >/dev/null; then dispatch "bounded-verified-backlog"; exit 0; fi
 public_file(){ gh api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/$1?ref=$2"; }
 latest_verified(){
   local commit h event seq path run
@@ -47,7 +49,14 @@ latest_verified(){
   jq -e --arg g "$gen" '.generation==$g and .event=="verified" and .sequence>0' <<< "$h" >/dev/null || return 1
   path=$(jq -er .eventFile <<< "$h"); [[ "$path" =~ ^events/[0-9]{8}\.json$ ]] || return 1
   run=$(public_file "$path" "$commit" | jq -er .run); [[ "$run" =~ ^[0-9]+$ ]] || return 1
-  gh api "repos/$lab/actions/runs/$run" | jq -e --argjson id "$run" '.id==$id and .repository.id==1339783323 and .head_repository.id==1339783323 and .workflow_id==464232655 and .path==".github/workflows/ev-fr-national-v2-inactive.yml" and .head_branch=="qualify/ev-fr-national-v2" and .head_sha=="5544bb1abf654c3dbe123f592f14d84d11064a2e" and .run_attempt==1 and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch" and (.actor.id==302232195 or (.actor.id==41898282 and .actor.login=="github-actions[bot]")) and .triggering_actor.id==.actor.id' >/dev/null || return 1
+  local meta
+  meta=$(gh api "repos/$lab/actions/runs/$run") || return 1
+  jq -e --argjson id "$run" '.id==$id and .repository.id==1339783323 and .head_repository.id==1339783323 and .workflow_id==464232655 and .path==".github/workflows/ev-fr-national-v2-inactive.yml" and .head_branch=="qualify/ev-fr-national-v2" and .head_sha=="5544bb1abf654c3dbe123f592f14d84d11064a2e" and .run_attempt==1 and .status=="completed" and .event=="workflow_dispatch" and (.actor.id==302232195 or (.actor.id==41898282 and .actor.login=="github-actions[bot]")) and .triggering_actor.id==.actor.id' <<< "$meta" >/dev/null || return 1
+  if [[ "$(jq -er .conclusion <<< "$meta")" != success ]]; then
+    [[ "$(jq -er .conclusion <<< "$meta")" == failure ]] || return 1
+    # Relay eligibility is only a wake; the independent national reader rechecks exact job/step proofs before any data qualification.
+    gh api "repos/$lab/actions/runs/$run/jobs?per_page=100" | jq -e --argjson id "$run" '.total_count==5 and (.jobs|length)==5 and ([.jobs[].name]|sort)==["access","collect","prepare","relay","relay-init"] and all(.jobs[];.run_id==$id and .run_attempt==1 and .head_sha=="5544bb1abf654c3dbe123f592f14d84d11064a2e" and .status=="completed") and ([.jobs[]|select(.name=="collect" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="access" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="relay" and .conclusion=="failure")]|length)==1' >/dev/null || return 1
+  fi
   printf '%s\n' "$commit"
 }
 # Read-only delay. At most four checks (immediate + three intervals) and 15 minutes.
