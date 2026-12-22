@@ -1,0 +1,135 @@
+name: Native daily IT and DE inventory
+on:
+  schedule:
+    - cron: '24 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified exact native revisions when the deployed engine supports them
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  qualify:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - country: IT
+            flag: it
+            workflow: national-it.yml
+          - country: DE
+            flag: de
+            workflow: national-de.yml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ matrix.country }}
+          FLAG: ${{ matrix.flag }}
+          WORKFLOW: ${{ matrix.workflow }}
+          DATA_LAB: yass3705/tesla-charge-companion-data-lab
+        run: |
+          set -euo pipefail
+          mkdir base archives
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$COUNTRY" == IT ]]; then prefix=runtime/data/v9/italy-static; else prefix=snapshot-inputs/DE; fi
+          git archive "$revision" data-manifest.json "$prefix" | tar -xf - -C base
+          gh api --method GET "repos/$DATA_LAB/actions/workflows/$WORKFLOW/runs" -f event=schedule -f branch=main -f status=success -f per_page=20 > archives/runs.json
+          chosen=
+          while IFS= read -r run; do
+            [[ "$run" =~ ^[0-9]+$ ]]
+            gh api "repos/$DATA_LAB/actions/runs/$run" > archives/run.json
+            jq -e --arg p ".github/workflows/$WORKFLOW" '.path==$p and .event=="schedule" and .head_branch=="main" and .conclusion=="success"' archives/run.json
+            gh api "repos/$DATA_LAB/actions/runs/$run/artifacts" > archives/list.json
+            id=$(jq -er --arg p "daily-$COUNTRY-" '[.artifacts[]|select(.expired==false and (.name|startswith($p)))]|if length==1 then .[0].id else empty end' archives/list.json) || continue
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "repos/$DATA_LAB/actions/artifacts/$id" > "archives/$COUNTRY.json"
+            gh api "repos/$DATA_LAB/actions/artifacts/$id/zip" > "archives/$COUNTRY.zip"
+            if python scripts/qualify_it_de_daily.py base archives accepted --"$FLAG" "$run"; then chosen="$run"; break; fi
+          done < <(jq -r '.workflow_runs|sort_by(.created_at)|reverse|.[].id' archives/runs.json)
+          [[ -n "$chosen" ]] || { echo "::error::$COUNTRY has no admissible receipt; last-good inventory retained."; exit 1; }
+          newsha=$(jq -er .sourceSha "accepted/$COUNTRY.json")
+          oldsha=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].sourceSha // ""' base/data-manifest.json)
+          if [[ "$newsha" == "$oldsha" ]]; then echo "::notice::$COUNTRY source bytes unchanged"; exit 0; fi
+          python scripts/build_it_de_daily_candidate.py base accepted candidate
+          echo "$commit" > candidate/expected-branch-tip
+          running=$(curl -fsS --max-time 25 'https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json' | jq -er .publicDataEngine)
+          python scripts/stage_it_de_native_publication.py base candidate "$COUNTRY" "$running"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-daily-verified-${{ matrix.country }}-${{ github.run_attempt }}
+          path: candidate/
+          if-no-files-found: ignore
+  publish:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    if: ${{ always() && github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && (needs.qualify.result == 'success' || needs.qualify.result == 'failure') }}
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-daily-verified-*-${{ github.run_attempt }}
+          path: verified/
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Never publish a data-only revision until both exact runtime adapters are live.
+          site=https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell
+          runtime=$(curl -fsS --max-time 25 "$site/shell-config.json?run=$GITHUB_RUN_ID")
+          engine=$(jq -er .publicDataEngine <<<"$runtime")
+          [[ "$engine" =~ ^[a-f0-9]{64}$ ]]
+          url="https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/adapters"
+          it=$(curl -fsS --max-time 25 "$url/national-compact.js?run=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
+          de=$(curl -fsS --max-time 25 "$url/germany-national.js?run=$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
+          expected_it=$(sha256sum runtime-owned/assets/v9/adapters/national-compact.js | cut -d' ' -f1)
+          expected_de=$(sha256sum runtime-overrides/assets/v9/adapters/germany-national.js | cut -d' ' -f1)
+          [[ "$it" == "$expected_it" && "$de" == "$expected_de" ]] || { echo "::notice::Native adapters not deployed; holding data publication"; exit 0; }
+          gh auth setup-git
+          for country in IT DE; do
+            candidate="$PWD/verified/native-daily-verified-$country-$GITHUB_RUN_ATTEMPT"
+            [[ -f "$candidate/expected-branch-tip" ]] || continue
+            expected=$(cat "$candidate/expected-branch-tip")
+            [[ "$expected" =~ ^[a-f0-9]{40}$ ]]
+            # A competing native or regular publication is never overwritten.
+            git fetch --depth=1 origin refs/heads/v9-public-data
+            actual=$(git rev-parse FETCH_HEAD)
+            [[ "$expected" == "$actual" ]] || { echo "::notice::$country parent moved; requalify using next scheduled run"; continue; }
+            work="$RUNNER_TEMP/native-$country"
+            git worktree add --detach "$work" "$actual"
+            report=$(python scripts/stage_it_de_native_publication.py "$work" "$candidate" "$country" "$engine")
+            [[ "$report" != null ]] || continue
+            echo "$report"
+            git -C "$work" config user.name 'github-actions[bot]'
+            git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C "$work" add -A
+            git -C "$work" commit -m "Update $country from verified national receipt $GITHUB_RUN_ID"
+            revision=$(git -C "$work" rev-parse HEAD)
+            hash=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+            jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+            git -C "$work" add current.json
+            git -C "$work" commit -m "Select verified $country data $GITHUB_RUN_ID"
+            git -C "$work" push origin HEAD:refs/heads/v9-public-data
+          done
