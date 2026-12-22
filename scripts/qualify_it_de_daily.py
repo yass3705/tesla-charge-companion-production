@@ -3,6 +3,7 @@ import argparse, csv, gzip, hashlib, io, json, math, re, unicodedata, zipfile
 from collections import Counter
 from pathlib import Path
 from datetime import datetime
+from it_de_daily_additions import new_it,new_de
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
 def norm(s): return re.sub(r'\W+', '', unicodedata.normalize("NFKC", str(s or "")).casefold())
@@ -63,7 +64,7 @@ def it(receipt, files, incumbent):
                     and (p['standard']=='IEC_62196_T2_COMBO')==(c[2]=='DC') for p in e['connectors'])
                 if not match:continue
                 adj[k]={'stationId':row[0],'kind':c[2],'powerKw':c[3],'sourceStatus':active[k],'realtime':e['realTime'] is True}
-    return adj,{'raw':len(raw),'active':len(active),'missing':len(missing),'matched':len(adj)}
+    return adj,{'raw':len(raw),'active':len(active),'missing':len(missing),'matched':len(adj)},new_it(j,active,incumbent)
 
 def de(receipt, files, incumbent):
     if receipt['sourceSha']!=sha(files['register.csv']):raise ValueError("DE: raw hash")
@@ -94,7 +95,7 @@ def de(receipt, files, incumbent):
             if not all(near((fl(co['latitude']),fl(co['longitude'])),(fl(r['Breitengrad']),fl(r['Längengrad']))) for r in rows):continue
         except (ValueError,TypeError,KeyError):continue
         adj[s['id']]={'equipmentIds':ids,'declaredPoints':s['declaredChargePoints'],'registerDate':receipt['registerDate']}
-    return adj,{'facilities':len(records),'points':receipt['points'],'matched':len(adj),'conflicts':receipt['conflicts']}
+    return adj,{'facilities':len(records),'points':receipt['points'],'matched':len(adj),'conflicts':receipt['conflicts']},new_de(records,incumbent['sites'])
 
 def main():
     a=argparse.ArgumentParser()
@@ -114,15 +115,15 @@ def main():
         receipt, files=archive(work/(code+'.zip'),meta,run,code,paths)
         blob=(base/name).read_bytes()
         if sha(blob)!=manifest['files'][name]:raise ValueError(code+' parent content')
-        obs, summary=func(receipt,files,json.loads(gzip.decompress(blob)))
+        obs, summary, additions=func(receipt,files,json.loads(gzip.decompress(blob)))
         if not obs:raise ValueError(code+' no confirmed identities')
         p=args.out/(code+'.json')
         dump(p,{'sourceId':source,'parentRevision':pointer['revision'],'sourceSha':receipt['sourceSha'],
                 'run':run,'artifactId':meta['id'],'checkedAt':receipt['checkedAt'],
                 'registerDate':receipt.get('registerDate'),'mode':receipt.get('mode','complete'),
-                'removed':0,'tariffUpdates':0,'observations':obs})
+                'removed':0,'tariffUpdates':0,'observations':obs,'additions':additions})
         result['countries'][code]={'proofSha':sha(p.read_bytes()),'sourceId':source,'run':run,'artifactId':meta['id'],
-                                   'sourceSha':receipt['sourceSha'],'checkedAt':receipt['checkedAt'],'counts':summary}
+                                   'sourceSha':receipt['sourceSha'],'checkedAt':receipt['checkedAt'],'counts':{**summary,'newStations':len(additions['newStations']),'existingStationsWithAdditionalEVSE':len(additions.get('addToStation',{})),'held':additions['held']}}
     dump(args.out/'receipt.json',result)
     print(json.dumps(result,indent=2))
 if __name__=='__main__':main()
