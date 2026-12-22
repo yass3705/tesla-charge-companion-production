@@ -39,8 +39,8 @@
   ],
   "knownSourceCounts": {
     "EVGO": {
-      "stations": 18,
-      "evses": 45
+      "stations": 22,
+      "evses": 53
     },
     "FastVolt": {
       "productionCandidates": 97
