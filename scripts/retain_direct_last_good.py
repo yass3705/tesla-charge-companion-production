@@ -53,7 +53,9 @@ def retain(root, previous, candidate, fetch):
                 and all(p in candidate for p in paths)):
             continue
         if not previous.get(STATIC) or previous[STATIC] != candidate.get(STATIC):
-            raise ValueError(f"French EVSE identity changed: cannot retain {key} across this rollout")
+            # Carry is not justified across a new identity scope; keep other sources advancing.
+            print(f"Held {key}: French EVSE identity changed; no tariff carried")
+            continue
         old_source = find(old_registry, key)
         if not old_source or old_source.get("adapter") != "direct-offer-json" or old_source.get("countries") != ["FR"] or \
                 old_source.get("path") != "../" + paths[0] or old_source.get("active") is not True:
