@@ -1,5 +1,5 @@
 """Build a non-publishing candidate using reviewed, byte-bound native observations."""
-import argparse, gzip, hashlib, json
+import argparse, gzip, hashlib, json, math
 from pathlib import Path
 
 IT='runtime/data/v9/italy-static/'
@@ -33,6 +33,7 @@ def main():
   for k in ('sourceId','run','artifactId','sourceSha','checkedAt'):
    if j[k]!=proof['countries'][c][k]:raise ValueError('proof origin '+c)
   if j['parentRevision']!=parent['revision'] or j['removed'] or j['tariffUpdates']:raise ValueError('proof scope '+c)
+  additions=j['additions']; extra=additions.get('addToStation',{}); new=additions['newStations']
   source={k:j[k] for k in ('sourceId','run','artifactId','sourceSha','checkedAt','registerDate','mode')}
   def patch(rows, aggregate):
    modified=0
@@ -68,22 +69,68 @@ def main():
   mp=root+('manifest.json' if c=='IT' else 'tiles/manifest.json')
   tm=read(mp)
   all_path=root+(tm['allFile'] if c=='IT' else 'all.json.gz')
-  all_data=read(all_path);n=patch(all_data if c=='IT' else all_data['sites'],True)
+  all_data=read(all_path)
+  all_rows=all_data if c=='IT' else all_data['sites']
+  n=patch(all_rows,True)
+  members={row[0] if c=='IT' else row['id'] for row in all_rows}
+  if len(members)!=len(all_rows) or not set(extra)<=members or any((row[0] if c=='IT' else row['id']) in members for row in new):
+   raise ValueError('candidate identity collision')
+  def add_to_existing(rows):
+   count=0
+   if c=='IT':
+    for row in rows:
+     adds=extra.get(row[0],[])
+     for g in adds:
+      if len(g)!=7 or g[5] or any(g[0]==x[0] for x in row[8]):raise ValueError('candidate invalid addition')
+     row[8].extend(adds);row[6]+=len(adds);count+=len(adds)
+   return count
+  added_existing=add_to_existing(all_rows)
+  all_rows.extend(new)
+  if c=='DE':
+   all_data['stats']['siteCount']=len(all_rows)
+  sizesize=float(tm['tileSizeDegrees']) if c=='DE' else 1.0
+  extras={}
+  for row in new:
+   lat,lon=(row[3],row[4]) if c=='IT' else (row['coordinates']['latitude'],row['coordinates']['longitude'])
+   y,x=math.floor(lat/sizesize),math.floor(lon/sizesize)
+   name=('tile_' if c=='IT' else 't_')+str(y)+'_'+str(x)+'.json.gz'
+   extras.setdefault(name,[]).append(row)
+  if c=='IT':tm['stationCount']=len(all_rows)
+  else:
+   tm['stationCount']=len(all_rows);tm['tiledStationCount']+=len(new)
   if n!=len(obs) or seen!=set(obs):raise ValueError('candidate missing qualified keys')
   ds,_=write(all_path,all_data)
   if c=='IT':tm['allSha256']=ds
   changed=0
   for t in tm['tiles']:
    k=root+('' if c=='IT' else 'tiles/')+t['file']
-   rows=read(k); n=patch(rows,False)
-   if n:
+   rows=read(k); n=patch(rows,False)+add_to_existing(rows)
+   pending=extras.pop(t['file'],[]); rows.extend(pending)
+   if n or pending:
     ds,size=write(k,rows);t['sha256']=ds
     if 'bytes' in t:t['bytes']=size
+    t['count']=len(rows)
+    if c=='IT' and pending:
+     for prop,i,fn in [('minLat',3,min),('maxLat',3,max),('minLon',4,min),('maxLon',4,max)]:t[prop]=fn(r[i] for r in rows)
     changed+=1
+  for file,rows in sorted(extras.items()):
+   k=root+('' if c=='IT' else 'tiles/')+file
+   if k in old:raise ValueError('unplanned existing tile')
+   ds,size=write(k,rows)
+   if c=='IT':
+    t={'file':file,'count':len(rows),'sha256':ds}
+    for prop,i,fn in [('minLat',3,min),('maxLat',3,max),('minLon',4,min),('maxLon',4,max)]:t[prop]=fn(r[i] for r in rows)
+   else:
+    stem=file.removesuffix('.json.gz')
+    y,x=map(int,stem.split('_')[1:])
+    t={'id':stem,'file':file,'count':len(rows),'sha256':ds,'bytes':size,
+       'minLat':y*sizesize,'maxLat':(y+1)*sizesize,'minLon':x*sizesize,'maxLon':(x+1)*sizesize}
+   tm['tiles'].append(t);changed+=1
+  if c=='DE':tm['tileCount']=len(tm['tiles'])
   write(mp,tm)
-  result[c]={'observationCount':len(obs),'modifiedTiles':changed,'source':source}
- changed={k for k in old if m['files'][k]!=old[k]}
- if not changed or any(not(k.startswith(IT) or k==DE+'all.json.gz' or k.startswith(DE+'tiles/')) for k in changed) or m['files'].keys()!=old.keys():
+  result[c]={'observationCount':len(obs),'modifiedTiles':changed,'source':source,'newStations':len(new),'addedExistingEVSE':added_existing,'held':additions['held']}
+ changed={k for k in m['files'] if m['files'][k]!=old.get(k)}
+ if not changed or any(not(k.startswith(IT) or k==DE+'all.json.gz' or k.startswith(DE+'tiles/')) for k in changed) or not old.keys()<=m['files'].keys():
   raise ValueError('candidate leaked')
  p=a.out/'data-manifest.json';p.write_bytes(encode(m))
  (a.out/'current.json').write_bytes(encode({**parent,'manifestSha256':digest(p.read_bytes())}))
