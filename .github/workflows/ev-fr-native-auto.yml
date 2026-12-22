@@ -86,6 +86,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/positive"
           bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/positive"
           jq -e '.publication==false and .lot==12 and .replacements==2 and .additions==0 and .afterCount==.baselineCount' "$RUNNER_TEMP/positive/admission.json"
+          mkdir -p "$RUNNER_TEMP/positive-again" "$RUNNER_TEMP/stale"
+          bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/positive-again"
+          cmp <(jq -S . "$RUNNER_TEMP/positive/admission.json") <(jq -S . "$RUNNER_TEMP/positive-again/admission.json")
+          set +e
+          bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/stale"
+          status=$?
+          set -e
+          [[ "$status" == 42 && ! -e "$RUNNER_TEMP/stale/admission.json" ]]
+          echo "Independent real positive replay identical; stale-parent interruption refused before staging."
   environment-probe:
     needs: qualify
     if: >-

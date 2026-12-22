@@ -12,7 +12,9 @@ historical_collector=df2e3b2210cedf4f8dcd11d5c1558bf2069aa8e0
 current() { git ls-remote --exit-code "$prod" refs/heads/v9-public-data | cut -f1; }
 TCC_TIP=${REQUESTED_PARENT:-$(current)}
 [[ "$TCC_TIP" =~ ^[0-9a-f]{40}$ ]]
-if [[ "$mode" != rehearsal ]]; then [[ "$(current)" == "$TCC_TIP" ]]; fi
+if [[ "$mode" != rehearsal ]] && [[ "$(current)" != "$TCC_TIP" ]]; then
+  echo "Stale public parent; no mutation." >&2; exit 42
+fi
 for pair in foundation:$foundation issuer:$issuer; do
   dir=${pair%:*}; sha=${pair#*:}
   git clone -q --no-checkout --depth=2 --no-tags --filter=blob:none -b main "$lab" "$dir"
