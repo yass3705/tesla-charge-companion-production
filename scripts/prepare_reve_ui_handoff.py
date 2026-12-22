@@ -9,6 +9,7 @@ import subprocess
 from urllib.request import urlopen
 
 from carry_fr_electroverse_exact import carry
+from retain_direct_last_good import retain as retain_direct
 from package_v9_public_data import engine_fingerprint
 from write_v9_public_data import OFFERS, STATIC, safe
 
@@ -115,6 +116,14 @@ def prepare(root, receipt, tip, fetch=read):
                   lambda p: fetch(pointer["revision"], p))
     for p, fields in france.items():
         indexed[p].update(fields)
+    retained_direct = retain_direct(root, public["files"], {p: row["sha256"] for p, row in indexed.items()},
+                                    lambda p: fetch(pointer["revision"], p))
+    for p, fields in retained_direct.items():
+        if p not in indexed:
+            indexed[p] = {"path": p}
+            manifest["files"].append(indexed[p])
+        indexed[p].update(fields)
+    manifest["fileCount"] = len(manifest["files"])
     manifest["bytes"] = sum(row["bytes"] for row in manifest["files"])
     if engine_fingerprint(manifest) != engine:
         raise ValueError("Spain data preservation unexpectedly changed the engine")
@@ -124,6 +133,8 @@ def prepare(root, receipt, tip, fetch=read):
               "spainStaticVerified": len(scoped(pair, STATIC)), "spainOfferFilesPreserved": len(offers)}
     if france:
         result["franceElectroverseFilesPreserved"] = france
+    if retained_direct:
+        result["directSourceFilesPreserved"] = retained_direct
     receipt.write_text(json.dumps(result, sort_keys=True) + "\n")
     return result
 
