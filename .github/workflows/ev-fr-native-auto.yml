@@ -94,6 +94,22 @@ jobs:
           bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-repeat"
           cmp <(jq -S . "$RUNNER_TEMP/national-first/admission.json") <(jq -S . "$RUNNER_TEMP/national-repeat/admission.json")
           echo 'Native national v2 qualification independently reproduced; no live writes.'
+      - name: Independently re-derive actual national lot 8 positive on live parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: ade2336107b0a505098ecb99eedf02b1e90ba1b9
+          REQUESTED_LOT: '8'
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/national-positive" "$RUNNER_TEMP/national-positive-again"
+          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+          bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-positive"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==8 and .additions==2 and .replacements==0 and .afterCount==(.baselineCount+2) and ([.samples[].offerId]|sort)==["local-preview:FRECHECBQXZ1","local-preview:FRECHECBQXZ3"]' "$RUNNER_TEMP/national-positive/admission.json"
+          bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-positive-again"
+          cmp <(jq -S . "$RUNNER_TEMP/national-positive/admission.json") <(jq -S . "$RUNNER_TEMP/national-positive-again/admission.json")
+          echo 'Actual national lot 8 candidate reproduced on same current parent, no publication.'
   historical-positive:
     if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push'
     runs-on: ubuntu-24.04
