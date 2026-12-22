@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=283ae9ff731ae995f277eaa129c710487e2e67ed
+national_issuer=027aae1b43ac0d5e92370f1a47ed447f69f64ff3
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.
@@ -76,7 +76,7 @@ if [[ -z "$JOURNAL_SHA" ]]; then echo "No verified national event yet"; exit 3; 
 git -C national merge-base --is-ancestor "$JOURNAL_SHA" "refs/remotes/origin/$native"
 git -C national checkout -q --detach "$JOURNAL_SHA"
 export JOURNAL_CHAIN_SHA=$(jq -er .statePin national/head.json)
-cp "$NATIONAL_ADMISSION_ROOT"/scripts/ev_fr_{after,national_v2,national_tcc_source,national_tcc_stage,national_exact_g5,incremental_replay_v2,incremental_rehearsal_v2}.mjs .
+cp "$NATIONAL_ADMISSION_ROOT"/scripts/ev_fr_{after,national_v2,national_tcc_source,national_tcc_stage,national_exact_g5,incremental_replay_v2,incremental_rehearsal_v2,national_group_qualification,native_mixed_group_writer}.mjs .
 cat > national-driver.mjs <<'JS'
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -136,7 +136,8 @@ const tiles=new Set(manifest.tiles.map(x=>x.file));
 const norm=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const valid=x=>x.provider==='Electroverse'&&x.verifiedScope==='exact_evse'&&x.currency==='EUR'&&!x.subscriptionId&&JSON.stringify(x.countries)==='["FR"]'&&x.evseIds?.length===1;
 p.rows=p.rows.filter(x=>{
- if(!valid(x.prior)||norm(x.prior.evseIds[0])!==x.id||String(x.prior.metadata?.electroverseLocationPk)!==String(x.locationPk)||String(x.prior.metadata?.electroverseEvsePk)!==String(x.unitPk)){scopeHeld++;return false;}
+ const group=x.groupEvidence;
+ if(!valid(x.prior)||norm(x.prior.evseIds[0])!==x.id||String(x.prior.metadata?.electroverseLocationPk)!==String(x.locationPk)||(!group&&String(x.prior.metadata?.electroverseEvsePk)!==String(x.unitPk))||(group&&(group.sourceLocationPk!==String(x.locationPk)||group.physicalCorrespondence!==false||group.perPdcStatusInferred!==false))){scopeHeld++;return false;}
  const old=Date.parse(x.prior.metadata?.checkedAt??x.prior.metadata?.fetchedAt??'');
  const next=Date.parse(x.observedAt);
  if(!Number.isFinite(old)||!Number.isFinite(next)||old===next){conflicts++;return false;}
@@ -149,8 +150,8 @@ fs.writeFileSync('time-review.json',JSON.stringify({conflicts,older,scopeHeld}))
 JS
   total=$(jq -er '(.rows|length)+(.additions|length)' verified-replacement-inputs-local.json)
   echo "National time/scope review $JOURNAL_LOT: $(cat time-review.json)"
-  echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching}' qualification.json)"
-  jq --slurpfile time time-review.json '{lot,lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,timeReview:$time[0]}' qualification.json > outcome.json
+  echo "National event $JOURNAL_LOT: $(jq -c '{lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats}' qualification.json)"
+  jq --slurpfile time time-review.json '{lot,lotSites,identityCensus,strictIdentityCensus,draftCounts,qualifiedKnown,qualifiedNew,scenarioChanged,exactWholeGridFingerprintsMatching,groupStats,timeReview:$time[0]}' qualification.json > outcome.json
   if [[ "$total" == 0 ]]; then
     if [[ "$(jq -er .conflicts time-review.json)" != 0 ]]; then failed=$((failed+1)); record "$receipt" retry; continue; fi
     record "$receipt" no-change

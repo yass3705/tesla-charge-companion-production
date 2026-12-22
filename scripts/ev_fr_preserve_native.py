@@ -7,6 +7,7 @@ import datetime as dt
 import gzip
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 
@@ -14,6 +15,8 @@ PREFIX="snapshot-inputs/FR/platforms/electroverse/"
 STATIC="runtime/data/v9/france-static/all.json.gz"
 REVIEW="snapshot-inputs/FR/irve-source-review.json.gz"
 HEX=re.compile(r"[a-f0-9]{64}")
+GROUP='station-profile-tariff-equivalent-v2'
+GROUP_KEYS=frozenset('schema country stationId sourceLocationPk sourceUnits targetPdcIds unresolvedTargetPdcIds profile lotReceipt sourceRawSha256 observedAt pricingSha256 geometryPin inventoryPin selectionPin irveReceiptSha256 irveVersion allSourceUnitsOperational physicalCorrespondence perPdcStatusInferred proofSha256'.split())
 # Exact 87 previously published native v1 offers. Official admission 50878825138,
 # protected deployment 50879569263; immutable public tree d593276b7a42c69472198f80b45dd8a5b62f562c.
 # This allowlist is preservation-only: it does not authorize a new source price.
@@ -21,6 +24,15 @@ LEGACY_V1_PDCS=frozenset("""FRALLEGO6000181 FRALLEGO6000182 FRALLEGO6000221 FRAL
 assert len(LEGACY_V1_PDCS)==87
 def digest(b): return hashlib.sha256(b).hexdigest()
 def encode(x): return json.dumps(x,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode()
+def stable_proof(x):
+    if isinstance(x,bool) or x is None or isinstance(x,str): return x
+    if isinstance(x,(int,float)):
+        if not math.isfinite(x): raise ValueError('Nonfinite proof value')
+        return {'$number':format(0.0 if x==0 else x,'.6f')}
+    if isinstance(x,list): return [stable_proof(y) for y in x]
+    if isinstance(x,dict): return {k:stable_proof(v) for k,v in x.items()}
+    raise ValueError('Unsupported proof value')
+def proof_digest(x): return digest(encode(stable_proof(x)))
 def normalized(x): return re.sub(r"[^A-Z0-9]","",str(x).upper())
 def read_verified(root, files, name):
     data=(root/name).read_bytes()
@@ -35,6 +47,39 @@ def checked(offer):
         stamp=dt.datetime.fromisoformat(value.replace("Z","+00:00"))
         return stamp.timestamp() if stamp.tzinfo else None
     except (ValueError,TypeError,AttributeError): return None
+def group_marker(offer):
+    m=offer.get('metadata',{})
+    return m.get('identityEvidence')==GROUP or (m.get('tariffUpdateEvidence') or {}).get('kind')==GROUP
+
+def admitted_group(offer,key):
+    m=offer.get('metadata',{});e=m.get('groupTariffEvidence');update=m.get('tariffUpdateEvidence') or {}
+    try:
+        if not isinstance(e,dict) or set(e)!=GROUP_KEYS or e['schema']!='tcc/ev-fr-station-profile-tariff-equivalent/v2' or e['country']!='FR': return False
+        if e['physicalCorrespondence'] is not False or e['perPdcStatusInferred'] is not False or e['allSourceUnitsOperational'] is not True: return False
+        if 'sourceStatus' in m or e['observedAt']!=m.get('checkedAt') or e['sourceLocationPk']!=str(m.get('electroverseLocationPk')): return False
+        if not all(isinstance(e[k],str) and HEX.fullmatch(e[k]) for k in ('lotReceipt','sourceRawSha256','pricingSha256','geometryPin','inventoryPin','selectionPin','irveReceiptSha256','irveVersion','proofSha256')): return False
+        if e['lotReceipt']!=e['sourceRawSha256'] or e['proofSha256']!=proof_digest({k:v for k,v in e.items() if k!='proofSha256'}) or e['pricingSha256']!=proof_digest(offer.get('pricing')): return False
+        units,targets,unresolved=e['sourceUnits'],e['targetPdcIds'],e['unresolvedTargetPdcIds']
+        if not all(isinstance(x,list) and x==sorted(set(x)) and x for x in (units,targets,unresolved)) or len(units)!=len(targets) or not set(unresolved)<=set(targets) or key not in unresolved: return False
+        if not all(re.fullmatch(r'FR[A-Z0-9]+',x) for x in targets) or not all(isinstance(x,str) and x.isdigit() for x in units): return False
+        profile=e['profile'];power=float(profile['powerKw'])
+        if set(profile)!={'standard','current','powerKw'} or not math.isfinite(power) or power<=0 or (profile['standard'],profile['current']) not in {('Type 2','AC'),('CCS','DC'),('CHAdeMO','DC')}:return False
+        if update.get('kind')==GROUP:
+            if update.get('groupProofSha256')!=e['proofSha256'] or update.get('normalizedGridSha256')!=e['pricingSha256'] or update.get('lotReceipt')!=e['lotReceipt'] or update.get('sourceRawSha256')!=e['sourceRawSha256']: return False
+            prior=dt.datetime.fromisoformat(update['previousObservedAt'].replace('Z','+00:00'))
+            if not prior.tzinfo or prior.timestamp()>=checked(offer):return False
+        else:
+            if m.get('identityEvidence')!=GROUP or offer.get('id')!='local-preview:'+key or m.get('lotReceipt')!=e['lotReceipt'] or m.get('sourceRawSha256')!=e['sourceRawSha256'] or 'electroverseEvsePk' in m or 'physicalReference' in m:return False
+        return True
+    except (ValueError,TypeError,AttributeError,KeyError,OverflowError):return False
+
+def group_target_stable(row,station,profiles):
+    if not group_marker(row):return True
+    e=row['metadata']['groupTariffEvidence'];p=e['profile'];power=float(p['powerKw'])
+    if station[0]!=e['stationId'] or len(profiles)!=1:return False
+    current,kw,label=next(iter(profiles));match=re.fullmatch(r'IRVE · (CCS|Type 2|CHAdeMO) [0-9.,]+ kW',str(label))
+    return bool(match and current==p['current'] and float(kw)==power and match[1]==p['standard'])
+
 def admitted(offer):
     m=offer.get("metadata",{})
     evidence=m.get("tariffUpdateEvidence") or {}
@@ -49,7 +94,9 @@ def admitted(offer):
     native=kind and isinstance(receipt,str) and HEX.fullmatch(receipt) and isinstance(raw,str) and HEX.fullmatch(raw)
     # Legacy native admissions were already reviewed and published; the row held identityEvidence, not inline receipt.
     # This preservation-only gate NEVER admits a new source row from outside the last verified public manifest.
-    return ((legacy or native)
+    # A group update takes precedence over an old exact identity marker: current price provenance must be valid.
+    provenance=admitted_group(offer,key) if group_marker(offer) else (legacy or native)
+    return (provenance
         and offer.get("provider")=="Electroverse" and offer.get("countries")==["FR"] and offer.get("currency")=="EUR"
         and offer.get("verifiedScope")=="exact_evse" and not offer.get("subscriptionId")
         and len(offer.get("evseIds",[]))==1 and normalized(offer["evseIds"][0]).startswith("FR")
@@ -107,6 +154,8 @@ def preserve(target,source,old,manifest):
         if len(before)!=1 or len(after)!=1 or before!=after:
             held.append({"pdc":key,"reason":"identity_missing_ambiguous_or_changed"});report["held_identity"]+=1;continue
         station=next(iter(after));lat,lon=station[1:3]
+        if not group_target_stable(row,station,after[station]):
+            held.append({'pdc':key,'reason':'verified_group_target_profile_changed'});report['held_group_identity']+=1;continue
         expected="t_"+str(int(lat*2//1))+"_"+str(int(lon*2//1))+".json.gz"
         if expected!=name or expected not in tiles:
             held.append({"pdc":key,"reason":"tile_scope_changed_or_missing"});report["held_tile"]+=1;continue
