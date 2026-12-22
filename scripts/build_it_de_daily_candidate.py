@@ -39,27 +39,26 @@ def main():
    modified=0
    for s in rows:
     if c=='IT':
-     before=json.dumps(s,sort_keys=True)
      restore=[]
      for g in s[8]:
       keys=[k for k in (g[6] or [g[0]]) if k in obs]
       if not keys:continue
-      if len(g)!=7 or any((obs[k]['stationId'],obs[k]['kind'],obs[k]['powerKw'])!=(s[0],g[2],g[3]) for k in keys):
+      if len(g) not in (7,8) or any((obs[k]['stationId'],obs[k]['kind'],obs[k]['powerKw'])!=(s[0],g[2],g[3]) for k in keys):
        raise ValueError('uncertain EVSE binding')
-      g.append({'origin':source,'evses':{k:obs[k] for k in keys}});restore.append(g)
+      restoration=g[7] if len(g)==8 else None
+      if restoration is not None and restoration.get('origin',{}).get('sourceId')!='italy-pun':raise ValueError('unowned IT metadata')
+      prior={} if restoration is None else restoration['evses']
+      next_obs={'origin':source,'evses':{**prior,**{k:obs[k] for k in keys}}}
+      if restoration is None:g.append(next_obs)
+      else:g[7]=next_obs
       if aggregate:
        if seen.intersection(keys):raise ValueError('duplicate evidence')
        seen.update(keys)
       modified+=len(keys)
-     for g in restore:g.pop()
-     if json.dumps(s,sort_keys=True)!=before:raise ValueError('IT projection mutated')
-     for g in restore:
-      keys=[k for k in (g[6] or [g[0]]) if k in obs]
-      g.append({'origin':source,'evses':{k:obs[k] for k in keys}})
     else:
      key=s['id']
      if key not in obs:continue
-     if 'nationalObservation' in s or ['bnetza:'+x for x in obs[key]['equipmentIds']]!=s['sourceStationIds'] or obs[key]['declaredPoints']!=s['declaredChargePoints']:
+     if (s.get('nationalObservation') and s['nationalObservation'].get('origin',{}).get('sourceId')!=source['sourceId']) or ['bnetza:'+x for x in obs[key]['equipmentIds']]!=s['sourceStationIds'] or obs[key]['declaredPoints']!=s['declaredChargePoints']:
       raise ValueError('uncertain DE binding')
      s['nationalObservation']={'origin':source,**obs[key]};modified+=1
      if aggregate:
@@ -75,6 +74,11 @@ def main():
   members={row[0] if c=='IT' else row['id'] for row in all_rows}
   if len(members)!=len(all_rows) or not set(extra)<=members or any((row[0] if c=='IT' else row['id']) in members for row in new):
    raise ValueError('candidate identity collision')
+  def annotate_new(g):
+   if len(g)!=7:raise ValueError('unexpected new EVSE metadata')
+   k=g[0]; p=additions['newObservations'][k]
+   g.append({'origin':source,'evses':{k:p}})
+   return g
   def add_to_existing(rows):
    count=0
    if c=='IT':
@@ -82,9 +86,13 @@ def main():
      adds=extra.get(row[0],[])
      for g in adds:
       if len(g)!=7 or g[5] or any(g[0]==x[0] for x in row[8]):raise ValueError('candidate invalid addition')
-     row[8].extend(adds);row[6]+=len(adds);count+=len(adds)
+     row[8].extend(annotate_new(list(g)) for g in adds);row[6]+=len(adds);count+=len(adds)
    return count
   added_existing=add_to_existing(all_rows)
+  if c=='IT':
+   for s in new:s[8]=[annotate_new(g) for g in s[8]]
+  else:
+   for s in new:s['nationalObservation']={'origin':source,'equipmentIds':[x.removeprefix('bnetza:') for x in s['sourceStationIds']],'declaredPoints':s['declaredChargePoints'],'registerDate':source['registerDate']}
   all_rows.extend(new)
   if c=='DE':
    all_data['stats']['siteCount']=len(all_rows)
