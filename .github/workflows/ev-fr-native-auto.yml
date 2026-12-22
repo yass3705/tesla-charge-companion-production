@@ -3,7 +3,7 @@ name: Electroverse France automatic verified lot integration
 on:
   push:
     branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -37,6 +37,7 @@ jobs:
             scripts/ev_fr_automatic_stage.sh
             scripts/ev_fr_national_auto_stage.sh
             scripts/ev_fr_national_checkpoint.mjs
+            scripts/ev_fr_native_relay_policy.mjs
       - name: Verify native same-repository relay origin for bot dispatch
         if: github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
         env:
@@ -45,11 +46,19 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$RELAY_ID" =~ ^[0-9]+$ ]]
-          wid=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ev-fr-native-auto-relay.yml" --jq .id)
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID" | jq -e --argjson id "$RELAY_ID" --argjson wid "$wid" --arg head "$GITHUB_SHA" '
-            .id==$id and .repository.id==1389080856 and .head_repository.id==1389080856 and .workflow_id==$wid and
-            .path==".github/workflows/ev-fr-native-auto-relay.yml" and .event=="workflow_run" and .head_branch=="main" and .head_sha==$head and
-            .run_attempt==1 and (.status=="in_progress" or (.status=="completed" and .conclusion=="success"))' >/dev/null
+          proof=$(mktemp -d); trap 'rm -rf "$proof"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID" > "$proof/run.json"
+          jq -e --arg head "$GITHUB_SHA" '.head_sha==$head' "$proof/run.json" >/dev/null
+          if jq -e '.workflow_id==464106426' "$proof/run.json" >/dev/null; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID/jobs?per_page=100" > "$proof/jobs.json"
+            node scripts/ev_fr_native_relay_policy.mjs verify origin "$RELAY_ID" "$proof/run.json" "$proof/jobs.json" | grep -Fxq continue
+          else
+            wid=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ev-fr-native-auto-relay.yml" --jq .id)
+            jq -e --argjson id "$RELAY_ID" --argjson wid "$wid" --arg head "$GITHUB_SHA" '
+              .id==$id and .repository.id==1389080856 and .head_repository.id==1389080856 and .workflow_id==$wid and
+              .path==".github/workflows/ev-fr-native-auto-relay.yml" and .event=="workflow_run" and .head_branch=="main" and .head_sha==$head and
+              .run_attempt==1 and (.status=="in_progress" or (.status=="completed" and .conclusion=="success"))' "$proof/run.json" >/dev/null
+          fi
       - name: Recover prior same-workflow native checkpoint, safely replay if absent
         id: checkpoint
         env:
@@ -263,3 +272,24 @@ jobs:
           pointer=$(curl -fsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
           [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
           jq -c --arg pointer "$next" --arg actor "$GITHUB_ACTOR" --arg event "$GITHUB_EVENT_NAME" '.+{publication:true,pointer:$pointer,actor:$actor,event:$event}' "$work/admission.json" >> "$GITHUB_STEP_SUMMARY"
+  native-relay:
+    needs: [qualify, publish, environment-probe]
+    if: >-
+      always() && github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      needs.qualify.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') &&
+      (needs.environment-probe.result == 'success' || needs.environment-probe.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions: {contents: read, actions: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ev_fr_native_relay.sh
+            scripts/ev_fr_native_relay_policy.mjs
+      - name: Request next bounded native qualification after completed verified jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_SELF: '1'
+        run: bash scripts/ev_fr_native_relay.sh "$GITHUB_RUN_ID"
