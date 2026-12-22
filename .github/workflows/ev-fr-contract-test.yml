@@ -1,0 +1,54 @@
+name: EV FR admission contract (fixture)
+on:
+  push:
+    branches: [review/ev-fr-queue-admission]
+    paths: [.github/workflows/ev-fr-contract-test.yml, docs/prototypes/electroverse/native_existing_admission.mjs]
+permissions: {contents: read}
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          h=$(printf %064d 1)
+          p=${h:0:40}
+          jq -n --arg h "$h" '{lot:12,lotReceipt:$h,candidateSha:$h,additions:1,replacements:2}' > e
+          jq -n --arg h "$h" '[range(3)|{id:("FRTEST"+tostring),observedAt:((now-60)|floor|todateiso8601),sourceRawSha256:$h}]|{rows:.[0:2],additions:.[2:]}' > x
+          jq -n --arg h "$h" --arg p "$p" '{productionRevision:$p,origin:{journalCommit:$p,nativeChainSha:$h,irveVersion:$h}}' > d
+          jq -en --slurpfile e e --slurpfile x x --slurpfile d d --arg head "$p" --argjson run 1 --arg parent "$p" '
+              $e[0] as $e | $x[0] as $inputs | ($inputs|.rows=(.rows+.additions)) as $x | $d[0] as $d |
+              {schema:"data-lab/ev-fr-exact-existing-admission/v2",decision:"admit-for-protected-publication",
+              historicalClock:false,publication:false,evidence:"historical-exact-verified",country:"FR",provider:"Electroverse",
+              run:$run,issuerHead:$head,parent:$parent,candidateSha:$e.candidateSha,generation:"fr-live-20261221-02",
+              lot:$e.lot,lotReceipt:$e.lotReceipt,journal:$d.origin.journalCommit,nativeChainSha:$d.origin.nativeChainSha,
+              irveRevision:$d.productionRevision,irveSha:$d.origin.irveVersion,
+              evidenceByPdc:[$x.rows[]|{pdc:.id,observedAt,rawSha256:.sourceRawSha256}],
+              earliestObservedAt:([$x.rows[].observedAt]|min),latestObservedAt:([$x.rows[].observedAt]|max),
+              issuedAt:(now|floor|todateiso8601),count:($e.replacements+$e.additions),additions:$e.additions,replacements:$e.replacements}' > receipt
+          node --input-type=module <<'NODE'
+          import {verifyAdmission,compatibleIssuer} from './docs/prototypes/electroverse/native_existing_admission.mjs';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const r=JSON.parse(readFileSync('receipt')),parent=r.parent,actor={id:302232195},repository={id:1339783323,full_name:'yass3705/tesla-charge-companion-data-lab'};
+          const sha=b=>createHash('sha256').update(b).digest('hex'),archiveBytes=Buffer.from('fixture'),archiveSha=sha(archiveBytes);
+          const run={id:1,actor,triggering_actor:actor,repository,head_repository:repository,head_branch:'main',head_sha:parent,workflow_id:2,path:'fixture',event:'workflow_dispatch',run_attempt:1,status:'completed',conclusion:'success',run_started_at:r.issuedAt,updated_at:r.issuedAt};
+          const artifact={id:3,name:'ev-fr-native-existing-admission-v2',workflow_run:run,expired:false,digest:'sha256:'+archiveSha};
+          function check(change={},extra={}){
+            const receiptBytes=Buffer.from(JSON.stringify({...r,...change}));
+            return verifyAdmission({approval:{lot:12,run:1,artifact:3,parent,publication:true,evidence:r.evidence,candidateSha:r.candidateSha,archiveSha,receiptSha:sha(receiptBytes)},allowlist:{id:2,path:'fixture',head:parent},run,artifact,archiveBytes,receiptBytes,parent,now:Date.now(),...extra});
+          }
+          assert.equal(check().count,3);
+          const trusted={id:2,path:'fixture',head:parent,files:{'workflow.yml':'a'.repeat(40),'module.mjs':'b'.repeat(40)}};
+          const next='c'.repeat(40),comparison={status:'ahead',merge_base_commit:{sha:parent}},files={'workflow.yml':{type:'file',sha:'a'.repeat(40)},'module.mjs':{type:'file',sha:'b'.repeat(40)}};
+          assert.equal(compatibleIssuer({allowlist:trusted,head:parent}).head,parent);
+          assert.equal(compatibleIssuer({allowlist:trusted,head:next,comparison,files}).head,next);
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison:{status:'diverged',merge_base_commit:{sha:parent}},files}));
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison,files:{...files,'module.mjs':{type:'file',sha:'d'.repeat(40)}}}));
+          assert.throws(()=>compatibleIssuer({allowlist:trusted,head:next,comparison,files:{'workflow.yml':files['workflow.yml']}}));
+          for(const c of [{count:0},{additions:0},{evidenceByPdc:r.evidenceByPdc.map(()=>r.evidenceByPdc[0])},{historicalClock:true},{earliestObservedAt:r.issuedAt}])assert.throws(()=>check(c));
+          for(const c of [{parent:'b'.repeat(40)},{now:Date.now()+7*86400000},{archiveBytes:Buffer.alloc(0)},{run:{...run,head_sha:'b'.repeat(40)}}])assert.throws(()=>check({},c));
+          NODE

@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {OFFICIAL_ISSUER,verifyAdmission} from './native_existing_admission.mjs';
+import {OFFICIAL_ISSUER,compatibleIssuer,verifyAdmission} from './native_existing_admission.mjs';
 const ENABLE_PUBLICATION=true; // caller remains gated by protected workflow
 const API='https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab';
 const PUBLIC='https://github.com/yass3705/tesla-charge-companion-production.git';
@@ -32,6 +32,13 @@ export async function main(){
  const parent=run('git',['-c','credential.helper=','ls-remote','--exit-code',PUBLIC,ref],{encoding:'utf8'}).split(/\s/)[0];
  assert.equal(parent,a.parent,'public parent changed');
  const rr=await json('/actions/runs/'+a.run,tok);
+ assert(/^[a-f0-9]{40}$/.test(rr.head_sha));
+ let issuer=OFFICIAL_ISSUER;
+ if(rr.head_sha!==issuer.head){
+   const comparison=await json('/compare/'+issuer.head+'...'+rr.head_sha,tok);
+   const files=Object.fromEntries(await Promise.all(Object.keys(issuer.files).map(async p=>[p,await json('/contents/'+p+'?ref='+rr.head_sha,tok)])));
+   issuer=compatibleIssuer({allowlist:issuer,head:rr.head_sha,comparison,files});
+ }
  const ar=await json('/actions/artifacts/'+a.artifact,tok);
  assert.equal(ar.size_in_bytes>0&&ar.size_in_bytes<=1024*1024,true);
  assert.equal(ar.workflow_run?.id,a.run);
@@ -47,7 +54,7 @@ export async function main(){
    assert.equal(run('unzip',['-Z1',archive],{encoding:'utf8'}).trim(),'admission.json');
    const receiptBytes=run('unzip',['-p',archive,'admission.json']);
    assert(receiptBytes.length<=64*1024);
-   const receipt=verifyAdmission({approval:a,allowlist:OFFICIAL_ISSUER,run:rr,artifact:ar,archiveBytes,receiptBytes,parent,now:Date.now()});
+   const receipt=verifyAdmission({approval:a,allowlist:issuer,run:rr,artifact:ar,archiveBytes,receiptBytes,parent,now:Date.now()});
    // The official issuer and protected writer remain disabled until a real main artifact and live-clock compiler can be reviewed.
    // Do not hand historical-clock branch fixtures to a publisher.
    console.log(JSON.stringify(receipt));
