@@ -23,7 +23,7 @@ def local(g,a):
 
 def new_it(raw,active,old):
  """Only additive physically resolved scope; separate from the exact observation update."""
- held=Counter();new=[];extra=defaultdict(list);counts=Counter()
+ held=Counter();new=[];extra=defaultdict(list);counts=Counter();new_observations={}
  ids={s[0]:s for s in old}
  known={k for s in old for c in s[8] for k in (c[6] or [c[0]])}
  known_norm={key(k) for k in known}
@@ -57,6 +57,7 @@ def new_it(raw,active,old):
    if not power or power<=0 or not ((standard=='IEC_62196_T2' and str(current).startswith('AC')) or (standard=='IEC_62196_T2_COMBO' and current=='DC')):
     held['unsupported_power_or_plug']+=1;continue
    kind='DC' if current=='DC' else 'AC'
+   new_observations[k]={'stationId':station_id,'kind':kind,'powerKw':power,'sourceStatus':active[k],'realtime':e['realTime'] is True,'sourceObservedAt':raw['generatedAt']}
    rows.append([k,s['operator']+' · '+k,kind,power,1,[],[k]])
   if not rows:continue
   if incumbent:extra[station_id]=rows
@@ -74,7 +75,8 @@ def new_it(raw,active,old):
   if n!=1:
    held['new_sites_overlap']+=1;continue
   accepted.append(s)
- return {'newStations':accepted,'addToStation':dict(extra),'held':dict(held)}
+ keys={c[0] for s in accepted for c in s[8]}|{c[0] for values in extra.values() for c in values}
+ return {'newStations':accepted,'addToStation':dict(extra),'newObservations':{x:new_observations[x] for x in keys},'held':dict(held)}
 
 def new_de(records,old):
  held=Counter();new=[]
