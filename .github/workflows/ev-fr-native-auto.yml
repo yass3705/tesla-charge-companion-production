@@ -1,8 +1,9 @@
 name: Electroverse France automatic verified lot integration
+# Requalify live-parent test after the independent REVE publication advanced the pointer.
 on:
   push:
-    branches: [review/ev-fr-native-auto]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh]
+    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -14,8 +15,8 @@ jobs:
   qualify:
     if: >-
       github.repository_id == '1389080856' && github.run_attempt == 1 &&
-      ((github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push') ||
-      (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' ||
+      (((github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push') ||
+      (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -27,7 +28,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ev_fr_automatic_stage.sh
+          sparse-checkout: |
+            scripts/ev_fr_automatic_stage.sh
+            scripts/ev_fr_national_auto_stage.sh
       - name: Recover prior same-workflow native checkpoint, safely replay if absent
         id: checkpoint
         env:
@@ -56,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/auto"
-          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v1" and .publication==false' "$RUNNER_TEMP/auto/admission.json" >/dev/null
+          jq -e '(.schema=="tcc/ev-fr-native-auto-admission/v1" or .schema=="tcc/ev-fr-native-auto-admission/v2") and .publication==false' "$RUNNER_TEMP/auto/admission.json" >/dev/null
           printf 'admission=%s\n' "$(jq -c . "$RUNNER_TEMP/auto/admission.json")" >> "$GITHUB_OUTPUT"
           jq -c . "$RUNNER_TEMP/auto/admission.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -65,10 +68,51 @@ jobs:
           path: |
             ${{ runner.temp }}/auto/state
             ${{ runner.temp }}/auto/admission.json
+            ${{ runner.temp }}/auto/national-no-change.json
           retention-days: 7
           if-no-files-found: error
+  national-real:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-national-auto' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Replay genuine national lot with exact parent, verify idempotence and isolation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: 6ea8e031790231e76ddc1b3dcc3cd181cbe3f857
+          REQUESTED_LOT: '1'
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/national-first" "$RUNNER_TEMP/national-repeat"
+          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+          bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-first"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and ((.decision=="no-change" and .failed==0 and .reviewed==1) or (.afterCount==(.baselineCount+.additions) and (.additions+.replacements>0)))' "$RUNNER_TEMP/national-first/admission.json"
+          bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-repeat"
+          cmp <(jq -S . "$RUNNER_TEMP/national-first/admission.json") <(jq -S . "$RUNNER_TEMP/national-repeat/admission.json")
+          echo 'Native national v2 qualification independently reproduced; no live writes.'
+      - name: Independently re-derive actual national lot 8 positive on live parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: ade2336107b0a505098ecb99eedf02b1e90ba1b9
+          REQUESTED_LOT: '8'
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/national-positive" "$RUNNER_TEMP/national-positive-again"
+          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+          bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-positive"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==8 and .additions==2 and .replacements==0 and .afterCount==(.baselineCount+2) and ([.samples[].offerId]|sort)==["local-preview:FRECHECBQXZ1","local-preview:FRECHECBQXZ3"]' "$RUNNER_TEMP/national-positive/admission.json"
+          bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-positive-again"
+          cmp <(jq -S . "$RUNNER_TEMP/national-positive/admission.json") <(jq -S . "$RUNNER_TEMP/national-positive-again/admission.json")
+          echo 'Actual national lot 8 candidate reproduced on same current parent, no publication.'
   historical-positive:
-    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push'
+    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions: {contents: read, actions: read}
@@ -98,7 +142,7 @@ jobs:
   environment-probe:
     needs: qualify
     if: >-
-      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push') &&
       needs.qualify.outputs.probe_needed == 'true' &&
       fromJSON(needs.qualify.outputs.admission).decision == 'no-change'
     environment: ev-fr-production
@@ -117,7 +161,7 @@ jobs:
     needs: qualify
     if: >-
       github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
-      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
       (fromJSON(needs.qualify.outputs.admission).additions > 0 || fromJSON(needs.qualify.outputs.admission).replacements > 0)
     environment: ev-fr-production
     concurrency:
@@ -135,7 +179,7 @@ jobs:
           ADMISSION: ${{ needs.qualify.outputs.admission }}
         run: |
           set -euo pipefail
-          jq -ce 'select(.schema=="tcc/ev-fr-native-auto-admission/v1" and .publication==false and (.additions+.replacements>0) and .afterCount==(.baselineCount+.additions))' <<< "$ADMISSION" > "$RUNNER_TEMP/admitted.json"
+          jq -ce 'select((.schema=="tcc/ev-fr-native-auto-admission/v1" or .schema=="tcc/ev-fr-native-auto-admission/v2") and .publication==false and (.additions+.replacements>0) and .afterCount==(.baselineCount+.additions))' <<< "$ADMISSION" > "$RUNNER_TEMP/admitted.json"
           export REQUESTED_PARENT=$(jq -er .parent "$RUNNER_TEMP/admitted.json")
           export REQUESTED_GENERATION=$(jq -er .generation "$RUNNER_TEMP/admitted.json")
           export REQUESTED_JOURNAL=$(jq -er .journal "$RUNNER_TEMP/admitted.json")
