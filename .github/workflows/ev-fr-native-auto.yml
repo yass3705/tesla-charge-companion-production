@@ -2,8 +2,8 @@ name: Electroverse France automatic verified lot integration
 # Requalify live-parent test after the independent REVE publication advanced the pointer.
 on:
   push:
-    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh]
+    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
   qualify:
     if: >-
       github.repository_id == '1389080856' && github.run_attempt == 1 &&
-      (((github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push') ||
+      (((github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto' || github.ref == 'refs/heads/review/ev-fr-native-resilience') && github.event_name == 'push') ||
       (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && ((github.actor == 'yass3705' && github.triggering_actor == 'yass3705') || (github.actor == 'github-actions[bot]' && github.actor_id == '41898282' && github.triggering_actor == 'github-actions[bot]' && inputs.native_relay_id != ''))))))
     runs-on: ubuntu-24.04
@@ -36,6 +36,7 @@ jobs:
           sparse-checkout: |
             scripts/ev_fr_automatic_stage.sh
             scripts/ev_fr_national_auto_stage.sh
+            scripts/ev_fr_national_checkpoint.mjs
       - name: Verify native same-repository relay origin for bot dispatch
         if: github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
         env:
@@ -129,8 +130,34 @@ jobs:
           bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-positive-again"
           cmp <(jq -S . "$RUNNER_TEMP/national-positive/admission.json") <(jq -S . "$RUNNER_TEMP/national-positive-again/admission.json")
           echo 'Actual national lot 8 candidate reproduced on same current parent, no publication.'
+  national-resilience:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-resilience' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Verify checkpoint invariants and genuine current national no-op cases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          bash -n scripts/ev_fr_national_auto_stage.sh
+          node scripts/test_ev_fr_national_checkpoint.mjs
+          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+          mkdir -p "$RUNNER_TEMP/national-first" "$RUNNER_TEMP/national-eight"
+          REQUESTED_LOT=1 REQUESTED_JOURNAL=6ea8e031790231e76ddc1b3dcc3cd181cbe3f857 bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-first" 2>&1 | tee "$RUNNER_TEMP/first.log"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .decision=="no-change" and .reviewed==1 and .failed==0' "$RUNNER_TEMP/national-first/admission.json"
+          grep -q 'Official completed-run metadata cache hit:' "$RUNNER_TEMP/first.log"
+          REQUESTED_LOT=8 REQUESTED_JOURNAL=ade2336107b0a505098ecb99eedf02b1e90ba1b9 bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-eight" 2>&1 | tee "$RUNNER_TEMP/eight.log"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .decision=="no-change" and .reviewed==1 and .failed==0' "$RUNNER_TEMP/national-eight/admission.json"
+          grep -q 'Official completed-run metadata cache hit:' "$RUNNER_TEMP/eight.log"
+          echo 'Actual national lot1 and already-published lot8 requalified; separate job caches and no data mutation.'
   historical-positive:
-    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push'
+    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto' || github.ref == 'refs/heads/review/ev-fr-native-resilience') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions: {contents: read, actions: read}
