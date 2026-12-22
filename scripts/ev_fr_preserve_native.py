@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from pathlib import Path
 
 PREFIX="snapshot-inputs/FR/platforms/electroverse/"
@@ -16,6 +17,10 @@ STATIC="runtime/data/v9/france-static/all.json.gz"
 REVIEW="snapshot-inputs/FR/irve-source-review.json.gz"
 HEX=re.compile(r"[a-f0-9]{64}")
 GROUP='station-profile-tariff-equivalent-v2'
+ALIAS='national-registered-operator-alias-exact-v2'
+ALIAS_KEYS=frozenset('schema country operatorAlias stationId targetPdcId profile sourceLocationPk sourceEvsePk physicalReference sourceStatus observedAt lotReceipt sourceRawSha256 rawGridSha256 pricingSha256 geometryPin inventoryPin selectionPin irveReceiptSha256 irveVersion proofSha256'.split())
+REGISTRY_KEYS=frozenset('registry registryObserved prefix network owner operator registrationType registrationStatus sourceLabel nationalLabel'.split())
+REGISTRY_RULES={('LIDL','LIDLFRANCE','FRLDL'):('Lidl France','LIDL','LIDL'),('RESEAUEBORN','EASYCHARGE','FREBN'):('Réseau eborn','SPBR1','EASY CHARGE'),('ZEPHYRE','ZEPHYREFRZP1','FRZP1'):('ZEPHYRE','ZEPHYRE','ZEPHYRE'),('BORNECO','BORNECOFRBHM','FRBHM'):('BORNECO','BORNECO','BORNECO')}
 GROUP_KEYS=frozenset('schema country stationId sourceLocationPk sourceUnits targetPdcIds unresolvedTargetPdcIds profile lotReceipt sourceRawSha256 observedAt pricingSha256 geometryPin inventoryPin selectionPin irveReceiptSha256 irveVersion allSourceUnitsOperational physicalCorrespondence perPdcStatusInferred proofSha256'.split())
 # Exact 87 previously published native v1 offers. Official admission 50878825138,
 # protected deployment 50879569263; immutable public tree d593276b7a42c69472198f80b45dd8a5b62f562c.
@@ -47,20 +52,56 @@ def checked(offer):
         stamp=dt.datetime.fromisoformat(value.replace("Z","+00:00"))
         return stamp.timestamp() if stamp.tzinfo else None
     except (ValueError,TypeError,AttributeError): return None
-def group_marker(offer):
-    m=offer.get('metadata',{})
-    return m.get('identityEvidence')==GROUP or (m.get('tariffUpdateEvidence') or {}).get('kind')==GROUP
+def registry_norm(value): return normalized(unicodedata.normalize('NFKD',str(value)))
+def registry_valid(proof,targets):
+    try:
+        if not isinstance(proof,dict) or set(proof)!=REGISTRY_KEYS:return False
+        if proof['registry']!='https://afirev.fr/prefixes/consulter-l-annuaire/' or proof['registryObserved']!='2026-12-22' or proof['registrationType']!='Recharge' or proof['registrationStatus']!='Actif':return False
+        known=REGISTRY_RULES.get((registry_norm(proof['sourceLabel']),registry_norm(proof['nationalLabel']),proof['prefix']))
+        return bool(known==tuple(proof[x] for x in ('network','owner','operator')) and targets and all(re.fullmatch(r'FR[A-Z0-9]{3}E[A-Z0-9]+',x) and x.startswith(proof['prefix']+'E') for x in targets))
+    except (ValueError,TypeError,KeyError):return False
+def offer_marker(offer,kind):
+    m=offer.get('metadata',{});update=m.get('tariffUpdateEvidence') or {}
+    return update.get('kind')==kind if update else m.get('identityEvidence')==kind
+def group_marker(offer):return offer_marker(offer,GROUP)
+def alias_marker(offer):return offer_marker(offer,ALIAS)
+def alias_profile_stable(e,station,profiles):
+    try:
+        p=e['profile'];power=float(p['powerKw'])
+        if station[0]!=e['stationId'] or len(profiles)!=1:return False
+        current,kw,label=next(iter(profiles));match=re.fullmatch(r'IRVE · (CCS|Type 2|CHAdeMO) [0-9.,]+ kW',str(label))
+        return bool(match and current==p['current'] and float(kw)==power and match[1]==p['standard'] and registry_norm(station[3])==registry_norm(e['operatorAlias']['nationalLabel']))
+    except (ValueError,TypeError,KeyError):return False
+def admitted_alias(offer,key):
+    m=offer.get('metadata',{});e=m.get('operatorAliasEvidence');update=m.get('tariffUpdateEvidence') or {}
+    try:
+        if not isinstance(e,dict) or set(e)!=ALIAS_KEYS or e['schema']!='tcc/ev-fr-registered-operator-alias-exact/v2' or e['country']!='FR':return False
+        if e['targetPdcId']!=key or not registry_valid(e['operatorAlias'],[key]) or normalized(e['physicalReference'])!=key:return False
+        if e['sourceStatus'] not in ('AVAILABLE','CHARGING') or m.get('sourceStatus')!=e['sourceStatus'] or e['observedAt']!=m.get('checkedAt') or e['sourceLocationPk']!=str(m.get('electroverseLocationPk')) or e['sourceEvsePk']!=str(m.get('electroverseEvsePk')) or e['physicalReference']!=m.get('physicalReference'):return False
+        if not all(isinstance(e[k],str) and HEX.fullmatch(e[k]) for k in ('lotReceipt','sourceRawSha256','rawGridSha256','pricingSha256','geometryPin','inventoryPin','selectionPin','irveReceiptSha256','irveVersion','proofSha256')):return False
+        if e['lotReceipt']!=e['sourceRawSha256'] or e['proofSha256']!=proof_digest({k:v for k,v in e.items() if k!='proofSha256'}) or e['pricingSha256']!=proof_digest(offer.get('pricing')):return False
+        if not all(isinstance(e[k],str) and e[k].isdigit() for k in ('sourceLocationPk','sourceEvsePk')):return False
+        p=e['profile'];power=float(p['powerKw'])
+        if set(p)!={'standard','current','powerKw'} or not math.isfinite(power) or power<=0 or (p['standard'],p['current']) not in {('Type 2','AC'),('CCS','DC'),('CHAdeMO','DC')}:return False
+        if update:
+            if update.get('kind')!=ALIAS or update.get('aliasProofSha256')!=e['proofSha256'] or update.get('normalizedGridSha256')!=e['pricingSha256'] or update.get('lotReceipt')!=e['lotReceipt'] or update.get('sourceRawSha256')!=e['sourceRawSha256']:return False
+            prior=dt.datetime.fromisoformat(update['previousObservedAt'].replace('Z','+00:00'))
+            if not prior.tzinfo or prior.timestamp()>=checked(offer):return False
+        elif m.get('identityEvidence')!=ALIAS or offer.get('id')!='local-preview:'+key or m.get('lotReceipt')!=e['lotReceipt'] or m.get('sourceRawSha256')!=e['sourceRawSha256']:return False
+        return True
+    except (ValueError,TypeError,AttributeError,KeyError,OverflowError):return False
 
 def admitted_group(offer,key):
     m=offer.get('metadata',{});e=m.get('groupTariffEvidence');update=m.get('tariffUpdateEvidence') or {}
     try:
-        if not isinstance(e,dict) or set(e)!=GROUP_KEYS or e['schema']!='tcc/ev-fr-station-profile-tariff-equivalent/v2' or e['country']!='FR': return False
+        if not isinstance(e,dict) or set(e) not in (GROUP_KEYS,GROUP_KEYS|{'operatorAlias'}) or e['schema']!='tcc/ev-fr-station-profile-tariff-equivalent/v2' or e['country']!='FR': return False
         if e['physicalCorrespondence'] is not False or e['perPdcStatusInferred'] is not False or e['allSourceUnitsOperational'] is not True: return False
         if 'sourceStatus' in m or e['observedAt']!=m.get('checkedAt') or e['sourceLocationPk']!=str(m.get('electroverseLocationPk')): return False
         if not all(isinstance(e[k],str) and HEX.fullmatch(e[k]) for k in ('lotReceipt','sourceRawSha256','pricingSha256','geometryPin','inventoryPin','selectionPin','irveReceiptSha256','irveVersion','proofSha256')): return False
         if e['lotReceipt']!=e['sourceRawSha256'] or e['proofSha256']!=proof_digest({k:v for k,v in e.items() if k!='proofSha256'}) or e['pricingSha256']!=proof_digest(offer.get('pricing')): return False
         units,targets,unresolved=e['sourceUnits'],e['targetPdcIds'],e['unresolvedTargetPdcIds']
         if not all(isinstance(x,list) and x==sorted(set(x)) and x for x in (units,targets,unresolved)) or len(units)!=len(targets) or not set(unresolved)<=set(targets) or key not in unresolved: return False
+        if 'operatorAlias' in e and not registry_valid(e['operatorAlias'],targets):return False
         if not all(re.fullmatch(r'FR[A-Z0-9]+',x) for x in targets) or not all(isinstance(x,str) and x.isdigit() for x in units): return False
         profile=e['profile'];power=float(profile['powerKw'])
         if set(profile)!={'standard','current','powerKw'} or not math.isfinite(power) or power<=0 or (profile['standard'],profile['current']) not in {('Type 2','AC'),('CCS','DC'),('CHAdeMO','DC')}:return False
@@ -74,8 +115,11 @@ def admitted_group(offer,key):
     except (ValueError,TypeError,AttributeError,KeyError,OverflowError):return False
 
 def group_target_stable(row,station,profiles):
+    if alias_marker(row):return alias_profile_stable(row['metadata']['operatorAliasEvidence'],station,profiles)
     if not group_marker(row):return True
-    e=row['metadata']['groupTariffEvidence'];p=e['profile'];power=float(p['powerKw'])
+    e=row['metadata']['groupTariffEvidence'];
+    if 'operatorAlias' in e:return alias_profile_stable(e,station,profiles)
+    p=e['profile'];power=float(p['powerKw'])
     if station[0]!=e['stationId'] or len(profiles)!=1:return False
     current,kw,label=next(iter(profiles));match=re.fullmatch(r'IRVE · (CCS|Type 2|CHAdeMO) [0-9.,]+ kW',str(label))
     return bool(match and current==p['current'] and float(kw)==power and match[1]==p['standard'])
@@ -95,7 +139,7 @@ def admitted(offer):
     # Legacy native admissions were already reviewed and published; the row held identityEvidence, not inline receipt.
     # This preservation-only gate NEVER admits a new source row from outside the last verified public manifest.
     # A group update takes precedence over an old exact identity marker: current price provenance must be valid.
-    provenance=admitted_group(offer,key) if group_marker(offer) else (legacy or native)
+    provenance=admitted_group(offer,key) if group_marker(offer) else admitted_alias(offer,key) if alias_marker(offer) else (legacy or native)
     return (provenance
         and offer.get("provider")=="Electroverse" and offer.get("countries")==["FR"] and offer.get("currency")=="EUR"
         and offer.get("verifiedScope")=="exact_evse" and not offer.get("subscriptionId")

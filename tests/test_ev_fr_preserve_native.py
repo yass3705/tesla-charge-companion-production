@@ -1,7 +1,7 @@
 import gzip,json,tempfile,unittest,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from ev_fr_preserve_native import preserve, digest, encode, proof_digest, admitted, GROUP, PREFIX, STATIC, REVIEW
+from ev_fr_preserve_native import preserve, digest, encode, proof_digest, admitted, GROUP, ALIAS, PREFIX, STATIC, REVIEW
 def write(root,files,path,value):
     raw=encode(value)
     if path.endswith(".gz"): raw=gzip.compress(raw,mtime=0)
@@ -10,9 +10,9 @@ def make_offer(i,price,marked=True):
     return {"id":"ev:"+i,"provider":"Electroverse","countries":["FR"],"currency":"EUR","verifiedScope":"exact_evse","evseIds":["FR"+i],
             "pricing":{"rules":[{"pricePerKwh":price}]},"metadata":{"checkedAt":"2026-12-21T01:00:00Z",
              **({"identityEvidence":"historical-exact-verified","lotReceipt":"a"*64,"sourceRawSha256":"b"*64} if marked else {})}}
-def data(root,rows,points,label='CCS 100kW',power=100):
+def data(root,rows,points,label='CCS 100kW',power=100,operator='Operator'):
     files={}
-    static=[["FRstation","Station","Address",48.6,1.9,"Operator",5,"",[[0,label,"DC",power,5,[],["FR"+i for i in points]]],None,None]]
+    static=[["FRstation","Station","Address",48.6,1.9,operator,5,"",[[0,label,"DC",power,5,[],["FR"+i for i in points]]],None,None]]
     write(root,files,STATIC,static)
     tile=PREFIX+"t_97_3.json.gz"
     write(root,files,tile,{"country":"FR","emspOffers":rows})
@@ -105,4 +105,42 @@ class GroupPreservation(unittest.TestCase):
             prior,now=Path(work)/'old',Path(work)/'new'
             old=data(prior,[make_group('A',.59,station='FRwrong')],['A','B'],'IRVE · CCS 100 kW')
             new=data(now,[],['A','B'],'IRVE · CCS 100 kW')
+            self.assertEqual(preserve(prior,now,old,new)['counts'],{'held_group_identity':1})
+
+def registry():
+    return {'registry':'https://afirev.fr/prefixes/consulter-l-annuaire/','registryObserved':'2026-12-22','prefix':'FRLDL','network':'Lidl France','owner':'LIDL','operator':'LIDL','registrationType':'Recharge','registrationStatus':'Actif','sourceLabel':'Lidl','nationalLabel':'LIDL FRANCE'}
+def make_alias():
+    row=make_offer('LDLE123',.39,False);row['id']='local-preview:FRLDLE123'
+    row['pricing']={'rules':[{'currency':'EUR','billing':'kwh','pricePerKwh':.39}]}
+    r='c'*64;obs='2026-12-22T01:00:00Z'
+    e={'schema':'tcc/ev-fr-registered-operator-alias-exact/v2','country':'FR','operatorAlias':registry(),'stationId':'FRstation','targetPdcId':'FRLDLE123','profile':{'standard':'CCS','current':'DC','powerKw':'100'},'sourceLocationPk':'1000','sourceEvsePk':'1001','physicalReference':'FR*LDL*E123','sourceStatus':'AVAILABLE','observedAt':obs,'lotReceipt':r,'sourceRawSha256':r,'rawGridSha256':'a'*64,'pricingSha256':proof_digest(row['pricing']),'geometryPin':'d'*64,'inventoryPin':'e'*64,'selectionPin':'f'*64,'irveReceiptSha256':'1'*64,'irveVersion':'2'*64}
+    e['proofSha256']=proof_digest(e)
+    row['metadata']={'identityEvidence':ALIAS,'checkedAt':obs,'electroverseLocationPk':'1000','electroverseEvsePk':'1001','physicalReference':'FR*LDL*E123','sourceStatus':'AVAILABLE','lotReceipt':r,'sourceRawSha256':r,'operatorAliasEvidence':e}
+    return row
+class AliasPreservation(unittest.TestCase):
+    def test_exact_alias_and_group_alias_retained(self):
+        with tempfile.TemporaryDirectory() as work:
+            prior,now=Path(work)/'old',Path(work)/'new';a=make_alias()
+            g=make_group('LDLE124',.39);e=g['metadata']['groupTariffEvidence']
+            e['targetPdcIds']=['FRLDLE124','FRLDLE125'];e['unresolvedTargetPdcIds']=e['targetPdcIds'];e['operatorAlias']=registry();e['proofSha256']=proof_digest({k:v for k,v in e.items() if k!='proofSha256'})
+            self.assertTrue(admitted(a));self.assertTrue(admitted(g))
+            old=data(prior,[a,g],['LDLE123','LDLE124','LDLE125'],'IRVE · CCS 100 kW',operator='LIDL FRANCE')
+            new=data(now,[],['LDLE123','LDLE124','LDLE125'],'IRVE · CCS 100 kW',operator='LIDL FRANCE')
+            self.assertEqual(preserve(prior,now,old,new)['counts'],{'restored_missing':2})
+    def test_alias_proof_tamper_and_prefix_failure(self):
+        import copy
+        good=make_alias();self.assertTrue(admitted(good))
+        for mutation in ('prefix','registry','code','price','status','proof'):
+            bad=copy.deepcopy(good);m=bad['metadata'];e=m['operatorAliasEvidence']
+            if mutation=='prefix':e['operatorAlias']['prefix']='FRATL'
+            elif mutation=='registry':e['operatorAlias']['registrationStatus']='Suspendu'
+            elif mutation=='code':e['physicalReference']='FR*LDL*E999'
+            elif mutation=='price':bad['pricing']['rules'][0]['pricePerKwh']=.9
+            elif mutation=='status':m['sourceStatus']='OFFLINE'
+            else:e['proofSha256']='a'*64
+            self.assertFalse(admitted(bad),mutation)
+        with tempfile.TemporaryDirectory() as work:
+            prior,now=Path(work)/'old',Path(work)/'new'
+            old=data(prior,[good],['LDLE123'],'IRVE · CCS 100 kW',operator='Unrelated')
+            new=data(now,[],['LDLE123'],'IRVE · CCS 100 kW',operator='Unrelated')
             self.assertEqual(preserve(prior,now,old,new)['counts'],{'held_group_identity':1})

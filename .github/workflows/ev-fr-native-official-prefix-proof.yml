@@ -1,0 +1,91 @@
+name: Native registered alias actual pricing and global retention proof
+on:
+  push:
+    branches: [review/ev-fr-native-official-prefix-retention]
+    paths: [.github/workflows/ev-fr-native-official-prefix-proof.yml, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_preserve_native.py, tests/test_ev_fr_preserve_native.py]
+permissions: {contents: read, actions: read}
+jobs:
+  group-actual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Validate exact and group registered alias preservation with unchanged native cases
+        run: python -m unittest discover -s tests -p test_ev_fr_preserve_native.py -v
+      - name: Independently re-derive actual native lot1 registered alias price candidate and simulated global revert protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: 6ea8e031790231e76ddc1b3dcc3cd181cbe3f857
+          REQUESTED_LOT: '1'
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          proved=0
+          for attempt in 1 2 3 4; do
+            work="$RUNNER_TEMP/group-$attempt"; again="$RUNNER_TEMP/group-again-$attempt"
+            mkdir "$work" "$again"
+            export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+            if bash scripts/ev_fr_automatic_stage.sh admission "$work" && bash scripts/ev_fr_automatic_stage.sh consume "$again"; then
+              jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==1 and .aliasAdditions==15 and .aliasReplacements==0 and .additions==15 and .replacements==0 and .afterCount==(.baselineCount+15)' "$work/admission.json"
+              cmp <(jq -S . "$work/admission.json") <(jq -S . "$again/admission.json")
+              proved=1; break
+            fi
+            latest=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+            test "$latest" != "$REQUESTED_PARENT" || exit 1
+            echo "Production advanced independently; retry real immutable parent under unchanged CAS"
+          done
+          test "$proved" = 1
+          # Simulate a global refresh presenting the old prices while all other source bytes are unchanged.
+          mkdir "$work/published-rehearsal" "$work/reverted-rehearsal"
+          cp -a "$work/code/production/"{runtime,snapshot-inputs,current.json,data-manifest.json} "$work/published-rehearsal/"
+          cp -a "$work/code/production/"{runtime,snapshot-inputs,current.json,data-manifest.json} "$work/reverted-rehearsal/"
+          cp -a "$work/code/staged-update/." "$work/published-rehearsal/"
+          PYTHONPATH="$PWD/scripts" python - "$work" <<'PY'
+          import sys,json,gzip
+          from pathlib import Path
+          from ev_fr_preserve_native import preserve,admitted,alias_marker,normalized,PREFIX,REVIEW
+          w=Path(sys.argv[1]);prior=w/'published-rehearsal';now=w/'reverted-rehearsal'
+          old=json.loads((prior/'data-manifest.json').read_text());new=json.loads((now/'data-manifest.json').read_text())
+          unchanged=new['files'].copy()
+          proposal=json.loads((w/'code/verified-replacement-inputs-local.json').read_text())
+          targets={x['id'] for x in proposal['rows']+proposal['additions'] if x.get('aliasEvidence')}
+          assert len(targets)==15
+          def selected(root):
+              m=json.loads((root/(PREFIX+'manifest.json')).read_text());out={}
+              for t in m['tiles']:
+                  tile=json.loads(gzip.decompress((root/(PREFIX+t['file'])).read_bytes()))
+                  for o in tile['emspOffers']:
+                      ids=[normalized(k) for k in o.get('evseIds',[])]
+                      if len(ids)==1 and ids[0] in targets:
+                          assert ids[0] not in out
+                          out[ids[0]]=o
+              return out
+          expected=selected(prior)
+          assert set(expected)==targets and all(admitted(o) and alias_marker(o) and o['metadata']['sourceStatus'] in ('AVAILABLE','CHARGING') for o in expected.values())
+          assert all(o['metadata']['operatorAliasEvidence']['targetPdcId']==k and normalized(o['metadata']['physicalReference'])==k for k,o in expected.items())
+          report=preserve(prior,now,old,new)
+          assert report['counts']['restored_missing']==15 and report['counts'].get('replaced_older',0)==0
+          assert selected(now)==expected
+          modified={k for k in new['files'] if new['files'][k]!=unchanged[k]}
+          assert modified and all(k.startswith(PREFIX) or k==REVIEW for k in modified)
+          print(json.dumps({'actualAliasPricesPreserved':len(expected),'newRestored':15,'olderReplaced':0,'physicalReferenceAndStatusProved':True,'unrelatedManifestFilesUnchanged':True,'changedFiles':sorted(modified),'preservationCounts':report['counts'],'publication':False},sort_keys=True))
+          PY
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Preserve exact historical path and admission guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_PARENT: d593276b7a42c69472198f80b45dd8a5b62f562c
+          REQUESTED_GENERATION: fr-live-20261221-02
+          REQUESTED_JOURNAL: ae60a5d9342c374d827f838575d59135eed1830b
+          REQUESTED_LOT: '12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/legacy"
+          bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/legacy"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v1" and .publication==false and .replacements==2 and .additions==0 and .afterCount==.baselineCount' "$RUNNER_TEMP/legacy/admission.json"
