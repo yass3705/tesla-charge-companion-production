@@ -5,15 +5,15 @@ on:
     types: [completed]
     branches: [main]
   push:
-    branches: [review/ev-fr-native-relay, review/ev-fr-native-resilience]
-    paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh]
+    branches: [review/ev-fr-native-relay, review/ev-fr-native-resilience, review/ev-fr-native-self-relay]
+    paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs]
 permissions: {}
 concurrency:
   group: ev-fr-native-integration-relay-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   dry-proof:
-    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-relay' || github.ref == 'refs/heads/review/ev-fr-native-resilience') && github.event_name == 'push'
+    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-relay' || github.ref == 'refs/heads/review/ev-fr-native-resilience' || github.ref == 'refs/heads/review/ev-fr-native-self-relay') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     permissions: {contents: read, actions: read}
@@ -29,6 +29,38 @@ jobs:
           bash -n scripts/ev_fr_native_relay.sh
           bash scripts/ev_fr_native_relay.sh 51140078959 | tee proof.txt
           grep -Fxq 'Dry relay verified: successful-positive-check-next-backlog; no dispatch.' proof.txt
+          bash scripts/ev_fr_native_relay.sh 51145469203 | tee bot-proof.txt
+          grep -Fxq 'Dry relay verified: successful-positive-check-next-backlog; no dispatch.' bot-proof.txt
+          bash scripts/ev_fr_native_relay.sh 51142747230 | tee no-op-proof.txt
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51145469203" > actual-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51145469203/jobs?per_page=100" > actual-jobs.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'; import assert from 'node:assert/strict';
+          import {verifyUpstream,decision} from './scripts/ev_fr_native_relay_policy.mjs';
+          const run=JSON.parse(fs.readFileSync('actual-run.json')),jobs=JSON.parse(fs.readFileSync('actual-jobs.json'));
+          assert.equal(verifyUpstream(run,jobs,{id:run.id,mode:'external'}),'continue');
+          // Isolated fixture uses real completed qualify/publish jobs; only the currently running self-relay is simulated.
+          const selfRun={...run,status:'in_progress',conclusion:null},selfJobs=structuredClone(jobs);
+          selfJobs.jobs.push({id:90000000001,name:'native-relay',run_id:run.id,run_attempt:1,head_sha:run.head_sha,status:'in_progress',conclusion:null});selfJobs.total_count++;
+          assert.equal(verifyUpstream(selfRun,selfJobs,{id:run.id,mode:'self'}),'continue');
+          assert.equal(verifyUpstream(selfRun,selfJobs,{id:run.id,mode:'origin'}),'continue');
+          for(const kind of ['failed-qualify','failed-publish','wrong-head','wrong-attempt','missing-relay']){
+            const bad=structuredClone(selfJobs);const q=bad.jobs.find(x=>x.name==='qualify'),p=bad.jobs.find(x=>x.name==='publish');
+            if(kind==='failed-qualify')q.conclusion='failure';else if(kind==='failed-publish')p.conclusion='failure';else if(kind==='wrong-head')q.head_sha='a'.repeat(40);else if(kind==='wrong-attempt')p.run_attempt=2;else{bad.jobs=bad.jobs.filter(x=>x.name!=='native-relay');bad.total_count--;}
+            assert.throws(()=>verifyUpstream(selfRun,bad,{id:run.id,mode:'self'}),kind);
+          }
+          const complete=structuredClone(selfJobs);complete.jobs.at(-1).status='completed';complete.jobs.at(-1).conclusion='success';
+          assert.equal(verifyUpstream(run,complete,{id:run.id,mode:'external'}),'skip-native-relay-already-completed');
+          assert.equal(verifyUpstream(run,complete,{id:run.id,mode:'origin'}),'continue');
+          complete.jobs.at(-1).conclusion='failure';assert.equal(verifyUpstream({...run,conclusion:'failure'},complete,{id:run.id,mode:'external'}),'continue');
+          const n={schema:'tcc/ev-fr-native-auto-admission/v2',generation:'fr-live-national-20261222-01',publication:false,decision:'no-change',journal:'a'.repeat(40),additions:0,replacements:0,remaining:0};
+          assert.equal(decision({admission:n,national:n,published:false,current:n.journal,terminal:true}),'terminal-no-new-event');
+          assert.equal(decision({admission:n,national:n,published:false,current:'b'.repeat(40),terminal:true}),'new-official-verified-event');
+          assert.equal(decision({admission:n,national:{...n,remaining:3},published:false}),'bounded-verified-backlog');
+          assert.equal(decision({admission:n,national:n,published:false,current:n.journal}),'wait');
+          assert.throws(()=>decision({admission:{...n,additions:1},national:null,published:false}));
+          console.log(JSON.stringify({actualBotPositiveProof:true,simulatedSelfAfterOfficialCompletedJobs:true,failedJobsRejected:5,externalDuplicateSkip:true,positiveRequiresPublish:true,noOpAndTerminalBounded:true,publication:false,dispatch:false}));
+          JS
           ruby -ryaml -e 'YAML.load_file(".github/workflows/ev-fr-native-auto.yml"); YAML.load_file(".github/workflows/ev-fr-native-auto-relay.yml")'
           grep -Fq 'group: v9-public-data-publication' .github/workflows/ev-fr-native-auto.yml
           grep -Fq 'environment: ev-fr-production' .github/workflows/ev-fr-native-auto.yml
@@ -46,7 +78,7 @@ jobs:
     if: >-
       github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' &&
       github.event.workflow_run.workflow_id == 464106426 && github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') && github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions: {contents: read, actions: write}
@@ -54,7 +86,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ev_fr_native_relay.sh
+          sparse-checkout: |
+            scripts/ev_fr_native_relay.sh
+            scripts/ev_fr_native_relay_policy.mjs
       - name: Request next qualification from genuine native backlog or new complete event
         env:
           GH_TOKEN: ${{ github.token }}
