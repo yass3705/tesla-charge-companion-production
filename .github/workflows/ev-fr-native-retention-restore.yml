@@ -1,0 +1,142 @@
+name: Restore reviewed Electroverse France native offers
+on:
+  push:
+    branches: [review/ev-fr-native-retention]
+    paths: [.github/workflows/ev-fr-native-retention-restore.yml, scripts/stage_ev_fr_native_restore.py, scripts/ev_fr_preserve_native.py]
+  workflow_dispatch:
+    inputs:
+      parent:
+        description: Exact current public parent
+        type: string
+        required: true
+      candidate_sha:
+        description: Expected exact data manifest digest from proof
+        type: string
+      publication:
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  proof:
+    if: >-
+      github.repository_id == '1389080856' && github.run_attempt == 1 &&
+      ((github.ref == 'refs/heads/review/ev-fr-native-retention' && github.event_name == 'push') ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705'))
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    outputs:
+      parent: ${{ steps.stage.outputs.parent }}
+      candidate: ${{ steps.stage.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Independently stage exact previous native prices on latest public parent
+        id: stage
+        env:
+          REQUESTED_PARENT: ${{ inputs.parent || '' }}
+        run: |
+          set -euo pipefail
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          prior=ac44eeff0dbf53ed04dde22d632dd38caea5fa20
+          after=$(git ls-remote --exit-code "$repo" refs/heads/v9-public-data | cut -f1)
+          [[ "$after" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$REQUESTED_PARENT" || "$after" == "$REQUESTED_PARENT" ]]
+          for pair in prior:$prior candidate:$after; do
+            dir=${pair%:*}; sha=${pair#*:}
+            git clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b v9-public-data "$repo" "$dir"
+            git -C "$dir" sparse-checkout set --no-cone /data-manifest.json /current.json /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/irve-source-review.json.gz /snapshot-inputs/FR/platforms/electroverse/
+            git -C "$dir" checkout -q --detach "$sha"
+          done
+          python3 scripts/stage_ev_fr_native_restore.py prior candidate > restore-proof.json
+          [[ "$(git ls-remote --exit-code "$repo" refs/heads/v9-public-data | cut -f1)" == "$after" ]]
+          jq -c . restore-proof.json | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'parent=%s\ncandidate=%s\n' "$after" "$(jq -er .candidateSha restore-proof.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ev-fr-native-restore-proof
+          path: restore-proof.json
+          retention-days: 7
+  publish:
+    needs: proof
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publication &&
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' &&
+      github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1 &&
+      inputs.parent == needs.proof.outputs.parent && inputs.candidate_sha == needs.proof.outputs.candidate
+    environment: ev-fr-production
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Recompute and publish only exact reviewed recovery under shared lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_PARENT: ${{ inputs.parent }}
+          EXPECTED_CANDIDATE: ${{ inputs.candidate_sha }}
+        run: |
+          set -euo pipefail
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          prior=ac44eeff0dbf53ed04dde22d632dd38caea5fa20
+          ref=refs/heads/v9-public-data
+          current() { git ls-remote --exit-code "$repo" "$ref" | cut -f1; }
+          after="$REQUESTED_PARENT"
+          [[ "$after" =~ ^[0-9a-f]{40}$ && "$EXPECTED_CANDIDATE" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(current)" == "$after" ]]
+          [[ "$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          for pair in prior:$prior candidate:$after; do
+            dir=${pair%:*}; sha=${pair#*:}
+            git clone -q --no-checkout --no-tags --filter=blob:none --single-branch -b v9-public-data "$repo" "$dir"
+            git -C "$dir" sparse-checkout set --no-cone /data-manifest.json /current.json /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/irve-source-review.json.gz /snapshot-inputs/FR/platforms/electroverse/
+            git -C "$dir" checkout -q --detach "$sha"
+          done
+          python3 scripts/stage_ev_fr_native_restore.py prior candidate > restore-proof.json
+          [[ "$(jq -er .candidateSha restore-proof.json)" == "$EXPECTED_CANDIDATE" ]]
+          jq -r '.files[]' restore-proof.json | sort > expected-files.txt
+          git -C candidate diff --name-only | sort > actual-files.txt
+          cmp expected-files.txt actual-files.txt
+          [[ "$(current)" == "$after" ]]
+          for state in queued in_progress waiting pending requested; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
+              jq -e --argjson own "$GITHUB_RUN_ID" '
+                .total_count == (.workflow_runs | length) and
+                ([.workflow_runs[]|select(.id != $own)|select((.path | split("@")[0]) as $p |
+                $p==".github/workflows/deploy-v9-global-mac-preview.yml" or
+                $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or
+                ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch"))] | length == 0)' >/dev/null
+          done
+          git -C candidate config user.name 'github-actions[bot]'
+          git -C candidate config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          while IFS= read -r path; do git -C candidate add -- "$path"; done < expected-files.txt
+          git -C candidate commit -m "Restore exact native Electroverse France offers"
+          revision=$(git -C candidate rev-parse HEAD)
+          printf '{"schemaVersion":1,"revision":"%s","manifestSha256":"%s"}\n' "$revision" "$EXPECTED_CANDIDATE" > candidate/current.json
+          git -C candidate add current.json
+          git -C candidate commit -m "Select reviewed recovered Electroverse France data"
+          next=$(git -C candidate rev-parse HEAD)
+          [[ "$(git -C candidate rev-parse "$next^^")" == "$after" ]]
+          echo current.json >> expected-files.txt
+          sort -o expected-files.txt expected-files.txt
+          git -C candidate diff --name-only "$after" "$next" | sort > actual-files.txt
+          cmp expected-files.txt actual-files.txt
+          [[ "$(current)" == "$after" ]]
+          [[ "$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
+          export GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          git -C candidate push "$repo" "$next:$ref"
+          [[ "$(current)" == "$next" ]]
+          live=$(curl -fsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
+          [[ "$(jq -er .manifestSha256 <<< "$live")" == "$EXPECTED_CANDIDATE" ]]
+          jq -c --arg parent "$after" --arg pointer "$next" '.+{publication:true,parent:$parent,pointer:$pointer}' restore-proof.json | tee -a "$GITHUB_STEP_SUMMARY"
