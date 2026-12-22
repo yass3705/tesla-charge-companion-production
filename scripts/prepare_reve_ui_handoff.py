@@ -8,6 +8,7 @@ import re
 import subprocess
 from urllib.request import urlopen
 
+from carry_fr_electroverse_exact import carry
 from package_v9_public_data import engine_fingerprint
 from write_v9_public_data import OFFERS, STATIC, safe
 
@@ -110,6 +111,10 @@ def prepare(root, receipt, tip, fetch=read):
             raise ValueError("Unsafe candidate output path")
         path.write_bytes(raw)
         indexed[p].update(bytes=len(raw), sha256=sha(raw))
+    france = carry(root, public["files"], {p: row["sha256"] for p, row in indexed.items()},
+                  lambda p: fetch(pointer["revision"], p))
+    for p, fields in france.items():
+        indexed[p].update(fields)
     manifest["bytes"] = sum(row["bytes"] for row in manifest["files"])
     if engine_fingerprint(manifest) != engine:
         raise ValueError("Spain data preservation unexpectedly changed the engine")
@@ -117,6 +122,8 @@ def prepare(root, receipt, tip, fetch=read):
     result = {"branchTip": tip, "pointer": pointer, "engine": engine,
               "candidateManifestSha256": sha(mpath.read_bytes()), "reveOverlay": public["reveOverlay"],
               "spainStaticVerified": len(scoped(pair, STATIC)), "spainOfferFilesPreserved": len(offers)}
+    if france:
+        result["franceElectroverseFilesPreserved"] = france
     receipt.write_text(json.dumps(result, sort_keys=True) + "\n")
     return result
 
