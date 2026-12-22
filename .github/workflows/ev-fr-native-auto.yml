@@ -1,0 +1,150 @@
+name: Electroverse France automatic verified lot integration
+on:
+  push:
+    branches: [review/ev-fr-native-auto]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh]
+  schedule:
+    - cron: '12,32,52 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ev-fr-native-auto-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: >-
+      github.repository_id == '1389080856' && github.run_attempt == 1 &&
+      ((github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push') ||
+      (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: {contents: read, actions: read}
+    outputs:
+      admission: ${{ steps.stage.outputs.admission }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ev_fr_automatic_stage.sh
+      - name: Recover prior same-workflow native checkpoint, safely replay if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/auto/state"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            prior=$(gh run list -R "$GITHUB_REPOSITORY" -w ev-fr-native-auto.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$prior" ]]; then
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts" --jq '[.artifacts[]|select(.name=="ev-fr-auto-state" and .expired==false)]|length')
+              [[ "$n" == 0 || "$n" == 1 ]]
+              if [[ "$n" == 1 ]]; then
+                gh run download -R "$GITHUB_REPOSITORY" "$prior" -n ev-fr-auto-state -D "$RUNNER_TEMP/auto"
+              fi
+            fi
+          fi
+      - name: Replay genuine saved source and qualify first admissible delta
+        id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/auto"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v1" and .publication==false' "$RUNNER_TEMP/auto/admission.json" >/dev/null
+          printf 'admission=%s\n' "$(jq -c . "$RUNNER_TEMP/auto/admission.json")" >> "$GITHUB_OUTPUT"
+          jq -c . "$RUNNER_TEMP/auto/admission.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ev-fr-auto-state
+          path: |
+            ${{ runner.temp }}/auto/state
+            ${{ runner.temp }}/auto/admission.json
+          retention-days: 7
+          if-no-files-found: error
+  historical-positive:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Verify genuine historical lot 12 positive on immutable preimage, no publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_PARENT: d593276b7a42c69472198f80b45dd8a5b62f562c
+          REQUESTED_GENERATION: fr-live-20261221-02
+          REQUESTED_JOURNAL: ae60a5d9342c374d827f838575d59135eed1830b
+          REQUESTED_LOT: '12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/positive"
+          bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/positive"
+          jq -e '.publication==false and .lot==12 and .replacements==2 and .additions==0 and .afterCount==.baselineCount' "$RUNNER_TEMP/positive/admission.json"
+  environment-probe:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-auto' && github.event_name == 'push'
+    environment: ev-fr-production
+    runs-on: ubuntu-24.04
+    permissions: {contents: read}
+    steps:
+      - run: echo "Read-only environment capability proof; no checkout, no data write, no publication."
+  publish:
+    needs: qualify
+    if: >-
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
+      (fromJSON(needs.qualify.outputs.admission).additions > 0 || fromJSON(needs.qualify.outputs.admission).replacements > 0)
+    environment: ev-fr-production
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions: {contents: write, actions: read}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Independently re-derive same native generation and lot under shared publication lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADMISSION: ${{ needs.qualify.outputs.admission }}
+        run: |
+          set -euo pipefail
+          jq -ce 'select(.schema=="tcc/ev-fr-native-auto-admission/v1" and .publication==false and (.additions+.replacements>0) and .afterCount==(.baselineCount+.additions))' <<< "$ADMISSION" > "$RUNNER_TEMP/admitted.json"
+          export REQUESTED_PARENT=$(jq -er .parent "$RUNNER_TEMP/admitted.json")
+          export REQUESTED_GENERATION=$(jq -er .generation "$RUNNER_TEMP/admitted.json")
+          export REQUESTED_JOURNAL=$(jq -er .journal "$RUNNER_TEMP/admitted.json")
+          export REQUESTED_LOT=$(jq -er .lot "$RUNNER_TEMP/admitted.json")
+          work="$RUNNER_TEMP/consume"; mkdir "$work"
+          bash scripts/ev_fr_automatic_stage.sh consume "$work"
+          cmp <(jq -S . "$RUNNER_TEMP/admitted.json") <(jq -S . "$work/admission.json")
+          cd "$work/code"
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          ref=refs/heads/v9-public-data
+          prev=$(jq -er .parent cas-proof.json); next=$(jq -er .pointer cas-proof.json)
+          digest=$(jq -er .candidateSha cas-proof.json)
+          [[ "$next" =~ ^[0-9a-f]{40}$ && "$prev" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          current() { git -C production ls-remote --exit-code origin "$ref" | cut -f1; }
+          [[ "$(current)" == "$prev" ]]
+          [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          for state in queued in_progress waiting pending requested; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
+              jq -e --argjson own "$GITHUB_RUN_ID" '
+                .total_count == (.workflow_runs | length) and
+                ([.workflow_runs[]|select(.id != $own)|select((.path | split("@")[0]) as $p |
+                $p==".github/workflows/deploy-v9-global-mac-preview.yml" or
+                $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or
+                ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch"))] | length == 0)' >/dev/null
+          done
+          [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
+          git -C production diff --name-only "$prev" "$next" | sort > actual-files.txt
+          jq -r '.files[]' staged-report.json | (cat; echo current.json) | sort > expected-files.txt
+          cmp actual-files.txt expected-files.txt
+          [[ "$(current)" == "$prev" ]]
+          [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
+          export GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          git -C production push "$repo" "$next:$ref"
+          [[ "$(current)" == "$next" ]]
+          pointer=$(curl -fsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
+          [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
+          jq -c --arg pointer "$next" --arg actor "$GITHUB_ACTOR" --arg event "$GITHUB_EVENT_NAME" '.+{publication:true,pointer:$pointer,actor:$actor,event:$event}' "$work/admission.json" >> "$GITHUB_STEP_SUMMARY"
