@@ -5,7 +5,7 @@ on:
     types: [completed]
     branches: [main]
   push:
-    branches: [review/ev-fr-native-relay]
+    branches: [review/ev-fr-native-relay, review/ev-fr-native-resilience]
     paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh]
 permissions: {}
 concurrency:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   dry-proof:
-    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-relay' && github.event_name == 'push'
+    if: github.repository_id == '1389080856' && (github.ref == 'refs/heads/review/ev-fr-native-relay' || github.ref == 'refs/heads/review/ev-fr-native-resilience') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     permissions: {contents: read, actions: read}
