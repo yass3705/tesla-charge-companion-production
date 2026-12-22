@@ -27,6 +27,7 @@ def main():
   return digest(b),len(b)
  result={}
  for c,root in [('IT',IT),('DE',DE)]:
+  if c not in proof['countries']:continue
   b=(a.proof/(c+'.json')).read_bytes()
   if digest(b)!=proof['countries'][c]['proofSha']:raise ValueError('proof bytes '+c)
   j=json.loads(b);obs=j['observations'];seen=set()
@@ -39,7 +40,6 @@ def main():
    modified=0
    for s in rows:
     if c=='IT':
-     restore=[]
      for g in s[8]:
       keys=[k for k in (g[6] or [g[0]]) if k in obs]
       if not keys:continue
@@ -48,7 +48,7 @@ def main():
       restoration=g[7] if len(g)==8 else None
       if restoration is not None and restoration.get('origin',{}).get('sourceId')!='italy-pun':raise ValueError('unowned IT metadata')
       prior={} if restoration is None else restoration['evses']
-      next_obs={'origin':source,'evses':{**prior,**{k:obs[k] for k in keys}}}
+      next_obs={'origin':source,'evses':{**prior,**{k:{**obs[k],'origin':source} for k in keys}}}
       if restoration is None:g.append(next_obs)
       else:g[7]=next_obs
       if aggregate:
@@ -77,7 +77,7 @@ def main():
   def annotate_new(g):
    if len(g)!=7:raise ValueError('unexpected new EVSE metadata')
    k=g[0]; p=additions['newObservations'][k]
-   g.append({'origin':source,'evses':{k:p}})
+   g.append({'origin':source,'evses':{k:{**p,'origin':source}}})
    return g
   def add_to_existing(rows):
    count=0
