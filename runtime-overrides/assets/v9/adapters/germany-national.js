@@ -75,7 +75,7 @@
     if(lat==null||lon==null)return null;
     const ids=(site.evseIds||[]).map(text).filter(Boolean);
     const power=num(site.maxConnectionPowerKw);
-    const evses=ids.length?ids.map(id=>({id,aliases:[id],connectors:power!=null?[{id:id+':connector',kind:'UNKNOWN',powerKw:power}]:[]})):[];
+    const evses=ids.length?ids.map(id=>({id,aliases:[id],connectors:power!=null?[{id:id+':connector',kind:site.nativeConnectorProfiles?.[id]?.kind||'UNKNOWN',powerKw:site.nativeConnectorProfiles?.[id]?.powerKw??power}]:[]})):[];
     const tariff=simplePreferredTariff(site),offers=[];
     if(tariff){
       offers.push({
@@ -91,7 +91,7 @@
     return{
       canonicalId:'DE:national:'+site.id,
       aliases:[site.id,...(site.sourceStationIds||[]).map(text).filter(Boolean),...ids],
-      sourceStationId:site.id,countryCode:'DE',
+      ...(site.nationalObservation?.origin?.sourceId==='germany-production-snapshot'?{nationalObservation:site.nationalObservation}:{}),sourceStationId:site.id,countryCode:'DE',
       name:text(site.name)||text(site.operator)||('Station '+site.id),address:address(site.address),
       latitude:lat,longitude:lon,physicalOperator:{name:text(site.operator)||'Unknown'},networkBrand:text(site.operator),
       evses,access:{kind:'unknown',limited:false},
