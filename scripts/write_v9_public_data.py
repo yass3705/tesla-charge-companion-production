@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+from ev_fr_preserve_native import preserve
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -47,6 +48,10 @@ def writer(target, source, *, delta=False):
                 OFFERS+"manifest.json" not in changed or not all(k.startswith(OFFERS) for k in changed)):
             raise ValueError("Publication delta is not strictly Spain REVE offers")
     else:
+        if old:
+            report=preserve(target,source,old,manifest)
+            if report:
+                print(json.dumps({"electroverseNativeRetention":report},separators=(",",":")))
         if old and old.get("reveOverlay"):
             old_files = old["files"]
             keep = scoped(old_files, OFFERS)
