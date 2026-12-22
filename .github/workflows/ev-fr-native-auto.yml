@@ -67,6 +67,7 @@ jobs:
           path: |
             ${{ runner.temp }}/auto/state
             ${{ runner.temp }}/auto/admission.json
+            ${{ runner.temp }}/auto/national-no-change.json
           retention-days: 7
           if-no-files-found: error
   national-real:
@@ -89,7 +90,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/national-first" "$RUNNER_TEMP/national-repeat"
           export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
           bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/national-first"
-          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and (.decision=="no-change" or .afterCount==(.baselineCount+.additions))' "$RUNNER_TEMP/national-first/admission.json"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and ((.decision=="no-change" and .failed==0 and .reviewed==1) or (.afterCount==(.baselineCount+.additions) and (.additions+.replacements>0)))' "$RUNNER_TEMP/national-first/admission.json"
           bash scripts/ev_fr_automatic_stage.sh consume "$RUNNER_TEMP/national-repeat"
           cmp <(jq -S . "$RUNNER_TEMP/national-first/admission.json") <(jq -S . "$RUNNER_TEMP/national-repeat/admission.json")
           echo 'Native national v2 qualification independently reproduced; no live writes.'
