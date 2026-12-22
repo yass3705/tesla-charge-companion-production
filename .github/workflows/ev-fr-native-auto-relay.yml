@@ -1,0 +1,62 @@
+name: Electroverse France bounded native integration relay
+on:
+  workflow_run:
+    workflows: [Electroverse France automatic verified lot integration]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [review/ev-fr-native-relay]
+    paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh]
+permissions: {}
+concurrency:
+  group: ev-fr-native-integration-relay-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  dry-proof:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-relay' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Validate actual previous successful native publication and bounded relay, no dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_DRY_RUN: '1'
+        run: |
+          set -euo pipefail
+          bash -n scripts/ev_fr_native_relay.sh
+          bash scripts/ev_fr_native_relay.sh 51140078959 | tee proof.txt
+          grep -Fxq 'Dry relay verified: successful-positive-check-next-backlog; no dispatch.' proof.txt
+          ruby -ryaml -e 'YAML.load_file(".github/workflows/ev-fr-native-auto.yml"); YAML.load_file(".github/workflows/ev-fr-native-auto-relay.yml")'
+          grep -Fq 'group: v9-public-data-publication' .github/workflows/ev-fr-native-auto.yml
+          grep -Fq 'environment: ev-fr-production' .github/workflows/ev-fr-native-auto.yml
+          grep -Fq 'Verify native same-repository relay origin for bot dispatch' .github/workflows/ev-fr-native-auto.yml
+          grep -Fq 'for attempt in 0 1 2 3' scripts/ev_fr_native_relay.sh
+          # Actual native event raw API and exact reviewed origin. No provider or data write.
+          lab=yass3705/tesla-charge-companion-data-lab
+          commit=6ea8e031790231e76ddc1b3dcc3cd181cbe3f857
+          h=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/head.json?ref=$commit")
+          jq -e '.generation=="fr-live-national-20261222-01" and .event=="verified" and .sequence==2' <<< "$h" >/dev/null
+          file=$(jq -er .eventFile <<< "$h")
+          [[ "$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/$file?ref=$commit" | jq -er .run)" == 51126541004 ]]
+          echo 'Actual official event reader proven; branch job cannot dispatch or publish.'
+  relay:
+    if: >-
+      github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.workflow_id == 464106426 && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions: {contents: read, actions: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ev_fr_native_relay.sh
+      - name: Request next qualification from genuine native backlog or new complete event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+        run: bash scripts/ev_fr_native_relay.sh "$UPSTREAM_RUN"

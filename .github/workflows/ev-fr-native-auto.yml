@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
+    inputs:
+      native_relay_id:
+        description: 'Native same-repository relay run ID (bot only)'
+        type: string
+        required: false
 permissions: {}
 concurrency:
   group: ev-fr-native-auto-${{ github.ref }}
@@ -17,7 +22,7 @@ jobs:
       github.repository_id == '1389080856' && github.run_attempt == 1 &&
       (((github.ref == 'refs/heads/review/ev-fr-native-auto' || github.ref == 'refs/heads/review/ev-fr-native-national-auto') && github.event_name == 'push') ||
       (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705'))))
+      (github.event_name == 'workflow_dispatch' && ((github.actor == 'yass3705' && github.triggering_actor == 'yass3705') || (github.actor == 'github-actions[bot]' && github.actor_id == '41898282' && github.triggering_actor == 'github-actions[bot]' && inputs.native_relay_id != ''))))))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions: {contents: read, actions: read}
@@ -31,6 +36,19 @@ jobs:
           sparse-checkout: |
             scripts/ev_fr_automatic_stage.sh
             scripts/ev_fr_national_auto_stage.sh
+      - name: Verify native same-repository relay origin for bot dispatch
+        if: github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_ID: ${{ inputs.native_relay_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RELAY_ID" =~ ^[0-9]+$ ]]
+          wid=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ev-fr-native-auto-relay.yml" --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID" | jq -e --argjson id "$RELAY_ID" --argjson wid "$wid" --arg head "$GITHUB_SHA" '
+            .id==$id and .repository.id==1389080856 and .head_repository.id==1389080856 and .workflow_id==$wid and
+            .path==".github/workflows/ev-fr-native-auto-relay.yml" and .event=="workflow_run" and .head_branch=="main" and .head_sha==$head and
+            .run_attempt==1 and (.status=="in_progress" or (.status=="completed" and .conclusion=="success"))' >/dev/null
       - name: Recover prior same-workflow native checkpoint, safely replay if absent
         id: checkpoint
         env:
@@ -161,7 +179,7 @@ jobs:
     needs: qualify
     if: >-
       github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705')) &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && ((github.actor == 'yass3705' && github.triggering_actor == 'yass3705') || (github.actor == 'github-actions[bot]' && github.actor_id == '41898282' && github.triggering_actor == 'github-actions[bot]' && inputs.native_relay_id != '')))) &&
       (fromJSON(needs.qualify.outputs.admission).additions > 0 || fromJSON(needs.qualify.outputs.admission).replacements > 0)
     environment: ev-fr-production
     concurrency:
