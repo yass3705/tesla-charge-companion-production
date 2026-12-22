@@ -1,4 +1,5 @@
 name: Electroverse France automatic verified lot integration
+# Requalify live-parent test after the independent REVE publication advanced the pointer.
 on:
   push:
     branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto]
