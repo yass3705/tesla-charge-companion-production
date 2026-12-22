@@ -77,7 +77,7 @@ def group_target_stable(row,station,profiles):
     if not group_marker(row):return True
     e=row['metadata']['groupTariffEvidence'];p=e['profile'];power=float(p['powerKw'])
     if station[0]!=e['stationId'] or len(profiles)!=1:return False
-    current,kw,label=next(iter(profiles));match=re.fullmatch(r'IRVE · (CCS|Type 2|CHAdeMO) [\\d.,]+ kW',str(label))
+    current,kw,label=next(iter(profiles));match=re.fullmatch(r'IRVE · (CCS|Type 2|CHAdeMO) [0-9.,]+ kW',str(label))
     return bool(match and current==p['current'] and float(kw)==power and match[1]==p['standard'])
 
 def admitted(offer):
