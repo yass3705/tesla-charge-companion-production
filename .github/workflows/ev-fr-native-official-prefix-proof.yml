@@ -22,13 +22,21 @@ jobs:
           NATIONAL_ONLY: '1'
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/group"; again="$RUNNER_TEMP/group-again"
-          mkdir "$work" "$again"
-          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
-          bash scripts/ev_fr_automatic_stage.sh admission "$work"
-          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==1 and .aliasAdditions==15 and .aliasReplacements==0 and .additions==15 and .replacements==0 and .afterCount==(.baselineCount+15)' "$work/admission.json"
-          bash scripts/ev_fr_automatic_stage.sh consume "$again"
-          cmp <(jq -S . "$work/admission.json") <(jq -S . "$again/admission.json")
+          proved=0
+          for attempt in 1 2 3 4; do
+            work="$RUNNER_TEMP/group-$attempt"; again="$RUNNER_TEMP/group-again-$attempt"
+            mkdir "$work" "$again"
+            export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+            if bash scripts/ev_fr_automatic_stage.sh admission "$work" && bash scripts/ev_fr_automatic_stage.sh consume "$again"; then
+              jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==1 and .aliasAdditions==15 and .aliasReplacements==0 and .additions==15 and .replacements==0 and .afterCount==(.baselineCount+15)' "$work/admission.json"
+              cmp <(jq -S . "$work/admission.json") <(jq -S . "$again/admission.json")
+              proved=1; break
+            fi
+            latest=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+            test "$latest" != "$REQUESTED_PARENT" || exit 1
+            echo "Production advanced independently; retry real immutable parent under unchanged CAS"
+          done
+          test "$proved" = 1
           # Simulate a global refresh presenting the old prices while all other source bytes are unchanged.
           mkdir "$work/published-rehearsal" "$work/reverted-rehearsal"
           cp -a "$work/code/production/"{runtime,snapshot-inputs,current.json,data-manifest.json} "$work/published-rehearsal/"
