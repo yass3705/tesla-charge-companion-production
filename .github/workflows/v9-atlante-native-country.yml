@@ -79,7 +79,7 @@ jobs:
           revision=$(jq -er .revision base/current.json)
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           mapfile -t paths < <(python scripts/stage_atlante_native.py paths "$SOURCE")
-          [[ "${#paths[@]}" == 1 ]]
+          [[ "${#paths[@]}" == 2 ]]
           git archive "$revision" data-manifest.json runtime/data/v9/source-registry.json snapshot-inputs/source-renewals.json "${paths[@]}" | tar -xf - -C base
           python scripts/stage_atlante_native.py select "$SOURCE" --base base --engine "$engine" | tee output/selection.json
           jq -e '.publication==false' output/selection.json

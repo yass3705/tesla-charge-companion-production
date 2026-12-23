@@ -3,11 +3,12 @@ import argparse,gzip,json,subprocess
 from pathlib import Path
 from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc
 from stage_verified_uk_pcpr import encode,verified_file,row
-from audit_atlante_native import SOURCE,NATIVE,ROUTES,decomp,project,merge_projection
+from audit_atlante_native import SOURCE,NATIVE,ROUTES,decomp,project,merge_projection,national_proof
 REGISTRY="runtime/data/v9/source-registry.json"
 RENEWALS="snapshot-inputs/source-renewals.json"
 DATA="data-manifest.json"
 POINTER="current.json"
+NATIONAL={"FR":"runtime/data/v9/france-static/all.json.gz","IT":"runtime/data/v9/italy-static/all.json.gz"}
 ADAPTERS={"FR":"direct-station-gzip","IT":"atlante-italy-exact-v1"}
 
 def route_ok(registry,country):
@@ -55,7 +56,11 @@ def evaluate(base,country,engine,art,*,prior_selection=None,apply=False):
     if current_served.get("runId") is not None and (receipt["runId"]<=current_served["runId"] or utc(receipt["sourceRetrievedAt"])<=utc(current_served["sourceRetrievedAt"])):
         return {"source":country,"decision":"unchanged_or_older","publication":False,"receipt":receipt}
     old=decomp(incumbent)
-    merged,admitted,proof=merge_projection(old,inputs[country],country)
+    national_bytes=verified_file(base,mf,NATIONAL[country])
+    national=decomp(national_bytes)
+    bound,contradiction,national_receipt=national_proof(national,inputs[country]["locations"],country)
+    merged,admitted,proof=merge_projection(old,inputs[country],country,hold_keys=contradiction)
+    proof["nationalProof"]={**national_receipt,"nationalSHA":sha(national_bytes),"admittedCurrentNationalProfiles":len(set(admitted)&set(bound)),"admittedSample":next((bound[k] for k in admitted if k in bound),None)}
     witness={"country":country,"sourceId":rid,"before":old,"data":merged,"admitted":[[list(k),v] for k,v in admitted.items()]}
     result=subprocess.run(["node","scripts/verify_atlante_native.cjs"],input=json.dumps(witness),text=True,capture_output=True,check=True)
     proof["runtime"]=json.loads(result.stdout)
@@ -86,7 +91,7 @@ def main():
     parser.add_argument("--selection",type=Path)
     a=parser.parse_args()
     if a.mode=="paths":
-        print(ROUTES[a.country][1]);return
+        print(ROUTES[a.country][1]+"\n"+NATIONAL[a.country]);return
     if a.mode=="select":
         artifact=next(latest_candidates(SOURCE),None)
         r=evaluate(a.base,a.country,a.engine,artifact) if artifact else {"source":a.country,"decision":"no_current_verified_archive","publication":False}

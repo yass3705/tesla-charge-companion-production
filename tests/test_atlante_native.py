@@ -50,3 +50,14 @@ class Retention(unittest.TestCase):
             self.assertEqual((root/frpath).read_bytes(),a[frpath])
             self.assertEqual((root/itpath).read_bytes(),b[itpath])
             self.assertEqual(json.loads((root/RENEWALS).read_bytes())["sources"][0],oldrow)
+
+class NationalBinding(unittest.TestCase):
+    def test_exact_profile_and_operator_absence(self):
+        from audit_atlante_native import national_proof
+        site=l("site","FR",[c("FRATL01"),c("FRATL02"),c("FRATL03")])
+        r=lambda id,name,operator,code,power:[id,name,"address",48.0,2.0,operator,1,[],[[code,"label","AC",power,1,[],[code]]]]
+        rows=[r("1","confirmed","Atlante","FRATL01",22),r("2","other","Unrelated","FRATL02",22)]
+        accepted,rejected,p=national_proof(rows,[site],"FR")
+        self.assertIn(("FRATL01","1"),accepted)
+        self.assertIn(("FRATL02","1"),rejected)
+        self.assertEqual(p["reasons"],{"national_operator_mismatch":1,"absent_current_national_code":1})

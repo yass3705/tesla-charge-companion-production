@@ -50,7 +50,63 @@ def project(doc,country):
     projected=[{**l,"sourceOperatorName":l["operatorName"],"operatorName":"Atlante","connectors":[{**c,"kind":profile(c)} for c in l.get("connectors",[]) if eligible(c)]} for l in rows if l.get("operatorName") and "atlante" in l["operatorName"].lower()]
     projected=[l for l in projected if l["connectors"]]
     return {"metadata":report,"dataset":"atlante-direct-operated-stations-"+("france" if country=="FR" else "italy"),"locations":projected,"generatedAt":report["completedAt"]},all_keys
-def merge_projection(old,new,country):
+def national_proof(rows,source_rows,country):
+    """Report exact current national codes and hold contradictions before use.
+    Missing codes are not prices for some nearby station. They remain dormant.
+    """
+    import re
+    def compact(v):return re.sub(r"[^A-Z0-9]","",str(v).upper())
+    wanted={compact(k[0]) for k in keys(source_rows)}
+    found={}
+    for s in rows:
+        if not isinstance(s,list) or len(s)<9:raise ValueError("unexpected national shape")
+        for g in s[8]:
+            aliases=[g[0]]
+            if country=="FR":aliases+=list(g[6] or [])
+            same_codes=set(compact(k) for k in aliases)&wanted
+            if not same_codes:continue
+            kind=str(g[2]).upper()
+            power=float(g[3])
+            if country=="FR" and kind=="AC" and power>1000 and 1<=power/1000<=43:
+                power=round(power/10)/100
+            for code in same_codes:
+                found.setdefault(code,{})[(str(s[0]),str(g[0]))]={
+                   "stationId":s[0],"name":s[1],"operator":str(s[5]),"latitude":s[3],"longitude":s[4],"kind":kind,"power":power}
+    accepted={}
+    rejected=set()
+    reasons=Counter()
+    sample=None
+    for k,(l,c) in keys(source_rows).items():
+        code=compact(k[0])
+        hits=list(found.get(code,{}).values())
+        if not hits:
+            reasons["absent_current_national_code"]+=1;continue
+        if len(hits)!=1:
+            reasons["ambiguous_national_code"]+=1;rejected.add(k);continue
+        h=hits[0]
+        if "atlante" not in h["operator"].casefold():
+            reasons["national_operator_mismatch"]+=1;rejected.add(k);continue
+        profile_kind=profile(c)
+        try:power=float(c.get("powerKw"))
+        except (ValueError,TypeError):
+            reasons["unknown_source_power"]+=1;rejected.add(k);continue
+        if h["kind"]!=profile_kind or abs(h["power"]-power)>(15 if profile_kind=="DC" else 0.1):
+            reasons["national_connector_profile_mismatch"]+=1;rejected.add(k);continue
+        coords=l.get("coordinates")
+        if isinstance(coords,dict) and coords.get("latitude") is not None and coords.get("longitude") is not None:
+            try:
+                lat,lon=float(coords["latitude"]),float(coords["longitude"])
+                dlat=math.radians(h["latitude"]-lat);dlon=math.radians(h["longitude"]-lon)
+                a=math.sin(dlat/2)**2+math.cos(math.radians(lat))*math.cos(math.radians(h["latitude"]))*math.sin(dlon/2)**2
+                if 2*6371000*math.asin(min(1,math.sqrt(a)))>150:
+                    reasons["national_coordinate_contradiction"]+=1;rejected.add(k);continue
+            except (TypeError,ValueError):
+                reasons["unusable_coordinate"]+=1;rejected.add(k);continue
+        accepted[k]={**h,"evse":k[0],"pricePerKwhEur":c["pricePerKwhEur"]}
+        if sample is None:sample=accepted[k]
+    return accepted,rejected,{"exactCurrentNationalProfiles":len(accepted),"contradictoryOrAmbiguous":len(rejected),"reasons":dict(reasons),"sample":sample}
+
+def merge_projection(old,new,country,*,hold_keys=()):
     """Preserve all old observations, admit only exact compatible priced keys.
     No publication of missing or ambiguous connector matches.
     """
@@ -88,6 +144,8 @@ def merge_projection(old,new,country):
         return True
     changed=0
     for k,(l,c) in fresh.items():
+        if k in hold_keys:
+            reasons["national_identity_contradiction"]+=1;continue
         evse=compact(k[0])
         if not evse.startswith(country+ROUTES[country][2]) or power(c) is None or power(c)<=0 or (evse,profile(c)) in mixed:
             reasons["ambiguous_profile_or_identity"]+=1;continue
