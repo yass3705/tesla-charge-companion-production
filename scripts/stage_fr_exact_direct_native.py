@@ -105,11 +105,15 @@ def bind_national(rows,doc,excluded,source):
     target=exact(doc,source)
     keys=set(target)|set(excluded)
     found={}
+    source_rows={}
+    qualified_aliases={}
+    runtime_rows={}
     for s in rows:
         for g in s[8]:
             aliases=[g[0],*(g[6] or [])]
             for k in set(compact(x) for x in aliases)&keys:
                 found.setdefault(k,{})[(str(s[0]),str(g[0]))]={"stationId":s[0],"name":s[1],"operator":str(s[5]),"kind":str(g[2]).upper(),"power":g[3]}
+                source_rows.setdefault(k,{})[str(s[0])]=s
     accepted=set();withdrawn=set();sample=None;reasons={};shared_same_site=0
     for k in keys:
         match=list(found.get(k,{}).values())
@@ -119,7 +123,8 @@ def bind_national(rows,doc,excluded,source):
         else:
             h=match[0]
             operators={compact(z["operator"]) for z in match}
-            if not all((("ZEPHYRE" in o or o=="FRZP1") if slug=="zephyre" else ("ZEWATT" in o or o=="FRZWO")) for o in operators):
+            known={"ZEPHYRE","ZEPHYRESAS","ZEPHYREFRZP1","ZEPHYRESASFRZP1","FRZP1ZEPHYRE","FRZP1"} if slug=="zephyre" else {"ZEWATT","ZEWATTFRZWO","ZEWATTSAS","ZEWATTSASFRZWO","FRZWOZEWATT","FRZWO"}
+            if not operators or not operators<=known:
                 reason="national_operator_mismatch"
             elif k in target:
                 kind=str(target[k][1].get("metadata",{}).get("currentType") or "").upper()
@@ -134,6 +139,8 @@ def bind_national(rows,doc,excluded,source):
             reasons[reason]=reasons.get(reason,0)+1;continue
         if k in target:
             accepted.add(k)
+            qualified_aliases[k]={m["operator"] for m in match}
+            runtime_rows[k]=source_rows[k][str(match[0]["stationId"])]
             if sample is None:
                 sample={**match[0],"evse":target[k][0],"pricing":target[k][1]["pricing"]}
         elif k in excluded:withdrawn.add(k)
@@ -143,11 +150,14 @@ def bind_national(rows,doc,excluded,source):
         ids=[code for code in o["evseIds"] if compact(code) in accepted]
         if ids:
             row=copy.deepcopy(o);row["evseIds"]=ids
+            # The live engine requires the literal normalized national operator
+            # and exact PDC simultaneously. Scope aliases only to accepted rows.
+            row["operatorAliases"]=sorted(set(o.get("operatorAliases",[]))|set().union(*(qualified_aliases[compact(v)] for v in ids)))
             row["metadata"]={**o.get("metadata",{}),"exactEvseCount":len(ids),"nativeSourceEvseCount":len(o["evseIds"])}
             result["directOffers"].append(row)
     if not accepted:raise ValueError("no valid current national scope")
     return result,withdrawn,{"nativePriced":len(target),"currentNationalExact":len(accepted),"nativeNotAdmitted":len(target)-len(accepted),
-        "withdrawnCurrentNational":len(withdrawn),"sharedSamePhysicalStation":shared_same_site,"reasons":reasons,"sample":sample}
+        "withdrawnCurrentNational":len(withdrawn),"sharedSamePhysicalStation":shared_same_site,"reasons":reasons,"sample":sample,"_runtimeRows":runtime_rows}
 
 def merge(old,new,source,excluded):
     before=exact(old,source);after=exact(new,source)
@@ -194,24 +204,26 @@ def evaluate(base,source,engine,art,*,prior_selection=None,apply=False):
     route_ok(json.loads(verified_file(base,mf,REGISTRY)),source)
     renew=json.loads(verified_file(base,mf,RENEWALS));rr=row(renew,rid)
     oldreceipt=rr.get("served",{})
-    if oldreceipt.get("artifactId")==art["id"]:
+    same_reviewed=oldreceipt.get("artifactId")==art["id"] and oldreceipt.get("derived",{}).get("policy")=="fr_exact_direct_retained_v1"
+    if oldreceipt.get("artifactId")==art["id"] and not same_reviewed:
         return {"source":source,"decision":"unchanged_or_older","publication":False,"artifactId":art["id"]}
     incumbent=verified_file(base,mf,path)
     old=json.loads(incumbent)
     new,excluded,receipt=source_archive(source,art)
     if prior_selection is not None and prior_selection.get("receipt")!=receipt:raise ValueError("source archive changed")
     old_date=oldreceipt.get("sourceRetrievedAt") or old.get("sourceEvidence",{}).get("summary",{}).get("generatedAt") or old.get("generatedAt")
-    if utc(receipt["sourceRetrievedAt"])<=utc(old_date) or (oldreceipt.get("runId") and receipt["runId"]<=oldreceipt["runId"]):
+    if not same_reviewed and (utc(receipt["sourceRetrievedAt"])<=utc(old_date) or (oldreceipt.get("runId") and receipt["runId"]<=oldreceipt["runId"])):
         return {"source":source,"decision":"unchanged_or_older","receipt":receipt,"publication":False}
     national_bytes=verified_file(base,mf,NATIONAL)
     filtered,confirmed_excluded,national_proof=bind_national(json.loads(gzip.decompress(national_bytes)),new,excluded,source)
     merged,proof=merge(old,filtered,source,confirmed_excluded)
+    runtime_rows=national_proof.pop("_runtimeRows")
     proof["nationalProof"]={**national_proof,"nationalSHA":sha(national_bytes)}
-    r=subprocess.run(["node","scripts/verify_fr_exact_direct_native.cjs"],input=json.dumps({"before":old,"fresh":filtered,"merged":merged,"withdrawn":sorted((set(exact(old,source))&confirmed_excluded)-set(exact(filtered,source)))}),text=True,capture_output=True,check=True)
+    r=subprocess.run(["node","scripts/verify_fr_exact_direct_native.cjs"],input=json.dumps({"before":old,"fresh":filtered,"merged":merged,"withdrawn":sorted((set(exact(old,source))&confirmed_excluded)-set(exact(filtered,source))),"nationalRows":runtime_rows}),text=True,capture_output=True,check=True)
     proof["runtime"]=json.loads(r.stdout)
     body=encode(merged)
     state="partial" if proof["heldEVSEs"] else "accepted"
-    rr.update(disposition=state,served={**receipt,"state":state,"files":{path:sha(body)},"derived":{"policy":"fr_exact_direct_retained_v1","priorDataSHA":sha(incumbent),**proof}},selection={
+    rr.update(disposition=state,served={**receipt,"state":state,"files":{path:sha(body)},"derived":{"policy":"fr_exact_direct_retained_v2","priorDataSHA":sha(incumbent),**proof}},selection={
       "collection":source,"runtimeSource":rid,"disposition":"staged","artifactId":receipt["artifactId"],"runId":receipt["runId"],"sourceRetrievedAt":receipt["sourceRetrievedAt"]})
     files={path:body,RENEWALS:encode(renew)}
     mf["files"].update({p:sha(b) for p,b in files.items()})

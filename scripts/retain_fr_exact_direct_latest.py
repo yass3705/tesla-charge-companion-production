@@ -22,7 +22,7 @@ def retain(root,previous,candidate,fetch):
             old=row(old_rows,rid);new=row(new_rows,rid)
         except (ValueError,KeyError):continue
         proof=old.get("served",{})
-        if proof.get("derived",{}).get("policy")!="fr_exact_direct_retained_v1" or proof.get("state") not in {"accepted","partial"}:continue
+        if proof.get("derived",{}).get("policy") not in {"fr_exact_direct_retained_v1","fr_exact_direct_retained_v2"} or proof.get("state") not in {"accepted","partial"}:continue
         b=read(path,True)
         if proof.get("files",{}).get(path)!=sha(b):raise ValueError("direct prior digest not attested")
         if candidate.get(path)==sha(b) and old==new:continue
