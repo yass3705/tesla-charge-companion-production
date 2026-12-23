@@ -4,7 +4,7 @@ from stage_verified_uk_pcpr import sha,encode,row
 from stage_atlante_native import ROUTES,REGISTRY,RENEWALS,route_ok
 
 def retain(root,previous,candidate,fetch):
-    if not all(name in m for m in (REGISTRY,RENEWALS) for name in (previous,candidate)):
+    if not all(name in m for m in (previous,candidate) for name in (REGISTRY,RENEWALS)):
         return {}
     root=root.resolve()
     def read(name,old):
