@@ -69,3 +69,20 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
    if k in e:sample_by_profile[k]=e[k]
  print('EVSE_ONLY',len(ev),block,numeric,'EXAMPLES',json.dumps(examples,ensure_ascii=False)[:10000], 'PROFILES',json.dumps(sample_by_profile))
  print('LEAF_COUNTS',json.dumps(nested.most_common(100),ensure_ascii=False))
+
+ stations=d['stations'];stations=list(stations.values()) if isinstance(stations,dict) else stations
+ byid={str(s.get('stationId',s.get('id'))):s for s in stations}
+ print('STATION_KEYS',list(stations[0]))
+ samples={}
+ active_counts=collections.Counter()
+ for e in ev:
+  if e.get('operationalState')!='operational' or not e.get('publicationVisible') or not e.get('coordinatesWithinItalyBounds'):continue
+  t=e.get('rawPunTariffsDetails') or {}
+  keys=[k for k,v in t.items() if isinstance(v,dict) and isinstance(v.get('energy'),(int,float))]
+  for k in keys:
+   v=t[k];active_counts[k]+=1
+   cat=k+(' with other fee' if any(isinstance(v.get(x),(int,float)) and v[x]>0 for x in ('parking','time','activation')) else ' energy only')
+   if cat in samples:continue
+   st=byid.get(str(e.get('stationId')),{})
+   samples[cat]={'station':{x:st.get(x) for x in ('stationId','id','name','address','city','municipality','coordinates','operator')},'evse':{x:e.get(x) for x in ('evseId','stationId','operator','coordinates','maxPowerKw','connectors','operationalState')},'tariff':v}
+ print('ACTIVE_ENERGY_COUNTS',json.dumps(active_counts),'PUBLIC_EVSE_SAMPLES',json.dumps(samples,ensure_ascii=False)[:18000])
