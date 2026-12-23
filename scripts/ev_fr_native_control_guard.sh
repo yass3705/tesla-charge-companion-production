@@ -19,10 +19,14 @@ relay_repo=yass3705/tesla-charge-companion-production
 relay_wid=464106426
 relay_hex(){ [[ "$1" =~ ^[a-f0-9]{40}$ ]]; }
 relay_branch_head(){
-  local sha
-  sha=$(relay_gh_read api "repos/$relay_repo/branches/main" --jq .commit.sha) || return 1
-  relay_hex "$sha" || return 1
-  printf '%s\n' "$sha"
+  local sha i
+  for i in 1 2 3; do
+    sha=$(relay_gh_read api "repos/$relay_repo/branches/main" --jq .commit.sha) || { echo "guard: branch-read-unavailable" >&2; return 1; }
+    if relay_hex "$sha"; then printf '%s\n' "$sha"; return 0; fi
+    echo "guard: branch-shape attempt=$i" >&2
+    [[ "$i" != 3 ]] || return 1
+    sleep "$((2*i))"
+  done
 }
 # The receiving workflow independently checks exact ancestry and immutable
 # control bytes, not whether arbitrary old workflow runs happened to succeed.
@@ -45,19 +49,35 @@ relay_latest_idle(){
   local up=$1 self=$2 number=$3 d st active latest_id latest_number i
   [[ "$number" =~ ^[0-9]+$ ]] || return 1
   for i in 1 2 3; do
-    d=$(relay_gh_read api "repos/$relay_repo/actions/workflows/$relay_wid/runs?branch=main&per_page=1") || return 1
+    d=$(relay_gh_read api "repos/$relay_repo/actions/workflows/$relay_wid/runs?branch=main&per_page=1") || { echo "guard: latest-read-unavailable" >&2; return 1; }
     latest_id=$(jq -er '.workflow_runs|if length==1 then .[0].id|tostring else empty end' <<<"$d") || latest_id=""
     latest_number=$(jq -er '.workflow_runs|if length==1 then .[0].run_number|tostring else empty end' <<<"$d") || latest_number=""
     if [[ "$latest_id" == "$up" && "$latest_number" == "$number" ]]; then break; fi
-    if [[ "$latest_number" =~ ^[0-9]+$ ]] && ((latest_number>number)); then return 2; fi
+    if [[ "$latest_number" =~ ^[0-9]+$ ]] && ((latest_number>number)); then echo "guard: newer-run" >&2; return 2; fi
+    echo "guard: latest-snapshot-incomplete attempt=$i" >&2
     # Inconsistent backwards visibility or empty listing, not a newer run.
     # Retry only bounded metadata, never a dispatch request.
     if [[ "$i" == 3 ]]; then return 1; fi
     sleep "$((3*i))"
   done
   for st in queued in_progress waiting pending requested; do
-    active=$(relay_gh_read api "repos/$relay_repo/actions/workflows/$relay_wid/runs?branch=main&status=$st&per_page=100") || return 1
-    jq -e '.total_count==(.workflow_runs|length)' <<<"$active" >/dev/null || return 1
-    jq -e --arg id "$up" --arg self "$self" 'all(.workflow_runs[];(.id|tostring)==$id and $self=="1")' <<<"$active" >/dev/null || return 2
+    for i in 1 2 3; do
+      active=$(relay_gh_read api "repos/$relay_repo/actions/workflows/$relay_wid/runs?branch=main&status=$st&per_page=100") || { echo "guard: active-read-unavailable status=$st" >&2; return 1; }
+      # Never retry a positively observed other active consumer, even if the
+      # response is incomplete. Only malformed/inconsistent read snapshots get
+      # bounded retries; a complete list still must prove idle independently.
+      if jq -e --arg id "$up" --arg self "$self" '(.workflow_runs|type)=="array" and any(.workflow_runs[]; (.id|type)=="number" and ((.id|tostring)!=$id or $self!="1"))' <<<"$active" >/dev/null 2>&1; then
+        echo "guard: other-active status=$st" >&2
+        return 2
+      fi
+      if jq -e '.total_count|type=="number"' <<<"$active" >/dev/null 2>&1 &&
+         jq -e '(.workflow_runs|type)=="array" and .total_count==(.workflow_runs|length) and all(.workflow_runs[]; (.id|type)=="number")' <<<"$active" >/dev/null 2>&1; then
+        jq -e --arg id "$up" --arg self "$self" 'all(.workflow_runs[];(.id|tostring)==$id and $self=="1")' <<<"$active" >/dev/null || return 2
+        break
+      fi
+      echo "guard: active-snapshot-incomplete status=$st attempt=$i" >&2
+      [[ "$i" != 3 ]] || return 1
+      sleep "$((2*i))"
+    done
   done
 }

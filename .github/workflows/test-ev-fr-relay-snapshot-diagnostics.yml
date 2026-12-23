@@ -1,0 +1,21 @@
+name: EV relay read-only snapshot diagnostics
+on:
+  push:
+    branches: [fix/ev-fr-relay-snapshot-diagnostics]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ev_fr_native_control_guard.sh
+            scripts/ev_fr_native_relay.sh
+            tests/test_ev_fr_relay_snapshot_diagnostics.sh
+      - run: |
+          bash -n scripts/ev_fr_native_control_guard.sh scripts/ev_fr_native_relay.sh
+          bash tests/test_ev_fr_relay_snapshot_diagnostics.sh
