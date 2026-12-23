@@ -11,6 +11,8 @@ import io
 import json
 import os
 import re
+import sys
+import time
 import tempfile
 import urllib.error
 import urllib.parse
@@ -146,23 +148,58 @@ def download(artifact_id):
             raise ValueError("Temporary artifact storage unavailable") from None
 
 
-def latest_candidates(source, *, artifact_name=None):
-    name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
+class IncompleteArtifactListing(ValueError):
+    """Retryable inconsistency in the GitHub artifact-list response only."""
+
+
+def complete_artifact_listing(name):
     records, seen = [], set()
+    expected = None
     for page in range(1, 21):
-        listing = api("/artifacts?" + urllib.parse.urlencode({"name": name, "per_page": 100, "page": page}))
-        batch = listing["artifacts"]
+        try:
+            listing = api("/artifacts?" + urllib.parse.urlencode({"name": name, "per_page": 100, "page": page}))
+        except json.JSONDecodeError:
+            raise IncompleteArtifactListing("Malformed artifact listing JSON") from None
+        if not isinstance(listing, dict):
+            raise IncompleteArtifactListing("Malformed artifact listing object")
+        total, batch = listing.get("total_count"), listing.get("artifacts")
+        if type(total) is not int or total < 0 or not isinstance(batch, list) or len(batch) > 100:
+            raise IncompleteArtifactListing("Malformed artifact listing fields")
+        if total > 2000:
+            raise ValueError("Artifact listing exceeded its safety bound")
+        if expected is not None and total != expected:
+            raise IncompleteArtifactListing("Artifact listing count changed during pagination")
+        expected = total
         for item in batch:
+            if not isinstance(item, dict) or type(item.get("id")) is not int or item["id"] <= 0:
+                raise IncompleteArtifactListing("Malformed artifact listing item")
             if item["id"] in seen:
-                raise ValueError("Artifact list changed during pagination; retry")
+                raise IncompleteArtifactListing("Artifact list changed during pagination")
             seen.add(item["id"])
             records.append(item)
-        if len(records) >= listing["total_count"]:
+        if len(records) > total:
+            raise IncompleteArtifactListing("Artifact listing exceeds its reported count")
+        if len(records) == total:
+            return records
+        if len(batch) != 100:
+            raise IncompleteArtifactListing("Incomplete artifact listing")
+    raise ValueError("Artifact listing exceeded its safety bound")
+
+
+def latest_candidates(source, *, artifact_name=None):
+    name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
+    # Restart the entire read-only snapshot, not an individual page. A partial
+    # list never participates in newest-first selection. HTTP failures (including
+    # 401/403/429), bounds and candidate/run/archive guard failures propagate.
+    for attempt in range(3):
+        try:
+            records = complete_artifact_listing(name)
             break
-        if not batch:
-            raise ValueError("Incomplete artifact listing; retry")
-    else:
-        raise ValueError("Artifact listing exceeded its safety bound")
+        except IncompleteArtifactListing as error:
+            print(f"Artifact list {name}: {error} (attempt {attempt + 1}/3)", file=sys.stderr)
+            if attempt == 2:
+                raise
+            time.sleep(attempt + 1)
     return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"), artifact_name=artifact_name)
 
 
