@@ -47,11 +47,12 @@ const newBump=bumpCandidates.find(z=>simpleBump(z)&&z.offer.pricing?.conditional
 assert.ok(newBump,'no newly scoped complete Bump conditional price');
 const bumpStation=nationalRows.find(r=>r[8].some(g=>[g[0],...(g[6]||[])].some(id=>compact(id)===newBump.key)));
 assert.ok(bumpStation);
+const belibExactStation=nationalRows.find(r=>String(r[0])==='FRV75PPX0401');assert.ok(belibExactStation);
 const cases=[
  {id:'Atlante FR',country:'FR',...atlanteFR.derived.nationalProof.admittedSample,source:'snapshot-inputs/FR/direct/atlante_direct_stations_france_latest.json.gz'},
  {id:'Atlante IT',country:'IT',...atlanteIT.derived.nationalProof.admittedSample,source:'snapshot-inputs/IT/direct/atlante_direct_stations_italy_latest.json.gz'},
  {id:'Lidl Plus',country:'FR',latitude:48.800,longitude:2.060,source:'runtime/data/v9/france-direct-offers.json',rates:lidl.rates},
- {id:'Bélib',country:'FR',latitude:48.8566,longitude:2.3522,source:'runtime/data/v9/france-belib-offers.json',grid:belib.charging.rows},
+ {id:'Bélib',country:'FR',stationId:belibExactStation[0],latitude:Number(belibExactStation[3]),longitude:Number(belibExactStation[4]),source:'runtime/data/v9/france-belib-offers.json',grid:belib.charging.rows},
  exactCase('Zephyre direct',zephyre,'runtime/data/v9/france-zephyre-offers.json',priorFailedZephyre),
  exactCase('Ze-Watt direct',zewatt,'runtime/data/v9/france-zewatt-offers.json'),
  {id:'E55C direct',country:'FR',stationId:e55Station[0],longitude:Number(e55Station[4]),latitude:Number(e55Station[3]),source:p55,evse:e55Key,pricing:newOffer.pricing},
@@ -84,7 +85,7 @@ try{
    });
    for(const t of cases){
     await page.locator('#simOrigin').fill(`${t.latitude}, ${t.longitude}`);
-    await page.locator('#simMaxDistance').fill(t.id==='Lidl Plus'?'8':'2');
+    await page.locator('#simMaxDistance').fill(t.id==='Lidl Plus'?'8':t.id==='Bélib'?'1':'2');
     await page.locator('#simNow').fill('20');
     await page.locator('#simTarget').fill('80');
     await page.evaluate(x=>{
