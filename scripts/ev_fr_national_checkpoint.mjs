@@ -11,19 +11,20 @@ export function priceBinding(root){
  const bytes=fs.readFileSync(join(root,'data-manifest.json')),pointer=JSON.parse(fs.readFileSync(join(root,'current.json')));
  assert.equal(pointer.manifestSha256,sha(bytes));
  const files=JSON.parse(bytes).files;
- const inputs=['runtime/data/v9/france-static/all.json.gz','snapshot-inputs/FR/irve-renewal.json','snapshot-inputs/FR/irve-source-review.json.gz'];
+ const inputs=['runtime/data/v9/france-static/manifest.json','runtime/data/v9/france-irve-dynamic-status.json.gz','runtime/data/v9/france-static/all.json.gz','snapshot-inputs/FR/irve-renewal.json','snapshot-inputs/FR/irve-source-review.json.gz'];
  const prefix='snapshot-inputs/FR/platforms/electroverse/';
  const keys=[...inputs,...Object.keys(files).filter(k=>k.startsWith(prefix))].sort();
  assert(keys.includes(prefix+'manifest.json')&&keys.filter(x=>x.endsWith('.json.gz')).length>300&&new Set(keys).size===keys.length);
  assert(keys.every(k=>hex(files[k],64)));
- return sha(JSON.stringify(keys.map(k=>[k,files[k]])));
+ return sha(JSON.stringify({policy:POLICY,inputs:keys.map(k=>[k,files[k]])}));
 }
-const valid=(s,g,issuer)=>s?.schema==='tcc/ev-fr-national-checkpoint/v2'&&s.generation===g&&s.issuer===issuer&&hex(s.parent,40)&&hex(s.binding,64)&&Array.isArray(s.decisions)&&s.decisions.every(x=>hex(x,64))&&s.retries&&typeof s.retries==='object'&&!Array.isArray(s.retries)&&Object.entries(s.retries).every(([k,v])=>hex(k,64)&&Number.isSafeInteger(v)&&v>0&&v<=3);
+const POLICY='tcc/ev-fr-unknown-national-active-exact/v1';
+const valid=(s,g,issuer)=>s?.schema==='tcc/ev-fr-national-checkpoint/v2'&&s.policy===POLICY&&s.generation===g&&s.issuer===issuer&&hex(s.parent,40)&&hex(s.binding,64)&&Array.isArray(s.decisions)&&s.decisions.every(x=>hex(x,64))&&s.retries&&typeof s.retries==='object'&&!Array.isArray(s.retries)&&Object.entries(s.retries).every(([k,v])=>hex(k,64)&&Number.isSafeInteger(v)&&v>0&&v<=3);
 export function prepare({previous,parent,generation,issuer,binding,plan}){
  assert(hex(parent,40)&&hex(issuer,40)&&hex(binding,64));
  assert(/^fr-live-national-[a-z0-9-]+$/.test(generation)&&plan.generation===generation&&plan.parent===parent);
  const known=new Set([...plan.qualify,...plan.held].map(x=>x.receipt));
- const base={schema:'tcc/ev-fr-national-checkpoint/v2',generation,issuer,parent,binding,decisions:[],retries:{},outcomes:{}};
+ const base={schema:'tcc/ev-fr-national-checkpoint/v2',policy:POLICY,generation,issuer,parent,binding,decisions:[],retries:{},outcomes:{}};
  if(!valid(previous,generation,issuer))return base;
  const same=previous.binding===binding;
  const applied=hex(previous.positive?.receipt,64)&&hex(previous.positive?.nextBinding,64)&&hex(previous.positive?.candidateSha,64)&&known.has(previous.positive.receipt)&&previous.positive.nextBinding===binding&&previous.binding!==binding;
