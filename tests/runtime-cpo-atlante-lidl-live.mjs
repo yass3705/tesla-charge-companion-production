@@ -58,6 +58,7 @@ const cases=[
  {id:'E55C direct',country:'FR',stationId:e55Station[0],longitude:Number(e55Station[4]),latitude:Number(e55Station[3]),source:p55,evse:e55Key,pricing:newOffer.pricing},
  {id:'Bump direct',country:'FR',stationId:bumpStation[0],longitude:Number(bumpStation[4]),latitude:Number(bumpStation[3]),source:bumpPath,evse:newBump.key,pricing:newBump.offer.pricing,pricePerKwhEur:newBump.offer.pricing.rules[0].pricePerKwh}
 ];
+cases.sort((a,b)=>(a.id==='Bump direct'?-2:a.id==='Bélib'?-1:0)-(b.id==='Bump direct'?-2:b.id==='Bélib'?-1:0));
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 function checkRate(value,expected){assert.ok(Math.abs(value-expected)<1e-8, 'actual rate differs from accepted receipt')}
 try{
@@ -94,7 +95,7 @@ try{
      const price=o=>o?.pricing?.rules?.[0]?.pricePerKwh??o?.pricing?.componentGroups?.[0]?.rules?.[0]?.pricePerKwh;
      window.compare().then(area=>{
        const stations=(area?.stations||[]).filter(s=>s.countryCode===x.country);
-       const matches=[];
+       const matches=[];const diagnostic={query:area?.query,source:area?.diagnostics?.sources?.['france-belib-offers'],target:stations.filter(s=>String(s.sourceStationId)===String(x.stationId)||String(s.id).includes(String(x.stationId))).map(s=>({id:s.id,operator:s.physicalOperator,offers:s.offers?.filter(o=>/belib|bump/i.test(o.provider??'')).map(o=>[o.id,o.provider]),evses:s.evses?.map(e=>[e.id,e.pdcIds])})),stationIds:x.id==='Bélib'?stations.slice(0,4).map(s=>[s.id,s.name]):undefined};
        for(const s of stations){
          if(x.stationId&&!(String(s.sourceStationId)===String(x.stationId)||String(s.id).includes(String(x.stationId))))continue;
          for(const o of s.offers||[]){
@@ -114,7 +115,7 @@ try{
            matches.push({priceProof,stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,pricing:o.pricing,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
          }
        }
-       window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null};
+       window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null,diagnostic:x.id==='Bélib'||x.id==='Bump direct'?diagnostic:undefined};
      }).catch(e=>{window.__TCC_CPO_PROOF__={error:e.message}});
     },t);
     const observed=await page.waitForFunction(()=>window.__TCC_CPO_PROOF__,null,{timeout:120000}).then(x=>x.jsonValue());
