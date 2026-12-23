@@ -1,0 +1,19 @@
+name: DE MobiData exact scope offline review
+on:
+  push:
+    branches:
+      - qualify/de-mobidata-direct-exact-20261223
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/qualify/de-mobidata-direct-exact-20261223'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 tests/v9/test_de_mobidata_source_scope.py
+      - run: node tests/v9/de-mobidata-exact.test.cjs
+      - run: python3 -m py_compile scripts/v9/de_mobidata_readonly_admission.py
