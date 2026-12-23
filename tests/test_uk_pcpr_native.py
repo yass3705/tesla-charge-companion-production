@@ -127,3 +127,31 @@ class Ingress(unittest.TestCase):
             result=retain(build,old,new,lambda p:(prior/p).read_bytes())
             self.assertEqual(result,{})
 if __name__=="__main__": unittest.main()
+
+class ResidualMerge(unittest.TestCase):
+    def raw(self,sites,tariffs):
+        return gzip.compress(encode({"country":"GB","sources":[{"id":"blink","locations":sites,"tariffs":tariffs}]}),mtime=0)
+    def site(self,id,lat,cs=("1",),address=None,tariff="A",power=22000):
+        return {"id":id,"operator":{"name":"Blink Charging"},"address":address or id,"city":"London","country":"GB",
+                "coordinates":{"latitude":lat,"longitude":0},"evses":[{"evse_id":id+"-point","connectors":[{"id":c,"standard":"IEC_62196_T2","max_electric_power":power,"tariff_ids":[tariff]} for c in cs]}]}
+    def test_independent_site_updates_and_physical_alias_hold(self):
+        from stage_verified_uk_pcpr import merge_unconfirmed_omissions,keys
+        prev=self.raw([self.site("removed",1,("1","2")),self.site("intact",2)], [{"id":"A","price":1}])
+        fresh=self.raw([self.site("removed",1),self.site("intact",2,("1","2")),self.site("alias",1,address="removed"),self.site("new",3)], [{"id":"A","price":1}])
+        merged,proof=merge_unconfirmed_omissions("GB:blink_pcpr",prev,fresh)
+        self.assertEqual(proof["freshSites"],2)
+        self.assertEqual(proof["heldSites"],1)
+        self.assertEqual(proof["netNewConnectors"],2)
+        self.assertTrue(keys(prev)[0]<=keys(merged)[0])
+        self.assertNotIn(("alias","alias-point","1"),keys(merged)[0])
+    def test_shared_id_price_change_cannot_relabel_held_sites(self):
+        from stage_verified_uk_pcpr import merge_unconfirmed_omissions,keys
+        prev=self.raw([self.site("held",1),self.site("intact",2),self.site("separate",4,tariff="B")],
+                      [{"id":"A","price":1},{"id":"B","price":1}])
+        fresh=self.raw([self.site("intact",2),self.site("separate",4,("1","2"),tariff="B")],
+                       [{"id":"A","price":2},{"id":"B","price":2}])
+        merged,proof=merge_unconfirmed_omissions("GB:blink_pcpr",prev,fresh)
+        self.assertEqual(proof["freshSites"],1)
+        self.assertEqual(proof["heldSites"],2)
+        rates={t["id"]:t["price"] for t in json.loads(gzip.decompress(merged))["sources"][0]["tariffs"]}
+        self.assertEqual(rates,{"A":1,"B":2})
