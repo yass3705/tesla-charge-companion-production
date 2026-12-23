@@ -14,6 +14,7 @@ from retain_uk_pcpr_latest import retain as retain_uk
 from retain_atlante_latest import retain as retain_atlante
 from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
+from retain_fr_exact_direct_latest import retain as retain_fr_exact
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -91,6 +92,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in belib_report.items()})
             if belib_report:
                 print(json.dumps({'belibLatestRetention':belib_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            exact_report=retain_fr_exact(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in exact_report.items()})
+            if exact_report:
+                print(json.dumps({'frExactDirectRetention':exact_report},separators=(',',':')))
         native_footer(source, manifest)
         if old and old.get("reveOverlay"):
             old_files = old["files"]
