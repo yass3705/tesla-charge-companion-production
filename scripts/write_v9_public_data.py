@@ -14,6 +14,7 @@ from retain_uk_pcpr_latest import retain as retain_uk
 from retain_atlante_latest import retain as retain_atlante
 from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
+from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_fr_exact_direct_latest import retain as retain_fr_exact
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
@@ -97,6 +98,10 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in exact_report.items()})
             if exact_report:
                 print(json.dumps({'frExactDirectRetention':exact_report},separators=(',',':')))
+        if old:
+            electra_report=preserve_electra_scopes(target,source,old,manifest)
+            if electra_report:
+                print(json.dumps({'electraScopedRetention':electra_report},separators=(',',':')))
         native_footer(source, manifest)
         if old and old.get("reveOverlay"):
             old_files = old["files"]
