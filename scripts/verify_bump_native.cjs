@@ -36,11 +36,17 @@ function oracle(source,s){
  }
  return round(Math.max(min,total));
 }
-const scenarios=[];for(const e of [0,.5,.51,5,20])for(const c of [0,15,30,61,121])for(const p of [0,10,31,61])scenarios.push({energyKwh:e,chargingMinutes:c,durationMinutes:c+p,postChargeMinutes:p,startAt:'2026-12-09T10:00:00Z',timeZone:'Europe/Paris'});
+const make=(e,c,p)=>({energyKwh:e,chargingMinutes:c,durationMinutes:c+p,postChargeMinutes:p,startAt:'2026-12-09T10:00:00Z',timeZone:'Europe/Paris'});
+const scenarios=[];for(const e of [0,.5,.51,5,20,40])for(const c of [0,15,30,61,121,241,481])for(const p of [0,10,31,61,181])scenarios.push(make(e,c,p));
+function casesFor(src){const out=[...scenarios];for(const r of src.rules||[]){
+ if(r.kind==='charging_duration_surcharge')for(const v of [r.afterMinutes,r.afterMinutes+.01,r.afterMinutes+30])if(v>=0&&v<=10080)out.push(make(20,v,0));
+ if(r.kind==='post_charge_occupancy')for(const v of [r.graceMinutes,r.graceMinutes+.01,r.graceMinutes+30])if(v>=0&&v<=10080)out.push(make(20,30,v));
+ for(const c of r.conditions||[])for(const v of [c.value,c.value+.01,c.value+30])if(v>=0&&v<=10080)out.push(c.kind==='energy_above_kwh'?make(v,30,0):make(20,v,0));
+}return out;}
 const feeResults=new Map(),classified=[],held=[],withheldOld=[],reasons={},samples=[],economics=new Map();let changed=0,equivalent=0,uncomparable=0;
 function feeCheck(rule,src){
  let reason=null;
- for(const s of scenarios){
+ for(const s of casesFor(src)){
   const actual=prices.evaluateOffer(rule,s),expected=oracle(src,s);
   if(!actual.complete){reason=actual.reason||'unverified_current_fee';break}
   if(Math.abs(actual.totalEur-expected)>1e-5){reason='current_fee_oracle_mismatch';break}
@@ -51,7 +57,7 @@ function oldEconomic(rule,src,other){
  const id=JSON.stringify([rule.pricing,src.rules,src.components,other?.pricing]);
  if(economics.has(id))return economics.get(id);
  let result='equivalent';
- for(const s of scenarios){
+ for(const s of casesFor(src)){
   const a=prices.evaluateOffer(rule,s),expected=oracle(src,s);
   if(!a.complete){result='uncomparable';break}
   if(Math.abs(a.totalEur-expected)>1e-5)result='different';
@@ -79,8 +85,8 @@ for(const [k,row] of Object.entries(x.nationalRows||{})){
  }
 }
 if(x.mode==='qualify'){
- console.log(JSON.stringify({acceptedKeys:classified,heldKeys:held,withheldOld,reasons,samples,sourceTariffFamilies:feeResults.size,scenariosPerFamily:scenarios.length,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable}));
+ console.log(JSON.stringify({acceptedKeys:classified,heldKeys:held,withheldOld,reasons,samples,sourceTariffFamilies:feeResults.size,baseScenariosPerFamily:scenarios.length,exactThresholdScenarios:true,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable}));
 }else{
  assert.equal(held.length,0,'fee-incomplete scope cannot publish');
- console.log(JSON.stringify({actualRuntimeNationalMatches:classified.length,sourceTariffFamilies:feeResults.size,scenariosPerFamily:scenarios.length,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable,retainedPrevious:old.size,mergedExact:out.size,foreignRules:0}));
+ console.log(JSON.stringify({actualRuntimeNationalMatches:classified.length,sourceTariffFamilies:feeResults.size,baseScenariosPerFamily:scenarios.length,exactThresholdScenarios:true,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable,retainedPrevious:old.size,mergedExact:out.size,foreignRules:0}));
 }
