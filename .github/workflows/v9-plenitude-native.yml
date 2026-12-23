@@ -5,6 +5,7 @@ on:
       - ".github/workflows/v9-plenitude-native.yml"
       - "scripts/stage_plenitude_native.py"
       - "scripts/verify_plenitude_native.cjs"
+      - "scripts/check_plenitude_deployed_engine.sh"
       - "scripts/retain_plenitude_latest.py"
       - "scripts/write_v9_public_data.py"
       - "tests/test_plenitude_native.py"
@@ -67,7 +68,8 @@ jobs:
           expected=$(sha256sum "$FOLDER/assets/v9/adapters/$ADAPTER" | cut -d' ' -f1)
           observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/$ADAPTER" | sha256sum | cut -d' ' -f1)
           [[ "$observed" == "$expected" ]]
-          [[ $(sha256sum runtime-overrides/assets/v9/pricing-engine.js | cut -d' ' -f1) == $(curl -fsS --max-time 25 "$site/$runtime/assets/v9/pricing-engine.js" | sha256sum | cut -d' ' -f1) ]]
+          export PLENITUDE_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/plenitude-engine"
+          bash scripts/check_plenitude_deployed_engine.sh "$running" "$PLENITUDE_DEPLOYED_ENGINE_DIR"
           mkdir base output
           git fetch --depth=2 origin refs/heads/v9-public-data
           commit=$(git rev-parse FETCH_HEAD)
@@ -125,7 +127,8 @@ jobs:
             if ! observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/$adapter" | sha256sum | cut -d' ' -f1) || [[ "$observed" != "$expected" ]]; then
               echo "::warning::$source runtime mismatch"; failed=1; continue
             fi
-            if [[ $(sha256sum runtime-overrides/assets/v9/pricing-engine.js | cut -d' ' -f1) != $(curl -fsS --max-time 25 "$site/$runtime/assets/v9/pricing-engine.js" | sha256sum | cut -d' ' -f1) ]]; then failed=1; continue; fi
+            export PLENITUDE_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/plenitude-engine"
+            if ! bash scripts/check_plenitude_deployed_engine.sh "$running" "$PLENITUDE_DEPLOYED_ENGINE_DIR"; then failed=1; continue; fi
             if ! git fetch --depth=1 origin refs/heads/v9-public-data; then failed=1; continue; fi
             parent=$(git rev-parse FETCH_HEAD)
             work="$RUNNER_TEMP/native-$slug"
