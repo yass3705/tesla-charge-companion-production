@@ -1,15 +1,35 @@
 #!/usr/bin/env bash
-# Exact deployed runtime bytes for the independently requalified direct scope.
-# No source endpoint calls, and no shell version relabel.
+# Verify actual deployed bytes against the exact served manifest and its
+# recomputed engine identity. Runtime modules, not a newer repository
+# override, are the proof for this shell-only admission.
 set -euo pipefail
 site=https://yass3705.github.io/tesla-charge-companion-production
 running="$1"
+dest="$2"
 runtime=$(jq -er .runtimeBase <<<"$running")
-[[ "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
-for pair in   runtime-overrides:pricing-engine.js   runtime-overrides:session-engine.js   runtime-owned:offer-engine.js   runtime-owned:session-planner-engine.js   runtime-owned:charge-model-engine.js   runtime-owned:station-score-engine.js   runtime-overrides:data-engine.js   runtime-overrides:adapters/direct-offers.js   runtime-overrides:adapters/national-compact.js; do
-  folder=${pair%:*}; name=${pair#*:}
-  expected=$(sha256sum "$folder/assets/v9/$name" | cut -d' ' -f1)
-  observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/$name" | sha256sum | cut -d' ' -f1)
-  [[ "$observed" == "$expected" ]] || { echo "::error::Actual deployed $name differs from verified module"; exit 1; }
+[[ "$runtime" == runtime ]]
+engine=$(jq -er .publicDataEngine <<<"$running")
+[[ "$engine" =~ ^[a-f0-9]{64}$ ]]
+mkdir -p "$dest"
+curl -fsS --max-time 25 "$site/manifest.json" > "$dest/manifest.json"
+python3 - "$dest/manifest.json" "$engine" <<'PY'
+import json,sys
+sys.path.insert(0,"scripts")
+from package_v9_public_data import engine_fingerprint
+m=json.load(open(sys.argv[1]))
+assert m["policy"]=="fail-closed" and engine_fingerprint(m)==sys.argv[2]
+PY
+for name in pricing-engine.js session-engine.js offer-engine.js session-planner-engine.js charge-model-engine.js   station-score-engine.js data-engine.js adapters/direct-offers.js adapters/national-compact.js; do
+  expected=$(jq -er --arg path "$runtime/assets/v9/$name" '.files[]|select(.path==$path)|.sha256' "$dest/manifest.json")
+  [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+  mkdir -p "$dest/$(dirname "$name")"
+  curl -fsS --max-time 25 "$site/$runtime/assets/v9/$name" > "$dest/$name"
+  observed=$(sha256sum "$dest/$name" | cut -d' ' -f1)
+  [[ "$observed" == "$expected" ]] || { echo "::error::Actual deployed $name differs from verified manifest"; exit 1; }
   printf 'Actual deployed %s sha256:%s\n' "$name" "$observed"
 done
+# #281's exact Plenitude validated modules must survive this shell-only change.
+printf '%s  %s\n' \
+ fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c "$dest/pricing-engine.js" \
+ 71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8 "$dest/session-engine.js" \
+ e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29 "$dest/offer-engine.js" | sha256sum -c

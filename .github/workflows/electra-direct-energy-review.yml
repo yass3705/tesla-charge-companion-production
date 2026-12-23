@@ -64,7 +64,8 @@ jobs:
           if [[ "$decision" == qualified && "$GITHUB_EVENT_NAME" == pull_request ]]; then
             running=$(curl -fsS --max-time 25 'https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json')
             [[ "$(jq -er .publicDataEngine <<<"$running")" == "$engine" ]]
-            bash scripts/check_electra_direct_deployed_engine.sh "$running"
+            export ELECTRA_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/electra-deployed-engine"
+            bash scripts/check_electra_direct_deployed_engine.sh "$running" "$RUNNER_TEMP/electra-deployed-engine" "$ELECTRA_DEPLOYED_ENGINE_DIR"
             node tests/electra-direct-energy-live.mjs output/candidate.json base/runtime/data/v9/france-static/all.json.gz base/runtime/data/v9/france-direct-offers.json
             python3 scripts/verify_electra_direct_disposable_parent.py base output
           fi

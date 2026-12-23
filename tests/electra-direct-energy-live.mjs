@@ -5,13 +5,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 const require=createRequire(import.meta.url);
 const shell=require('../v9-production-shell/bridge.js');
-const prices=require('../runtime-overrides/assets/v9/pricing-engine.js');
-const offers=require('../runtime-owned/assets/v9/offer-engine.js');
-const adapter=require('../runtime-overrides/assets/v9/adapters/direct-offers.js');
-const sessionSource=fs.readFileSync(path.resolve('runtime-overrides/assets/v9/session-engine.js'),'utf8');
-const mod={exports:{}};
-new Function('module','require',sessionSource)(mod,x=>x.includes('offer-engine')?offers:prices);
-const sessions=mod.exports;
+const folder=process.env.ELECTRA_DEPLOYED_ENGINE_DIR;
+assert.ok(folder&&path.isAbsolute(folder),'actual deployed engine modules required');
+const prices=require(path.join(folder,'pricing-engine.js'));
+const adapter=require(path.join(folder,'adapters/direct-offers.js'));
+const sessions=require(path.join(folder,'session-engine.js'));
 const payload=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const base=payload.directOffers.find(o=>o.metadata.panStationId==='FRELCP12954082'&&o.metadata.electraDirectCongestionUnverified===true);
 assert.ok(base,'actual Bois-d’Arcy candidate missing');
@@ -60,8 +58,8 @@ for(const s of [{...planned,targetSoc:85},{...planned,postChargeMinutes:5},{...p
 }
 const excluded=evaluation({...planned,targetSoc:90},false);
 assert.equal(excluded.best?.total,6.8);
-const planner=require('../runtime-owned/assets/v9/session-planner-engine.js');
-const score=require('../runtime-owned/assets/v9/station-score-engine.js');
+const planner=require(path.join(folder,'session-planner-engine.js'));
+const score=require(path.join(folder,'station-score-engine.js'));
 const w={TCCV9SessionPlannerEngine:planner,TCCV9SessionEngine:sessions,TCCV9StationScoreEngine:score};
 const retained=other.map(o=>adapter.directRule(o,'FR'));
 const variantStation={...station,offers:[normalized,...retained],evses:[...station.evses,
@@ -95,8 +93,8 @@ assert.ok(shell.guardElectraDirectCongestion(candidates,planned,true,{startSoc:n
 const bridgeBytes=fs.readFileSync('v9-production-shell/bridge.js','utf8');
 assert.match(bridgeBytes,/const key=JSON\.stringify\(\{\.\.\.query,stationOffset:0,hasEndTime:!!input\.hasEndTime,electraDirectIncludeCongestion:include/);
 const actualRows=JSON.parse(zlib.gunzipSync(fs.readFileSync(process.argv[3])));
-const national=require('../runtime-overrides/assets/v9/adapters/national-compact.js');
-const dataEngine=require('../runtime-overrides/assets/v9/data-engine.js');
+const national=require(path.join(folder,'adapters/national-compact.js'));
+const dataEngine=require(path.join(folder,'data-engine.js'));
 const actualRow=actualRows.find(s=>s[0]==='FRELCP12954082');
 const actualAlias=actualRows.find(s=>s[0]==='FRELCPBDALE');
 const nationalSource={id:'france-national',priority:{identity:100,connectors:100}};
