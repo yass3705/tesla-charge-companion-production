@@ -75,7 +75,9 @@ def scope(rows,new,offers):
             s,g=matches[0];sample={"evse":k,"stationId":s[0],"name":s[1],"latitude":s[3],"longitude":s[4],"power":g[3],"kind":g[2],"pricing":o["pricing"]}
     if not accepted:raise ValueError("no exact national scope")
     # Prove actual engine operator and PDC matching with unmodified adapter.
-    q=json.loads(subprocess.run(["node","scripts/verify_e55c_native.cjs"],input=json.dumps({"mode":"scope","doc":new,"keys":list(accepted),"nationalRows":runtime_rows}),text=True,capture_output=True,check=True).stdout)
+    checked=subprocess.run(["node","scripts/verify_e55c_native.cjs"],input=json.dumps({"mode":"scope","doc":new,"keys":list(accepted),"nationalRows":runtime_rows}),text=True,capture_output=True)
+    if checked.returncode:raise ValueError("actual E55C runtime scope/session verification: "+checked.stderr[-1200:])
+    q=json.loads(checked.stdout)
     return accepted,{"reasons":reasons,"runtime":q,"sample":sample}
 def merge(old,new,oldoffers,newoffers,accepted,receipt):
     candidate=copy.deepcopy(new)

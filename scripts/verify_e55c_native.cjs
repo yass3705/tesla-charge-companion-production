@@ -1,7 +1,12 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const adapter=require('../runtime-overrides/assets/v9/adapters/e55c-exact.js');
 const national=require('../runtime-overrides/assets/v9/adapters/national-compact.js');
-const priceEngine=require('../runtime-overrides/assets/v9/pricing-engine.js');
+const os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'e55c-local-pricing-'));
+const compiled=path.join(temp,'pricing-engine.cjs');
+fs.copyFileSync(path.resolve(__dirname,'../runtime-overrides/assets/v9/pricing-engine.js'),compiled);
+cp.execFileSync('python3',[path.resolve(__dirname,'patch_e55c_pricing.py'),compiled],{stdio:'ignore'});
+const priceEngine=require(compiled);fs.rmSync(temp,{recursive:true,force:true});
 const engine=require('../runtime-overrides/assets/v9/data-engine.js');
 const x=JSON.parse(fs.readFileSync(0,'utf8'));
 const compact=v=>String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');
