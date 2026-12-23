@@ -1,0 +1,25 @@
+name: Audit current Bump exact tariff archive
+on:
+  pull_request:
+    paths: ['scripts/audit_bump_current_native.py','.github/workflows/test-bump-current-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Audit immutable prior and real Bump offers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/live"
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > "$RUNNER_TEMP/live/current.json"
+          revision=$(jq -er .revision "$RUNNER_TEMP/live/current.json")
+          git archive "$revision" data-manifest.json runtime/data/v9/france-bump-offers.json runtime/data/v9/france-static/all.json.gz | tar -xf - -C "$RUNNER_TEMP/live"
+          python scripts/audit_bump_current_native.py "$RUNNER_TEMP/live"
