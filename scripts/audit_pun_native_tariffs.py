@@ -40,3 +40,32 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
   v=json.loads(b);print('root_keys',name,list(v)[:20] if isinstance(v,dict) else 'list',len(v))
   visit(v)
 print(json.dumps({'tariffFields':list(counts.items()),'fieldShapes':list(shapes.items()),'componentTypes':list(types.items()),'mostCommonValues':vals.most_common(80),'examples':examples},ensure_ascii=False))
+
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+ d=json.loads(gzip.decompress(z.read('national.json.gz')))
+ ev=d['evses'];ev=list(ev.values()) if isinstance(ev,dict) else ev
+ print('COUNTS',json.dumps(d['counts']), 'POLICY',json.dumps(d['tariffPolicy']))
+ print('EVSE_KEYS',list(ev[0]))
+ nested=collections.Counter(); examples={}; block=0; numeric=0; sample_by_profile={}
+ def leaves(v,p):
+  if isinstance(v,dict):
+   for k,x in v.items():leaves(x,p+'.'+k)
+  elif isinstance(v,list):
+   for x in v:leaves(x,p+'[]')
+  else:
+   nested[(p,type(v).__name__,str(v)[:70])]+=1
+ for e in ev:
+  t=e.get('rawPunTariffsDetails')
+  if not t:continue
+  block+=1
+  if e.get('punTariffNumericValuePresent'):numeric+=1
+  for k,v in t.items():
+   leaves(v,k)
+   if v:
+    sig=(k,str(sorted(v)) if isinstance(v,dict) else str(type(v)))
+    if str(sig) not in examples:
+     examples[str(sig)]=v
+  for k in ('operator','operatorName','kind','connectorType','powerKw','status','operationalState','publicationStatus'):
+   if k in e:sample_by_profile[k]=e[k]
+ print('EVSE_ONLY',len(ev),block,numeric,'EXAMPLES',json.dumps(examples,ensure_ascii=False)[:10000], 'PROFILES',json.dumps(sample_by_profile))
+ print('LEAF_COUNTS',json.dumps(nested.most_common(100),ensure_ascii=False))
