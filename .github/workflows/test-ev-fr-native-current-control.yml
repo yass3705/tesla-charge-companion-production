@@ -1,0 +1,58 @@
+name: Offline Electroverse immutable native control continuation
+on:
+  push:
+    branches: [review/ev-fr-native-current-control]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/review/ev-fr-native-current-control' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test bounded read-only guard with mocked Github metadata and syntax
+        run: |
+          set -euo pipefail
+          bash -n scripts/ev_fr_native_control_guard.sh scripts/ev_fr_native_relay.sh scripts/test_ev_fr_native_control_guard.sh
+          bash scripts/test_ev_fr_native_control_guard.sh
+          node scripts/test_ev_fr_national_checkpoint.mjs
+          ruby -ryaml -e 'YAML.load_file(".github/workflows/ev-fr-native-auto.yml"); YAML.load_file(".github/workflows/ev-fr-native-auto-relay.yml")'
+          old=8e4de2b2e012456f920b6405f6d35839bbbee1c7
+          diff -u <(git show "$old:.github/workflows/ev-fr-native-auto.yml" | sed -n '/^  publish:/,/^  native-relay:/p') <(sed -n '/^  publish:/,/^  native-relay:/p' .github/workflows/ev-fr-native-auto.yml)
+          echo 'Current main and publication CAS unchanged byte-for-byte.'
+      - name: Prove actual immutable descendant and reject actual changed control lineage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source scripts/ev_fr_native_control_guard.sh
+          relay_same_controls c34eacd028eaadb643da6fd8df87c164e790e28b "$GITHUB_SHA"
+          if relay_same_controls 6114bc8a8c87d27ce11e1a39378d044c7e37fc4a "$GITHUB_SHA"; then
+            echo 'Unreviewed old control incorrectly accepted' >&2; exit 1
+          else test "$?" = 2; fi
+          echo 'Actual same-control descendant accepted and changed control rejected.'
+      - name: Independently verify the real superseded native run and actual saved backlog, never dispatch or publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_DRY_RUN: '1'
+        run: |
+          set -euo pipefail
+          source scripts/ev_fr_native_control_guard.sh
+          t=$(mktemp -d)
+          relay_gh_read api "repos/$relay_repo/actions/runs/51346778677" > "$t/run.json"
+          relay_gh_read api "repos/$relay_repo/actions/runs/51346778677/jobs?per_page=100" > "$t/jobs.json"
+          node scripts/ev_fr_native_relay_policy.mjs verify origin 51346778677 "$t/run.json" "$t/jobs.json" | grep -Fxq continue
+          jq -e '.head_sha=="6114bc8a8c87d27ce11e1a39378d044c7e37fc4a" and .status=="completed" and .conclusion=="success"' "$t/run.json" >/dev/null
+          jq -e '.actor.id==41898282 and .actor.login=="github-actions[bot]" and .triggering_actor.id==.actor.id' "$t/run.json" >/dev/null
+          gh run download -R "$relay_repo" 51346778677 -n ev-fr-auto-state -D "$t/artifact"
+          jq -e '.publication==false and .decision=="no-change" and .remaining>0' "$t/artifact/admission.json" >/dev/null
+          node scripts/ev_fr_native_relay_policy.mjs decision "$t/artifact/admission.json" "$t/artifact/admission.json" false "" false | grep -Fxq bounded-verified-backlog
+          jq '.actor.id=7' "$t/run.json" > "$t/bad.json"
+          if node scripts/ev_fr_native_relay_policy.mjs verify origin 51346778677 "$t/bad.json" "$t/jobs.json"; then exit 1; fi
+          bash scripts/ev_fr_native_relay.sh 51145469203 | tee "$t/dry.txt"
+          grep -Fxq 'Dry relay verified: successful-positive-check-next-backlog; no dispatch.' "$t/dry.txt"
+          echo 'Actual bot origin and saved backlog verified; no provider call or write.'
