@@ -1,0 +1,19 @@
+name: Live browser proof of recently connected CPO prices
+on:
+  pull_request:
+    paths:
+      - "tests/runtime-cpo-atlante-lidl-live.mjs"
+      - ".github/workflows/test-live-native-cpo-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - run: node tests/runtime-cpo-atlante-lidl-live.mjs
