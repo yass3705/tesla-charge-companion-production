@@ -73,6 +73,19 @@ def merge_projection(old,new,country):
     lookup=keys(out["locations"])
     lids={location_id(l):l for l in out["locations"]}
     admitted={}
+    italyActivated=set()
+    def enable_italy(dst,source):
+        if country!="IT":return True
+        oldparty=dst.get("partyId")
+        oldcountry=dst.get("countryCode")
+        oldoperator=str(dst.get("operatorName") or "").strip().casefold()
+        if oldcountry not in (None,"","IT") or oldparty not in (None,"","ATE") or (oldoperator and "atlante" not in oldoperator):
+            return False
+        if not (oldparty=="ATE" and oldcountry=="IT" and oldoperator=="atlante"):
+            dst["priorUnrankedLocationScope"]={k:dst.get(k) for k in ("countryCode","partyId","operatorName")}
+            dst["countryCode"]="IT";dst["partyId"]="ATE";dst["operatorName"]="Atlante"
+            italyActivated.add(location_id(dst))
+        return True
     changed=0
     for k,(l,c) in fresh.items():
         evse=compact(k[0])
@@ -88,7 +101,9 @@ def merge_projection(old,new,country):
                 group=old_by_evse[evse]
                 if not all(q in fresh and fresh[q][1]["pricePerKwhEur"]==c["pricePerKwhEur"] and profile(fresh[q][1])==profile(c) and power(fresh[q][1])==power(c) for q in group):
                     reasons["incomplete_shared_evse_grid"]+=1;continue
-            dst=lookup[k][1]
+            target_location,dst=lookup[k]
+            if not enable_italy(target_location,l):
+                reasons["operator_incompatible"]+=1;continue
             changed+=dst.get("pricePerKwhEur")!=c["pricePerKwhEur"]
             dst.update(c)
             admitted[k]=c["pricePerKwhEur"]
@@ -105,10 +120,17 @@ def merge_projection(old,new,country):
                 out["locations"].append(dst)
                 lids[lid]=dst
             dst=lids[lid]
-            if str(dst.get("operatorName","")).strip().casefold()!="atlante" and country=="IT":
+            if not enable_italy(dst,l):
                 reasons["operator_incompatible"]+=1;continue
             dst["connectors"].append(copy.deepcopy(c))
             admitted[k]=c["pricePerKwhEur"]
+    # Previously unsupported Italian location aliases become visible only
+    # for the exact reobserved connectors; never activate held historical
+    # tariffs by normalizing the parent operator label.
+    for k,(l,c) in keys(out["locations"]).items():
+        if country=="IT" and location_id(l) in italyActivated and k not in admitted:
+            c["priorUnrankedObservation"]=dict(c)
+            c["powerType"]="UNKNOWN";c["connectorType"]="UNKNOWN"
     # The historic French split source lacks the adapter's required dataset
     # discriminator. Activate only currently proved prices; the raw held
     # historical observations were never exposed by that adapter. Preserve
@@ -128,7 +150,7 @@ def merge_projection(old,new,country):
     return out,admitted,{"admitted":len(admitted),"newKeys":len(set(admitted)-set(prior)),"changedExisting":changed,
                         "heldStrictCandidates":len(fresh)-len(admitted),"heldReasons":dict(reasons),
                         "preservedPrevious":len(prior),"previousNotReobserved":len(set(prior)-set(admitted)),
-                        "legacyFrenchAdapterHadNoDiscriminator":fr_legacy_unsupported}
+                        "legacyFrenchAdapterHadNoDiscriminator":fr_legacy_unsupported,"italianLocationScopesActivated":len(italyActivated)}
 def main():
     art=next(latest_candidates(SOURCE))
     meta=api("/runs/"+str(art["workflow_run"]["id"]))
