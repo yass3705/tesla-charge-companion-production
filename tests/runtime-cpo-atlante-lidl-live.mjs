@@ -36,6 +36,17 @@ assert.ok(newOffer,'no newly served E55C exact offer');
 const e55Key=compact(newOffer.evseIds[0]);
 const e55Station=nationalRows.find(r=>r[8].some(g=>[g[0],...(g[6]||[])].some(id=>compact(id)===e55Key)));
 assert.ok(e55Station,'new E55C offer lacks current station');
+const bump=renewals.sources.find(s=>s.id==='france-bump-offers')?.served;
+assert.ok(bump?.derived?.runtime?.actualRuntimeNationalMatches);
+const bumpPath='runtime/data/v9/france-bump-offers.json';
+const [bumpCurrent,bumpPrior]=await Promise.all([read(pointer.revision+'/'+bumpPath),read('4c9c4d0826987883fcb74f1af9eb6cb94885dc70/'+bumpPath)]);
+const priorBumpKeys=new Set(bumpPrior.directOffers.flatMap(o=>o.evseIds.map(compact)));
+const bumpCandidates=bumpCurrent.directOffers.flatMap(o=>(o.evseIds||[]).filter(v=>!priorBumpKeys.has(compact(v))).map(v=>({offer:o,key:compact(v)})));
+const simpleBump=z=>Number.isFinite(z.offer.pricing.rules?.[0]?.pricePerKwh)&&!z.offer.pricing.postChargeFee&&!z.offer.pricing.rules[0].chargingTimePerMinuteEur&&!z.offer.pricing.rules[0].afterMinutesRate;
+const newBump=bumpCandidates.find(z=>simpleBump(z)&&z.offer.pricing?.conditionalSessionFees?.length)||bumpCandidates.find(simpleBump);
+assert.ok(newBump,'no newly scoped complete Bump conditional price');
+const bumpStation=nationalRows.find(r=>r[8].some(g=>[g[0],...(g[6]||[])].some(id=>compact(id)===newBump.key)));
+assert.ok(bumpStation);
 const cases=[
  {id:'Atlante FR',country:'FR',...atlanteFR.derived.nationalProof.admittedSample,source:'snapshot-inputs/FR/direct/atlante_direct_stations_france_latest.json.gz'},
  {id:'Atlante IT',country:'IT',...atlanteIT.derived.nationalProof.admittedSample,source:'snapshot-inputs/IT/direct/atlante_direct_stations_italy_latest.json.gz'},
@@ -43,7 +54,8 @@ const cases=[
  {id:'Bélib',country:'FR',latitude:48.8566,longitude:2.3522,source:'runtime/data/v9/france-belib-offers.json',grid:belib.charging.rows},
  exactCase('Zephyre direct',zephyre,'runtime/data/v9/france-zephyre-offers.json',priorFailedZephyre),
  exactCase('Ze-Watt direct',zewatt,'runtime/data/v9/france-zewatt-offers.json'),
- {id:'E55C direct',country:'FR',stationId:e55Station[0],longitude:Number(e55Station[4]),latitude:Number(e55Station[3]),source:p55,evse:e55Key,pricing:newOffer.pricing}
+ {id:'E55C direct',country:'FR',stationId:e55Station[0],longitude:Number(e55Station[4]),latitude:Number(e55Station[3]),source:p55,evse:e55Key,pricing:newOffer.pricing},
+ {id:'Bump direct',country:'FR',stationId:bumpStation[0],longitude:Number(bumpStation[4]),latitude:Number(bumpStation[3]),source:bumpPath,evse:newBump.key,pricing:newBump.offer.pricing,pricePerKwhEur:newBump.offer.pricing.rules[0].pricePerKwh}
 ];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 function checkRate(value,expected){assert.ok(Math.abs(value-expected)<1e-8, 'actual rate differs from accepted receipt')}
@@ -90,12 +102,14 @@ try{
              if(!/^atlante direct$/i.test(o.provider??'')||!([o.metadata?.sourceEvseId,...(o.evseIds||[])].some(id=>compact(id)===compact(x.evse))))continue;
            }else if(x.id==='Zephyre direct'||x.id==='Ze-Watt direct'){
              if(o.provider!==x.id||!([o.metadata?.sourceEvseId,...(o.evseIds||[])].some(id=>compact(id)===compact(x.evse))))continue;
+           }else if(x.id==='Bump direct'){
+             if(o.provider!=='Bump direct'||!o.evseIds?.some(v=>compact(v)===compact(x.evse)))continue;
            }else if(x.id==='E55C direct'){
              if(o.provider!=='Electric 55 Charging'||o.pricing?.type!=='e55c_exact'||!o.evseIds?.some(v=>compact(v)===compact(x.evse)))continue;
            }else if(x.id==='Bélib'){
              if(!/^belib-visitor-flex/.test(String(o.id)))continue;
            }else if(!/^Lidl Plus$/i.test(o.provider??'')||!String(o.id).includes('lidl-plus-ac'))continue;
-           const priceProof=x.id==='E55C direct'?window.TCCV9PricingEngine.evaluateOffer(o,{startAt:'2026-12-22T09:00:00Z',durationMinutes:30,chargingMinutes:30,energyKwh:20,postChargeMinutes:10}):undefined;
+           const priceProof=(x.id==='E55C direct'||x.id==='Bump direct')?window.TCCV9PricingEngine.evaluateOffer(o,{startAt:'2026-12-22T09:00:00Z',durationMinutes:30,chargingMinutes:30,energyKwh:20,postChargeMinutes:10}):undefined;
            matches.push({priceProof,stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,pricing:o.pricing,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
          }
        }
@@ -111,7 +125,8 @@ try{
     if(t.id!=='E55C direct')checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.id==='Bélib'?t.grid.visitor.flex.eurPerKwh:t.pricePerKwhEur);
     else{assert.deepEqual(observed.match.pricing,t.pricing);const p=t.pricing,w=p.localRateWindows.find(x=>x.start==='07:00');const expected=p.sessionFeeEur+(p.energyEurPerKwh!=null?20*p.energyEurPerKwh:30*w.chargingTimeEurPerMinute)+10*w.parkingTimeEurPerMinute;assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
     if(t.id==='Bélib'){checkRate(observed.match.timeBlock,t.grid.visitor.flex.eurPer15MinConnected);assert.equal(observed.match.blockMinutes,15);}
-    if(t.id==='Zephyre direct'||t.id==='Ze-Watt direct')assert.deepEqual(observed.match.pricing,t.pricing);
+    if(t.id==='Zephyre direct'||t.id==='Ze-Watt direct'||t.id==='Bump direct')assert.deepEqual(observed.match.pricing,t.pricing);
+    if(t.id==='Bump direct'){const p=t.pricing,extra=(p.conditionalSessionFees||[]).filter(f=>(f.conditions||[]).every(c=>c.kind==='energy_above_kwh'?20>c.value:c.kind==='session_duration_after_minutes'?40>c.value:false)).reduce((sum,f)=>sum+f.amountEur,0);const expected=Math.max(p.minimumTotalEur||0,20*p.rules[0].pricePerKwh+(p.rules[0].sessionFeeEur||0)+extra);assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
     results.push({width,case:t.id,...observed});
    }
    const actual=[...files].find(([,list])=>list.has('data-manifest.json')&&list.has('runtime/data/v9/source-registry.json'));
@@ -126,6 +141,7 @@ try{
    assert.equal(proof.sources.find(s=>s.id==='france-zephyre-offers').served.artifactId,zephyre.artifactId);
    assert.equal(proof.sources.find(s=>s.id==='france-zewatt-offers').served.artifactId,zewatt.artifactId);
    assert.equal(proof.sources.find(s=>s.id==='france-e55c-exact').served.artifactId,e55c.artifactId);
+   assert.equal(proof.sources.find(s=>s.id==='france-bump-offers').served.artifactId,bump.artifactId);
    console.log(JSON.stringify({width,revision:rev,selectedSources:cases.map(x=>x.source),complete:true}));
   }finally{await context.close()}
  }
