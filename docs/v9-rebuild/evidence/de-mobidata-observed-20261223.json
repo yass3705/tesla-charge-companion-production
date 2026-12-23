@@ -1,0 +1,150 @@
+{
+  "pinned": {
+    "revision": "195744b3508c16d8a9d464decdd2a9298f0d6e68",
+    "manifestSha": "844fffef6fad1cd86b5e22de0d1cbdb7cbbf02fa3064242b7eacc3aa82925d9e",
+    "nationalArchiveSha": "00016dd506f427ec13ef45e46e2c5b6fa9d981c0632c7f03d122b9fcd11b0d0c",
+    "registerSha": "99a321c3ae6014b97be267282f8d15a98333d47d9bf373b8fefd4248135ae43d",
+    "registerRun": "51334497066",
+    "tile": "t_104_21.json.gz",
+    "siteId": "bnetza-site:579c437054d48825f2fc",
+    "equipment": "1151974"
+  },
+  "evidenceStatus": "transcribed_observed_public_fields_not_raw_archive",
+  "retrievedAt": null,
+  "location": {
+    "id": "382083",
+    "source": "datex2_wirelane",
+    "publish": true,
+    "country": "DEU",
+    "address": "Grüner Platz 26",
+    "postal_code": "38302",
+    "city": "Wolfenbüttel",
+    "coordinates": {
+      "latitude": 52.1677531,
+      "longitude": 10.5378709
+    },
+    "operator": {
+      "name": "Wirelane GmbH",
+      "emobility_uid": "WLN"
+    },
+    "charging_pool": [
+      {
+        "id": "67540861",
+        "evses": [
+          {
+            "uid": "262938838",
+            "evse_id": "DE*WLN*EP000709",
+            "status": "AVAILABLE",
+            "status_last_updated": "2026-12-23T15:32:19Z",
+            "presence": "PRESENT",
+            "connectors": [
+              {
+                "id": "263726914",
+                "standard": "IEC_62196_T2",
+                "format": "SOCKET",
+                "power_type": "AC_3_PHASE",
+                "max_electric_power": 22000,
+                "tariff_ids": [
+                  "68f1f4a5971a3a0db7cbdb4a6f9d6170"
+                ]
+              }
+            ]
+          },
+          {
+            "uid": "262938839",
+            "evse_id": "DE*WLN*EP000710",
+            "status": "CHARGING",
+            "status_last_updated": "2026-12-23T15:32:14Z",
+            "presence": "PRESENT",
+            "connectors": [
+              {
+                "id": "263726915",
+                "standard": "IEC_62196_T2",
+                "format": "SOCKET",
+                "power_type": "AC_3_PHASE",
+                "max_electric_power": 22000
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tariff": {
+    "source": "datex2_wirelane",
+    "currency": "EUR",
+    "last_updated": "2026-12-22T02:32:59Z",
+    "id": "133692",
+    "elements": [
+      {
+        "price_components": [
+          {
+            "type": "ENERGY",
+            "price": 0.69,
+            "taxes": [
+              {
+                "name": "VAT",
+                "percentage": "19"
+              }
+            ],
+            "tax_included": true
+          }
+        ]
+      }
+    ],
+    "original_id": "68f1f4a5971a3a0db7cbdb4a6f9d6170",
+    "modified_at": "2026-12-23T01:50:12.558174+00:00",
+    "tax_included": "YES"
+  },
+  "association": {
+    "id": "140843",
+    "original_id": "91a78e60c21baba34ad25bb85cfbd92f",
+    "source": "datex2_wirelane",
+    "tariff_id": "133692",
+    "start_date_time": "2026-05-13T00:31:37+00:00",
+    "last_updated": "2026-12-22T02:32:59+00:00",
+    "modified_at": "2026-12-23T01:50:12.558174+00:00",
+    "audience": "AD_HOC_PAYMENT",
+    "evses": [
+      {
+        "evse_uid": "262938838"
+      },
+      {
+        "evse_uid": "262940576"
+      },
+      {
+        "evse_uid": "262941040"
+      },
+      {
+        "evse_uid": "262941043"
+      },
+      {
+        "evse_uid": "262942000"
+      }
+    ],
+    "connectors": []
+  },
+  "attribution": {
+    "uid": "datex2_wirelane",
+    "name": "Wirelane Datex II",
+    "attribution_license": "cc-zero",
+    "attribution_contributor": null,
+    "attribution_url": "http://dcat-ap.de/def/licenses/cc-zero"
+  },
+  "scope": {
+    "locationsFetched": 2000,
+    "locationsTotal": 2305,
+    "terminal": false,
+    "http429": true,
+    "associationsObserved": 36,
+    "tariffsObserved": 36,
+    "retainedRawAssociationsComplete": false,
+    "retainedRawTariffsComplete": false,
+    "publication": false
+  },
+  "observationWindow": {
+    "from": "2026-12-23T21:03:00Z",
+    "to": "2026-12-23T21:10:00Z",
+    "precision": "bounded window; raw HTTP response timestamp not retained"
+  }
+}
