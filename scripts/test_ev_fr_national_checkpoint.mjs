@@ -39,3 +39,13 @@ try{
  delete files['runtime/data/v9/france-static/manifest.json'];save();assert.throws(()=>priceBinding(tmp));
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 console.log('old status-policy checkpoints rejected, exact access and dynamic signed hashes independently invalidate binding');
+
+const oldHints={...oldPolicy,outcomes:{[receipts[19]]:{draftCounts:{'new:review_unknown_status':1}},[receipts[21]]:{scenarioChanged:2},[receipts[2]]:{draftCounts:{'new:review_unknown_status':0}}},decisions:[...receipts]};
+const migration=prepare({previous:oldHints,parent,generation,issuer,binding:'e'.repeat(64),plan});
+assert.deepEqual(migration.decisions,[]);assert.deepEqual(migration.retries,{});
+assert.deepEqual(select(plan,migration).slice(0,3).map(x=>x.lot),[20,22,1]);
+migration.decisions=[receipts[19],receipts[21]];
+const resumed=prepare({previous:migration,parent,generation,issuer,binding:'e'.repeat(64),plan});
+assert.deepEqual(resumed.priority,[]);assert.equal(select(plan,resumed)[0].lot,1);
+assert.equal(remaining(plan,resumed).remaining,23);
+console.log('finite prior-candidate hints only change order, all old decisions cleared, ordinary queue continues after hints');
