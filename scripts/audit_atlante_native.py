@@ -142,7 +142,10 @@ def main():
         changed=sum(before[k][1].get("pricePerKwhEur")!=after[k][1]["pricePerKwhEur"] for k in oldpriced&newpriced)
         merged,admitted,mergeproof=merge_projection(old,new,country)
         merge_witness={"country":country,"sourceId":rid,"before":old,"data":merged,"admitted":[[list(k),v] for k,v in admitted.items()]}
-        rr=subprocess.run(["node","scripts/verify_atlante_native.cjs"],input=json.dumps(merge_witness),text=True,check=True,capture_output=True)
+        rr=subprocess.run(["node","scripts/verify_atlante_native.cjs"],input=json.dumps(merge_witness),text=True,capture_output=True)
+        if rr.returncode:
+            print("merge runtime rejection",country,json.dumps(mergeproof),rr.stderr[:3000])
+            raise ValueError("held/new runtime scope mismatch")
         mergeproof["runtime"]=json.loads(rr.stdout)
         reports[country]={"oldPriced":len(oldpriced),"newPriced":len(newpriced),"newStrictPrices":len(newpriced-oldpriced),"oldPricedAbsent":len(oldpriced-newpriced),"oldInventoryAbsent":len(set(before)-set(allkeys)),"newSourceConnectors":len(allkeys),"exactChangedPrices":changed,"mergeProof":mergeproof,"runtime":json.loads(r.stdout),"retrievedAt":src["countryReports"][country]["completedAt"]}
     print(json.dumps({"parentRevision":p["revision"],"artifactId":art["id"],"runId":meta["id"],"archiveSHA":art["digest"],"fileSHA":sha(files[NATIVE]),"countries":reports,"publication":False},sort_keys=True))
