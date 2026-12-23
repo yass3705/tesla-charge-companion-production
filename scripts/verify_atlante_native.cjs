@@ -4,17 +4,17 @@ const adapter=country==='FR'?require('../runtime-owned/assets/v9/adapters/legacy
 const got=adapter.normalizePayload(data,{id:sourceId});
 if(before){
  const normal=d=>adapter.normalizePayload(d,{id:sourceId}).offerRules;
- const key=o=>JSON.stringify([o.metadata.sourceEvseId,o.metadata.sourceConnectorId]);
+ const key=o=>JSON.stringify([o.metadata.sourceEvseId,o.metadata.sourceConnectorId].map(String));
  const old=new Map(normal(before).map(o=>[key(o),o]));
  const fresh=new Map(normal(data).map(o=>[key(o),o]));
- const accepted=new Map(admitted.map(([key,v])=>[JSON.stringify(key),v]));
+ const accepted=new Map(admitted.map(([key,v])=>[JSON.stringify(key.map(String)),v]));
  const count=normal(data).length;
  assert.equal(fresh.size,count,"duplicate exact runtime keys");
  const comparable=o=>{const x={...o};delete x.id;return x};
  for(const [k,v] of old)if(!accepted.has(k))assert.deepEqual(comparable(fresh.get(k)),comparable(v),"held previous route changed");
  for(const [k,v] of accepted){
    const offer=fresh.get(k);
-   assert.ok(offer&&offer.countries[0]===country&&offer.currency==='EUR'&&offer.offerKind==='direct');
+   assert.ok(offer&&offer.countries[0]===country&&offer.currency==='EUR'&&offer.offerKind==='direct',JSON.stringify({beforeDataset:before.dataset,afterDataset:data.dataset,oldCount:old.size,newCount:fresh.size,oldScope:before.scope?.requiredCpo,missingKey:!offer,expectedCountry:country,actualCountry:offer?.countries}));
    const observed=offer.pricing.type==='rules'?offer.pricing.rules[0].pricePerKwh:offer.pricing.componentGroups[0].rules[0].pricePerKwh;
    assert.equal(observed,v);
  }
