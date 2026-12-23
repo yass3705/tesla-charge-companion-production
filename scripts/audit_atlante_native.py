@@ -40,13 +40,14 @@ def project(doc,country):
     all_keys=keys(rows)
     if len(all_keys)!=report["connectorCount"]:raise ValueError("connector count")
     for l,c in all_keys.values():
-        if l.get("partyId")!=party or str(l.get("operatorName")).lower()!="atlante":raise ValueError("operator identity")
+        if l.get("partyId")!=party:raise ValueError("operator party identity")
+        if l.get("operatorName") and "atlante" not in str(l["operatorName"]).lower():raise ValueError("operator identity")
         for t in c.get("tariffs") or []:
             if (t.get("identifiers") or {}).get("evseId")!=c["evseId"] or (t.get("identifiers") or {}).get("connectorId")!=c["connectorId"]:raise ValueError("tariff scope")
     priced=sum(c.get("pricePerKwhEur") is not None for l,c in all_keys.values())
     if priced!=report["pricedConnectors"]:raise ValueError("price count")
     # Only independently complete and simple exact tariffs are projected.
-    projected=[{**l,"connectors":[{**c,"kind":profile(c)} for c in l.get("connectors",[]) if eligible(c)]} for l in rows]
+    projected=[{**l,"sourceOperatorName":l["operatorName"],"operatorName":"Atlante","connectors":[{**c,"kind":profile(c)} for c in l.get("connectors",[]) if eligible(c)]} for l in rows if l.get("operatorName") and "atlante" in l["operatorName"].lower()]
     projected=[l for l in projected if l["connectors"]]
     return {"metadata":report,"dataset":"atlante-direct-operated-stations-"+("france" if country=="FR" else "italy"),"locations":projected,"generatedAt":report["completedAt"]},all_keys
 def main():
