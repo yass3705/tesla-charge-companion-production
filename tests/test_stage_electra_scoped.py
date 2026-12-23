@@ -35,6 +35,19 @@ class Tests(unittest.TestCase):
                 c=copy.deepcopy(r);transform(c)
                 with self.assertRaises((ValueError,KeyError)):m.apply(root,o,[c])
             self.assertEqual(m.read(root,o["files"],m.INDEX)["tiles"][0]["count"],0)
+    def test_prefix_alias_proves_group_without_physical_mapping(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)/"a";oldroot=Path(t)/"b";outer,_=fixture(root);other,_=fixture(oldroot)
+            ids=["FRZUNEFR0001ER01","FRZUNEFR0001ER02"]
+            for b,o in ((root,outer),(oldroot,other)):
+                rows=m.read(b,o["files"],m.STATIC);rows[0][5]="ZUNDER";rows[0][8][0][3]=400;rows[0][8][0][6]=ids;rows[0][9]["enServicePdcIds"]=ids;m.write(b,o["files"],m.STATIC,rows)
+            r={"scope":m.ALIAS_SCOPE,"sourceArtifactId":17670985073,"sourceRunId":51341324432,"sourceGzipSha256":"b92e3ebf606623bd2d0655ba9354811fe856c92ce1edd81369c5502b449a084b","sourceGeneratedAt":"2026-12-23T13:55:55Z","physicalCorrespondenceInferred":False,"availabilityInferred":False,"codeEvidenceClass":"country_prefix_only_exact_full_set_not_physical_claim","sourceOperator":"Zunder","irveOperator":"ZUNDER","operator":"Zunder","cpo":"Zunder","locationId":"z","stationId":"s","sourceCoordinates":[46.,5.],"irveCoordinates":[46.,5.],"irveName":"n","irveAddress":"a","distanceM":0.0,"sourceGroupCount":2,"connector":"combo-ccs-eu","powerKw":400,"tariff":{"chargeTariffId":"z","currency":"EUR","currentPricePerKwh":.70,"elements":[{"restrictions":None,"priceComponents":[{"type":"ENERGY","price":.70}]}]},"countryPrefixNormalizedSet":ids,"sourceUnits":[{"id":"u1","evseId":"ES*ZUN*EFR0001ER01","physicalReference":"000101"},{"id":"u2","evseId":"ES*ZUN*EFR0001ER02","physicalReference":"000102"}],"eligibleMembers":ids,"memberProofs":[{"pdc":k,"irveRawCode":k,"status":"missing","connector":"combo-ccs-eu","powerKw":400,"irveActive":True,"availabilityNotPublished":True} for k in ids]}
+            bad=copy.deepcopy(r);bad["sourceUnits"][0]["evseId"]="ES*ZUN*EFR0001ER03"
+            with self.assertRaises(ValueError):m.apply(root,outer,[bad])
+            self.assertEqual(m.apply(root,outer,[r])["added"],2)
+            _,ts=m.tiles(root,outer["files"]);offers=ts["t_92_10.json.gz"]["emspOffers"]
+            self.assertTrue(all(o["metadata"]["physicalCorrespondenceInferred"] is False and "sourceEvseId" not in o["metadata"] and "sourceStatus" not in o["metadata"] for o in offers))
+            self.assertEqual(m.preserve(root,oldroot,outer,other)["added"],2)
     def test_retention_holds_changed_identity(self):
         with tempfile.TemporaryDirectory() as t:
             oldroot=Path(t)/"old";newroot=Path(t)/"new";old,r=fixture(oldroot);new,_=fixture(newroot)
