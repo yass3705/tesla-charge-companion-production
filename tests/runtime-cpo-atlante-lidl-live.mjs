@@ -90,7 +90,7 @@ try{
     await page.locator('#simNow').fill('20');
     await page.locator('#simTarget').fill('80');
     if(t.id==='Bélib'){
-      await page.evaluate(()=>window.compare());
+      const unfiltered=await page.evaluate(async()=>{const a=await window.compare();return {keys:Object.keys(a??{}),query:a?.query,stations:a?.stations?.length,stationIds:(a?.stations||[]).map(s=>s.id),resultTypes:Object.fromEntries(Object.entries(a||{}).filter(([k,v])=>/result|rank|compar|route/i.test(k)).map(([k,v])=>[k,Array.isArray(v)?{length:v.length,first:v.slice(0,2)}:v])),cards:[...document.querySelectorAll('#results .v9-result-card')].map(e=>e.innerText.slice(0,800))};});console.log(JSON.stringify({kind:'dense-unfiltered',width,...unfiltered}));
       const summary=page.locator('#v9OperatorDropdown > summary');if(!await page.locator('#v9OperatorDropdown').evaluate(el=>el.open))await summary.click();
       await page.locator('#v9OperatorDropdown input[type="search"]').fill('Bélib');
       const option=page.locator('#v9OperatorDropdown input[type="checkbox"][value="belib"]');
@@ -136,7 +136,7 @@ try{
     assert.ok(observed.match,'specific newly verified tariff not present in the actual served comparison');
     if(t.id!=='E55C direct')checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.id==='Bélib'?t.grid.visitor.flex.eurPerKwh:t.pricePerKwhEur);
     else{assert.deepEqual(observed.match.pricing,t.pricing);const p=t.pricing,w=p.localRateWindows.find(x=>x.start==='07:00');const expected=p.sessionFeeEur+(p.energyEurPerKwh!=null?20*p.energyEurPerKwh:30*w.chargingTimeEurPerMinute)+10*w.parkingTimeEurPerMinute;assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
-    if(t.id==='Bélib'){checkRate(observed.match.timeBlock,t.grid.visitor.flex.eurPer15MinConnected);assert.equal(observed.match.blockMinutes,15);}
+    if(t.id==='Bélib'){const filtered=await page.evaluate(()=>[...document.querySelectorAll('#results .v9-result-card')].map(e=>e.innerText.slice(0,800)));console.log(JSON.stringify({kind:'dense-bel ib-filtered',width,filtered}));checkRate(observed.match.timeBlock,t.grid.visitor.flex.eurPer15MinConnected);assert.equal(observed.match.blockMinutes,15);}
     if(t.id==='Zephyre direct'||t.id==='Ze-Watt direct'||t.id==='Bump direct')assert.deepEqual(observed.match.pricing,t.pricing);
     if(t.id==='Bump direct'){const p=t.pricing,extra=(p.conditionalSessionFees||[]).filter(f=>(f.conditions||[]).every(c=>c.kind==='energy_above_kwh'?20>c.value:c.kind==='session_duration_after_minutes'?40>c.value:false)).reduce((sum,f)=>sum+f.amountEur,0);const expected=Math.max(p.minimumTotalEur||0,20*p.rules[0].pricePerKwh+(p.rules[0].sessionFeeEur||0)+extra);assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
     results.push({width,case:t.id,...observed});
