@@ -1,7 +1,12 @@
 name: Native daily IT and DE inventory
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/v9-national-native-consumer.yml'
+      - 'scripts/stage_it_de_native_publication.py'
+      - 'tests/test_it_de_native_publication.py'
   schedule:
-    - cron: '24 */2 * * *'
+    - cron: '09,24,39,54 * * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -9,8 +14,21 @@ on:
         type: boolean
         default: false
 permissions: {}
+concurrency:
+  group: native-daily-consumer-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
+  guard-receipts:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_it_de_native_publication.py -v
   qualify:
+    needs: guard-receipts
     if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
@@ -49,6 +67,9 @@ jobs:
           git archive "$revision" data-manifest.json "$prefix" | tar -xf - -C base
           gh api --method GET "repos/$DATA_LAB/actions/workflows/$WORKFLOW/runs" -f event=schedule -f branch=main -f status=success -f per_page=20 > archives/runs.json
           chosen=
+          previous_run=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].run // 0' base/data-manifest.json)
+          previous_artifact=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].artifactId // 0' base/data-manifest.json)
+          [[ "$previous_run" =~ ^[0-9]+$ && "$previous_artifact" =~ ^[0-9]+$ ]]
           while IFS= read -r run; do
             [[ "$run" =~ ^[0-9]+$ ]]
             gh api "repos/$DATA_LAB/actions/runs/$run" > archives/run.json
@@ -56,14 +77,17 @@ jobs:
             gh api "repos/$DATA_LAB/actions/runs/$run/artifacts" > archives/list.json
             id=$(jq -er --arg p "daily-$COUNTRY-" '[.artifacts[]|select(.expired==false and (.name|startswith($p)))]|if length==1 then .[0].id else empty end' archives/list.json) || continue
             [[ "$id" =~ ^[0-9]+$ ]]
+            if [[ "$run" == "$previous_run" && "$id" == "$previous_artifact" ]]; then
+              echo "::notice::$COUNTRY newest admissible source receipt already served"; exit 0
+            fi
             gh api "repos/$DATA_LAB/actions/artifacts/$id" > "archives/$COUNTRY.json"
             gh api "repos/$DATA_LAB/actions/artifacts/$id/zip" > "archives/$COUNTRY.zip"
             if python scripts/qualify_it_de_daily.py base archives accepted --"$FLAG" "$run"; then chosen="$run"; break; fi
           done < <(jq -r '.workflow_runs|sort_by(.created_at)|reverse|.[].id' archives/runs.json)
           [[ -n "$chosen" ]] || { echo "::error::$COUNTRY has no admissible receipt; last-good inventory retained."; exit 1; }
-          newsha=$(jq -er .sourceSha "accepted/$COUNTRY.json")
-          oldsha=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].sourceSha // ""' base/data-manifest.json)
-          if [[ "$newsha" == "$oldsha" ]]; then echo "::notice::$COUNTRY source bytes unchanged"; exit 0; fi
+          # Reuse the qualified source even if bytes are unchanged but this is
+          # a fresh observation. No old collection is allowed to replace a newer receipt.
+          if (( chosen <= previous_run )); then echo "::notice::$COUNTRY source run not newer"; exit 0; fi
           python scripts/build_it_de_daily_candidate.py base accepted candidate
           echo "$commit" > candidate/expected-branch-tip
           running=$(curl -fsS --max-time 25 'https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json' | jq -er .publicDataEngine)
@@ -76,7 +100,7 @@ jobs:
   publish:
     needs: qualify
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 36
     if: ${{ always() && github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && (needs.qualify.result == 'success' || needs.qualify.result == 'failure') }}
     permissions:
       contents: write
@@ -94,6 +118,7 @@ jobs:
           path: verified/
       - env:
           GH_TOKEN: ${{ github.token }}
+          DATA_LAB: yass3705/tesla-charge-companion-data-lab
         run: |
           set -euo pipefail
           # Never publish a data-only revision until both exact runtime adapters are live.
@@ -110,18 +135,56 @@ jobs:
           expected_de=$(sha256sum runtime-overrides/assets/v9/adapters/germany-national.js | cut -d' ' -f1)
           [[ "$it" == "$expected_it" && "$de" == "$expected_de" ]] || { echo "::notice::Native adapters not deployed; holding data publication"; exit 0; }
           gh auth setup-git
+          failed=0
           for country in IT DE; do
             candidate="$PWD/verified/native-daily-verified-$country-$GITHUB_RUN_ATTEMPT"
             [[ -f "$candidate/expected-branch-tip" ]] || continue
             expected=$(cat "$candidate/expected-branch-tip")
             [[ "$expected" =~ ^[a-f0-9]{40}$ ]]
             # A competing native or regular publication is never overwritten.
-            git fetch --depth=1 origin refs/heads/v9-public-data
+            if ! git fetch --depth=1 origin refs/heads/v9-public-data; then
+              echo "::warning::$country live pointer unreadable"; failed=1; continue
+            fi
             actual=$(git rev-parse FETCH_HEAD)
-            [[ "$expected" == "$actual" ]] || { echo "::notice::$country parent moved; requalify using next scheduled run"; continue; }
+            if [[ "$expected" != "$actual" ]]; then
+              echo "::notice::$country parent moved; requalifying the same exact admitted archive on the current parent."
+              # Remain under the publication lock. The old candidate cannot be
+              # applied to a different pointer or merely relabelled.
+              proof="$candidate/candidate-proof.json"
+              run=$(jq -er --arg c "$country" '.observations[$c].source.run' "$proof")
+              id=$(jq -er --arg c "$country" '.observations[$c].source.artifactId' "$proof")
+              sha=$(jq -er --arg c "$country" '.observations[$c].source.sourceSha' "$proof")
+              [[ "$run" =~ ^[0-9]+$ && "$id" =~ ^[0-9]+$ && "$sha" =~ ^[a-f0-9]{64}$ ]]
+              if [[ "$country" == IT ]]; then prefix=runtime/data/v9/italy-static; else prefix=snapshot-inputs/DE; fi
+              fresh="$RUNNER_TEMP/requalified-$country"
+              mkdir -p "$fresh/base" "$fresh/archives"
+              if ! git show "$actual:current.json" > "$fresh/base/current.json"; then failed=1; continue; fi
+              revision=$(jq -er .revision "$fresh/base/current.json")
+              [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+              if ! git fetch --depth=1 origin "$revision" || ! git archive "$revision" data-manifest.json "$prefix" | tar -xf - -C "$fresh/base"; then
+                echo "::warning::$country live parent not readable; retaining existing data."; failed=1; continue
+              fi
+              served=$(jq -r --arg c "$country" '.nativeDailyReceipts[$c].run // 0' "$fresh/base/data-manifest.json")
+              if (( served >= run )); then echo "::notice::$country exact or newer receipt already served"; continue; fi
+              workflow=".github/workflows/national-${country,,}.yml"
+              if ! gh api "repos/$DATA_LAB/actions/runs/$run" > "$fresh/archives/run.json" ||
+                 ! jq -e --arg p "$workflow" '.path==$p and .event=="schedule" and .head_branch=="main" and .conclusion=="success"' "$fresh/archives/run.json" >/dev/null ||
+                 ! gh api "repos/$DATA_LAB/actions/artifacts/$id" > "$fresh/archives/$country.json" ||
+                 ! gh api "repos/$DATA_LAB/actions/artifacts/$id/zip" > "$fresh/archives/$country.zip" ||
+                 ! python scripts/qualify_it_de_daily.py "$fresh/base" "$fresh/archives" "$fresh/accepted" "--${country,,}" "$run"; then
+                echo "::warning::$country exact receipt requalification failed; retaining existing data."; failed=1; continue
+              fi
+              if ! jq -e --arg sha "$sha" --argjson id "$id" '.sourceSha==$sha and .artifactId==$id' "$fresh/accepted/$country.json" >/dev/null ||
+                 ! python scripts/build_it_de_daily_candidate.py "$fresh/base" "$fresh/accepted" "$fresh/candidate"; then
+                echo "::warning::$country source changed or new parent incompatible; retaining existing data."; failed=1; continue
+              fi
+              candidate="$fresh/candidate"
+            fi
             work="$RUNNER_TEMP/native-$country"
-            git worktree add --detach "$work" "$actual"
-            report=$(python scripts/stage_it_de_native_publication.py "$work" "$candidate" "$country" "$engine")
+            if ! git worktree add --detach "$work" "$actual"; then failed=1; continue; fi
+            if ! report=$(python scripts/stage_it_de_native_publication.py "$work" "$candidate" "$country" "$engine"); then
+              echo "::warning::$country publication qualification failed; retaining existing data."; failed=1; continue
+            fi
             [[ "$report" != null ]] || continue
             echo "$report"
             git -C "$work" config user.name 'github-actions[bot]'
@@ -133,5 +196,8 @@ jobs:
             jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
             git -C "$work" add current.json
             git -C "$work" commit -m "Select verified $country data $GITHUB_RUN_ID"
-            git -C "$work" push origin HEAD:refs/heads/v9-public-data
+            if ! git -C "$work" push origin HEAD:refs/heads/v9-public-data; then
+              echo "::warning::$country non-fast-forward or transport failure; no retry on uncertain write, next poll verifies the pointer."; failed=1; continue
+            fi
           done
+          exit "$failed"

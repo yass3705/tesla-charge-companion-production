@@ -47,8 +47,13 @@ def apply(base,candidate,c,active_engine):
         for k in changed):
         raise ValueError('write outside country inventory')
     prev=baseline.get('nativeDailyReceipts',{}).get(c)
-    if prev and (prev['sourceSha']==origin['sourceSha'] or iso(prev['checkedAt'])>=iso(origin['checkedAt'])):
-        return None
+    if prev:
+        # A fresh verified retrieval of identical bytes is still a new
+        # observation; the source's effective register date remains unchanged.
+        if iso(prev['checkedAt'])>=iso(origin['checkedAt']) or prev['run']>=origin['run']:
+            return None
+        if prev['sourceSha']==origin['sourceSha'] and prev.get('registerDate')!=origin.get('registerDate'):
+            raise ValueError('unchanged archive has different effective register date')
     before,after=ids(c,base/allpath),ids(c,candidate/allpath)
     if before.keys()-after.keys() or any(keys-after[s] for s,keys in before.items()):
         raise ValueError('invented removal')
