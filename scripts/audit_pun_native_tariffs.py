@@ -98,5 +98,5 @@ for k,(code,o) in by_evse(new).items():
  pr=o['pricing'];rr=pr.get('rules',[])
  if len(rr)==1 and set(rr[0])=={'currency','end','scope','sessionFeeEur','start'} and rr[0]['sessionFeeEur']==0:
   st,pt=p[k];zero[str(pt.get('tariffId',pt.get('tariffIds')))]+=1
-  if len(examples)<5 or k in {'FRBMPEBMP0640','FRBMPEBMP0644'}:examples[k]={'station':{x:st.get(x) for x in ('stationId','name','address','latitude','longitude')},'rawPoint':pt}
+  if len(examples)<5 or pt.get('tariffId')=='7aad8781-381c-dcab-6995-5ea3efc51ab4' or k in {'FRBMPEBMP0640','FRBMPEBMP0644','FRBMPEBMP9076'}:examples[k]={'station':{x:st.get(x) for x in ('stationId','name','address','latitude','longitude')},'rawPoint':pt}
 print('BUMP_ZERO_COUNT',json.dumps(zero),'RAW_POINTS',json.dumps(examples,ensure_ascii=False)[:24000])
