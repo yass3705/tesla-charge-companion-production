@@ -91,11 +91,14 @@ def scope(rows,raw,new):
    item["metadata"]={**o.get("metadata",{}),"exactEvseCount":len(ids),"nativeSourceEvseCount":len(o["evseIds"])}
    filtered["directOffers"].append(item)
  return filtered,{"nativeCompiled":len(fresh),"currentExact":len(accepted),"heldCurrent":len(fresh)-len(accepted),"reasons":reasons,"verifiedStationAliases":len(aliases),"verifiedAliasDigest":sha(encode(aliases)),"aliasSamples":list(aliases.items())[:5],"sample":sample},runtime_rows,source_points
-def merge(old,new,receipt):
- before=by_evse(old);after=by_evse(new);held=set(before)-set(after)
- out=copy.deepcopy(new);out["tccDerivedAt"]=out.get("generatedAt");out["generatedAt"]=receipt["sourceRetrievedAt"];oldgroups=[]
+def merge(old,new,receipt,withheld=()):
+ before=by_evse(old);after=by_evse(new);withdrawn=set(withheld)&set(before)-set(after);held=set(before)-set(after)-withdrawn
+ out=copy.deepcopy(new);out["tccDerivedAt"]=out.get("generatedAt");out["generatedAt"]=receipt["sourceRetrievedAt"];oldgroups=[];withheld_history=[]
  prior=(old.get("sourceEvidence") or {}).get("sourceGeneratedAt") or old.get("generatedAt")
  for o in old["directOffers"]:
+  muted=[v for v in o["evseIds"] if compact(v) in withdrawn]
+  if muted:
+   historical=copy.deepcopy(o);historical["evseIds"]=muted;historical["metadata"]={**o.get("metadata",{}),"heldHistoricalReason":"confirmed_current_fee_not_equivalent_or_not_calculable","retainedSourceVerifiedAt":o.get("metadata",{}).get("retainedSourceVerifiedAt") or o.get("metadata",{}).get("nativeSourceRetrievedAt") or prior};withheld_history.append(historical)
   codes=[v for v in o["evseIds"] if compact(v) in held]
   if codes:
    b=copy.deepcopy(o);b["evseIds"]=codes;b["metadata"]={**o.get("metadata",{}),"exactEvseCount":len(codes),"retainedHistorical":True,"retainedSourceVerifiedAt":o.get("metadata",{}).get("retainedSourceVerifiedAt") or o.get("metadata",{}).get("nativeSourceRetrievedAt") or prior};oldgroups.append(b)
@@ -107,8 +110,9 @@ def merge(old,new,receipt):
    o["id"]=o["id"]+"-native-"+sha(encode(o["evseIds"]))[:12];o["selectionId"]=o["id"]
  out["directOffers"]+=oldgroups
  actual=by_evse(out)
- if set(actual)!=set(before)|set(after):raise ValueError("unexpected Bump scope change")
- proof={"before":len(before),"after":len(actual),"new":len(set(after)-set(before)),"retained":len(held),"rawRuleChanges":sum(before[k][1]["pricing"]!=after[k][1]["pricing"] for k in set(before)&set(after))}
+ if set(actual)!=(set(before)|set(after))-withdrawn:raise ValueError("unexpected Bump scope change")
+ proof={"before":len(before),"after":len(actual),"new":len(set(after)-set(before)),"retained":len(held),"withheldContradictedOld":len(withdrawn),"rawRuleChanges":sum(before[k][1]["pricing"]!=after[k][1]["pricing"] for k in set(before)&set(after))}
+ out["heldHistoricalDirectOffers"]=copy.deepcopy(old.get("heldHistoricalDirectOffers",[]))+withheld_history
  out["sourceEvidence"]={**new["sourceEvidence"],"nativeEffectivePrior":proof}
  return out,proof
 def evaluate(base,engine,art,selected=None,apply=False):
@@ -122,10 +126,27 @@ def evaluate(base,engine,art,selected=None,apply=False):
  if selected and selected["receipt"]!=receipt:raise ValueError("selected archive changed")
  olddate=oldreceipt.get("sourceRetrievedAt") or (old.get("sourceEvidence") or {}).get("sourceGeneratedAt") or old["generatedAt"]
  if utc(receipt["sourceRetrievedAt"])<=utc(olddate) or (oldreceipt.get("runId") and receipt["runId"]<=oldreceipt["runId"]):return {"source":SOURCE,"decision":"unchanged_or_older","publication":False,"receipt":receipt}
- national=verified_file(base,mf,NAT);filtered,natproof,runtime_rows,source_points=scope(json.loads(gzip.decompress(national)),raw,new);merged,proof=merge(old,filtered,receipt)
- c=subprocess.run(["node","scripts/verify_bump_native.cjs"],input=json.dumps({"before":old,"fresh":filtered,"merged":merged,"nationalRows":runtime_rows,"sourcePoints":source_points}),text=True,capture_output=True)
+ national=verified_file(base,mf,NAT);filtered,natproof,runtime_rows,source_points=scope(json.loads(gzip.decompress(national)),raw,new)
+ classified=subprocess.run(["node","scripts/verify_bump_native.cjs"],input=json.dumps({"mode":"qualify","before":old,"fresh":filtered,"nationalRows":runtime_rows,"sourcePoints":source_points}),text=True,capture_output=True)
+ if classified.returncode:raise ValueError("Bump actual runtime identity verification: "+classified.stderr[-1800:])
+ category=json.loads(classified.stdout)
+ positive=set(category.pop("acceptedKeys"));runtime_held=set(category.pop("heldKeys"));withheld=category.pop("withheldOld")
+ if not positive or positive&runtime_held or positive|runtime_held!=set(runtime_rows):raise ValueError("runtime fee qualification coverage")
+ qualified=copy.deepcopy(filtered);qualified["directOffers"]=[]
+ for o in filtered["directOffers"]:
+  ids=[code for code in o["evseIds"] if compact(code) in positive]
+  if ids:
+   item=copy.deepcopy(o);item["evseIds"]=ids;item["metadata"]["exactEvseCount"]=len(ids);qualified["directOffers"].append(item)
+ natproof["identityExact"]=natproof["currentExact"];natproof["currentExact"]=len(positive);natproof["heldCurrent"]+=len(runtime_held)
+ runtime_rows={k:v for k,v in runtime_rows.items() if k in positive};source_points={k:v for k,v in source_points.items() if k in positive}
+ if natproof["sample"]["evse"] not in positive:
+  k=sorted(positive)[0];s=runtime_rows[k];g=next(g for g in s[8] if k in {compact(v) for v in [g[0],*(g[6] or [])]})
+  natproof["sample"]={"evse":k,"stationId":s[0],"name":s[1],"latitude":s[3],"longitude":s[4],"power":g[3],"kind":g[2],"pricing":by_evse(qualified)[k][1]["pricing"]}
+ merged,proof=merge(old,qualified,receipt,withheld)
+ c=subprocess.run(["node","scripts/verify_bump_native.cjs"],input=json.dumps({"before":old,"fresh":qualified,"merged":merged,"nationalRows":runtime_rows,"sourcePoints":source_points,"withheldOld":withheld}),text=True,capture_output=True)
  if c.returncode:raise ValueError("Bump actual runtime full-fee oracle: "+c.stderr[-1800:])
- proof["runtime"]=json.loads(c.stdout);proof.update({"policy":POLICY,"nationalProof":{**natproof,"nationalSHA":sha(national)},"priorDataSHA":sha(incumbent)})
+ proof["runtime"]=json.loads(c.stdout);proof["feeQualification"]={**category,"runtimeHeld":len(runtime_held),"withheldOld":len(withheld)}
+ proof.update({"policy":POLICY,"nationalProof":{**natproof,"nationalSHA":sha(national)},"priorDataSHA":sha(incumbent)})
  body=encode(merged);state="partial" if proof["retained"] or natproof["heldCurrent"] else "accepted"
  rr.update(disposition=state,served={**receipt,"state":state,"files":{PATH:sha(body)},"derived":proof},selection={"collection":SOURCE,"runtimeSource":RID,"disposition":"staged","artifactId":receipt["artifactId"],"runId":receipt["runId"],"sourceRetrievedAt":receipt["sourceRetrievedAt"]})
  files={PATH:body,RENEWALS:encode(renew)};mf["files"].update({p:sha(b) for p,b in files.items()})

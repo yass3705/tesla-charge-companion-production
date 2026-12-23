@@ -15,8 +15,9 @@ function byEvse(doc){
  }
  return m;
 }
-const old=byEvse(x.before),fresh=byEvse(x.fresh),out=byEvse(x.merged),exp=new Map([...old,...fresh]);
-assert.equal(out.size,exp.size);for(const [k,v] of exp)assert.deepEqual(out.get(k).pricing,v.pricing);
+const old=byEvse(x.before),fresh=byEvse(x.fresh);
+const out=x.merged?byEvse(x.merged):null;
+if(out){const exp=new Map([...old,...fresh]);for(const k of x.withheldOld||[])exp.delete(k);assert.equal(out.size,exp.size);for(const [k,v] of exp)assert.deepEqual(out.get(k).pricing,v.pricing);}
 const round=v=>Math.round((v+Number.EPSILON)*1e6)/1e6;
 function oracle(source,s){
  let total=0,min=0,c=source.components||{},rules=source.rules||[];
@@ -36,22 +37,50 @@ function oracle(source,s){
  return round(Math.max(min,total));
 }
 const scenarios=[];for(const e of [0,.5,.51,5,20])for(const c of [0,15,30,61,121])for(const p of [0,10,31,61])scenarios.push({energyKwh:e,chargingMinutes:c,durationMinutes:c+p,postChargeMinutes:p,startAt:'2026-12-09T10:00:00Z',timeZone:'Europe/Paris'});
-const cases=new Map();let changed=0,equivalent=0,uncomparable=0;const economics=new Map();
+const feeResults=new Map(),classified=[],held=[],withheldOld=[],reasons={},samples=[],economics=new Map();let changed=0,equivalent=0,uncomparable=0;
+function feeCheck(rule,src){
+ let reason=null;
+ for(const s of scenarios){
+  const actual=prices.evaluateOffer(rule,s),expected=oracle(src,s);
+  if(!actual.complete){reason=actual.reason||'unverified_current_fee';break}
+  if(Math.abs(actual.totalEur-expected)>1e-5){reason='current_fee_oracle_mismatch';break}
+ }
+ return reason;
+}
+function oldEconomic(rule,src,other){
+ const id=JSON.stringify([rule.pricing,src.rules,src.components,other?.pricing]);
+ if(economics.has(id))return economics.get(id);
+ let result='equivalent';
+ for(const s of scenarios){
+  const a=prices.evaluateOffer(rule,s),expected=oracle(src,s);
+  if(!a.complete){result='uncomparable';break}
+  if(Math.abs(a.totalEur-expected)>1e-5)result='different';
+ }
+ economics.set(id,result);return result;
+}
 for(const [k,row] of Object.entries(x.nationalRows||{})){
  const rule=fresh.get(k),f=national.normalizeRow(row,{countryCode:'FR',sourceId:'france-national'}),st={...f,id:f.canonicalId};
  assert.ok(engine.ruleMatchesStation(rule,st),'actual exact Bump runtime binding '+k);
  assert.equal(engine.ruleMatchesStation(rule,{...st,physicalOperator:{name:'unrelated'},networkBrand:'Unrelated'}),false);
  const src=x.sourcePoints[k];
  const signature=JSON.stringify([rule.pricing,src.rules,src.components]);
- if(!cases.has(signature))cases.set(signature,{rule,src});
- if(old.has(k)){
-  const prev=old.get(k),id=JSON.stringify([prev.pricing,rule.pricing]);let v=economics.get(id);
-  if(!v){v='equivalent';for(const s of scenarios){const a=prices.evaluateOffer(prev,s),b=prices.evaluateOffer(rule,s);if(!a.complete||!b.complete){v='uncomparable';break}if(Math.abs(a.totalEur-b.totalEur)>1e-5)v='different'}economics.set(id,v)}
-  if(v==='different')changed++; else if(v==='equivalent')equivalent++;else uncomparable++;
+ if(!feeResults.has(signature))feeResults.set(signature,feeCheck(rule,src));
+ const reason=feeResults.get(signature);
+ if(reason){
+  reasons[reason]=(reasons[reason]||0)+1;held.push(k);
+  if(samples.length<4)samples.push({key:k,reason,pricing:rule.pricing});
+  if(old.has(k)&&oldEconomic(old.get(k),src,rule)!=='equivalent')withheldOld.push(k);
+ }else{
+  classified.push(k);
+  if(old.has(k)){
+   const v=oldEconomic(old.get(k),src,rule);
+   if(v==='different')changed++; else if(v==='equivalent')equivalent++;else uncomparable++;
+  }
  }
 }
-for(const {rule,src} of cases.values())for(const s of scenarios){
- const a=prices.evaluateOffer(rule,s),expected=oracle(src,s);
- assert.ok(a.complete&&Math.abs(a.totalEur-expected)<1e-5,'Bump fee oracle '+JSON.stringify({rule:rule.pricing,scenario:s,got:a,expected}).slice(0,1200));
+if(x.mode==='qualify'){
+ console.log(JSON.stringify({acceptedKeys:classified,heldKeys:held,withheldOld,reasons,samples,sourceTariffFamilies:feeResults.size,scenariosPerFamily:scenarios.length,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable}));
+}else{
+ assert.equal(held.length,0,'fee-incomplete scope cannot publish');
+ console.log(JSON.stringify({actualRuntimeNationalMatches:classified.length,sourceTariffFamilies:feeResults.size,scenariosPerFamily:scenarios.length,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable,retainedPrevious:old.size,mergedExact:out.size,foreignRules:0}));
 }
-console.log(JSON.stringify({actualRuntimeNationalMatches:Object.keys(x.nationalRows||{}).length,sourceTariffFamilies:cases.size,scenariosPerFamily:scenarios.length,economicallyChanged:changed,economicallyEquivalent:equivalent,oldUncomparable:uncomparable,retainedPrevious:old.size,mergedExact:out.size,foreignRules:0}));
