@@ -30,6 +30,19 @@ export function verifyUpstream(run,proof,{id,mode}){
  assert(run.conclusion==='failure'&&r?.status==='completed'&&r.conclusion==='failure'&&proof.jobs.every(x=>x.name==='native-relay'||(x.status==='completed'&&['success','skipped'].includes(x.conclusion))),'RELAY_EXTERNAL_FAILURE_NOT_RELAY_ONLY');
  return 'continue';
 }
+// A checkpoint is only a scheduling optimization, never publication authority.
+export function checkpointOrigin(run,proof,artifacts,id){
+ verifyUpstream(run,proof,{id,mode:'origin'});
+ const q=proof.jobs.find(x=>x.name==='qualify');
+ assert(q.steps?.some(x=>x.name==='Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'&&x.status==='completed'&&x.conclusion==='success'),'RELAY_CHECKPOINT_UPLOAD_UNPROVED');
+ if(!Array.isArray(artifacts?.artifacts)||artifacts.total_count!==artifacts.artifacts.length)return null;
+ const matches=artifacts.artifacts.filter(x=>x.name==='ev-fr-auto-state'&&x.expired===false);
+ if(matches.length!==1)return null;
+ const a=matches[0],w=a.workflow_run;
+ if(!Number.isSafeInteger(a.id)||a.id<=0||!Number.isSafeInteger(a.size_in_bytes)||a.size_in_bytes<=0||!/^sha256:[a-f0-9]{64}$/.test(a.digest??'')||
+    w?.id!==run.id||w.repository_id!==repo||w.head_repository_id!==repo||w.head_branch!=='main'||w.head_sha!==run.head_sha)return null;
+ return {run:run.id,artifact:a.id,digest:a.digest.slice(7)};
+}
 export function decision({admission,national,published,current=null,terminal=false}){
  assert(admission?.publication===false&&['tcc/ev-fr-native-auto-admission/v1','tcc/ev-fr-native-auto-admission/v2'].includes(admission.schema));
  if(admission.schema==='tcc/ev-fr-native-auto-admission/v2'&&admission.generation===generation&&(admission.additions+admission.replacements)>0){
@@ -45,6 +58,7 @@ export function decision({admission,national,published,current=null,terminal=fal
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const [mode,...a]=process.argv.slice(2);
  if(mode==='verify'){const [kind,id,run,jobs]=a;console.log(verifyUpstream(JSON.parse(fs.readFileSync(run)),JSON.parse(fs.readFileSync(jobs)),{mode:kind,id}));}
+ else if(mode==='checkpoint'){const [id,run,jobs,artifacts]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(JSON.stringify(checkpointOrigin(read(run),read(jobs),read(artifacts),id))); }
  else if(mode==='decision'){const [admission,national,published,current,terminal]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(decision({admission:read(admission),national:national&&fs.existsSync(national)?read(national):null,published:published==='true',current:current||null,terminal:terminal==='true'}));}
  else throw Error('Unsupported relay policy mode');
 }
