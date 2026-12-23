@@ -15,8 +15,8 @@
   "publication": false,
   "boundary": {
     "sourceUrl": "https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/landgebied/items?f=json&limit=2",
-    "snapshotAt": "2026-12-23T08:55:50Z",
-    "sha256": "8336c89352048bf5f7b10304bc55bffbb26df310e9a0220d56747b30e3d0eee6",
+    "snapshotAt": "2026-12-23T10:26:04Z",
+    "sha256": "43073e01c60e818bc95ed6158f2bf6f7ab485312b336c56dadecb566d4f52116",
     "featureId": "d9d1f09c-2292-5070-a82a-d38213aeafcc",
     "rawStationCount": 80514,
     "held": 32

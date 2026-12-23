@@ -1,16 +1,16 @@
 {
   "state": "accepted",
   "source": "FR:irve_national",
-  "runId": 51016216973,
-  "artifactId": 17529201049,
-  "sourceCommit": "ae9b114cbd5a5d23413d2ade6fc01c4d9028bd94",
-  "archiveSha256": "d1673b0ba4f19f9ad05f6eec3d6ab4e1dfc745dce2edbce871cf80f4f9fdb188",
-  "sourceRetrievedAt": "2026-12-22T08:57:32.762582Z",
+  "runId": 51290671627,
+  "artifactId": 17643258866,
+  "sourceCommit": "4e8133a579cc57d456a344230723e9cca354a03d",
+  "archiveSha256": "0bb64172fb17984ec7bf7c3647e8fd788cb49e32988cb2d04c04be3f6436d887",
+  "sourceRetrievedAt": "2026-12-23T08:50:13.457686Z",
   "allSha256": "a21aa2856fe46f048edd839580092b70efca5c003109e7bf085a07999e25b151",
-  "dynamicSha256": "7439563a51bdf330c8bd04fdba4d9e469442bccd9f227a298d2d02ce9e14ce76",
+  "dynamicSha256": "1c19ebc8ff68173f6692ac5065376eb1353e02fd32ecb3972c740e61b9c91a19",
   "stationCount": 53731,
   "pdcCount": 175616,
-  "dynamicMatchedPdc": 117413,
+  "dynamicMatchedPdc": 117439,
   "publication": false,
   "rejectedNewerArchives": []
 }
