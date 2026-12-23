@@ -17,4 +17,5 @@ jobs:
             .github/workflows
       - run: |
           set -euo pipefail
-          rg -n -C 3 'site-access\.json|france-display-source\.csv|irve-renewal\.json|france-irve-dynamic-status\.json\.gz' scripts .github/workflows | head -250
+          grep -R -n -E -C 3 'site-access\.json|france-display-source\.csv|irve-renewal\.json|france-irve-dynamic-status\.json\.gz' scripts .github/workflows > "$RUNNER_TEMP/access-paths.txt" || true
+          head -350 "$RUNNER_TEMP/access-paths.txt"
