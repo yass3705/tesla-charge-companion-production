@@ -53,3 +53,38 @@ CASE=permanent-stale;expect_rc 1 relay_latest_idle 10 1 20
 expect_rc 1 relay_gh_read api denied
 [[ "$(wc -l <"$tmp/denied-count")" == 1 ]]
 echo 'Native control guard fixtures passed; no write, no provider call.'
+
+# Queue guard uses actual former denylist, all five states and complete metadata.
+# A positive writer is refused even when the response is partial.
+gh(){
+  local path=${2:-}
+  [[ "$1" == api && "$path" == */actions/runs\?status=* ]] || return 92
+  printf '%s\n' "$path" >> "$tmp/queue-calls"
+  case "${CASE:-}" in
+    auth) echo 'HTTP 403' >&2; return 1 ;;
+    competing) printf '%s\n' '{"total_count":2,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-exact-reve-ui-handoff.yml","event":"workflow_dispatch"}]}' ;;
+    incomplete) printf '%s\n' '{"total_count":1,"workflow_runs":[]}' ;;
+    transient-count)
+      if [[ ! -f "$tmp/count-resolved" ]]; then touch "$tmp/count-resolved"; printf '%s\n' '{"total_count":1,"workflow_runs":[]}'; else printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/v9-fr-exact-direct-native.yml","event":"schedule"}]}'; fi ;;
+    own) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/deploy-exact-reve-ui-handoff.yml","event":"workflow_dispatch"}]}' ;;
+    preview-push) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-iphone-preview.yml","event":"push"}]}' ;;
+    preview-dispatch) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-iphone-preview.yml","event":"workflow_dispatch"}]}' ;;
+    *) printf '%s\n' '{"total_count":0,"workflow_runs":[]}' ;;
+  esac
+}
+check_queue(){
+  local case_name=$1 expected=$2 calls=$3
+  : > "$tmp/queue-calls"
+  CASE=$case_name
+  expect_rc "$expected" publication_queue_idle 10
+  [[ "$(wc -l < "$tmp/queue-calls")" == "$calls" ]]
+}
+check_queue ok 0 5
+check_queue transient-count 0 6
+check_queue incomplete 1 3
+check_queue competing 2 1
+check_queue own 0 5
+check_queue preview-push 0 5
+check_queue preview-dispatch 2 1
+check_queue auth 1 1
+echo 'Publication queue guard fixtures passed; no write, no provider call.'

@@ -2,8 +2,8 @@ name: Electroverse France automatic verified lot integration
 # Requalify live-parent test after the independent REVE publication advanced the pointer.
 on:
   push:
-    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
+    branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience, fix/ev-fr-publication-guard-diagnostics]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_native_control_guard.sh, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -17,6 +17,15 @@ concurrency:
   group: ev-fr-native-auto-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  publication-guard-test:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/fix/ev-fr-publication-guard-diagnostics' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: bash scripts/test_ev_fr_native_control_guard.sh
   qualify:
     if: >-
       github.repository_id == '1389080856' && github.run_attempt == 1 &&
@@ -276,7 +285,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ADMISSION: ${{ needs.qualify.outputs.admission }}
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'echo "::error::Publication guard stopped at line $LINENO"' ERR
+          source scripts/ev_fr_native_control_guard.sh
           jq -ce 'select((.schema=="tcc/ev-fr-native-auto-admission/v1" or .schema=="tcc/ev-fr-native-auto-admission/v2") and .publication==false and (.additions+.replacements>0) and .afterCount==(.baselineCount+.additions))' <<< "$ADMISSION" > "$RUNNER_TEMP/admitted.json"
           export REQUESTED_PARENT=$(jq -er .parent "$RUNNER_TEMP/admitted.json")
           export REQUESTED_GENERATION=$(jq -er .generation "$RUNNER_TEMP/admitted.json")
@@ -294,15 +305,7 @@ jobs:
           current() { git -C production ls-remote --exit-code origin "$ref" | cut -f1; }
           [[ "$(current)" == "$prev" ]]
           [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
-          for state in queued in_progress waiting pending requested; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" |
-              jq -e --argjson own "$GITHUB_RUN_ID" '
-                .total_count == (.workflow_runs | length) and
-                ([.workflow_runs[]|select(.id != $own)|select((.path | split("@")[0]) as $p |
-                $p==".github/workflows/deploy-v9-global-mac-preview.yml" or
-                $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or
-                ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch"))] | length == 0)' >/dev/null
-          done
+          publication_queue_idle "$GITHUB_RUN_ID"
           [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
           git -C production diff --name-only "$prev" "$next" | sort > actual-files.txt
           jq -r '.files[]' staged-report.json | (cat; echo current.json) | sort > expected-files.txt

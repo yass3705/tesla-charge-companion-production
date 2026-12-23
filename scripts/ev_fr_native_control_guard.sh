@@ -81,3 +81,24 @@ relay_latest_idle(){
     done
   done
 }
+
+# All repository active queues must be complete before an exact publication.
+# A positively identified competing writer is an immediate refusal.
+publication_queue_idle(){
+  local own=$1 st i d
+  [[ "$own" =~ ^[0-9]+$ ]] || return 1
+  for st in queued in_progress waiting pending requested; do
+    for i in 1 2 3; do
+      d=$(relay_gh_read api "repos/$relay_repo/actions/runs?status=$st&per_page=100") || { echo "publish guard: queue read unavailable status=$st" >&2; return 1; }
+      if jq -e --argjson own "$own" '(.workflow_runs|type)=="array" and any(.workflow_runs[]; .id != $own and (((.path // "")|split("@")[0]) as $p | $p==".github/workflows/deploy-v9-global-mac-preview.yml" or $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch")))' <<<"$d" >/dev/null 2>&1; then
+        echo "publish guard: competing writer status=$st" >&2; return 2
+      fi
+      if jq -e '(.workflow_runs|type)=="array" and (.total_count|type)=="number" and .total_count==(.workflow_runs|length) and all(.workflow_runs[]; (.id|type)=="number" and (.path|type)=="string" and (.event|type)=="string")' <<<"$d" >/dev/null 2>&1; then
+        echo "publish guard: verified queue status=$st" >&2; break
+      fi
+      echo "publish guard: incomplete queue status=$st attempt=$i" >&2
+      [[ "$i" != 3 ]] || return 1
+      sleep "$((2*i))"
+    done
+  done
+}
