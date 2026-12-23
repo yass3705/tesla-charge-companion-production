@@ -141,6 +141,103 @@ def verify_runtime(source, files):
     return json.loads(result.stdout)
 
 
+def merge_unconfirmed_omissions(source, old_raw, fresh_raw):
+    """Update independent whole sites; retain residuals without claiming removal.
+
+    No arbitrary ID rebinding. Ambiguous replacement on same physical location
+    or changed connector profile keeps that site old, not the entire source.
+    Shared tariff-ID revisions touching a retained site are never relabeled.
+    """
+    import copy
+    old_doc=json.loads(gzip.decompress(old_raw))
+    new_doc=json.loads(gzip.decompress(fresh_raw))
+    [old]=old_doc["sources"]
+    [new]=new_doc["sources"]
+    prior={l["id"]:l for l in old["locations"]}
+    fresh={l["id"]:l for l in new["locations"]}
+    if len(prior)!=len(old["locations"]) or len(fresh)!=len(new["locations"]):
+        raise ValueError("Duplicate location scope")
+    def locations_signature(l):
+        address=" ".join(str(l.get(k,"")).strip().casefold() for k in ("address","city","postal_code","country"))
+        coordinates=l.get("coordinates") or {}
+        operator=(l.get("operator") or {}).get("name","").strip().casefold()
+        try: lat,lon=float(coordinates["latitude"]),float(coordinates["longitude"])
+        except (ValueError,TypeError,KeyError):return None
+        return operator,address,lat,lon
+    def connector_details(l):
+        out={}
+        for e in l["evses"]:
+            for c in e["connectors"]:
+                k=(e.get("evse_id") or e["uid"],c["id"])
+                out[k]=(c.get("standard"),c.get("format"),c.get("power_type"),c.get("max_electric_power"),c.get("max_voltage"),c.get("max_amperage"),bool(c.get("tariff_ids")))
+        return out
+    def refs(l):
+        return {r for e in l["evses"] for c in e["connectors"] for r in c.get("tariff_ids") or []}
+    signatures={locations_signature(l) for l in prior.values()}
+    proposed={}
+    reasons={}
+    for lid,l in fresh.items():
+        prev=prior.get(lid)
+        sig=locations_signature(l)
+        if sig is None:
+            reasons[lid]="unverified_physical_location"
+        elif prev is None:
+            # Even distinct source IDs at same operator + coordinates/address
+            # are potentially the same physical station. Do not double count.
+            if any(s and s[0]==sig[0] and (s[1]==sig[1] or (abs(s[2]-sig[2])<0.0002 and abs(s[3]-sig[3])<0.0002)) for s in signatures):
+                reasons[lid]="possible_physical_alias"
+            else:proposed[lid]=l
+        else:
+            before,after=connector_details(prev),connector_details(l)
+            if locations_signature(prev)!=sig:
+                reasons[lid]="changed_station_identity"
+            elif not set(before)<=set(after) or any(t[-1] and not after[k][-1] for k,t in before.items()):
+                reasons[lid]="unconfirmed_old_connector_or_price"
+            elif any(t[:-1]!=after[k][:-1] for k,t in before.items()):
+                reasons[lid]="changed_connector_profile"
+            else:proposed[lid]=l
+    fresh_new=[lid for lid in proposed if lid not in prior]
+    ambiguous=set()
+    for i,lid in enumerate(fresh_new):
+        sig=locations_signature(proposed[lid])
+        for other in fresh_new[i+1:]:
+            alt=locations_signature(proposed[other])
+            if sig[0]==alt[0] and (sig[1]==alt[1] or (abs(sig[2]-alt[2])<0.0002 and abs(sig[3]-alt[3])<0.0002)):
+                ambiguous.update((lid,other))
+    for lid in ambiguous:
+        del proposed[lid];reasons[lid]="possible_fresh_physical_alias"
+    a={t["id"]:t for t in old["tariffs"]}
+    b={t["id"]:t for t in new["tariffs"]}
+    if len(a)!=len(old["tariffs"]) or len(b)!=len(new["tariffs"]):
+        raise ValueError("Duplicate tariff identifier")
+    # Price contents, not last_updated bookkeeping, determine whether the
+    # identical source tariff ID can safely be used by retained and fresh rows.
+    def business(t):return {k:v for k,v in t.items() if k not in ("last_updated","lastUpdated")}
+    while True:
+        retained={lid:l for lid,l in prior.items() if lid not in proposed}
+        old_refs=set().union(*(refs(l) for l in retained.values()))
+        conflicts={k for k in old_refs if k in b and (k not in a or business(a[k])!=business(b[k]))}
+        rejected={lid for lid,l in proposed.items() if refs(l)&conflicts or not refs(l)<=set(b)}
+        if not rejected:break
+        for lid in rejected:
+            del proposed[lid];reasons[lid]="shared_tariff_revision_on_retained_site"
+    if not proposed:return None,{"heldSites":len(prior),"freshSites":0,"holdReasons":dict(__import__("collections").Counter(reasons.values()))}
+    out=copy.deepcopy(new_doc)
+    provider=out["sources"][0]
+    all_sites={**prior,**proposed}
+    used_fresh=set().union(*(refs(l) for l in proposed.values()))
+    used_old=set().union(*(refs(l) for l in retained.values()))
+    if not used_old<=set(a):raise ValueError("Retained site lacks exact tariff object")
+    merged_tariffs={**{k:a[k] for k in used_old},**{k:b[k] for k in used_fresh}}
+    provider["locations"]=[all_sites[k] for k in sorted(all_sites)]
+    provider["tariffs"]=[merged_tariffs[k] for k in sorted(merged_tariffs)]
+    body=gzip.compress(encode(out),mtime=0)
+    old_keys,old_prices=keys(old_raw);new_keys,new_prices=keys(body)
+    if not old_keys<=new_keys or not old_prices<=new_prices:raise ValueError("Residual merge would delete scope")
+    return body,{"heldSites":len(retained),"freshSites":len(proposed),"freshNewSites":len(set(proposed)-set(prior)),
+                 "heldAbsentSites":len(set(retained)-set(fresh)),"holdReasons":dict(__import__("collections").Counter(reasons.values())),
+                 "netNewPriced":len(new_prices-old_prices),"netNewConnectors":len(new_keys-old_keys)}
+
 def evaluate(base, source, engine, artifact, raw, *, publish=False, runtime_verify=verify_runtime):
     manifest,doc,current,incumbent,parent = inspect_parent(base,source,engine)
     files,receipt = prepare(source,raw,artifact)
@@ -162,15 +259,29 @@ def evaluate(base, source, engine, artifact, raw, *, publish=False, runtime_veri
     # A provider's omission is not proof of withdrawal. Never let a partial
     # update erase previously verified inventory or exact offers. Other routes
     # remain independent. Missing identities need the separate residual audit.
-    if before-after or before_priced-after_priced:
-        return {**report,"decision":"hold_missing_previous_scope"}
     runtime,audit = paths(source)
     target = {runtime:files[data_file],audit:files[audit_file]}
+    derived=None
+    if before-after or before_priced-after_priced:
+        if source not in {"GB:blink_pcpr","GB:source_ev_pcpr"}:
+            return {**report,"decision":"hold_missing_previous_scope"}
+        merged,derived=merge_unconfirmed_omissions(source,incumbent,files[data_file])
+        report["residualMerge"]=derived
+        if merged is None:
+            return {**report,"decision":"hold_missing_previous_scope"}
+        target[runtime]=merged
+        report["runtimeProof"]=runtime_verify(source,{**files,data_file:merged})
+        if report["runtimeProof"].get("exactRuntimeOfferPairs")!=report["runtimeProof"].get("sourcePricedConnectorTariffPairs"):
+            raise ValueError("Merged source runtime tariff coverage differs")
     if {data_file,audit_file} - set(receipt["files"]) or any(
         sha(files[k]) != receipt["files"][k] for k in receipt["files"]
     ):
         raise ValueError("Qualified source data changed")
     served = {"state":"accepted", **receipt, "rejectedNewerArchives":[]}
+    if derived:
+        served["archiveFiles"]=dict(receipt["files"])
+        served["files"]={**receipt["files"],data_file:sha(target[runtime])}
+        served["derived"]={"policy":"exact_whole_site_residual_retention_v1","priorDataSHA":sha(incumbent),"priorReceipt":{k:(old or {}).get(k) for k in ("runId","artifactId","sourceRetrievedAt")},**derived}
     current.update(disposition="accepted",served=served,selection={
         "collection":source,"runtimeSource":ROUTES[source][0],"disposition":"staged",
         **{k:receipt[k] for k in ("artifactId","runId","sourceRetrievedAt")},
