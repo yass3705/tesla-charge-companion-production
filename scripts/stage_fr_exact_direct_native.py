@@ -179,7 +179,7 @@ def evaluate(base,source,engine,art,*,prior_selection=None,apply=False):
     rid,path=paths(source)
     ptr=json.loads((base/POINTER).read_bytes());raw=(base/DATA).read_bytes();mf=json.loads(raw)
     if sha(raw)!=ptr["manifestSha256"] or mf["engine"]!=engine:raise ValueError("parent manifest or engine")
-    route_ok(json.loads(verified_file(base,mf,REGISTRY)))
+    route_ok(json.loads(verified_file(base,mf,REGISTRY)),source)
     renew=json.loads(verified_file(base,mf,RENEWALS));rr=row(renew,rid)
     oldreceipt=rr.get("served",{})
     if oldreceipt.get("artifactId")==art["id"]:
