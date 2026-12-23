@@ -147,6 +147,21 @@ assert.equal(JSON.stringify(unrelatedOffer),otherBefore);
 assert.deepEqual(withOtherVariants.filter(row=>row.station.offers.some(o=>o.id==='qc-other')).flatMap(row=>shell.pdcEntries(row).map(x=>x.id)).sort(),
   actual.evses.find(e=>e.connectors[0].powerKw===400).pdcIds.sort(),
   'independent channel grouping must retain its prior group-level coverage');
+const plcFile=process.argv[4];
+const plcDoc=JSON.parse(fs.readFileSync(plcFile,'utf8'));
+const plc=plcDoc.directOffers.filter(o=>/^plenitude-(ac-up-to-22|dc-under-75|dc-over-75)$/.test(o.id));
+assert.ok(plc.length,'actual signed canonical Plenitude offers present');
+const plcGuarded=plc.map(o=>adapter.directRule(o,'FR'));
+const plcBefore=JSON.stringify(plcGuarded);
+const plcAfter=shell.guardElectraDirectCongestion(plcGuarded,{...planned,targetSoc:90,postChargeMinutes:90},true);
+assert.equal(JSON.stringify(plcAfter),plcBefore,'Electra-specific guard must not touch actual Plenitude canonical offers');
+assert.ok(plcAfter.every((o,i)=>o===plcGuarded[i]));
+for(const offer of plcGuarded){
+  const scenario={...planned,chargingMinutes:30,durationMinutes:120,postChargeMinutes:90,postChargeStartAt:'2026-12-23T12:30:00Z'};
+  const before=prices.evaluateOffer(offer,scenario);
+  const after=prices.evaluateOffer(shell.guardElectraDirectCongestion([offer],scenario,true)[0],scenario);
+  assert.deepEqual(after,before,'actual Plenitude monetary calculation unchanged');
+}
 const foreign={...normalized,sourceId:'some-other-source'};
 assert.equal(shell.guardElectraDirectCongestion([foreign],{targetSoc:100})[0],foreign);
 const unrelated={...station,evses:[{id:'FRELCEOTHER',evseId:'FRELCEOTHER',connectors:[{id:'ac',kind:'AC',powerKw:22}]}]};
@@ -155,4 +170,4 @@ const held=shell.guardElectraDirectCongestion(candidates,{...planned,targetSoc:9
 const hold=sessions.evaluateStation({...station,offers:held},{...planned,targetSoc:90},{selectedSubscriptions:selected,targetCurrency:'EUR',fxRates:{EUR:1}});
 const html=shell.renderTariffs(hold,{...station,offers:held},{},selected);
 assert.match(html,/Frais de congestion non vérifiés/);
-console.log(JSON.stringify({actualSource:base.metadata.sourceReceipt,verifiedPDC:base.evseIds.length,standard20kWh:10.8,smart20kWh:6.8,heldAbove80:true,heldParking:true,exclusionExplicit:true,oldNoOverlap:true,actualVariantFlow:true,actualNationalPdcPartition:true,plannerEnergy:energy,actualDirectTotal:dcRates.find(x=>x.kind==='direct').total,actualSmartTotal:dcRates.find(x=>x.kind==='subscription').total}));
+console.log(JSON.stringify({actualSource:base.metadata.sourceReceipt,verifiedPDC:base.evseIds.length,standard20kWh:10.8,smart20kWh:6.8,heldAbove80:true,heldParking:true,exclusionExplicit:true,oldNoOverlap:true,actualVariantFlow:true,actualNationalPdcPartition:true,actualPlenitudeUnchanged:plc.length,plannerEnergy:energy,actualDirectTotal:dcRates.find(x=>x.kind==='direct').total,actualSmartTotal:dcRates.find(x=>x.kind==='subscription').total}));

@@ -1614,7 +1614,8 @@ return {buildIndex,keyFor,TAG};
     // but its number helper can turn an explicitly unknown input SOC into 0.
     // Prove the original user input as well as the actual planned interval.
     const inputStart=num(input.startSoc??input.arrivalSoc),inputTarget=num(input.targetSoc);
-    const safe=inputStart!=null&&inputTarget!=null&&inputStart>=0&&inputStart<=100&&inputTarget>=0&&inputTarget<=100&&
+    const explicitUnknownDwell=Object.hasOwn(input,'postChargeMinutes')&&num(input.postChargeMinutes)==null;
+    const safe=!explicitUnknownDwell&&inputStart!=null&&inputTarget!=null&&inputStart>=0&&inputStart<=100&&inputTarget>=0&&inputTarget<=100&&
       target!=null&&arrival!=null&&post===0&&arrival>=0&&arrival<=target&&target<=80;
     return (offers||[]).map(offer=>{
       if(!isElectraDirectScopedOffer(offer))return offer;
