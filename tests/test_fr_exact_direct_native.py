@@ -39,3 +39,12 @@ class Native(unittest.TestCase):
   self.assertEqual(p["sharedSamePhysicalStation"],1)
   rows.append(["2","name2","addr2",48,2,"Zephyre",1,[],[cfg("cfg3")]])
   with self.assertRaises(ValueError):bind_national(rows,src,set(),S)
+
+ def test_literal_composite_alias_preserves_exact_runtime_scope(self):
+  src=doc(["FR*ZP1*EA"])
+  row=["1","name","addr",48,2,"ZEPHYRE | FR*ZP1",1,[],[["cfg","label","AC",22,1,[],["FR*ZP1*EA"]]]]
+  out,withdrawn,p=bind_national([row],src,set(),S)
+  self.assertIn("ZEPHYRE | FR*ZP1",out["directOffers"][0]["operatorAliases"])
+  merged,_=merge(src,out,S,set())
+  r=subprocess.run(["node","scripts/verify_fr_exact_direct_native.cjs"],input=json.dumps({"before":src,"fresh":out,"merged":merged,"withdrawn":[],"nationalRows":p["_runtimeRows"]}),text=True,capture_output=True,check=True)
+  self.assertEqual(json.loads(r.stdout)["actualRuntimeNationalMatches"],1)
