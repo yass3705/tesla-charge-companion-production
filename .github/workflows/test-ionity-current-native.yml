@@ -1,0 +1,25 @@
+name: Audit exact IONITY four-country native source scope
+on:
+  pull_request:
+    paths: ['scripts/audit_ionity_current_native.py','.github/workflows/test-ionity-current-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Audit exact source IDs, rates and fee scope across four countries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/live"
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > "$RUNNER_TEMP/live/current.json"
+          revision=$(jq -er .revision "$RUNNER_TEMP/live/current.json")
+          git archive "$revision" data-manifest.json snapshot-inputs/FR/direct/ionity_exact_france.json snapshot-inputs/IT/direct/ionity_italy_exact_reconciliation_20260923.json snapshot-inputs/DE/direct/ionity_direct_stations_germany.json.gz snapshot-inputs/UK/sources/ionity_direct_stations_uk.json.gz runtime/data/v9/france-static/all.json.gz runtime/data/v9/italy-static/all.json.gz snapshot-inputs/DE/all.json.gz snapshot-inputs/UK/all.json.gz | tar -xf - -C "$RUNNER_TEMP/live"
+          python scripts/audit_ionity_current_native.py "$RUNNER_TEMP/live"
