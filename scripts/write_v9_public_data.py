@@ -16,6 +16,7 @@ from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
 from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_fr_exact_direct_latest import retain as retain_fr_exact
+from retain_e55c_native import retain as retain_e55c
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -98,6 +99,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in exact_report.items()})
             if exact_report:
                 print(json.dumps({'frExactDirectRetention':exact_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            e55c_report=retain_e55c(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in e55c_report.items()})
+            if e55c_report:
+                print(json.dumps({'e55cLatestRetention':e55c_report},separators=(',',':')))
         if old:
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:
