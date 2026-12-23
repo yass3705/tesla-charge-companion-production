@@ -10,6 +10,8 @@ on:
       - "scripts/retain_belib_latest.py"
       - "scripts/write_v9_public_data.py"
       - "tests/test_belib_native.py"
+  schedule:
+    - cron: "11,26,41,56 * * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -32,6 +35,19 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_belib_native.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+      - name: Replay real source PDF receipt through recurring contract
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          from stage_belib_native import *
+          run=api("/runs/"+str(ORIGINAL_RUN))
+          receipt,bbox=extract(QUAL_ART,QUAL_SHA,14913,QUAL_RUN,QUAL_HEAD,"fix/belib-dynamic-pdf-cells","tcc-v9-belib-pdf-offline-qualified",run["repository"]["id"])
+          charging,booking=scheduled_pdf_payload(receipt,bbox)
+          assert charging==receipt["charging"] and booking==receipt["booking"]
+          print({"source":"exact actual retained PDF","effectiveFrom":charging["effectiveFrom"],"recurringPayloadContract":"verified", "providerCalls":0})
+          PY
   qualify:
     needs: guard
     if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))

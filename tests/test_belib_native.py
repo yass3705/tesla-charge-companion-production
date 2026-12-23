@@ -34,3 +34,8 @@ class Grid(unittest.TestCase):
   with self.assertRaises(ValueError):project(doc(),p)
   x=doc();x["directOffers"][0]["evseIds"]=["OTHER"]
   with self.assertRaises(ValueError):project(x,proof())
+
+class Recurring(unittest.TestCase):
+ def test_held_or_mismatched_future_pdf_never_imported(self):
+  from stage_belib_native import scheduled_pdf_payload
+  with self.assertRaises(ValueError):scheduled_pdf_payload({"schemaVersion":1,"status":"held"}, {})
