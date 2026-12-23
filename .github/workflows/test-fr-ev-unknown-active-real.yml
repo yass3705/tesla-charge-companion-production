@@ -1,0 +1,56 @@
+name: EV exact UNKNOWN active real proof
+on:
+  push:
+    branches: [fix/fr-ev-unknown-national-active-exact-consumer]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ev_fr_national_checkpoint.mjs
+            scripts/test_ev_fr_national_checkpoint.mjs
+      - run: node scripts/test_ev_fr_national_checkpoint.mjs
+  exact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: a203246a32286a8261d6afe4311dc0690da864f4
+          REQUESTED_LOT: '85'
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          bash -n scripts/ev_fr_automatic_stage.sh
+          bash -n scripts/ev_fr_national_auto_stage.sh
+          export REQUESTED_PARENT=$(git ls-remote --exit-code origin refs/heads/v9-public-data | cut -f1)
+          first="$RUNNER_TEMP/first"; repeat="$RUNNER_TEMP/repeat"
+          mkdir "$first" "$repeat"
+          bash scripts/ev_fr_automatic_stage.sh admission "$first"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false and .lot==85 and .additions==1 and .replacements==0 and .unknownNationalPriceProofCount==1 and .unknownNationalPricePolicy=="tcc/ev-fr-unknown-national-active-exact/v1" and .samples[0].offerId=="local-preview:FRECHECAWSH1"' "$first/admission.json"
+          python3 - "$first" <<'PY'
+          import sys,pathlib,gzip,json
+          base=pathlib.Path(sys.argv[1])/'code'
+          expected='FRECHECAWSH1'
+          staged=[]
+          for path in (base/'staged-update/snapshot-inputs/FR/platforms/electroverse').glob('t_*.json.gz'):
+              for offer in json.load(gzip.open(path))['emspOffers']:
+                  if offer['id']=='local-preview:'+expected:staged.append(offer)
+          assert len(staged)==1
+          v=staged[0]; proof=v['metadata']['nationalStatusProof']
+          assert v['metadata']['sourceStatus']=='UNKNOWN' and proof['pdc']==expected and proof['stationId']=='FRECHPCAWSH' and proof['siteAccess']=='open' and proof['nationalState']=='en_service' and proof['availabilityInferred'] is False
+          print('VERIFIED REAL EXACT',json.dumps({'evse':expected,'proof':proof,'pricing':v['pricing']}))
+          PY
+          bash scripts/ev_fr_automatic_stage.sh consume "$repeat"
+          cmp <(jq -S . "$first/admission.json") <(jq -S . "$repeat/admission.json")
+          echo "Native positive independently reproduced, no commit pushed"

@@ -28,7 +28,7 @@ cp issuer/scripts/ev_fr_{lot_review_queue,incremental_rehearsal,existing_replace
 cd code
 git clone -q --depth=2 --no-checkout --no-tags --filter=blob:none -b v9-public-data "$prod" production
 git -C production fetch --quiet --depth=2 origin "$TCC_TIP"
-git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/platforms/electroverse/
+git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /runtime/data/v9/france-static/manifest.json /runtime/data/v9/france-irve-dynamic-status.json.gz /snapshot-inputs/FR/platforms/electroverse/
 git -C production checkout -q --detach FETCH_HEAD
 curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
 curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
