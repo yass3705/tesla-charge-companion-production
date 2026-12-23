@@ -11,6 +11,8 @@ import zipfile
 
 from reve_partial_runtime import exact_overlay, historical_bindings, verify_checkpoint, FILES, NAME, sha
 
+from reve_source_receipt import FOOTER, row_for, matched, update, encode
+
 REPO = "yass3705/tesla-charge-companion-data-lab"
 WORKFLOW = 425938005
 TITLE = "V9 REVE bounded stream"
@@ -138,9 +140,18 @@ def prepare(base, target, run_id, *, follow_wait=False):
         return {"state":"no_verified_batch"}
     run, artifact = proofs
     prior_marker = manifest.get("reveOverlay") or {}
-    if int(prior_marker.get("runId") or 0) >= run_id:
+    if int(prior_marker.get("runId") or 0) > run_id:
         return {"state":"already_processed"}
     files = manifest["files"]
+    footer_bytes = (base / FOOTER).read_bytes()
+    if sha(footer_bytes) != files.get(FOOTER):
+        raise ValueError("Invalid live source-renewals digest")
+    footer = json.loads(footer_bytes)
+    def already_processed(current):
+        previous = int(prior_marker.get("runId") or 0)
+        return previous > current or (previous == current and matched(row_for(footer), prior_marker))
+    if already_processed(run_id):
+        return {"state":"already_processed"}
     local = base / PREFIX
     expected = {p[len(PREFIX):]: h for p,h in files.items() if p.startswith(PREFIX)}
     if set(expected) != {p.name for p in local.iterdir() if p.is_file()} or not all(
@@ -155,7 +166,7 @@ def prepare(base, target, run_id, *, follow_wait=False):
             wait_runs.append(run_id)
             run, artifact, archive, blobs, checkpoint = verified_parent(run, blobs, checkpoint)
             run_id = run["id"]
-            if int(prior_marker.get("runId") or 0) >= run_id:
+            if already_processed(run_id):
                 return {"state":"already_processed", "waitRuns":wait_runs}
     generation = checkpoint["generation"]
     delta, receipt = exact_overlay(local, archive, artifact, run_id=run_id, head=run["head_sha"],
@@ -163,8 +174,8 @@ def prepare(base, target, run_id, *, follow_wait=False):
                                    bridge=build_identity_bridge() if run_id > 49677624425 else None)
     if wait_runs:
         receipt["waitRuns"] = wait_runs
-    if not delta:
-        return receipt
+    if int(prior_marker.get("runId") or 0) == run_id and delta:
+        raise ValueError("Previously published REVE marker unexpectedly changed offers")
     if not delta.keys() <= expected.keys():
         raise ValueError("REVE delta exceeded live Spain assets")
     for name, body in delta.items():
@@ -172,6 +183,11 @@ def prepare(base, target, run_id, *, follow_wait=False):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(body)
         files[PREFIX + name] = sha(body)
+    footer_body = encode(update(footer, checkpoint, receipt))
+    footer_target = target / FOOTER
+    footer_target.parent.mkdir(parents=True, exist_ok=True)
+    footer_target.write_bytes(footer_body)
+    files[FOOTER] = sha(footer_body)
     manifest["reveOverlay"] = {key:receipt[key] for key in ("runId","artifactId","generation")}
     (target/"data-manifest.json").write_text(json.dumps(manifest,sort_keys=True,separators=(",",":"))+"\n")
     return receipt

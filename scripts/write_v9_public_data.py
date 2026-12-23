@@ -17,6 +17,9 @@ from retain_belib_latest import retain as retain_belib
 from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_fr_exact_direct_latest import retain as retain_fr_exact
 from retain_e55c_native import retain as retain_e55c
+from retain_bump_native import retain as retain_bump
+from retain_fr_official_scope import retain as retain_official_scope
+from reve_source_receipt import FOOTER, row_for as reve_row, matched as reve_matched, replace_row as replace_reve_row, validate as validate_reve_footer, encode as encode_reve_footer
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
 STATIC = "runtime/data/v9/spain-static/"
@@ -38,6 +41,12 @@ def scoped(items, prefix):
     return {k:v for k,v in items.items() if k.startswith(prefix)}
 
 
+def load_reve_footer(path, expected):
+    if digest(path) != expected:
+        raise ValueError("REVE source-renewals bytes differ from verified manifest")
+    return json.loads(path.read_bytes())
+
+
 def writer(target, source, *, delta=False):
     manifest = json.loads((source / "data-manifest.json").read_bytes())
     previous = target / "data-manifest.json"
@@ -49,15 +58,31 @@ def writer(target, source, *, delta=False):
         marker = manifest.get("reveOverlay") or {}
         if (type(marker.get("runId")) is not int or type(marker.get("artifactId")) is not int
                 or not DIGEST.fullmatch(str(marker.get("generation")))
-                or int((old.get("reveOverlay") or {}).get("runId") or 0) >= marker["runId"]
+                or int((old.get("reveOverlay") or {}).get("runId") or 0) > marker["runId"]
                 or {k:v for k,v in manifest.items() if k not in {"files","reveOverlay"}} !=
                    {k:v for k,v in old.items() if k not in {"files","reveOverlay"}}):
             raise ValueError("Invalid or stale REVE delta sequence")
         basemap = old["files"]
         changed = {k:v for k,v in files.items() if basemap.get(k) != v}
+        prior_marker = old.get("reveOverlay") or {}
+        same = prior_marker.get("runId") == marker["runId"]
+        offer_changes = {k for k in changed if k.startswith(OFFERS)}
+        if same and not changed:
+            raise ValueError("Invalid or stale REVE delta sequence")
         if (files.keys() != basemap.keys() or not changed or
-                OFFERS+"manifest.json" not in changed or not all(k.startswith(OFFERS) for k in changed)):
-            raise ValueError("Publication delta is not strictly Spain REVE offers")
+                (FOOTER in basemap and FOOTER not in changed) or
+                not all(k.startswith(OFFERS) or k == FOOTER for k in changed)
+                or (offer_changes and OFFERS+"manifest.json" not in offer_changes)
+                or (not offer_changes and FOOTER not in changed)):
+            raise ValueError("Publication delta is not strictly Spain REVE offers/receipt")
+        if same and (prior_marker != marker or offer_changes or FOOTER not in changed):
+            raise ValueError("Invalid or stale REVE delta sequence")
+        if FOOTER in changed:
+            before = load_reve_footer(target / FOOTER, basemap[FOOTER])
+            after = load_reve_footer(source / FOOTER, files[FOOTER])
+            if same and reve_matched(reve_row(before),marker):
+                raise ValueError("Invalid or stale REVE receipt sequence")
+            validate_reve_footer(before, after, marker)
     else:
         native_keep=retained(target,old,manifest) if old else set()
         if old:
@@ -104,6 +129,16 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in e55c_report.items()})
             if e55c_report:
                 print(json.dumps({'e55cLatestRetention':e55c_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            bump_report=retain_bump(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in bump_report.items()})
+            if bump_report:
+                print(json.dumps({'bumpLatestRetention':bump_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            official_scope_report=retain_official_scope(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in official_scope_report.items()})
+            if official_scope_report:
+                print(json.dumps({'officialScopeReceiptRetention':official_scope_report},separators=(',',':')))
         if old:
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:
@@ -129,6 +164,14 @@ def writer(target, source, *, delta=False):
                 del files[p]
             files.update(keep)
             manifest["reveOverlay"] = old["reveOverlay"]
+            if FOOTER in old_files and FOOTER in files:
+                previous_footer = load_reve_footer(target / FOOTER, old_files[FOOTER])
+                incoming_footer = load_reve_footer(source / FOOTER, files[FOOTER])
+                # The Spain offer group remains the active generation, so its
+                # receipt must survive unrelated full-data publications as well.
+                body = encode_reve_footer(replace_reve_row(incoming_footer, reve_row(previous_footer)))
+                (source / FOOTER).write_bytes(body)
+                files[FOOTER] = digest(source / FOOTER)
             changed = {k:v for k,v in files.items() if k not in keep and k not in native_keep}
         else:
             changed = {k:v for k,v in files.items() if k not in native_keep}

@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from reve_partial_runtime import overlay_verified, historical_bindings, sha
 from write_v9_public_data import writer, STATIC, OFFERS
+from reve_source_receipt import FOOTER, update as update_reve_receipt, encode as encode_reve_footer
 
 RECEIPT={"sourceRetrievedAt":"2026-12-16T13:00:00Z","runId":12,"artifactId":42,"generation":"a"*64}
 class Mem:
@@ -152,3 +153,61 @@ class TestWriter(unittest.TestCase):
                              ["stable",["national"],"station"])
             self.assertEqual((base/self.fr).read_bytes(),b"France byte-for-byte")
             self.assertEqual((base/self.static).read_bytes(),b"trusted static")
+
+    def footer(self):
+        return {"sources":[
+            {"id":"fr-other","countries":["FR"],"served":{"sourceRetrievedAt":"2026-12-01T10:00:00Z"}},
+            {"id":"spain-reve-offers","countries":["ES"],"disposition":"partial",
+             "served":{"source":"ES:reve_stream","runId":11,"artifactId":41,"generation":"b"*64,
+                       "sourceRetrievedAt":"2026-12-15T12:00:00Z"}},
+        ]}
+    def receipt(self):
+        return {**RECEIPT,"source":"ES:reve_stream","head":"c"*40,
+                "complete":False,"state":"partial","archiveSha256":"d"*64,
+                "cycleId":4,"published":False}
+    def new_footer(self):
+        return update_reve_receipt(self.footer(),self.receipt(),
+                                   {"counts":{"identical_preserved":1}, "offersAfter":1})
+    def test_receipt_only_backfill_then_idempotence(self):
+        with tempfile.TemporaryDirectory() as d:
+            base,patch=Path(d)/"base",Path(d)/"patch"
+            marker={"runId":12,"artifactId":42,"generation":"a"*64}
+            entries={self.name:b"same",self.tile:b"same",self.static:b"static",self.fr:b"fr",
+                     FOOTER:encode_reve_footer(self.footer())}
+            self.install(base,entries,marker)
+            self.install(patch,{**entries,FOOTER:encode_reve_footer(self.new_footer())},marker)
+            writer(base,patch,delta=True)
+            self.assertEqual((base/self.tile).read_bytes(),b"same")
+            self.assertEqual((base/self.fr).read_bytes(),b"fr")
+            self.assertEqual(json.loads((base/FOOTER).read_bytes()),self.new_footer())
+            with self.assertRaisesRegex(ValueError,"stale"):
+                writer(base,patch,delta=True)
+    def test_receipt_only_rejects_non_reve_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            base,patch=Path(d)/"base",Path(d)/"patch"
+            marker={"runId":12,"artifactId":42,"generation":"a"*64}
+            entries={self.name:b"same",self.tile:b"same",self.static:b"static",self.fr:b"fr",
+                     FOOTER:encode_reve_footer(self.footer())}
+            self.install(base,entries,marker)
+            bad=self.new_footer()
+            bad["sources"][0]["served"]["sourceRetrievedAt"]="2026-12-16T13:00:00Z"
+            self.install(patch,{**entries,FOOTER:encode_reve_footer(bad)},marker)
+            with self.assertRaisesRegex(ValueError,"another source"):
+                writer(base,patch,delta=True)
+    def test_global_retention_preserves_exact_receipt_and_keeps_other_updates(self):
+        with tempfile.TemporaryDirectory() as d:
+            base,patch=Path(d)/"base",Path(d)/"patch"
+            marker={"runId":12,"artifactId":42,"generation":"a"*64}
+            prior=self.new_footer()
+            self.install(base,{self.name:b"same",self.tile:b"same",self.static:b"static",self.fr:b"fr",
+                               FOOTER:encode_reve_footer(prior)},marker)
+            incoming=self.footer()
+            incoming["sources"][0]["served"]["sourceRetrievedAt"]="2026-12-16T14:00:00Z"
+            self.install(patch,{self.name:b"stale",self.tile:b"stale",self.static:b"static",self.fr:b"new fr",
+                                FOOTER:encode_reve_footer(incoming)})
+            writer(base,patch)
+            result=json.loads((base/FOOTER).read_bytes())["sources"]
+            self.assertEqual(result[0],incoming["sources"][0])
+            self.assertEqual(result[1],prior["sources"][1])
+            self.assertEqual((base/self.tile).read_bytes(),b"same")
+            self.assertEqual((base/self.fr).read_bytes(),b"new fr")
