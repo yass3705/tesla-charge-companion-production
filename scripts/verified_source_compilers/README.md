@@ -1,0 +1,1 @@
+Both compilers are exact source copies from Data Lab f8c14d4e2c1ef09ec84519b4a41a97c104fe2dd3 (scripts/{zephyre,zewatt}/compile_*_v9_offers.mjs). No supplier calls; replay archived raw input and compare all compiled business fields except generatedAt.
