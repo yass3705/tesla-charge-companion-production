@@ -1,4 +1,4 @@
-name: France signed display access proof offline
+name: France native public access packaging audit
 on:
   push:
     branches: [review/fr-national-active-impact]
@@ -9,40 +9,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .github/workflows
       - run: |
           set -euo pipefail
-          ref=a610f21e9ce2ed055b9f7ce2b5f0c6bfc0681611
-          base=https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$ref
-          wd=$(mktemp -d)
-          cd "$wd"
-          for file in current.json data-manifest.json runtime/data/v9/france-display-proof.json.gz snapshot-inputs/FR/irve-renewal.json; do
-            mkdir -p "$(dirname "$file")"
-            curl -fsSL --max-time 120 "$base/$file" -o "$file"
-          done
-          python3 - <<'PY'
-          import hashlib,json,gzip,pathlib
-          p=json.load(open('current.json')); m=pathlib.Path('data-manifest.json').read_bytes()
-          assert hashlib.sha256(m).hexdigest()==p['manifestSha256']; files=json.loads(m)['files']
-          for path in ['runtime/data/v9/france-display-proof.json.gz','snapshot-inputs/FR/irve-renewal.json']:
-              assert hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()==files[path]
-          x=json.load(gzip.open('runtime/data/v9/france-display-proof.json.gz'))
-          def shape(v,d=0):
-              if d>=3:return type(v).__name__
-              if isinstance(v,dict):return {'type':'dict','length':len(v),'keys':{k:shape(v[k],d+1) for k in list(v)[:20]}}
-              if isinstance(v,list):return {'type':'list','length':len(v),'first':shape(v[0],d+1) if v else None}
-              return type(v).__name__
-          print('VERIFIED shape',json.dumps(shape(x),ensure_ascii=False))
-          print('proof hash',files['runtime/data/v9/france-display-proof.json.gz'])
-          def find(v,path=()):
-              if isinstance(v,dict):
-                  for k,o in v.items():
-                      if 'FRECHPCAWSH' in str(k) or 'FRECHECAWSH1' in str(k): print('exact',path,k,json.dumps(o)[:2000])
-                      elif isinstance(o,str) and o in ['FRECHPCAWSH','FRECHECAWSH1']: print('exact value',path,k,json.dumps(v)[:2000])
-                      elif isinstance(o,(dict,list)):find(o,path+(k,))
-              elif isinstance(v,list):
-                  if any(isinstance(i,str) and i in ['FRECHPCAWSH','FRECHECAWSH1'] for i in v):print('exact list',path,json.dumps(v)[:2000])
-                  else:
-                      for i,o in enumerate(v):
-                          if isinstance(o,(dict,list)):find(o,path+(i,))
-          find(x)
-          PY
+          rg -n -C 3 'site-access\.json|france-display-source\.csv|irve-renewal\.json|france-irve-dynamic-status\.json\.gz' scripts .github/workflows | head -250
