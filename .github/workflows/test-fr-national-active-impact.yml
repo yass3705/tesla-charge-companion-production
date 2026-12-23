@@ -1,0 +1,69 @@
+name: France active national scope impact offline
+on:
+  push:
+    branches: [review/fr-national-active-impact]
+permissions:
+  contents: read
+jobs:
+  census:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: a610f21e9ce2ed055b9f7ce2b5f0c6bfc0681611
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /current.json
+            /data-manifest.json
+            /snapshot-inputs/FR/irve-renewal.json
+            /runtime/data/v9/france-irve-dynamic-status.json.gz
+            /runtime/data/v9/france-static/all.json.gz
+            /snapshot-inputs/FR/platforms/electroverse/
+      - run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,gzip,json,pathlib,re,collections
+          def read(p):return pathlib.Path(p).read_bytes()
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          pointer=json.loads(read('current.json')); outer=read('data-manifest.json')
+          assert pointer['manifestSha256']==sha(outer)
+          files=json.loads(outer)['files']
+          def pinned(p):
+              b=read(p); assert sha(b)==files[p]; return b
+          dynamic='runtime/data/v9/france-irve-dynamic-status.json.gz'
+          static='runtime/data/v9/france-static/all.json.gz'
+          irve=json.loads(pinned('snapshot-inputs/FR/irve-renewal.json'))
+          assert sha(pinned(dynamic))==irve['dynamicSha256'] and sha(pinned(static))==irve['allSha256']
+          d=json.loads(gzip.decompress(pinned(dynamic)))
+          def n(x):return re.sub('[^A-Z0-9]','',str(x).upper())
+          active=collections.Counter(n(x) for x in d['enServicePdcIds'])
+          nonactive=collections.defaultdict(set)
+          for x in d['records']:nonactive[n(x['id_pdc_itinerance'])].add(x['etat_pdc'])
+          def state(k):
+              if active[k]>1 or (active[k] and k in nonactive) or len(nonactive[k])>1:return 'ambiguous'
+              if active[k]==1:return 'en_service'
+              if k in nonactive:return next(iter(nonactive[k])) if nonactive[k] else 'missing'
+              return 'missing'
+          # Preserve any existing offer: this is a scope census only.
+          prefix='snapshot-inputs/FR/platforms/electroverse/'
+          inner=json.loads(pinned(prefix+'manifest.json'))
+          counts=collections.Counter(); bystatus=collections.Counter(); unique={}
+          for t in inner['tiles']:
+              b=pinned(prefix+t['file']);assert sha(b)==t['sha256']
+              rows=json.loads(gzip.decompress(b))['emspOffers']
+              for row in rows:
+                  ids=row.get('evseIds') or []
+                  if len(ids)!=1:
+                      counts['non-single-scope']+=1
+                      continue
+                  key=n(ids[0]); st=state(key); counts[st]+=1;unique[key]=st
+                  ss=row.get('metadata',{}).get('sourceStatus') or 'not_observed'
+                  if ss not in ('AVAILABLE','CHARGING','UNKNOWN','OUTOFORDER','OFFLINE','OUT_OF_ORDER','OUT_OF_SERVICE','INOPERATIVE','REMOVED'):ss='other_or_missing'
+                  bystatus[(ss,st)]+=1
+          print('exact signed dynamic',irve['dynamicSha256'],'active_unique',sum(x==1 for x in active.values()),'dynamic_states',d['states'])
+          print('served exact-single offer counts',dict(counts))
+          print('served unique PDC by national state',dict(collections.Counter(unique.values())))
+          print('provider_status × national',json.dumps([{'sourceStatus':k[0],'national':k[1],'offers':v} for k,v in sorted(bystatus.items())]))
+          PY
