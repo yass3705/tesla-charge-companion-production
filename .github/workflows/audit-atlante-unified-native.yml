@@ -1,0 +1,29 @@
+name: Audit fresh unified Atlante tariff archive
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/audit-atlante-unified-native.yml"
+      - "scripts/audit_atlante_native.py"
+      - "scripts/verify_atlante_native.cjs"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_DATA: ${{ runner.temp }}/public-data
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --single-branch --branch v9-public-data https://github.com/yass3705/tesla-charge-companion-production.git "$PUBLIC_DATA"
+          cmp "$PUBLIC_DATA/runtime/assets/v9/adapters/legacy-direct-stations.js" runtime-owned/assets/v9/adapters/legacy-direct-stations.js
+          cmp "$PUBLIC_DATA/runtime/assets/v9/adapters/atlante-italy-exact.js" runtime-overrides/assets/v9/adapters/atlante-italy-exact.js
+          python3 scripts/audit_atlante_native.py
