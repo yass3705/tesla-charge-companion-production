@@ -1,0 +1,92 @@
+name: Electra homogeneous exact France tariff admission
+on:
+  push:
+    branches: [qualify/electra-homogeneous-scoped-20261223]
+  workflow_dispatch:
+    inputs:
+      publication:
+        type: boolean
+        default: false
+      qualification:
+        type: string
+        required: true
+        description: Exact qualification artifact ID
+permissions: {}
+jobs:
+  qualify:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.publication)
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_stage_electra_scoped.py -v
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: ca3110921e6cd18084b7c5c193686510ad2490d0
+          path: lab
+          persist-credentials: false
+          sparse-checkout: data/platforms/electra/qualified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/electra_scoped_publication.sh qualify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: electra-scoped-qualification
+          path: electra-scoped-report.json
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publication &&
+      inputs.qualification == '17674062923' &&
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.ref == 'refs/heads/main' && github.actor == 'yass3705' &&
+      github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_stage_electra_scoped.py -v
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: yass3705/tesla-charge-companion-data-lab
+          ref: ca3110921e6cd18084b7c5c193686510ad2490d0
+          path: lab
+          persist-credentials: false
+          sparse-checkout: data/platforms/electra/qualified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/electra_scoped_publication.sh publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: electra-scoped-published
+          path: electra-scoped-report.json
+          retention-days: 30
+  verify-live:
+    needs: publish
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - run: node tests/runtime-electra-scoped-live.mjs

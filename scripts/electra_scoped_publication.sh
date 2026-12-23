@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mode="$1"
+[[ "$mode" == qualify || "$mode" == publish ]]
+workspace="$GITHUB_WORKSPACE"
+repo=https://github.com/yass3705/tesla-charge-companion-production.git
+lab=yass3705/tesla-charge-companion-data-lab
+receipt="$workspace/lab/data/platforms/electra/qualified/electra-homogeneous-20261223.json"
+[[ "$(git -C "$workspace/lab" rev-parse HEAD)" == "ca3110921e6cd18084b7c5c193686510ad2490d0" ]]
+# The exact official successful independent audit is bound to the committed business-only receipt.
+gh api "repos/$lab/actions/runs/51360077651" --jq '[.status,.conclusion,.head_sha]|join(" ")' | grep -Fx "completed success 59bf27ff069c42a1c4f74b1d185997be66b8147c"
+gh api "repos/$lab/actions/artifacts/17674062923" --jq '[.digest,.workflow_run.id,.workflow_run.head_sha]|join(" ")' | grep -Fx "sha256:93ad065b43f5b1eb8e34e9c035fa6e0abcea23e1e78d148e573158054c189b57 51360077651 59bf27ff069c42a1c4f74b1d185997be66b8147c"
+tip() { git ls-remote --exit-code "$repo" refs/heads/v9-public-data | cut -f1; }
+parent=$(tip)
+work=$(mktemp -d)
+git clone -q --filter=blob:none --single-branch --no-checkout --depth=2 -b v9-public-data "$repo" "$work/data"
+git -C "$work/data" sparse-checkout set --no-cone /data-manifest.json /current.json /runtime/data/v9/france-static/all.json.gz /snapshot-inputs/FR/irve-source-review.json.gz /snapshot-inputs/FR/platforms/electra/
+git -C "$work/data" checkout -q v9-public-data
+[[ "$(git -C "$work/data" rev-parse HEAD)" == "$parent" ]]
+report="$workspace/electra-scoped-report.json"
+python3 "$workspace/scripts/stage_electra_scoped.py" "$work/data" "$receipt" --out "$report"
+cd "$work/data"
+# Compare stage diff to declared scoped paths, independently verify all other manifest entries unchanged.
+python3 - "$report" <<'PY'
+import json,subprocess,sys
+r=json.load(open(sys.argv[1]));new=json.load(open("data-manifest.json"));old=json.loads(subprocess.check_output(["git","show","HEAD:data-manifest.json"]))
+changes={k for k in new["files"] if new["files"][k]!=old["files"].get(k)}
+assert set(new["files"])==set(old["files"]) and changes==set(r["paths"])
+assert {k:v for k,v in old.items() if k!="files"}=={k:v for k,v in new.items() if k!="files"}
+assert all(p.startswith("snapshot-inputs/FR/platforms/electra/") or p=="snapshot-inputs/FR/irve-source-review.json.gz" for p in changes)
+assert 0<=r["added"]<=104
+PY
+[[ "$(tip)" == "$parent" ]] || { echo "Public data advanced; rerun exact qualification on current parent"; exit 1; }
+if [[ "$mode" == qualify ]]; then
+  jq -e '.added==104 and (.held|length)==0' "$report"
+  exit 0
+fi
+if [[ "$(jq -r '.added' "$report")" == 0 ]]; then
+  echo "Already admitted; no public change"
+  exit 0
+fi
+[[ "$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+for state in queued in_progress waiting pending requested; do
+  gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" | jq -e --argjson own "$GITHUB_RUN_ID" '
+    .total_count == (.workflow_runs|length) and
+    ([.workflow_runs[]|select(.id!=$own)|select((.path|split("@")[0]) as $p |
+      ($p==".github/workflows/deploy-v9-global-mac-preview.yml" or $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch")))]|length==0)' >/dev/null
+done
+git config user.name 'github-actions[bot]'
+git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+git add data-manifest.json snapshot-inputs/FR/platforms/electra/ snapshot-inputs/FR/irve-source-review.json.gz
+git commit -qm "Publish verified Electra homogeneous single-grid price additions"
+revision=$(git rev-parse HEAD)
+digest=$(sha256sum data-manifest.json | awk '{print $1}')
+jq -cn --arg revision "$revision" --arg digest "$digest" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > current.json
+git add current.json
+git commit -qm "Advance exact public data pointer for Electra scoped rates"
+next=$(git rev-parse HEAD)
+[[ "$(git rev-parse HEAD^^)" == "$parent" && "$(tip)" == "$parent" ]]
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0=credential.helper
+export GIT_CONFIG_VALUE_0='!gh auth git-credential'
+git push "$repo" "$next:refs/heads/v9-public-data"
+[[ "$(tip)" == "$next" ]]
+jq --arg rev "$revision" --arg parent "$parent" --arg next "$next" --arg digest "$digest" '.+{revision:$rev,publicParent:$parent,pointerCommit:$next,manifestSha256:$digest}' "$report" > "$report.tmp"
+mv "$report.tmp" "$report"
+cat "$report"
