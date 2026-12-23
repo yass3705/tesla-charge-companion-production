@@ -85,11 +85,18 @@ def source_archive(source,art):
     rawpath="data/"+slug+"/france/current/"+slug+".json.gz"
     sumpath="data/"+slug+"/france/current/summary.json"
     offerspath="v9-production-runtime/data/v9/france-"+slug+"-offers.json"
-    if set(files)!={rawpath,sumpath,offerspath}:raise ValueError("unexpected native source payload members "+str(sorted(files)))
+    archived_compiler="scripts/"+slug+"/compile_"+slug+"_v9_offers.mjs"
+    archived_extractor="scripts/"+slug+"/extract_"+slug+"_france.mjs"
+    if set(files)!={rawpath,sumpath,offerspath,archived_compiler,archived_extractor}:
+        raise ValueError("unexpected native source payload members "+str(sorted(files)))
+    # These are retained source provenance, not executable inputs. Re-run
+    # only the locally approved pinned compiler on independently signed raw.
+    pinned=(Path(__file__).with_name("verified_source_compilers")/(slug+".mjs")).read_bytes()
+    archived_compiler_matches=(sha(pinned)==sha(files[archived_compiler]))
     raw=json.loads(gzip.decompress(files[rawpath]));summary=json.loads(files[sumpath]);offers=json.loads(files[offerspath])
     excluded=replay_source(raw,summary,offers,source)
     receipt={"source":source,"artifactId":art["id"],"runId":meta["id"],"sourceCommit":meta["head_sha"],"archiveSHA256":art["digest"].removeprefix("sha256:"),
-      "sourceRetrievedAt":summary["generatedAt"],"sourceFiles":{p:sha(b) for p,b in files.items()}}
+      "sourceRetrievedAt":summary["generatedAt"],"archivedCompilerMatchesPinned":archived_compiler_matches,"pinnedCompilerSHA":sha(pinned),"sourceFiles":{p:sha(b) for p,b in files.items()}}
     return offers,excluded,receipt
 
 NATIONAL="runtime/data/v9/france-static/all.json.gz"
