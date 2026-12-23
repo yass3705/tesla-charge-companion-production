@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'rc=$?; echo "Electra publication halted at line $LINENO (exit $rc)" >&2; exit "$rc"' ERR
 mode="$1"
 [[ "$mode" == qualify || "$mode" == publish ]]
 workspace="$GITHUB_WORKSPACE"
@@ -31,32 +32,36 @@ assert all(p.startswith("snapshot-inputs/FR/platforms/electra/") or p=="snapshot
 assert 0<=r["added"]<=104
 PY
 [[ "$(tip)" == "$parent" ]] || { echo "Public data advanced; rerun exact qualification on current parent"; exit 1; }
-if [[ "$mode" == qualify ]]; then
-  jq -e '.added==104 and (.held|length)==0' "$report"
-  exit 0
-fi
 if [[ "$(jq -r '.added' "$report")" == 0 ]]; then
   echo "Already admitted; no public change"
   exit 0
 fi
-[[ "$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+main=$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)
+echo "Main reference: $main; workflow: $GITHUB_SHA; public parent: $parent"
+if [[ "$mode" == publish ]]; then [[ "$main" == "$GITHUB_SHA" ]]; fi
 for state in queued in_progress waiting pending requested; do
-  gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" | jq -e --argjson own "$GITHUB_RUN_ID" '
-    .total_count == (.workflow_runs|length) and
-    ([.workflow_runs[]|select(.id!=$own)|select((.path|split("@")[0]) as $p |
-      ($p==".github/workflows/deploy-v9-global-mac-preview.yml" or $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch")))]|length==0)' >/dev/null
+  gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$state&per_page=100" > "$work/guard.json"
+  jq -c --argjson own "$GITHUB_RUN_ID" --arg state "$state" '{state:$state,total:.total_count,received:(.workflow_runs|length),blocked:[.workflow_runs[]|select(.id!=$own)|select((.path|split("@")[0]) as $p | ($p==".github/workflows/deploy-v9-global-mac-preview.yml" or $p==".github/workflows/deploy-exact-reve-ui-handoff.yml" or ($p==".github/workflows/deploy-v9-iphone-preview.yml" and .event=="workflow_dispatch")))|{id,path,event,status}]}' "$work/guard.json" | tee "$work/safe-guard.json"
+  jq -e '.total==.received and (.blocked|length)==0' "$work/safe-guard.json" >/dev/null
 done
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 git add data-manifest.json snapshot-inputs/FR/platforms/electra/ snapshot-inputs/FR/irve-source-review.json.gz
 git commit -qm "Publish verified Electra homogeneous single-grid price additions"
+echo "Staged data commit $(git rev-parse HEAD)"
 revision=$(git rev-parse HEAD)
 digest=$(sha256sum data-manifest.json | awk '{print $1}')
 jq -cn --arg revision "$revision" --arg digest "$digest" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > current.json
 git add current.json
 git commit -qm "Advance exact public data pointer for Electra scoped rates"
 next=$(git rev-parse HEAD)
+echo "Staged pointer $next, expected parent $parent"
 [[ "$(git rev-parse HEAD^^)" == "$parent" && "$(tip)" == "$parent" ]]
+if [[ "$mode" == qualify ]]; then
+  jq -e '.added==104 and (.held|length)==0' "$report"
+  echo "Verified local stage and pointer; no remote write"
+  exit 0
+fi
 export GIT_CONFIG_COUNT=1
 export GIT_CONFIG_KEY_0=credential.helper
 export GIT_CONFIG_VALUE_0='!gh auth git-credential'

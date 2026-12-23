@@ -1,7 +1,7 @@
 name: Electra homogeneous exact France tariff admission
 on:
   push:
-    branches: [qualify/electra-homogeneous-scoped-20261223]
+    branches: [qualify/electra-homogeneous-scoped-20261223, qualify/electra-homogeneous-guard-20261223]
   workflow_dispatch:
     inputs:
       publication:
