@@ -6,6 +6,7 @@ const repo=1389080856,workflow=464106426,path='.github/workflows/ev-fr-native-au
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 export function verifyUpstream(run,proof,{id,mode}){
  assert(String(run.id)===String(id)&&run.repository.id===repo&&run.head_repository.id===repo&&run.workflow_id===workflow&&run.path===path&&run.head_branch==='main'&&hex(run.head_sha)&&run.run_attempt===1&&['push','schedule','workflow_dispatch'].includes(run.event),'RELAY_UPSTREAM_ORIGIN');
+ if(run.event==='workflow_dispatch')assert((run.actor?.id===302232195&&run.actor?.login==='yass3705'||run.actor?.id===41898282&&run.actor?.login==='github-actions[bot]')&&run.triggering_actor?.id===run.actor.id&&run.triggering_actor?.login===run.actor.login,'RELAY_DISPATCH_ACTOR');
  assert(proof.total_count===proof.jobs.length&&proof.jobs.length>0&&new Set(proof.jobs.map(x=>x.id)).size===proof.jobs.length&&new Set(proof.jobs.map(x=>x.name)).size===proof.jobs.length&&proof.jobs.every(x=>x.run_id===run.id&&x.run_attempt===1&&x.head_sha===run.head_sha),'RELAY_JOB_ORIGIN');
  const jobs=new Map(proof.jobs.map(x=>[x.name,x])),q=jobs.get('qualify'),p=jobs.get('publish'),e=jobs.get('environment-probe'),r=jobs.get('native-relay');
  assert(q?.status==='completed'&&q.conclusion==='success'&&q.steps?.some(x=>x.name==='Replay genuine saved source and qualify first admissible delta'&&x.status==='completed'&&x.conclusion==='success'),'RELAY_QUALIFICATION_NOT_SUCCESSFUL');

@@ -6,7 +6,7 @@ on:
     branches: [main]
   push:
     branches: [review/ev-fr-native-relay, review/ev-fr-native-resilience, review/ev-fr-native-self-relay]
-    paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs]
+    paths: [.github/workflows/ev-fr-native-auto-relay.yml, .github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
 permissions: {}
 concurrency:
   group: ev-fr-native-integration-relay-${{ github.ref }}
@@ -89,6 +89,7 @@ jobs:
           sparse-checkout: |
             scripts/ev_fr_native_relay.sh
             scripts/ev_fr_native_relay_policy.mjs
+            scripts/ev_fr_native_control_guard.sh
       - name: Request next qualification from genuine native backlog or new complete event
         env:
           GH_TOKEN: ${{ github.token }}
