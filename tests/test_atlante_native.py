@@ -27,3 +27,26 @@ class Native(unittest.TestCase):
         self.assertEqual(proof["heldReasons"]["changed_physical_profile"],1)
         self.assertEqual(out["locations"][0]["connectors"][1]["pricePerKwhEur"],.3)
         self.assertEqual(self.runtime("IT",old,out,admitted)["mergedRules"],3)
+
+class Retention(unittest.TestCase):
+    def test_only_exact_country_latest_data_carried(self):
+        import tempfile
+        from retain_atlante_latest import retain
+        from stage_atlante_native import ROUTES,REGISTRY,RENEWALS,ADAPTERS
+        from stage_verified_uk_pcpr import sha,encode
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            frid,frpath,_=ROUTES["FR"];itid,itpath,_=ROUTES["IT"]
+            reg={"sources":[{"id":rid,"countries":[code],"active":True,"adapter":ADAPTERS[code],"path":"../"+path}
+                            for code,(rid,path,party) in ROUTES.items()]}
+            a={REGISTRY:encode(reg),frpath:b"latest-fr",itpath:b"old-it"}
+            oldrow={"id":frid,"countries":["FR"],"disposition":"partial","served":{"artifactId":1,"files":{frpath:sha(a[frpath])},"derived":{"policy":"atlante_exact_country_retained_v1"}}}
+            a[RENEWALS]=encode({"sources":[oldrow,{"id":itid,"countries":["IT"]}]})
+            b={REGISTRY:a[REGISTRY],frpath:b"stale-fr",itpath:b"new-it",RENEWALS:encode({"sources":[{"id":frid,"countries":["FR"]},{"id":itid,"countries":["IT"]}]})}
+            for p,v in b.items():
+                target=root/p;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(v)
+            changed=retain(root,{p:sha(v) for p,v in a.items()},{p:sha(v) for p,v in b.items()},a.__getitem__)
+            self.assertEqual(set(changed),{frpath,RENEWALS})
+            self.assertEqual((root/frpath).read_bytes(),a[frpath])
+            self.assertEqual((root/itpath).read_bytes(),b[itpath])
+            self.assertEqual(json.loads((root/RENEWALS).read_bytes())["sources"][0],oldrow)
