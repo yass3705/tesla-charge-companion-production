@@ -110,21 +110,26 @@ def bind_national(rows,doc,excluded,source):
             aliases=[g[0],*(g[6] or [])]
             for k in set(compact(x) for x in aliases)&keys:
                 found.setdefault(k,{})[(str(s[0]),str(g[0]))]={"stationId":s[0],"name":s[1],"operator":str(s[5]),"kind":str(g[2]).upper(),"power":g[3]}
-    accepted=set();withdrawn=set();sample=None;reasons={}
+    accepted=set();withdrawn=set();sample=None;reasons={};shared_same_site=0
     for k in keys:
         match=list(found.get(k,{}).values())
         reason=None
         if not match:reason="absent_current_national_id"
-        elif len(match)!=1:reason="ambiguous_current_national_id"
+        elif len({str(h["stationId"]) for h in match})!=1:reason="ambiguous_current_national_id"
         else:
             h=match[0]
-            operator=compact(h["operator"])
-            if not (("ZEPHYRE" in operator or operator=="FRZP1") if slug=="zephyre" else ("ZEWATT" in operator or operator=="FRZWO")):
+            operators={compact(z["operator"]) for z in match}
+            if not all((("ZEPHYRE" in o or o=="FRZP1") if slug=="zephyre" else ("ZEWATT" in o or o=="FRZWO")) for o in operators):
                 reason="national_operator_mismatch"
             elif k in target:
                 kind=str(target[k][1].get("metadata",{}).get("currentType") or "").upper()
-                if kind in {"AC","DC"} and kind!=h["kind"]:
+                # Exact EVSE repeated across configurations of the same
+                # physical station is not a second station identity. Ze-Watt
+                # publishes one complete guest price grid for that native
+                # EVSE, not a separate price by connector configuration.
+                if kind in {"AC","DC"} and any(kind!=z["kind"] for z in match):
                     reason="national_connector_type_mismatch"
+            if reason is None and len(match)>1:shared_same_site+=1
         if reason:
             reasons[reason]=reasons.get(reason,0)+1;continue
         if k in target:
@@ -142,7 +147,7 @@ def bind_national(rows,doc,excluded,source):
             result["directOffers"].append(row)
     if not accepted:raise ValueError("no valid current national scope")
     return result,withdrawn,{"nativePriced":len(target),"currentNationalExact":len(accepted),"nativeNotAdmitted":len(target)-len(accepted),
-        "withdrawnCurrentNational":len(withdrawn),"reasons":reasons,"sample":sample}
+        "withdrawnCurrentNational":len(withdrawn),"sharedSamePhysicalStation":shared_same_site,"reasons":reasons,"sample":sample}
 
 def merge(old,new,source,excluded):
     before=exact(old,source);after=exact(new,source)

@@ -29,3 +29,13 @@ class Native(unittest.TestCase):
   out,withdrawn,p=bind_national(rows,src,set(),S)
   self.assertEqual(set(exact(out,S)),{"FRZP1EA"})
   self.assertEqual(p["reasons"],{"national_operator_mismatch":1,"national_connector_type_mismatch":1})
+
+ def test_repeat_same_station_config_is_not_second_physical_identity(self):
+  src=doc(["FR*ZP1*EA"])
+  cfg=lambda id:[id,"label","AC",22,1,[],["FR*ZP1*EA"]]
+  rows=[["1","name","addr",48,2,"Zephyre",1,[],[cfg("cfg1"),cfg("cfg2")]]]
+  out,withdrawn,p=bind_national(rows,src,set(),S)
+  self.assertEqual(p["currentNationalExact"],1)
+  self.assertEqual(p["sharedSamePhysicalStation"],1)
+  rows.append(["2","name2","addr2",48,2,"Zephyre",1,[],[cfg("cfg3")]])
+  with self.assertRaises(ValueError):bind_national(rows,src,set(),S)
