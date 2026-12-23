@@ -9,6 +9,8 @@ DATA="data-manifest.json"
 POINTER="current.json"
 SCOPE="owner_approved_homogeneous_single_complete_tariff_group"
 MARKER="homogeneous_whole_station_single_complete_grid"
+ALIAS_SCOPE="owner_approved_homogeneous_no_physical_mapping"
+ALIAS_MARKER="homogeneous_whole_station_country_prefix_exact_set"
 def sha(b):return hashlib.sha256(b).hexdigest()
 def encode(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()
 def norm(x):return re.sub(r"[ *-]","",unicodedata.normalize("NFKC",x).upper()) if isinstance(x,str) and re.fullmatch(r"[A-Za-z0-9 *-]+",x) else ""
@@ -49,7 +51,32 @@ def pure_energy(t):
     return rate
 def price(rate):
     return {"type":"rules","rules":[{"scope":"allDay","start":"00:00","end":"24:00","billing":"kwh","currency":"EUR","pricePerKwh":rate,"chargePerMinute":0,"connectionFee":0,"idlePerMinute":0,"congestionTimePerMinute":0,"congestionStartSoc":80,"congestionThresholdSource":"default_soc80","ocpiCongestionDurationBands":[],"afterMinutesRate":0,"afterMinutesThreshold":0,"afterMinutesComponent":None,"days":None,"ocpiDurationBands":[]}]}
+def prefix_zunder(x):
+    if not isinstance(x,str):return ""
+    q=unicodedata.normalize("NFKC",x).upper()
+    if not re.fullmatch(r"[A-Z0-9 .*/:_-]+",q):return ""
+    k=re.sub(r"[ .*/:_-]","",q)
+    return "FR"+k[2:] if re.fullmatch(r"ESZUNEFR[0-9]{4}ER[0-9]{2}",k) else ""
+def verified_group_alias(r,byp,bys):
+    if r["scope"]!=ALIAS_SCOPE or r["sourceArtifactId"]!=17670985073 or r["sourceRunId"]!=51341324432 or r["sourceGzipSha256"]!="b92e3ebf606623bd2d0655ba9354811fe856c92ce1edd81369c5502b449a084b":raise ValueError("alias source proof")
+    if r["physicalCorrespondenceInferred"] is not False or r["availabilityInferred"] is not False or r["codeEvidenceClass"]!="country_prefix_only_exact_full_set_not_physical_claim" or r["sourceOperator"].casefold()!="zunder" or r["irveOperator"].casefold()!="zunder":raise ValueError("alias exclusion")
+    ids=[m["pdc"] for m in r["memberProofs"]]; eligible=r["eligibleMembers"];sid=r["stationId"];units=r["sourceUnits"]
+    transformed=[prefix_zunder(e["evseId"]) for e in units]
+    if len(units)!=r["sourceGroupCount"] or len(ids)!=len(set(ids)) or len(ids)!=len(units) or len({e["id"] for e in units})!=len(units) or not all(transformed) or sorted(transformed)!=r["countryPrefixNormalizedSet"] or set(transformed)!=set(ids) or set(ids)!=bys[sid] or not eligible or len(set(eligible))!=len(eligible) or not set(eligible)<=set(ids):raise ValueError("alias whole station count or normalized set changed")
+    if r["connector"]!="combo-ccs-eu" or r["powerKw"]!=400 or not 0<=r["distanceM"]<=10:raise ValueError("alias profile")
+    rate=pure_energy(r["tariff"]); out={}
+    for m in r["memberProofs"]:
+        k=m["pdc"]
+        if len(byp[k])!=1 or norm(m["irveRawCode"])!=k:raise ValueError("alias target collision")
+        row,g,raw=byp[k][0]
+        if (row[0],row[1],row[2],row[5],row[3:5])!=(sid,r["irveName"],r["irveAddress"],r["irveOperator"],r["irveCoordinates"]):raise ValueError("alias site changed")
+        if profile(g)!=(r["connector"],r["powerKw"]) or m["connector"]!=r["connector"] or m["powerKw"]!=r["powerKw"]:raise ValueError("alias group profile changed")
+        if k in eligible:
+            if m["status"]!="missing" or not m["irveActive"] or not active(row,k) or m["availabilityNotPublished"] is not True:raise ValueError("alias not eligible")
+            out[k]=raw
+    return rate,out
 def verified_group(receipt,byp,bys):
+    if receipt.get("scope")==ALIAS_SCOPE:return verified_group_alias(receipt,byp,bys)
     if receipt["scope"]!=SCOPE or receipt["schemaVersion"]!=1 or receipt["sourceArtifactId"]!=17670985073 or receipt["sourceRunId"]!=51341324432 or receipt["sourceGzipSha256"]!="b92e3ebf606623bd2d0655ba9354811fe856c92ce1edd81369c5502b449a084b":raise ValueError("source receipt")
     ids=[m["pdc"] for m in receipt["memberProofs"]]
     elig=receipt["eligibleMembers"];sid=receipt["stationId"]
@@ -77,7 +104,10 @@ def tiles(root,files):
         data[name]=d
     return idx,data
 def offer(receipt,key,raw,rate):
-    return {"id":f'electra-platform:{receipt["locationId"]}:{key}',"provider":"Electra","countries":["FR"],"currency":"EUR","priority":82,"evseIds":[raw],"pricing":price(rate),"metadata":{"verified":True,"verifiedScope":"exact_evse","identityMode":"exact_national_irve_evse","associationEvidence":None,"electraLocationId":receipt["locationId"],"nationalEvseId":raw,"cpo":receipt["cpo"],"operator":receipt["operator"],"source":"Electra eMSP GraphQL","tariffAttributionEvidence":MARKER,"scopedReceiptSha256":sha(encode(receipt)),"tariffId":receipt["tariffId"],"checkedAt":receipt["sourceGeneratedAt"],"sourceArtifactId":receipt["sourceArtifactId"],"sourceRunId":receipt["sourceRunId"],"sourceGzipSha256":receipt["sourceGzipSha256"],"sourceScope":"whole_station_single_grid","noAvailabilityInference":True}}
+    value= {"id":f'electra-platform:{receipt["locationId"]}:{key}',"provider":"Electra","countries":["FR"],"currency":"EUR","priority":82,"evseIds":[raw],"pricing":price(rate),"metadata":{"verified":True,"verifiedScope":"exact_evse","identityMode":"exact_national_irve_evse","associationEvidence":None,"electraLocationId":receipt["locationId"],"nationalEvseId":raw,"cpo":receipt["cpo"],"operator":receipt.get("operator",receipt.get("sourceOperator")),"source":"Electra eMSP GraphQL","tariffAttributionEvidence":MARKER,"scopedReceiptSha256":sha(encode(receipt)),"tariffId":receipt["tariff"]["chargeTariffId"],"checkedAt":receipt["sourceGeneratedAt"],"sourceArtifactId":receipt["sourceArtifactId"],"sourceRunId":receipt["sourceRunId"],"sourceGzipSha256":receipt["sourceGzipSha256"],"sourceScope":"whole_station_single_grid","noAvailabilityInference":True}}
+    if receipt.get("scope")==ALIAS_SCOPE:
+        value["metadata"].update(identityMode="curated_irve_location",associationEvidence={"method":"verified_exact_whole_station_homogeneous","distanceMeters":receipt["distanceM"],"nameAddressExactNormalized":True,"physicalCorrespondenceInferred":False},tariffAttributionEvidence=ALIAS_MARKER,tariffId=receipt["tariff"]["chargeTariffId"],sourceScope="whole_station_group_no_physical_mapping",physicalCorrespondenceInferred=False)
+    return value
 def apply(root,outer,groups,*,retain=False,old_offers=None):
     f=outer["files"]; before=f.copy(); idx,td=tiles(root,f)
     byp,bys=national(read(root,f,STATIC))
@@ -89,6 +119,7 @@ def apply(root,outer,groups,*,retain=False,old_offers=None):
             byid[o["id"]].append((name,o))
             for k in o["evseIds"]:bykey[norm(k)].append((name,o))
     existing={g["locationId"]:g for g in idx.get("nativeHomogeneousScopeReceipts",[])}
+    incumbent_rows=copy.deepcopy({name:d["emspOffers"] for name,d in td.items()}) if not retain else None
     new=0; changed=set(); held=[]; qualified=[]
     for r in groups:
         try:rate,eligible=verified_group(r,byp,bys)
@@ -124,6 +155,8 @@ def apply(root,outer,groups,*,retain=False,old_offers=None):
         new+=len(pending);changed.add(name);existing[r["locationId"]]=r
         qualified.append({"station":r["stationId"],"location":r["locationId"],"count":len(pending),"price":rate,"tile":name})
     if not changed:return {"added":0,"held":held,"groups":[],"paths":[]}
+    if incumbent_rows is not None:
+        assert all(td[name]["emspOffers"][:len(rows)]==rows for name,rows in incumbent_rows.items()),"existing rates altered"
     for t in idx["tiles"]:
         n=t["file"]
         if n in changed:
@@ -158,8 +191,8 @@ def main():
     base=v.base; outer=json.loads((base/DATA).read_bytes()); pointer=json.loads((base/POINTER).read_bytes())
     if sha((base/DATA).read_bytes())!=pointer["manifestSha256"]:raise ValueError("parent manifest")
     r=json.loads(v.receipt.read_bytes()); q=r["qualification"]
-    if q!={"runId":51360077651,"artifactId":17674062923,"archiveSha256":"93ad065b43f5b1eb8e34e9c035fa6e0abcea23e1e78d148e573158054c189b57","auditCommit":"59bf27ff069c42a1c4f74b1d185997be66b8147c","sourceRunId":51341324432,"sourceArtifactId":17670985073,"sourcePartial":True}: raise ValueError("qualification receipt")
-    if len(r["groups"])!=22 or r["eligible"]!=104 or sum(len(g["eligibleMembers"]) for g in r["groups"])!=r["eligible"]:raise ValueError("exact qualified admission size")
+    if q!={"runId":51363538888,"artifactId":17675996567,"archiveSha256":"69b520f5f1f9d399a24147611d58a782ae0e7f29e4554ed785a4b53e1826bd78","auditCommit":"22a83d0a886a3b3994c69c7c6a0a9052af0912b4","sourceRunId":51341324432,"sourceArtifactId":17670985073,"sourcePartial":True}: raise ValueError("qualification receipt")
+    if len(r["groups"])!=8 or r["eligible"]!=50 or sum(len(g["eligibleMembers"]) for g in r["groups"])!=r["eligible"]:raise ValueError("exact qualified admission size")
     report=apply(base,outer,r["groups"])
     if report["added"]>r["eligible"]:raise ValueError("scope widened")
     if report["paths"]:(base/DATA).write_bytes(encode(outer)+b"\n")

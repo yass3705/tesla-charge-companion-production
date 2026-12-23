@@ -1,7 +1,7 @@
 name: Electra homogeneous exact France tariff admission
 on:
   push:
-    branches: [qualify/electra-homogeneous-scoped-20261223, qualify/electra-homogeneous-guard-20261223]
+    branches: [qualify/electra-zunder-homogeneous-20261223]
   workflow_dispatch:
     inputs:
       publication:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
-          ref: ca3110921e6cd18084b7c5c193686510ad2490d0
+          ref: 4a29abc5c780fc74e592b8dcf49bdc8db344a6d1
           path: lab
           persist-credentials: false
           sparse-checkout: data/platforms/electra/qualified
@@ -46,7 +46,7 @@ jobs:
   publish:
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.publication &&
-      inputs.qualification == '17674062923' &&
+      inputs.qualification == '17675996567' &&
       github.repository == 'yass3705/tesla-charge-companion-production' &&
       github.ref == 'refs/heads/main' && github.actor == 'yass3705' &&
       github.triggering_actor == 'yass3705' && github.run_attempt == 1
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: yass3705/tesla-charge-companion-data-lab
-          ref: ca3110921e6cd18084b7c5c193686510ad2490d0
+          ref: 4a29abc5c780fc74e592b8dcf49bdc8db344a6d1
           path: lab
           persist-credentials: false
           sparse-checkout: data/platforms/electra/qualified

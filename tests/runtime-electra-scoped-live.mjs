@@ -6,8 +6,8 @@ const read=async p=>{const r=await fetch(repo+p);assert.equal(r.status,200);retu
 const pointer=await read('v9-public-data/current.json');
 const index=await read(pointer.revision+'/snapshot-inputs/FR/platforms/electra/manifest.json');
 const groups=index.nativeHomogeneousScopeReceipts;
-assert.ok(groups.length>=22);
-const cases=['FRATLPFR00252','FRALLPGO000602'].map(id=>{
+assert.ok(groups.length>=30);
+const cases=['FRATLPFR00252','FRALLPGO000602','FRZUNP5532650011359807140','FRZUNP8610050047391683219'].map(id=>{
  const g=groups.find(g=>g.stationId===id);assert.ok(g);
  return {id,latitude:g.sourceCoordinates[0],longitude:g.sourceCoordinates[1],country:'FR',rate:g.tariff.currentPricePerKwh,keys:g.eligibleMembers,location:g.locationId};
 });

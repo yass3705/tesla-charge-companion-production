@@ -6,11 +6,11 @@ mode="$1"
 workspace="$GITHUB_WORKSPACE"
 repo=https://github.com/yass3705/tesla-charge-companion-production.git
 lab=yass3705/tesla-charge-companion-data-lab
-receipt="$workspace/lab/data/platforms/electra/qualified/electra-homogeneous-20261223.json"
-[[ "$(git -C "$workspace/lab" rev-parse HEAD)" == "ca3110921e6cd18084b7c5c193686510ad2490d0" ]]
+receipt="$workspace/lab/data/platforms/electra/qualified/electra-zunder-homogeneous-20261223.json"
+[[ "$(git -C "$workspace/lab" rev-parse HEAD)" == "4a29abc5c780fc74e592b8dcf49bdc8db344a6d1" ]]
 # The exact official successful independent audit is bound to the committed business-only receipt.
-gh api "repos/$lab/actions/runs/51360077651" --jq '[.status,.conclusion,.head_sha]|join(" ")' | grep -Fx "completed success 59bf27ff069c42a1c4f74b1d185997be66b8147c"
-gh api "repos/$lab/actions/artifacts/17674062923" --jq '[.digest,.workflow_run.id,.workflow_run.head_sha]|join(" ")' | grep -Fx "sha256:93ad065b43f5b1eb8e34e9c035fa6e0abcea23e1e78d148e573158054c189b57 51360077651 59bf27ff069c42a1c4f74b1d185997be66b8147c"
+gh api "repos/$lab/actions/runs/51363538888" --jq '[.status,.conclusion,.head_sha]|join(" ")' | grep -Fx "completed success 22a83d0a886a3b3994c69c7c6a0a9052af0912b4"
+gh api "repos/$lab/actions/artifacts/17675996567" --jq '[.digest,.workflow_run.id,.workflow_run.head_sha]|join(" ")' | grep -Fx "sha256:69b520f5f1f9d399a24147611d58a782ae0e7f29e4554ed785a4b53e1826bd78 51363538888 22a83d0a886a3b3994c69c7c6a0a9052af0912b4"
 tip() { git ls-remote --exit-code "$repo" refs/heads/v9-public-data | cut -f1; }
 parent=$(tip)
 work=$(mktemp -d)
@@ -29,7 +29,7 @@ changes={k for k in new["files"] if new["files"][k]!=old["files"].get(k)}
 assert set(new["files"])==set(old["files"]) and changes==set(r["paths"])
 assert {k:v for k,v in old.items() if k!="files"}=={k:v for k,v in new.items() if k!="files"}
 assert all(p.startswith("snapshot-inputs/FR/platforms/electra/") or p=="snapshot-inputs/FR/irve-source-review.json.gz" for p in changes)
-assert 0<=r["added"]<=104
+assert 0<=r["added"]<=50
 PY
 [[ "$(tip)" == "$parent" ]] || { echo "Public data advanced; rerun exact qualification on current parent"; exit 1; }
 if [[ "$(jq -r '.added' "$report")" == 0 ]]; then
@@ -58,7 +58,7 @@ next=$(git rev-parse HEAD)
 echo "Staged pointer $next, expected parent $parent"
 [[ "$(git rev-parse HEAD^^)" == "$parent" && "$(tip)" == "$parent" ]]
 if [[ "$mode" == qualify ]]; then
-  jq -e '.added==104 and (.held|length)==0' "$report"
+  jq -e '.added==50 and (.held|length)==0' "$report"
   echo "Verified local stage and pointer; no remote write"
   exit 0
 fi
