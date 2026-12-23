@@ -1,0 +1,19 @@
+name: Qwello France offline exact national qualification
+on:
+  push:
+    branches:
+      - qualify/qwello-current-scope-20261223
+    paths:
+      - scripts/audit_qwello_public_afir.py
+      - tests/test_audit_qwello_public_afir.py
+      - .github/workflows/test-qwello-public-qualification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_audit_qwello_public_afir.py -v
