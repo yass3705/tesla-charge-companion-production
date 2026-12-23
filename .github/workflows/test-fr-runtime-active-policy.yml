@@ -27,3 +27,11 @@ jobs:
           for file in runtime-engine.js browser-loaders.js; do
             grep -nEi -C 3 'out_of_service|statusBy|status.*exclude|filter.*status|franceIrveStatus|availability' "$file" | cut -c1-700 | head -150 || true
           done
+          jq '{runtimeBase,publicDataBase,publicDataEngine,sourceManifest,sourceRegistry,catalogue}' cfg.json
+          for file in data-engine.js offer-engine.js; do
+            curl -fsSL --max-time 40 "$root/$base/assets/v9/$file" -o "$file"
+            sha256sum "$file"
+            grep -nEi -C 2 'out_of_service|statusBy|status.*exclude|filter.*status|operational|available|availability' "$file" | cut -c1-700 | head -150 || true
+          done
+          curl -fsSL --max-time 40 "$root/v9-production-shell/bridge.js" -o bridge.js
+          grep -nEi -C 2 'out_of_service|statusBy|status.*exclude|filter.*status|enServicePdcIds|hors_service|franceIrveStatus|registry' bridge.js | cut -c1-700 | head -150 || true
