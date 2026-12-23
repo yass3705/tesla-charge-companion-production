@@ -85,7 +85,7 @@ def source_archive(source,art):
     rawpath="data/"+slug+"/france/current/"+slug+".json.gz"
     sumpath="data/"+slug+"/france/current/summary.json"
     offerspath="v9-production-runtime/data/v9/france-"+slug+"-offers.json"
-    if set(files)!={rawpath,sumpath,offerspath}:raise ValueError("unexpected native source payload members")
+    if set(files)!={rawpath,sumpath,offerspath}:raise ValueError("unexpected native source payload members "+str(sorted(files)))
     raw=json.loads(gzip.decompress(files[rawpath]));summary=json.loads(files[sumpath]);offers=json.loads(files[offerspath])
     excluded=replay_source(raw,summary,offers,source)
     receipt={"source":source,"artifactId":art["id"],"runId":meta["id"],"sourceCommit":meta["head_sha"],"archiveSHA256":art["digest"].removeprefix("sha256:"),
