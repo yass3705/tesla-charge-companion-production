@@ -36,3 +36,30 @@ jobs:
           print('VERIFIED shape',json.dumps(shape(x),ensure_ascii=False))
           print('signed review SHA',files['snapshot-inputs/FR/irve-source-review.json.gz'])
           PY
+
+  exact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {contents: read, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ev_fr_automatic_stage.sh
+            scripts/ev_fr_national_auto_stage.sh
+            scripts/ev_fr_national_checkpoint.mjs
+            tests/ev_fr_unknown_status_audit_patch.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_GENERATION: fr-live-national-20261222-01
+          REQUESTED_JOURNAL: d9655593e39be83681849e3a060b44f83e9d012b
+          REQUESTED_PARENT: a610f21e9ce2ed055b9f7ce2b5f0c6bfc0681611
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          python3 tests/ev_fr_unknown_status_audit_patch.py
+          bash -n scripts/ev_fr_national_auto_stage.sh
+          mkdir -p "$RUNNER_TEMP/unknown-audit"
+          bash scripts/ev_fr_automatic_stage.sh rehearsal "$RUNNER_TEMP/unknown-audit"
+          echo "Read-only exact candidate status audit complete"
