@@ -17,8 +17,8 @@ assert.ok(zephyre?.derived?.nationalProof?.sample&&zewatt?.derived?.nationalProo
 const nationalReply=await fetch(repo+pointer.revision+'/runtime/data/v9/france-static/all.json.gz');
 assert.equal(nationalReply.status,200);
 const nationalRows=JSON.parse(gunzipSync(Buffer.from(await nationalReply.arrayBuffer())));
-const exactCase=(title,receipt,source)=>{
- const sample=receipt.derived.nationalProof.sample;
+const priorFailedZephyre=(await read('2ecd38f46e63aee12731328242ee2d16750785a2/snapshot-inputs/source-renewals.json')).sources.find(s=>s.id==='france-zephyre-offers').served.derived.nationalProof.sample;
+const exactCase=(title,receipt,source,sample=receipt.derived.nationalProof.sample)=>{
  const row=nationalRows.find(r=>String(r[0])===String(sample.stationId));assert.ok(row);
  return {id:title,country:'FR',...sample,latitude:Number(row[3]),longitude:Number(row[4]),source,pricePerKwhEur:sample.pricing.rules?.[0]?.pricePerKwh};
 };
@@ -27,7 +27,7 @@ const cases=[
  {id:'Atlante IT',country:'IT',...atlanteIT.derived.nationalProof.admittedSample,source:'snapshot-inputs/IT/direct/atlante_direct_stations_italy_latest.json.gz'},
  {id:'Lidl Plus',country:'FR',latitude:48.800,longitude:2.060,source:'runtime/data/v9/france-direct-offers.json',rates:lidl.rates},
  {id:'Bélib',country:'FR',latitude:48.8566,longitude:2.3522,source:'runtime/data/v9/france-belib-offers.json',grid:belib.charging.rows},
- exactCase('Zephyre direct',zephyre,'runtime/data/v9/france-zephyre-offers.json'),
+ exactCase('Zephyre direct',zephyre,'runtime/data/v9/france-zephyre-offers.json',priorFailedZephyre),
  exactCase('Ze-Watt direct',zewatt,'runtime/data/v9/france-zewatt-offers.json')
 ];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -66,10 +66,9 @@ try{
      const price=o=>o?.pricing?.rules?.[0]?.pricePerKwh??o?.pricing?.componentGroups?.[0]?.rules?.[0]?.pricePerKwh;
      window.compare().then(area=>{
        const stations=(area?.stations||[]).filter(s=>s.countryCode===x.country);
-       const matches=[];const diagnostics=[];
+       const matches=[];
        for(const s of stations){
          if(x.stationId&&!(String(s.sourceStationId)===String(x.stationId)||String(s.id).includes(String(x.stationId))))continue;
-         if(x.id==='Zephyre direct'||x.id==='Ze-Watt direct')diagnostics.push({station:s.sourceStationId??s.id,name:s.name,evse:s.evses?.map(e=>[e.id,e.sourceEvseId,e.status]),offers:s.offers?.filter(o=>/zephyre|ze-watt/i.test(o.provider??'')).map(o=>[o.id,o.provider,o.evseIds,o.pricing])});
          for(const o of s.offers||[]){
            const rate=price(o);if(!Number.isFinite(rate))continue;
            if(x.id.startsWith('Atlante')){
@@ -82,7 +81,7 @@ try{
            matches.push({stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,pricing:o.pricing,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
          }
        }
-       window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null,diagnostics};
+       window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null};
      }).catch(e=>{window.__TCC_CPO_PROOF__={error:e.message}});
     },t);
     const observed=await page.waitForFunction(()=>window.__TCC_CPO_PROOF__,null,{timeout:120000}).then(x=>x.jsonValue());
@@ -90,7 +89,7 @@ try{
     assert.equal(observed.error,undefined);
     assert.equal(observed.country,t.country);
     assert.ok(observed.stations>0&&observed.cards>0,'no visible candidate stations');
-    if(!observed.match&&(t.id==='Zephyre direct'||t.id==='Ze-Watt direct')){results.push({width,case:t.id,...observed});continue;}assert.ok(observed.match,'specific newly verified tariff not present in the actual served comparison');
+    assert.ok(observed.match,'specific newly verified tariff not present in the actual served comparison');
     checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.id==='Bélib'?t.grid.visitor.flex.eurPerKwh:t.pricePerKwhEur);
     if(t.id==='Bélib'){checkRate(observed.match.timeBlock,t.grid.visitor.flex.eurPer15MinConnected);assert.equal(observed.match.blockMinutes,15);}
     if(t.id==='Zephyre direct'||t.id==='Ze-Watt direct')assert.deepEqual(observed.match.pricing,t.pricing);
