@@ -109,13 +109,26 @@ def merge_projection(old,new,country):
                 reasons["operator_incompatible"]+=1;continue
             dst["connectors"].append(copy.deepcopy(c))
             admitted[k]=c["pricePerKwhEur"]
+    # The historic French split source lacks the adapter's required dataset
+    # discriminator. Activate only currently proved prices; the raw held
+    # historical observations were never exposed by that adapter. Preserve
+    # their original tariff objects and separately retain the former price.
+    fr_legacy_unsupported=country=="FR" and old.get("dataset")!="atlante-direct-operated-stations-france" and not (
+        (old.get("scope") or {}).get("requiredCpo")=="FRATL" and (old.get("scope") or {}).get("requiredPartyId")=="ATL")
+    if fr_legacy_unsupported:
+        out["dataset"]="atlante-direct-operated-stations-france"
+        for k,(_,c) in keys(out["locations"]).items():
+            if k not in admitted:
+                c["priorUnrankedPricePerKwhEur"]=c.get("pricePerKwhEur")
+                c["pricePerKwhEur"]=None
     # Preserve exact raw source observation independently; only merged
     # derived data file includes historic residuals; do not relabel old dates.
     if not set(prior)<=set(keys(out["locations"])):
         raise ValueError("merge dropped prior connector")
     return out,admitted,{"admitted":len(admitted),"newKeys":len(set(admitted)-set(prior)),"changedExisting":changed,
                         "heldStrictCandidates":len(fresh)-len(admitted),"heldReasons":dict(reasons),
-                        "preservedPrevious":len(prior),"previousNotReobserved":len(set(prior)-set(admitted))}
+                        "preservedPrevious":len(prior),"previousNotReobserved":len(set(prior)-set(admitted)),
+                        "legacyFrenchAdapterHadNoDiscriminator":fr_legacy_unsupported}
 def main():
     art=next(latest_candidates(SOURCE))
     meta=api("/runs/"+str(art["workflow_run"]["id"]))
