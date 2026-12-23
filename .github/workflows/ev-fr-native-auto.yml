@@ -3,7 +3,7 @@ name: Electroverse France automatic verified lot integration
 on:
   push:
     branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -38,6 +38,7 @@ jobs:
             scripts/ev_fr_national_auto_stage.sh
             scripts/ev_fr_national_checkpoint.mjs
             scripts/ev_fr_native_relay_policy.mjs
+            scripts/ev_fr_native_control_guard.sh
       - name: Verify native same-repository relay origin for bot dispatch
         if: github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
         env:
@@ -47,12 +48,17 @@ jobs:
           set -euo pipefail
           [[ "$RELAY_ID" =~ ^[0-9]+$ ]]
           proof=$(mktemp -d); trap 'rm -rf "$proof"' EXIT
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID" > "$proof/run.json"
-          jq -e --arg head "$GITHUB_SHA" '.head_sha==$head' "$proof/run.json" >/dev/null
+          source scripts/ev_fr_native_control_guard.sh
+          relay_gh_read api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID" > "$proof/run.json"
           if jq -e '.workflow_id==464106426' "$proof/run.json" >/dev/null; then
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID/jobs?per_page=100" > "$proof/jobs.json"
+            relay_gh_read api "repos/$GITHUB_REPOSITORY/actions/runs/$RELAY_ID/jobs?per_page=100" > "$proof/jobs.json"
             node scripts/ev_fr_native_relay_policy.mjs verify origin "$RELAY_ID" "$proof/run.json" "$proof/jobs.json" | grep -Fxq continue
+            origin_head=$(jq -er .head_sha "$proof/run.json")
+            # A different origin is accepted only for the same immutable
+            # control contract on the current proven main descendant.
+            relay_same_controls "$origin_head" "$GITHUB_SHA"
           else
+            jq -e --arg head "$GITHUB_SHA" '.head_sha==$head' "$proof/run.json" >/dev/null
             wid=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ev-fr-native-auto-relay.yml" --jq .id)
             jq -e --argjson id "$RELAY_ID" --argjson wid "$wid" --arg head "$GITHUB_SHA" '
               .id==$id and .repository.id==1389080856 and .head_repository.id==1389080856 and .workflow_id==$wid and
@@ -288,6 +294,7 @@ jobs:
           sparse-checkout: |
             scripts/ev_fr_native_relay.sh
             scripts/ev_fr_native_relay_policy.mjs
+            scripts/ev_fr_native_control_guard.sh
       - name: Request next bounded native qualification after completed verified jobs
         env:
           GH_TOKEN: ${{ github.token }}
