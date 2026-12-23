@@ -1206,6 +1206,8 @@ return {buildIndex,keyFor,TAG};
     post_charge_grace_required:'Délai avant facturation non renseigné.',
     reve_parking_phase_unverified:'Facturation du stationnement après charge non vérifiée.',
     ambiguous_reve_tariff_window_precedence:'Priorité entre deux règles horaires non confirmée.',
+    electra_direct_group_scope_unverified:'Périmètre exact du tarif Electra non confirmé sur toutes les prises de ce groupe.',
+    electra_direct_congestion_unverified:'Frais de congestion non vérifiés pour cette offre Electra. Le tarif énergie reste disponible dans le détail.',
     CONGESTION_EXCLUSION_NOT_PROVEN:'Impossible de séparer les frais de congestion pour cette offre.'
   };
   function scenarioEvse(station,item){
@@ -1473,6 +1475,7 @@ return {buildIndex,keyFor,TAG};
         (hasCongestion&&include==null?'<button type="button" class="v9-congestion-toggle" data-v9-congestion-key="'+esc(key)+'" aria-pressed="'+String(including)+'" title="Basculer les frais de congestion pour cette offre seulement" style="grid-column:1/-1;justify-self:end;background:#fff;color:#15171b;border:1px solid #555;border-radius:6px;padding:4px 8px;min-height:32px;font-size:12px;width:auto;cursor:pointer">'+(including?'Congestion incluse':'Congestion exclue')+'</button>':'')+
         (hasCongestion?'<span style="grid-column:1/-1;font-size:11px;line-height:1.3">À partir de '+esc(item.congestion.thresholdSoc)+' % de batterie'+(item.congestion.thresholdSource==='default_soc80'?' (hypothèse V9)':' (source)')+' · '+esc(num(item.congestion.minutes)?.toFixed(1)||'—')+' min au-delà du seuil</span>':'')+
         (label?'<span style="grid-column:1/-1;font-size:12px;line-height:1.3;opacity:.8;overflow-wrap:anywhere">'+esc(label)+(category.subscription?' · abonnement':'')+'</span>':'')+
+        (detail?.metadata?.electraDirectCongestionUnverified===true?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">Frais de congestion non vérifiés ; le prix énergie est confirmé, aucun total incluant une congestion possible ne sera calculé.</span>':'')+
         (stateExplanation?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">'+esc(stateExplanation)+'</span>':'')+
         (rawPending.length?'<span class="v9-raw-offers-notice" style="grid-column:1/-1;font-size:12px;line-height:1.4">Tarif incalculable · '+rawPending.length+' autre(s) offre(s) brute(s) conservée(s) pour ce PDC, sans montant simulé.</span>':'')+
         history+renderTariffReview(state,station,category,detail,localConnectors)+
@@ -1544,6 +1547,81 @@ return {buildIndex,keyFor,TAG};
           sourceUrl:'https://www.go-electra.com/fr/electra-plus/',baseOfferId:base.id,
           discountPerKwhEur:plan.discountPerKwhEur,monthlyFeeEur:plan.monthlyFeeEur,
           validationDate:'2026-10-13'}}];
+    });
+  }
+
+  function isElectraDirectScopedOffer(offer){
+    return offer?.metadata?.electraDirectCongestionUnverified===true&&
+      offer?.sourceId==='france-electra-direct-exact'&&text(offer.provider)==='Electra'&&
+      text(offer.id).startsWith('electra-direct-exact:')&&['direct','subscription'].includes(text(offer.kind));
+  }
+  // Existing national rows can aggregate different PDC IDs at one power.
+  // Partition only a reviewed Electra DIRECT scope that cuts such a group.
+  // Keep the original connector identity and config alias; no invented PDC,
+  // no propagation to its sibling, and no edits to other offer contents.
+  function partitionElectraDirectPdcGroups(station){
+    const marked=(station.offers||[]).filter(isElectraDirectScopedOffer);
+    if(station.countryCode!=='FR'||!marked.length)return station.evses||[];
+    return (station.evses||[]).flatMap(evse=>{
+      const ids=(evse.pdcIds||[]).map(text).filter(Boolean);
+      if(ids.length<2||new Set(ids).size!==ids.length||num(evse.stalls)!==ids.length)return [evse];
+      const groups=new Map();
+      for(const id of ids){
+        const tokens=new Set([id,'irve-pdc:'+id]);
+        const key=marked.filter(o=>(o.evseIds||[]).some(v=>tokens.has(text(v)))).map(o=>text(o.id)).sort().join('|');
+        const group=groups.get(key)||[];group.push(id);groups.set(key,group);
+      }
+      if(groups.size<=1||![...groups.keys()].some(Boolean))return[evse];
+      const originalId=text(evse.id||evse.evseId);
+      if(!originalId)return[evse];
+      // Never retain an alias that refers to a different PDC in this same
+      // aggregate. Configuration identity is still available for existing
+      // station/connector-scoped offers.
+      const allPdc=new Set(ids.flatMap(id=>[id,'irve-pdc:'+id]));
+      const shared=(evse.aliases||[]).map(text).filter(a=>!allPdc.has(a));
+      return [...groups.values()].map(group=>{
+        const local=new Set(group.flatMap(id=>[id,'irve-pdc:'+id]));
+        const aliases=[...new Set([...shared,originalId,...(evse.aliases||[]).map(text).filter(a=>local.has(a))])];
+        const out={...evse,id:originalId+':edirect:'+group[0],aliases,pdcIds:group,stalls:group.length};
+        // A grouped row's individual identity fields must not select a
+        // sibling after partitioning. The unchanged cfg alias covers the old
+        // configuration; each part keeps precisely its authoritative PDC IDs.
+        for(const key of ['evseId','officialEvseId','sourceEvseId','pdcId']){
+          if(allPdc.has(text(out[key]))&&!local.has(text(out[key])))delete out[key];
+        }
+        return out;
+      });
+    });
+  }
+
+  function guardElectraDirectPdcCoverage(offers,evses){
+    if(!(offers||[]).some(isElectraDirectScopedOffer))return offers;
+    const ids=(evses||[]).flatMap(e=>(e.pdcIds?.length?e.pdcIds:[e.evseId||e.officialEvseId||e.id])).map(text).filter(Boolean);
+    return (offers||[]).map(o=>{
+      if(o.kind!=='direct'||o.provider!=='Electra'||!text(o.id).startsWith('electra-direct-exact:')||o.sourceId!=='france-electra-direct-exact')return o;
+      const scope=new Set((o.evseIds||[]).map(text));
+      if(ids.length&&ids.every(id=>scope.has(id)||scope.has('irve-pdc:'+id)))return o;
+      return {...o,metadata:{...o.metadata,incompletePricingReason:o.metadata?.incompletePricingReason||'electra_direct_group_scope_unverified'}};
+    });
+  }
+
+  // Only for the independently requalified Electra DIRECT source. The raw
+  // grid proves energy, but its congestion duration bands conflict with the
+  // documented CPO policy. Never turn missing fee semantics into a zero total.
+  function guardElectraDirectCongestion(offers,session={},include=true,input=session){
+    const target=num(session.targetSoc),arrival=num(session.arrivalSoc),post=num(session.postChargeMinutes);
+    // The existing planner derives zero dwell when no unplug time is supplied,
+    // but its number helper can turn an explicitly unknown input SOC into 0.
+    // Prove the original user input as well as the actual planned interval.
+    const inputStart=num(input.startSoc??input.arrivalSoc),inputTarget=num(input.targetSoc);
+    const explicitUnknownDwell=Object.hasOwn(input,'postChargeMinutes')&&num(input.postChargeMinutes)==null;
+    const safe=!explicitUnknownDwell&&inputStart!=null&&inputTarget!=null&&inputStart>=0&&inputStart<=100&&inputTarget>=0&&inputTarget<=100&&
+      target!=null&&arrival!=null&&post===0&&arrival>=0&&arrival<=target&&target<=80;
+    return (offers||[]).map(offer=>{
+      if(!isElectraDirectScopedOffer(offer))return offer;
+      if(safe||include===false)return offer;
+      return {...offer,metadata:{...offer.metadata,incompletePricingReason:
+        offer.metadata.incompletePricingReason||'electra_direct_congestion_unverified'}};
     });
   }
 
@@ -1702,7 +1780,7 @@ return {buildIndex,keyFor,TAG};
     if(!planner?.planStation||!sessionEngine?.evaluateStation||!sessionEngine?.offerMatchesChargingKind||!scoreEngine?.scoreStation)throw new Error('per-power pricing engines unavailable');
     const variants=[];
     for(const row of rows||[]){
-      const station={...row.station,sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
+      const station={...row.station,evses:partitionElectraDirectPdcGroups(row.station),sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
       const offerScopes=(station.offers||[]).map(preparedOfferScope);
       for(const [evseIndex,evse] of (station.evses||[]).entries()){
         const evseKey=text(evse.id||evse.evseId)||'evse-'+evseIndex;
@@ -1734,11 +1812,12 @@ return {buildIndex,keyFor,TAG};
           evses.push({...original,connectors:connectors.map(item=>item.connector)});
         }
         const scopedOffers=offerScopes.filter(scope=>scopeMatches(scope,group.evseTokens,group.connectorIds)).map(scope=>scope.offer);
-        const guardedOffers=guardUnverifiedPowerOffers(station,group.kind,group.powerKw,scopedOffers);
+        const guardedOffers=guardElectraDirectPdcCoverage(guardUnverifiedPowerOffers(station,group.kind,group.powerKw,scopedOffers),evses);
         const unparsedOffers=(station.unparsedOffers||[]).filter(offer=>group.evseKeys.has(text(offer.scope?.evseId))&&
           (offer.scope?.connectorId==null||group.connectorIds.has(text(offer.scope.connectorId))));
         const variant={...station,evses,offers:guardedOffers.concat(electraPlusOffers({...station,offers:guardedOffers},selectedSubscriptions)),unparsedOffers},routeMap={[text(station.id||station.canonicalId||station.stationId)]:row.route||{}};
         const plan=planner.planStation(variant,session,{route:{byStationId:routeMap}});
+        variant.offers=guardElectraDirectCongestion(variant.offers,plan.effectiveSession,diagnosticOptions.electraDirectIncludeCongestion!==false,session);
         const rawEvaluation=sessionEngine.evaluateStation(variant,plan.effectiveSession,{...diagnosticOptions,selectedSubscriptions,targetCurrency:session.targetCurrency||'EUR',fxRates:session.fxRates||{}});
         const evaluation=consistentLaneEvaluation(rawEvaluation,variant,selectedSubscriptions);
         const score=scoreEngine.scoreStation(variant,evaluation,plan.effectiveSession,{route:{byStationId:routeMap},plan});
@@ -2287,12 +2366,12 @@ return {buildIndex,keyFor,TAG};
     const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
     const franceIndex=query.countryCode==='FR'&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
-    const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
+    const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,electraDirectIncludeCongestion:include,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
       const venissieux=compact?null:venissieuxPair(rows);
       const calculate=(batch,quote)=>{
         const variants=variantsByPower(w,batch,area.effectiveSession||query.session,selected,
-          {...diagnosticOptions,franceIndex,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
+          {...diagnosticOptions,franceIndex,electraDirectIncludeCongestion:include,buildPostChargeScenarios:compact?'incomplete':true,...(quote?{g66QuoteTransport:quote}:{})}).filter(row=>variantMatchesFilters(row,input));
         if(reviews)collectScenarioReviews(variants,selected,reviews);
         if(!compact)return stationCards(variants,selected,false,include,venissieux);
         const cards=stationCards(variants,selected,true,true);
@@ -3059,6 +3138,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
