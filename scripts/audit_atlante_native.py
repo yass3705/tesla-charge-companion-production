@@ -50,6 +50,72 @@ def project(doc,country):
     projected=[{**l,"sourceOperatorName":l["operatorName"],"operatorName":"Atlante","connectors":[{**c,"kind":profile(c)} for c in l.get("connectors",[]) if eligible(c)]} for l in rows if l.get("operatorName") and "atlante" in l["operatorName"].lower()]
     projected=[l for l in projected if l["connectors"]]
     return {"metadata":report,"dataset":"atlante-direct-operated-stations-"+("france" if country=="FR" else "italy"),"locations":projected,"generatedAt":report["completedAt"]},all_keys
+def merge_projection(old,new,country):
+    """Preserve all old observations, admit only exact compatible priced keys.
+    No publication of missing or ambiguous connector matches.
+    """
+    import copy,re
+    def compact(value):return re.sub(r"[^A-Z0-9]","",str(value).upper())
+    def location_id(l):return l.get("id") or l.get("locationId")
+    def power(c):
+        try:return float(c.get("powerKw"))
+        except (ValueError,TypeError):return None
+    prior=keys(old["locations"]);fresh=keys(new["locations"])
+    grouped={}
+    old_by_evse={}
+    for k,(l,c) in prior.items():
+        old_by_evse.setdefault(compact(k[0]),[]).append(k)
+    for k,(l,c) in fresh.items():
+        grouped.setdefault((compact(k[0]),profile(c)),[]).append(k)
+    mixed={key for key,ks in grouped.items() if len({(fresh[k][1]["pricePerKwhEur"],power(fresh[k][1])) for k in ks})>1}
+    reasons=Counter()
+    out=copy.deepcopy(old)
+    lookup=keys(out["locations"])
+    lids={location_id(l):l for l in out["locations"]}
+    admitted={}
+    changed=0
+    for k,(l,c) in fresh.items():
+        evse=compact(k[0])
+        if not evse.startswith(country+ROUTES[country][2]) or power(c) is None or power(c)<=0 or (evse,profile(c)) in mixed:
+            reasons["ambiguous_profile_or_identity"]+=1;continue
+        if k in prior:
+            pl,pc=prior[k]
+            # Exact source key, physical station and declared profile must
+            # remain consistent before changing an already priced connector.
+            if location_id(pl)!=location_id(l) or profile(pc)!=profile(c) or power(pc)!=power(c):
+                reasons["changed_physical_profile"]+=1;continue
+            if len(old_by_evse[evse])>1:
+                group=old_by_evse[evse]
+                if not all(q in fresh and fresh[q][1]["pricePerKwhEur"]==c["pricePerKwhEur"] and profile(fresh[q][1])==profile(c) and power(fresh[q][1])==power(c) for q in group):
+                    reasons["incomplete_shared_evse_grid"]+=1;continue
+            dst=lookup[k][1]
+            changed+=dst.get("pricePerKwhEur")!=c["pricePerKwhEur"]
+            dst.update(c)
+            admitted[k]=c["pricePerKwhEur"]
+        else:
+            if old_by_evse.get(evse):
+                reasons["possible_previous_evse_alias"]+=1;continue
+            if len(grouped[(evse,profile(c))])!=1:
+                reasons["ambiguous_new_evse"]+=1;continue
+            lid=location_id(l)
+            if lid is None:
+                reasons["missing_location_id"]+=1;continue
+            if lid not in lids:
+                dst={**l,"connectors":[]}
+                out["locations"].append(dst)
+                lids[lid]=dst
+            dst=lids[lid]
+            if str(dst.get("operatorName","")).strip().casefold()!="atlante" and country=="IT":
+                reasons["operator_incompatible"]+=1;continue
+            dst["connectors"].append(copy.deepcopy(c))
+            admitted[k]=c["pricePerKwhEur"]
+    # Preserve exact raw source observation independently; only merged
+    # derived data file includes historic residuals; do not relabel old dates.
+    if not set(prior)<=set(keys(out["locations"])):
+        raise ValueError("merge dropped prior connector")
+    return out,admitted,{"admitted":len(admitted),"newKeys":len(set(admitted)-set(prior)),"changedExisting":changed,
+                        "heldStrictCandidates":len(fresh)-len(admitted),"heldReasons":dict(reasons),
+                        "preservedPrevious":len(prior),"previousNotReobserved":len(set(prior)-set(admitted))}
 def main():
     art=next(latest_candidates(SOURCE))
     meta=api("/runs/"+str(art["workflow_run"]["id"]))
@@ -74,6 +140,10 @@ def main():
         witness={"country":country,"sourceId":rid,"data":new}
         r=subprocess.run(["node","scripts/verify_atlante_native.cjs"],input=json.dumps(witness),text=True,check=True,capture_output=True)
         changed=sum(before[k][1].get("pricePerKwhEur")!=after[k][1]["pricePerKwhEur"] for k in oldpriced&newpriced)
-        reports[country]={"oldPriced":len(oldpriced),"newPriced":len(newpriced),"newStrictPrices":len(newpriced-oldpriced),"oldPricedAbsent":len(oldpriced-newpriced),"oldInventoryAbsent":len(set(before)-set(allkeys)),"newSourceConnectors":len(allkeys),"exactChangedPrices":changed,"runtime":json.loads(r.stdout),"retrievedAt":src["countryReports"][country]["completedAt"]}
+        merged,admitted,mergeproof=merge_projection(old,new,country)
+        merge_witness={"country":country,"sourceId":rid,"before":old,"data":merged,"admitted":[[list(k),v] for k,v in admitted.items()]}
+        rr=subprocess.run(["node","scripts/verify_atlante_native.cjs"],input=json.dumps(merge_witness),text=True,check=True,capture_output=True)
+        mergeproof["runtime"]=json.loads(rr.stdout)
+        reports[country]={"oldPriced":len(oldpriced),"newPriced":len(newpriced),"newStrictPrices":len(newpriced-oldpriced),"oldPricedAbsent":len(oldpriced-newpriced),"oldInventoryAbsent":len(set(before)-set(allkeys)),"newSourceConnectors":len(allkeys),"exactChangedPrices":changed,"mergeProof":mergeproof,"runtime":json.loads(r.stdout),"retrievedAt":src["countryReports"][country]["completedAt"]}
     print(json.dumps({"parentRevision":p["revision"],"artifactId":art["id"],"runId":meta["id"],"archiveSHA":art["digest"],"fileSHA":sha(files[NATIVE]),"countries":reports,"publication":False},sort_keys=True))
 if __name__=="__main__":main()
