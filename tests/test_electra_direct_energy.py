@@ -1,8 +1,9 @@
 import copy
 import unittest
-import pathlib,sys
+import pathlib,sys,gzip,json,io,zipfile,tempfile,hashlib
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'scripts'))
-from stage_electra_direct_energy import tariff_grid,select_scopes,compile_overlay,historical_city_matches
+from stage_electra_direct_energy import tariff_grid,select_scopes,compile_overlay,historical_city_matches,native_archive,apply_candidate,OFFERS,RENEWALS,REGISTRY,SOURCE_ID,SCOPE_MARKER,sha,dump
+from retain_electra_direct_energy import retain
 
 def grid():
     return {"currency":"EUR","chargeTariffId":"t","currentPricePerKwh":.54,"elements":[
@@ -74,4 +75,52 @@ class ElectraDirect(unittest.TestCase):
             raw,old,rows,acc,dyn,_=fixtures();mutation(raw,old,rows,acc,dyn)
             sel,_=select_scopes(raw,old,rows,acc,dyn)
             self.assertEqual(sel,[])
+    def test_complete_native_archive_proof(self):
+        raw,*_=fixtures();raw["generatedAt"]="2026-12-23T12:00:00Z";raw["schemaVersion"]=1
+        obs=gzip.compress(dump(raw))
+        proof={"sourceArchive":{"file":"source-locations.json.gz","locationCount":1,"evseCount":2,"sha256":sha(obs)},
+               "sourceBusinessFieldProof":{"querySha256":"5ac1fb47408f6b12c5187b850a20ccb4df74dba81c5c7d7091e72e22bd56edef"}}
+        payload={"data/platforms/electra/france/source-locations.json.gz":obs,"data/platforms/electra/france/manifest.json":dump(proof)}
+        prefix="objects/FR_electra_platform/"+"a"*64+"/"
+        primary=prefix+"data/platforms/electra/france/manifest.json"
+        m={"schema_version":1,"status":"complete","sources":[{"source":"FR:electra_platform","status":"ok",
+          "artifact_set_sha256":"a"*64,"files":[{"path":p,"bytes":len(b),"sha256":sha(b)} for p,b in payload.items()],"artifact":primary,"sha256":sha(payload["data/platforms/electra/france/manifest.json"])}]}
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,'w') as z:
+            z.writestr("manifest.json",dump(m))
+            for p,b in payload.items():z.writestr(prefix+p,b)
+        data=stream.getvalue(); artifact={"name":"tcc-v9-collection-FR_electra_platform","id":123,"size_in_bytes":len(data),"digest":"sha256:"+sha(data),"created_at":"2026-12-23T12:01:00Z",
+                    "workflow_run":{"id":100,"repository_id":1339783323,"head_repository_id":1339783323,"head_sha":"b"*40}}
+        job={"id":12,"conclusion":"success","steps":[{"name":"Retain validated source package","conclusion":"success"}]}
+        decoded,receipt=native_archive(artifact,job,data)
+        assert not receipt["partialSource"];self.assertEqual(decoded["locations"],raw["locations"])
+        with self.assertRaises(ValueError):native_archive(artifact,{**job,"conclusion":"failure"},data)
+        with self.assertRaises(ValueError):native_archive(artifact,job,data[:-1])
+    def test_apply_and_global_retention_no_other_source_mutation(self):
+        raw,old,rows,acc,dyn,prior=fixtures();sel,counts=select_scopes(raw,old,rows,acc,dyn)
+        receipt={"runId":7,"jobId":8,"artifactId":9,"archiveSha256":"a"*64,"generatedAt":"2026-12-23T12:00:00Z","partialSource":True}
+        candidate,applied=compile_overlay(prior,sel,rows,receipt)
+        ledger={"sources":[{"id":SOURCE_ID,"countries":["FR"],"disposition":"runtime_reference_without_current_receipt"},{"id":"unrelated","served":{"state":"accepted"}}]}
+        registry={"sources":[{"id":SOURCE_ID,"adapter":"direct-offer-json","path":"../"+OFFERS,"countries":["FR"],"active":True}]}
+        report={"decision":"qualified","publication":False,"candidateSha256":sha(dump(candidate)),"pdcCount":1,"stationScopes":1,"counts":counts}
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td)
+            for name,obj in ((OFFERS,prior),(RENEWALS,ledger),(REGISTRY,registry)):
+                (root/name).parent.mkdir(parents=True,exist_ok=True);(root/name).write_bytes(dump(obj))
+            before={"files":{name:sha((root/name).read_bytes()) for name in (OFFERS,RENEWALS,REGISTRY)}}
+            after=copy.deepcopy(before); apply_candidate(root,after,copy.deepcopy(ledger),receipt,candidate,report)
+            self.assertEqual(after["files"][REGISTRY],before["files"][REGISTRY])
+            retained_bytes={n:(root/n).read_bytes() for n in (OFFERS,RENEWALS,REGISTRY)}
+            current_ledger=json.loads(retained_bytes[RENEWALS])
+            self.assertEqual(current_ledger["sources"][1],ledger["sources"][1])
+            self.assertEqual(current_ledger["sources"][0]["served"]["derived"]["policy"],SCOPE_MARKER)
+            # Simulate another older global build on the same supported route.
+            for name,obj in ((OFFERS,prior),(RENEWALS,{"sources":[ledger["sources"][0],{"id":"unrelated","served":{"state":"newer"}}]})):
+                (root/name).write_bytes(dump(obj));before["files"][name]=sha(dump(obj))
+            result=retain(root,after["files"],before["files"],retained_bytes.__getitem__)
+            self.assertEqual(set(result),{OFFERS,RENEWALS})
+            self.assertEqual((root/OFFERS).read_bytes(),retained_bytes[OFFERS])
+            node=json.loads((root/RENEWALS).read_bytes())
+            self.assertEqual(node["sources"][0],current_ledger["sources"][0])
+            self.assertEqual(node["sources"][1]["served"]["state"],"newer")
 if __name__=="__main__":unittest.main()

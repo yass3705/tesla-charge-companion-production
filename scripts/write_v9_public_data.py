@@ -19,6 +19,7 @@ from retain_fr_exact_direct_latest import retain as retain_fr_exact
 from retain_e55c_native import retain as retain_e55c
 from retain_bump_native import retain as retain_bump
 from retain_fr_official_scope import retain as retain_official_scope
+from retain_evgo_lbb_latest import retain as retain_evgo_lbb
 from reve_source_receipt import FOOTER, row_for as reve_row, matched as reve_matched, replace_row as replace_reve_row, validate as validate_reve_footer, encode as encode_reve_footer
 
 OFFERS = "runtime/data/v9/spain-reve-offers/"
@@ -139,6 +140,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in official_scope_report.items()})
             if official_scope_report:
                 print(json.dumps({'officialScopeReceiptRetention':official_scope_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            evgo_lbb_report=retain_evgo_lbb(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in evgo_lbb_report.items()})
+            if evgo_lbb_report:
+                print(json.dumps({'evgoLbbNativeRetention':evgo_lbb_report},separators=(',',':')))
         if old:
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:

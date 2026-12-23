@@ -30,6 +30,7 @@ OFFERS = "snapshot-inputs/FR/direct/electra_exact_direct_offers.json"
 STATIC = "runtime/data/v9/france-static/all.json.gz"
 ACCESS = "runtime/data/v9/france-static/manifest.json"
 DYNAMIC = "runtime/data/v9/france-irve-dynamic-status.json.gz"
+REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
 DAYS = {name:i for i,name in enumerate(("SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"))}
 SCOPE_MARKER = "electra_direct_energy_scope_v1"
@@ -267,9 +268,21 @@ def native_archive(artifact, job, data):
     else:
         if artifact["name"]!=COMPLETE or job.get("conclusion")!="success" or steps.get("Retain validated source package")!="success":raise ValueError("complete source job not proven")
         _,payload=verified_files(data,SOURCE,artifact)
-        matches=[b for p,b in payload.items() if p.endswith("/source-locations.json.gz") or p=="source-locations.json.gz"]
+        matches=[(p,b) for p,b in payload.items() if p.endswith("/source-locations.json.gz") or p=="source-locations.json.gz"]
         if len(matches)!=1:raise ValueError("raw identity missing")
-        raw=json.loads(gzip.decompress(matches[0]))
+        member,observations=matches[0]
+        sibling=member.rpartition("/")[0]
+        source_manifest=(sibling+"/" if sibling else "")+"manifest.json"
+        proof=json.loads(payload[source_manifest])
+        source_archive=proof.get("sourceArchive") or {}
+        if source_archive.get("file")!="source-locations.json.gz" or source_archive.get("sha256")!=sha(observations):
+            raise ValueError("complete raw provenance mismatch")
+        raw=json.loads(gzip.decompress(observations))
+        if source_archive.get("locationCount")!=len(raw.get("locations",[])) or source_archive.get("evseCount")!=sum(len(x.get("evses",[])) for x in raw.get("locations",[])):
+            raise ValueError("complete raw coverage mismatch")
+        # This is the collector's verified companion manifest field, rather
+        # than an invented missing key on the complete raw observations.
+        raw["querySha256"]=(proof.get("sourceBusinessFieldProof") or {}).get("querySha256")
     if raw.get("querySha256")!="5ac1fb47408f6b12c5187b850a20ccb4df74dba81c5c7d7091e72e22bd56edef":raise ValueError("unreviewed raw query")
     generated=raw.get("generatedAt")
     stamp=utc(generated);created=utc(artifact["created_at"])
@@ -281,33 +294,78 @@ def native_archive(artifact, job, data):
 def pick():
     entries=[]
     for name in (PARTIAL,COMPLETE):
-        entries.extend(candidates(complete_artifact_listing(name),SOURCE,lambda run:api(f"/runs/{int(run)}"),artifact_name=name))
+        latest=next(candidates(complete_artifact_listing(name),SOURCE,lambda run:api(f"/runs/{int(run)}"),artifact_name=name),None)
+        if latest:entries.append(latest)
     if not entries:raise ValueError("no native Electra raw receipt")
     return max(entries,key=lambda a:(utc(a["created_at"]),a["id"]))
+
+def route_ok(registry):
+    found=[s for s in registry.get("sources",[]) if s.get("id")==SOURCE_ID]
+    if len(found)!=1:raise ValueError("missing exact direct runtime source")
+    row=found[0]
+    if row.get("adapter")!="direct-offer-json" or row.get("path")!="../"+OFFERS or row.get("countries")!=["FR"] or row.get("active") is not True:
+        raise ValueError("changed direct runtime source")
+    return row
+
+def apply_candidate(base,manifest,renewals,receipt,candidate,report):
+    if report.get("decision")!="qualified" or report.get("publication") is not False or report.get("candidateSha256")!=sha(dump(candidate)) or report.get("pdcCount",0)<=0:
+        raise ValueError("unqualified exact energy candidate")
+    # Keep every other public file and ledger entry unmodified.
+    old=next(r for r in renewals["sources"] if r.get("id")==SOURCE_ID)
+    row={"id":SOURCE_ID,"countries":["FR"],"disposition":"partial",
+         "selection":{"artifactId":receipt["artifactId"],"runId":receipt["runId"],"collection":SOURCE,"runtimeSource":SOURCE_ID,
+                      "sourceRetrievedAt":receipt["generatedAt"],"disposition":"staged"},
+         "served":{**receipt,"archiveSHA256":receipt["archiveSha256"],"source":SOURCE,"sourceRetrievedAt":receipt["generatedAt"],"state":"partial",
+                   "files":{OFFERS:sha(dump(candidate))},
+                   "derived":{"policy":SCOPE_MARKER,"pricingCoverage":"energy_only_congestion_unverified",
+                              "stationScopes":report["stationScopes"],"pdcCount":report["pdcCount"],"counts":report["counts"],
+                              "priorDataSHA":manifest["files"][OFFERS]}}}
+    renewals["sources"][renewals["sources"].index(old)]=row
+    for name,obj in ((OFFERS,candidate),(RENEWALS,renewals)):
+        b=dump(obj);(base/name).write_bytes(b);manifest["files"][name]=sha(b)
+    (base/"data-manifest.json").write_bytes(dump(manifest))
+    return {"decision":"applied","source":SOURCE_ID,"receipt":receipt,"pdcCount":report["pdcCount"],
+            "stationScopes":report["stationScopes"],"files":[OFFERS,RENEWALS,"data-manifest.json"]}
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--base",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--engine",required=True)
+    parser.add_argument("--artifact-id",type=int)
+    parser.add_argument("--apply",action="store_true")
     parser.add_argument("--local-archive",type=Path)
     parser.add_argument("--local-artifact",type=Path)
     parser.add_argument("--local-job",type=Path)
     args=parser.parse_args()
+    if args.apply and (args.local_archive or not args.artifact_id):raise ValueError("apply requires independently verified native artifact ID")
     pointer=json.loads((args.base/"current.json").read_bytes()); manifest_bytes=(args.base/"data-manifest.json").read_bytes()
     if sha(manifest_bytes)!=pointer["manifestSha256"]:raise ValueError("wrong signed parent manifest")
     manifest=json.loads(manifest_bytes); files=manifest["files"]
     if manifest["engine"]!=args.engine:raise ValueError("engine mismatch")
+    route_ok(read(args.base,files,REGISTRY))
     old,prior,rows,access,dynamic,renewals=(read(args.base,files,p) for p in (OLD,OFFERS,STATIC,ACCESS,DYNAMIC,RENEWALS))
     if args.local_archive:
         artifact=json.loads(args.local_artifact.read_bytes());job=json.loads(args.local_job.read_bytes());data=args.local_archive.read_bytes()
     else:
-        artifact=pick();job=job_for(artifact);data=download(artifact["id"])
+        if args.artifact_id:
+            artifact=api(f"/artifacts/{args.artifact_id}")
+            if artifact.get("name") not in (PARTIAL,COMPLETE) or not next(candidates([artifact],SOURCE,lambda r:api(f"/runs/{int(r)}"),artifact_name=artifact["name"]),None):
+                raise ValueError("unapproved pinned artifact")
+        else:artifact=pick()
+        existing=[r for r in renewals["sources"] if r.get("id")==SOURCE_ID]
+        if len(existing)!=1:raise ValueError("source ledger identity")
+        served=existing[0].get("served") or {}
+        if served.get("artifactId")==artifact["id"] and served.get("derived",{}).get("policy")==SCOPE_MARKER:
+            args.out.mkdir(parents=True,exist_ok=True)
+            report={"decision":"already_processed","receipt":{"artifactId":artifact["id"]},"publication":False}
+            (args.out/"report.json").write_bytes(dump(report));print(json.dumps(report));return
+        job=job_for(artifact);data=download(artifact["id"])
     raw,receipt=native_archive(artifact,job,data)
     existing=[r for r in renewals["sources"] if r.get("id")==SOURCE_ID]
     if len(existing)!=1:raise ValueError("source ledger identity")
     served=existing[0].get("served") or {}
-    if served.get("generatedAt") and utc(served["generatedAt"])>=utc(receipt["generatedAt"]):
+    if (served.get("generatedAt") or served.get("sourceRetrievedAt")) and utc(served.get("generatedAt") or served.get("sourceRetrievedAt"))>=utc(receipt["generatedAt"]):
         report={"decision":"already_processed","receipt":receipt,"publication":False}
     else:
         selection,counts=select_scopes(raw,old,rows,access["siteAccess"],dynamic)
@@ -321,6 +379,8 @@ def main():
         args.out.mkdir(parents=True,exist_ok=True)
         (args.out/"candidate.json").write_bytes(dump(candidate))
         (args.out/"scopes.json").write_bytes(dump(applied))
+        if args.apply and applied:
+            report=apply_candidate(args.base,manifest,renewals,receipt,candidate,report)
     args.out.mkdir(parents=True,exist_ok=True)
     (args.out/"report.json").write_bytes(dump(report))
     print(json.dumps(report,ensure_ascii=False))
