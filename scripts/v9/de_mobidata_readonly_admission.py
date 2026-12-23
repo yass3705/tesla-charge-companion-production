@@ -136,3 +136,16 @@ def inspect(evidence, national_zip, public_manifest, all_gzip, tile_gzip):
             "inputEvidenceSha":sha(json.dumps(evidence,sort_keys=True,separators=(",",":")).encode()),
             "nativeConnectorProfiles":profiles,"reviewOnlyMobidataDirectOffers":offers,
             "held":["complete_retained_source_association_and_tariff_scope","trusted_collection_receipt","independent_admission_and_browser_QA"]}
+
+def main():
+    import argparse
+    from pathlib import Path
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ("evidence","national_zip","public_manifest","national_all","national_tile"):
+        p.add_argument(name,type=Path)
+    a=p.parse_args()
+    evidence=json.loads(a.evidence.read_bytes())
+    print(json.dumps(inspect(evidence,a.national_zip.read_bytes(),a.public_manifest.read_bytes(),
+                             a.national_all.read_bytes(),a.national_tile.read_bytes()),ensure_ascii=False,indent=2))
+if __name__=="__main__":
+    main()
