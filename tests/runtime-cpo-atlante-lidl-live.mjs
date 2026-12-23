@@ -62,7 +62,7 @@ cases.sort((a,b)=>(a.id==='Bump direct'?-2:a.id==='Bélib'?-1:0)-(b.id==='Bump d
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 function checkRate(value,expected){assert.ok(Math.abs(value-expected)<1e-8, 'actual rate differs from accepted receipt')}
 try{
- const results=[];
+ const results=[];const failures=[];
  for(const [width,height,touch] of [[1280,900,false],[390,844,true]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,serviceWorkers:'block'});
   try{
@@ -89,6 +89,15 @@ try{
     await page.locator('#simMaxDistance').fill(t.id==='Lidl Plus'?'8':t.id==='Bélib'?'1':'2');
     await page.locator('#simNow').fill('20');
     await page.locator('#simTarget').fill('80');
+    if(t.id==='Bélib'){
+      await page.evaluate(()=>window.compare());
+      const summary=page.locator('#v9OperatorDropdown > summary');if(!await page.locator('#v9OperatorDropdown').evaluate(el=>el.open))await summary.click();
+      await page.locator('#v9OperatorDropdown input[type="search"]').fill('Bélib');
+      const option=page.locator('#v9OperatorDropdown input[type="checkbox"][value="belib"]');
+      if(await option.count()===1)await option.check();
+      else{const visible=page.locator('#v9OperatorDropdown input[type="checkbox"]:visible');assert.equal(await visible.count(),1,'Bélib selector must be uniquely visible');await visible.first().check();}
+      assert.equal(await page.evaluate(()=>window.TCCV9ProductionShell.readInputs(window).operatorMode),'selected');
+    }
     await page.evaluate(x=>{
      window.__TCC_CPO_PROOF__=null;
      const compact=id=>String(id??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -112,7 +121,7 @@ try{
              if(!/^belib-visitor-flex/.test(String(o.id)))continue;
            }else if(!/^Lidl Plus$/i.test(o.provider??'')||!String(o.id).includes('lidl-plus-ac'))continue;
            const priceProof=(x.id==='E55C direct'||x.id==='Bump direct')?window.TCCV9PricingEngine.evaluateOffer(o,{startAt:'2026-12-22T09:00:00Z',durationMinutes:30,chargingMinutes:30,energyKwh:20,postChargeMinutes:10}):undefined;
-           matches.push({priceProof,stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,pricing:o.pricing,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
+           matches.push({priceProof,stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:x.evse??o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,pricing:o.pricing,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
          }
        }
        window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null,diagnostic:x.id==='Bélib'||x.id==='Bump direct'?diagnostic:undefined};
@@ -123,6 +132,7 @@ try{
     assert.equal(observed.error,undefined);
     assert.equal(observed.country,t.country);
     assert.ok(observed.stations>0&&observed.cards>0,'no visible candidate stations');
+    if(!observed.match&&t.id==='Bélib'){failures.push({width,t:t.id,why:'no exact Bélib after official network filter'});await page.locator('#v9AllNetworks').click();continue;}
     assert.ok(observed.match,'specific newly verified tariff not present in the actual served comparison');
     if(t.id!=='E55C direct')checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.id==='Bélib'?t.grid.visitor.flex.eurPerKwh:t.pricePerKwhEur);
     else{assert.deepEqual(observed.match.pricing,t.pricing);const p=t.pricing,w=p.localRateWindows.find(x=>x.start==='07:00');const expected=p.sessionFeeEur+(p.energyEurPerKwh!=null?20*p.energyEurPerKwh:30*w.chargingTimeEurPerMinute)+10*w.parkingTimeEurPerMinute;assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
@@ -130,6 +140,7 @@ try{
     if(t.id==='Zephyre direct'||t.id==='Ze-Watt direct'||t.id==='Bump direct')assert.deepEqual(observed.match.pricing,t.pricing);
     if(t.id==='Bump direct'){const p=t.pricing,extra=(p.conditionalSessionFees||[]).filter(f=>(f.conditions||[]).every(c=>c.kind==='energy_above_kwh'?20>c.value:c.kind==='session_duration_after_minutes'?40>c.value:false)).reduce((sum,f)=>sum+f.amountEur,0);const expected=Math.max(p.minimumTotalEur||0,20*p.rules[0].pricePerKwh+(p.rules[0].sessionFeeEur||0)+extra);assert.equal(observed.match.priceProof?.complete,true);checkRate(observed.match.priceProof.totalEur,expected);}
     results.push({width,case:t.id,...observed});
+    if(t.id==='Bélib'){await page.locator('#v9OperatorDropdown input[type="search"]').fill('');await page.locator('#v9AllNetworks').click();}
    }
    const actual=[...files].find(([,list])=>list.has('data-manifest.json')&&list.has('runtime/data/v9/source-registry.json'));
    assert.ok(actual,'no current immutable data manifest read in browser');
@@ -147,5 +158,5 @@ try{
    console.log(JSON.stringify({width,revision:rev,selectedSources:cases.map(x=>x.source),complete:true}));
   }finally{await context.close()}
  }
- console.log(JSON.stringify({result:results}));
+ console.log(JSON.stringify({result:results,failures}));assert.deepEqual(failures,[]);
 }finally{await browser.close()}
