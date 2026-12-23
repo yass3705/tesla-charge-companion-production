@@ -8,11 +8,13 @@ const renewals=await read(pointer.revision+'/snapshot-inputs/source-renewals.jso
 const atlanteFR=renewals.sources.find(s=>s.id==='atlante-direct-france')?.served;
 const atlanteIT=renewals.sources.find(s=>s.id==='italy-atlante-r8')?.served;
 const lidl=renewals.sources.find(s=>s.id==='france-canonical-direct-offers')?.componentReceipts?.['lidl-plus-fr'];
-assert.ok(atlanteFR?.derived?.nationalProof?.admittedSample&&atlanteIT?.derived?.nationalProof?.admittedSample&&lidl?.rates);
+const belib=renewals.sources.find(s=>s.id==='france-belib-offers')?.served;
+assert.ok(atlanteFR?.derived?.nationalProof?.admittedSample&&atlanteIT?.derived?.nationalProof?.admittedSample&&lidl?.rates&&belib?.charging?.rows);
 const cases=[
  {id:'Atlante FR',country:'FR',...atlanteFR.derived.nationalProof.admittedSample,source:'snapshot-inputs/FR/direct/atlante_direct_stations_france_latest.json.gz'},
  {id:'Atlante IT',country:'IT',...atlanteIT.derived.nationalProof.admittedSample,source:'snapshot-inputs/IT/direct/atlante_direct_stations_italy_latest.json.gz'},
- {id:'Lidl Plus',country:'FR',latitude:48.800,longitude:2.060,source:'runtime/data/v9/france-direct-offers.json',rates:lidl.rates}
+ {id:'Lidl Plus',country:'FR',latitude:48.800,longitude:2.060,source:'runtime/data/v9/france-direct-offers.json',rates:lidl.rates},
+ {id:'Bélib',country:'FR',latitude:48.8566,longitude:2.3522,source:'runtime/data/v9/france-belib-offers.json',grid:belib.charging.rows}
 ];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 function checkRate(value,expected){assert.ok(Math.abs(value-expected)<1e-8, 'actual rate differs from accepted receipt')}
@@ -57,8 +59,10 @@ try{
            const rate=price(o);if(!Number.isFinite(rate))continue;
            if(x.id.startsWith('Atlante')){
              if(!/^atlante direct$/i.test(o.provider??'')||!([o.metadata?.sourceEvseId,...(o.evseIds||[])].some(id=>compact(id)===compact(x.evse))))continue;
+           }else if(x.id==='Bélib'){
+             if(!/^belib-visitor-flex/.test(String(o.id)))continue;
            }else if(!/^Lidl Plus$/i.test(o.provider??'')||!String(o.id).includes('lidl-plus-ac'))continue;
-           matches.push({stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type});
+           matches.push({stationId:s.sourceStationId??s.id,name:s.name,offerId:o.id,provider:o.provider,pricePerKwh:rate,evse:o.metadata?.sourceEvseId??o.evseIds?.[0],components:o.pricing.type,timeBlock:o.pricing.rules?.[0]?.connectedTimeBlockEur,blockMinutes:o.pricing.rules?.[0]?.connectedTimeBlockMinutes});
          }
        }
        window.__TCC_CPO_PROOF__={country:area?.query?.countryCode,stations:stations.length,cards:document.querySelectorAll('#results .v9-result-card').length,match:matches[0]??null};
@@ -70,7 +74,8 @@ try{
     assert.equal(observed.country,t.country);
     assert.ok(observed.stations>0&&observed.cards>0,'no visible candidate stations');
     assert.ok(observed.match,'specific newly verified tariff not present in the actual served comparison');
-    checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.pricePerKwhEur);
+    checkRate(observed.match.pricePerKwh,t.id==='Lidl Plus'?t.rates.AC:t.id==='Bélib'?t.grid.visitor.flex.eurPerKwh:t.pricePerKwhEur);
+    if(t.id==='Bélib'){checkRate(observed.match.timeBlock,t.grid.visitor.flex.eurPer15MinConnected);assert.equal(observed.match.blockMinutes,15);}
     results.push({width,case:t.id,...observed});
    }
    const actual=[...files].find(([,list])=>list.has('data-manifest.json')&&list.has('runtime/data/v9/source-registry.json'));
@@ -81,6 +86,7 @@ try{
    assert.equal(proof.sources.find(s=>s.id==='atlante-direct-france').served.artifactId,atlanteFR.artifactId);
    assert.equal(proof.sources.find(s=>s.id==='italy-atlante-r8').served.artifactId,atlanteIT.artifactId);
    assert.equal(proof.sources.find(s=>s.id==='france-canonical-direct-offers').componentReceipts['lidl-plus-fr'].artifactId,lidl.artifactId);
+   assert.equal(proof.sources.find(s=>s.id==='france-belib-offers').served.artifactId,belib.artifactId);
    console.log(JSON.stringify({width,revision:rev,selectedSources:cases.map(x=>x.source),complete:true}));
   }finally{await context.close()}
  }
