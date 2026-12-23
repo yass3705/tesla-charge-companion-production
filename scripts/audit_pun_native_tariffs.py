@@ -86,3 +86,17 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
    st=byid.get(str(e.get('stationId')),{})
    samples[cat]={'station':{x:st.get(x) for x in ('stationId','id','name','address','city','municipality','coordinates','operator')},'evse':{x:e.get(x) for x in ('evseId','stationId','operator','coordinates','maxPowerKw','connectors','operationalState')},'tariff':v}
  print('ACTIVE_ENERGY_COUNTS',json.dumps(active_counts),'PUBLIC_EVSE_SAMPLES',json.dumps(samples,ensure_ascii=False)[:18000])
+
+from stage_v9_collection import candidates
+from stage_bump_native import source_archive,raw_points,by_evse
+a=next(candidates([api('/artifacts/16342698483')],'FR:bump_tariffs',lambda r:api('/runs/'+str(r))))
+bump,new,rec=source_archive(a)
+p=raw_points(bump)
+print('BUMP_ZERO_SOURCE',rec['sourceRetrievedAt'])
+zero=collections.Counter(); examples={}
+for k,(code,o) in by_evse(new).items():
+ pr=o['pricing'];rr=pr.get('rules',[])
+ if len(rr)==1 and set(rr[0])=={'currency','end','scope','sessionFeeEur','start'} and rr[0]['sessionFeeEur']==0:
+  st,pt=p[k];zero[str(pt.get('tariffId',pt.get('tariffIds')))]+=1
+  if len(examples)<5 or k in {'FRBMPEBMP0640','FRBMPEBMP0644'}:examples[k]={'station':{x:st.get(x) for x in ('stationId','name','address','latitude','longitude')},'rawPoint':pt}
+print('BUMP_ZERO_COUNT',json.dumps(zero),'RAW_POINTS',json.dumps(examples,ensure_ascii=False)[:24000])
