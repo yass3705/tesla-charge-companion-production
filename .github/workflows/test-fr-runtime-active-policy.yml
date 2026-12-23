@@ -1,0 +1,25 @@
+name: France runtime active status rule audit offline
+on:
+  push:
+    branches: [review/fr-runtime-active-policy]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: |
+          set -euo pipefail
+          root=https://yass3705.github.io/tesla-charge-companion-production
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 40 "$root/v9-production-shell/shell-config.json" -o cfg.json
+          base=$(jq -er '.runtimeBase' cfg.json)
+          [[ "$base" =~ ^[a-zA-Z0-9_/-]+$ && "$base" != /* ]]
+          echo "served runtime base=$base"
+          for file in adapters/france-irve-status.js browser-loaders.js runtime-engine.js; do
+            name=$(basename "$file")
+            curl -fsSL --max-time 40 "$root/$base/assets/v9/$file" -o "$name"
+            sha256sum "$name"
+            grep -nEi 'enServicePdcIds|hors_service|irve.?status|national.?status|dynamic.?status|operational' "$name" | cut -c1-700 | head -80 || true
+          done
