@@ -13,11 +13,11 @@ const OFFERS='snapshot-inputs/FR/direct/electra_exact_direct_offers.json';
 const directCandidate=process.argv[3]?await fs.readFile(process.argv[3]):null;
 const locations=[['FR',48.79956,2.03901],['IT',41.9028,12.4964],['DE',48.698,9.017],['ES',40.4168,-3.7038],['CH',47.3769,8.5417],
  ['NL',52.3676,4.9041],['BE',50.8503,4.3517],['GB',51.5074,-0.1278],['MA',34.0209,-6.8416]];
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const results=[];
 async function open(country,lat,lon,width,overlay){
   const files={...manifest.files};if(overlay&&directCandidate)files[OFFERS]=sha(directCandidate);
   const bytes=Buffer.from(JSON.stringify({...manifest,files}));
+  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width,height:width===390?844:900},timezoneId:'Europe/Paris',serviceWorkers:'block'});
   page.on('crash',()=>console.error('Chrome renderer crashed',country,width,overlay));
   page.on('pageerror',err=>console.error('Local shell page error',country,width,String(err)));
@@ -99,12 +99,12 @@ async function open(country,lat,lon,width,overlay){
     }
     console.log('Verified exact shell browser case',country,width,JSON.stringify(result));
     return result;
-  }finally{await page.close();}
+  }finally{await browser.close();}
 }
-try{
+{
   for(const [country,lat,lon] of locations){
     results.push({viewport:1280,...await open(country,lat,lon,1280,false)});
   }
   if(directCandidate)for(const width of [1280,390])results.push({viewport:width,...await open('FR',48.79956,2.03901,width,true)});
   console.log(JSON.stringify({exactPublicEngine:manifest.engine,results,publication:false}));
-}finally{await browser.close();}
+}
