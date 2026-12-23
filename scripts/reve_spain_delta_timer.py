@@ -46,6 +46,23 @@ def check_run(run, workflow, self_id):
             "Wrong timer run, repo, workflow, event, branch, or attempt")
 
 
+def check_refresh_outcome(jobs):
+    """Native job evidence, not a caller-provided outcome or a skipped refresh."""
+    def conclusion(name):
+        matches = [j.get("conclusion") for j in jobs if j.get("name") == name]
+        require(len(matches) == 1, "Missing or duplicate native timer job: " + name)
+        return matches[0]
+    require(conclusion("admit") == "success"
+            and conclusion("Native GitHub timer (15 minutes)") == "success",
+            "Timer admission or native wait was incomplete")
+    delta, publish = conclusion("refresh / delta"), conclusion("refresh / publish")
+    if delta == "success" and publish in {"success", "skipped"}:
+        return "success"
+    require((delta, publish) in {("failure", "skipped"), ("success", "failure")},
+            "Refresh was skipped, cancelled or did not finish")
+    return "failure"
+
+
 def check_admission(current, runs, parent, workflow, parent_jobs, now):
     check_run(current, workflow, current["id"])
     number = current["run_number"]
@@ -61,17 +78,26 @@ def check_admission(current, runs, parent, workflow, parent_jobs, now):
     require(actor == BOT and prev is not None and prev["id"] == parent,
             "Successor must be from the bot and name the latest earlier timer")
     check_run(prev, workflow, parent)
-    require(prev["conclusion"] == "success" and sum(
+    require(prev["conclusion"] in {"success", "failure"} and sum(
         j.get("name") == "Re-arm exact successor" and j.get("conclusion") == "success"
         for j in parent_jobs
     ) == 1, "Predecessor did not successfully re-arm")
+    if prev["conclusion"] == "failure":
+        require(check_refresh_outcome(parent_jobs) == "failure",
+                "Predecessor failure was not an exact completed refresh failure")
 
 
-def check_rearm(current, runs, admitted, now):
+def check_rearm(current, runs, admitted, now, current_jobs):
     require(now >= admitted + 60 * MINUTES, "Native wait did not complete")
     require(not any(r["run_number"] > current["run_number"] or
                     (r["id"] != current["id"] and r["status"] != "completed")
                     for r in runs), "Another timer exists; no re-arm")
+    outcome = check_refresh_outcome(current_jobs)
+    if outcome == "failure" and current["actor"]["login"] == BOT:
+        previous = max((r for r in runs if r["run_number"] < current["run_number"]),
+                       key=lambda r: r["run_number"], default=None)
+        require(previous is not None and previous["conclusion"] != "failure",
+                "Repeated failed REVE refresh; no unbounded retry")
     
 
 def main():
@@ -101,7 +127,7 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"admitted={now}", file=output)
     else:
-        check_rearm(current, runs, args.admitted, now)
+        check_rearm(current, runs, args.admitted, now, api(f"actions/runs/{self_id}/jobs")["jobs"])
         # One request only. An unknown result requires looking for that exact child, not retrying.
         subprocess.run(["gh", "api", "--method", "POST", f"{BASE}/actions/workflows/{workflow}/dispatches",
                         "-f", "ref=main", "-f", f"inputs[parent]={self_id}"], timeout=30, check=True)

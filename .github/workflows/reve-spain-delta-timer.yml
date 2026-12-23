@@ -64,8 +64,11 @@ jobs:
       publish: true
   rearm:
     name: Re-arm exact successor
-    needs: [admit, refresh]
-    if: vars.TCC_REVE_TIMER_ENABLED == 'true' && vars.TCC_REVE_DELTA_ENABLED == 'true'
+    needs: [admit, wait, refresh]
+    if: >-
+      always() && needs.admit.result == 'success' && needs.wait.result == 'success' &&
+      (needs.refresh.result == 'success' || needs.refresh.result == 'failure') &&
+      vars.TCC_REVE_TIMER_ENABLED == 'true' && vars.TCC_REVE_DELTA_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
