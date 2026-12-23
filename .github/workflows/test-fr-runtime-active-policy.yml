@@ -23,3 +23,7 @@ jobs:
             sha256sum "$name"
             grep -nEi 'enServicePdcIds|hors_service|irve.?status|national.?status|dynamic.?status|operational' "$name" | cut -c1-700 | head -80 || true
           done
+          cat france-irve-status.js
+          for file in runtime-engine.js browser-loaders.js; do
+            grep -nEi -C 3 'out_of_service|statusBy|status.*exclude|filter.*status|franceIrveStatus|availability' "$file" | cut -c1-700 | head -150 || true
+          done
