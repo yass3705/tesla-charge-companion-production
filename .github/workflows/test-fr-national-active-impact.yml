@@ -42,9 +42,9 @@ jobs:
           nonactive=collections.defaultdict(set)
           for x in d['records']:nonactive[n(x['id_pdc_itinerance'])].add(x['etat_pdc'])
           def state(k):
-              if active[k]>1 or (active[k] and k in nonactive) or len(nonactive[k])>1:return 'ambiguous'
+              if active[k]>1 or (active[k] and nonactive.get(k)) or len(nonactive.get(k,set()))>1:return 'ambiguous'
               if active[k]==1:return 'en_service'
-              if k in nonactive:return next(iter(nonactive[k])) if nonactive[k] else 'missing'
+              if nonactive.get(k):return next(iter(nonactive[k]))
               return 'missing'
           # Preserve any existing offer: this is a scope census only.
           prefix='snapshot-inputs/FR/platforms/electroverse/'
