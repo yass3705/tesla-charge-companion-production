@@ -1,0 +1,25 @@
+name: EV direct predecessor checkpoint offline
+on:
+  push:
+    branches: [fix/ev-fr-direct-predecessor-checkpoint]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ev_fr_native_relay_policy.mjs
+            scripts/ev_fr_national_checkpoint.mjs
+            scripts/test_ev_fr_national_checkpoint.mjs
+            tests/test_ev_fr_direct_predecessor.mjs
+            tests/test_ev_fr_direct_predecessor_workflow.py
+            .github/workflows/ev-fr-native-auto.yml
+      - run: |
+          node tests/test_ev_fr_direct_predecessor.mjs
+          node scripts/test_ev_fr_national_checkpoint.mjs
+          python3 tests/test_ev_fr_direct_predecessor_workflow.py
