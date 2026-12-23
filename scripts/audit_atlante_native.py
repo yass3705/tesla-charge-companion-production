@@ -93,6 +93,7 @@ def merge_projection(old,new,country):
             reasons["ambiguous_profile_or_identity"]+=1;continue
         if k in prior:
             pl,pc=prior[k]
+            pc=pc.get("priorUnrankedObservation") or pc
             # Exact source key, physical station and declared profile must
             # remain consistent before changing an already priced connector.
             if location_id(pl)!=location_id(l) or profile(pc)!=profile(c) or power(pc)!=power(c):
