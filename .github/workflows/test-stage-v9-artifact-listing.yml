@@ -21,3 +21,6 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/test_stage_v9_artifact_listing_retry.py
+
+      - run: python3 tests/test_stage_v9_collection.py
+      - run: python3 tests/test_fr_official_scope.py
