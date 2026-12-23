@@ -16,5 +16,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git clone --quiet --single-branch --branch v9-public-data https://github.com/yass3705/tesla-charge-companion-production.git "$RUNNER_TEMP/live"
+          mkdir "$RUNNER_TEMP/live"
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > "$RUNNER_TEMP/live/current.json"
+          revision=$(jq -er .revision "$RUNNER_TEMP/live/current.json")
+          git archive "$revision" data-manifest.json snapshot-inputs/FR/direct/e55c-exact-france.json runtime/data/v9/france-static/all.json.gz | tar -xf - -C "$RUNNER_TEMP/live"
           python scripts/audit_e55c_current_native.py "$RUNNER_TEMP/live"
