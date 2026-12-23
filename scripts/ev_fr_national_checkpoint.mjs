@@ -24,7 +24,15 @@ export function prepare({previous,parent,generation,issuer,binding,plan}){
  assert(hex(parent,40)&&hex(issuer,40)&&hex(binding,64));
  assert(/^fr-live-national-[a-z0-9-]+$/.test(generation)&&plan.generation===generation&&plan.parent===parent);
  const known=new Set([...plan.qualify,...plan.held].map(x=>x.receipt));
- const base={schema:'tcc/ev-fr-national-checkpoint/v2',policy:POLICY,generation,issuer,parent,binding,decisions:[],retries:{},outcomes:{}};
+ const base={schema:'tcc/ev-fr-national-checkpoint/v2',policy:POLICY,generation,issuer,parent,binding,decisions:[],retries:{},outcomes:{},priority:[]};
+ // Migration-only scheduling hints from prior genuine receipt outcomes. Never
+ // retain a decision across changed input/issuer/policy. Finite hints only
+ // affect order; new qualification and publication proof are unchanged.
+ if(previous?.schema===base.schema&&previous.generation===generation&&hex(previous.binding,64)&&hex(previous.parent,40)&&hex(previous.issuer,40)){
+   const positive=x=>Number.isSafeInteger(x)&&x>0;
+   const hinted=Object.entries(previous.outcomes??{}).filter(([r,o])=>hex(r,64)&&known.has(r)&&(positive(o?.draftCounts?.['new:review_unknown_status'])||positive(o?.scenarioChanged))).map(([r])=>r);
+   base.priority=[...new Set([...(Array.isArray(previous.priority)?previous.priority.filter(r=>hex(r,64)&&known.has(r)):[]),...hinted])];
+ }
  if(!valid(previous,generation,issuer))return base;
  const same=previous.binding===binding;
  const applied=hex(previous.positive?.receipt,64)&&hex(previous.positive?.nextBinding,64)&&hex(previous.positive?.candidateSha,64)&&known.has(previous.positive.receipt)&&previous.positive.nextBinding===binding&&previous.binding!==binding;
@@ -34,13 +42,15 @@ export function prepare({previous,parent,generation,issuer,binding,plan}){
  base.outcomes=Object.fromEntries(Object.entries(previous.outcomes??{}).filter(([k])=>known.has(k)));
  if(applied){base.decisions.push(previous.positive.receipt);delete base.retries[previous.positive.receipt];}
  base.decisions=[...new Set(base.decisions)].sort();
+ const done=new Set(base.decisions);base.priority=base.priority.filter(r=>!done.has(r)&&(base.retries[r]??0)<3);
  return base;
 }
 export function select(plan,state,cap=12){
  assert(Number.isSafeInteger(cap)&&cap>0&&cap<=12);
  const done=new Set(state.decisions);
  const pending=plan.qualify.filter(x=>!done.has(x.receipt)&&(state.retries[x.receipt]??0)<3);
- return pending.sort((a,b)=>(state.retries[a.receipt]??0)-(state.retries[b.receipt]??0)||a.lot-b.lot).slice(0,cap);
+ const priority=new Set(Array.isArray(state.priority)?state.priority:[]);
+ return pending.sort((a,b)=>(state.retries[a.receipt]??0)-(state.retries[b.receipt]??0)||Number(priority.has(b.receipt))-Number(priority.has(a.receipt))||a.lot-b.lot).slice(0,cap);
 }
 export function remaining(plan,state){
  const done=new Set(state.decisions);
