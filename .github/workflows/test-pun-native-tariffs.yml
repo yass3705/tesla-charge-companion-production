@@ -1,0 +1,18 @@
+name: Audit retained PUN tariff field semantics
+on:
+  pull_request:
+    paths: ['scripts/audit_pun_native_tariffs.py','.github/workflows/test-pun-native-tariffs.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Audit immutable PUN archive without provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/audit_pun_native_tariffs.py
