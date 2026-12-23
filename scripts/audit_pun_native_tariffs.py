@@ -1,0 +1,42 @@
+import json,gzip,io,zipfile,sys,collections
+from stage_v9_collection import api,download,sha
+A=17657427455; R=51321075774; H='f6809061af06b9c029895b6c3c6eaadef65382335b467cfd21c865179adff473'
+a=api('/artifacts/'+str(A));r=api('/runs/'+str(R))
+assert a['digest']=='sha256:'+H and a['workflow_run']['id']==R and a['expired'] is False
+assert r['status']=='completed' and r['head_branch']=='main' and r['head_sha']=='4e8133a579cc57d456a344230723e9cca354a03d'
+raw=download(A);assert sha(raw)==H
+counts=collections.Counter(); shapes=collections.Counter(); vals=collections.Counter(); types=collections.Counter(); examples={}; rootkeys={}
+def visit(v,path=''):
+ if isinstance(v,dict):
+  for k,val in v.items():
+   if 'tariff' in k.lower() and 'pun' in k.lower():
+    counts[k]+=1
+    shapes[(k,type(val).__name__)]+=1
+    if isinstance(val,dict):
+     for kk,vv in val.items():
+      types[(kk,type(vv).__name__)]+=1
+      if isinstance(vv,(str,int,float,type(None),bool)) and (not isinstance(vv,str) or len(vv)<40):vals[(kk,str(vv))]+=1
+     if val and len(examples)<10:
+      sig=str(sorted(val))
+      examples.setdefault(sig,{str(kk):vv for kk,vv in val.items() if isinstance(vv,(int,float,type(None),bool)) or isinstance(vv,str) and len(vv)<40})
+    elif isinstance(val,list):
+     for item in val:
+      if isinstance(item,dict):
+       for kk,vv in item.items():
+        types[(kk,type(vv).__name__)]+=1
+        if isinstance(vv,(str,int,float,type(None),bool)) and (not isinstance(vv,str) or len(vv)<40):vals[(kk,str(vv))]+=1
+       if len(examples)<10:
+        examples.setdefault(str(sorted(item)),{str(kk):vv for kk,vv in item.items() if isinstance(vv,(int,float,type(None),bool)) or isinstance(vv,str) and len(vv)<40})
+   if isinstance(val,(dict,list)):visit(val,path+'/'+k)
+ elif isinstance(v,list):
+  for val in v:visit(val,path)
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+ assert z.testzip() is None
+ for name in z.namelist():
+  print('archive_member',name,z.getinfo(name).file_size)
+  if not(name.endswith('.json') or name.endswith('.json.gz')):continue
+  b=z.read(name)
+  if name.endswith('.gz'):b=gzip.decompress(b)
+  v=json.loads(b);print('root_keys',name,list(v)[:20] if isinstance(v,dict) else 'list',len(v))
+  visit(v)
+print(json.dumps({'tariffFields':list(counts.items()),'fieldShapes':list(shapes.items()),'componentTypes':list(types.items()),'mostCommonValues':vals.most_common(80),'examples':examples},ensure_ascii=False))
