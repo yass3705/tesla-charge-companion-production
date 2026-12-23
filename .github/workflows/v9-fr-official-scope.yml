@@ -1,0 +1,158 @@
+name: Native official French CPO pricing evidence only
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/v9-fr-official-scope.yml"
+      - "scripts/stage_fr_official_scope.py"
+      - "scripts/retain_fr_official_scope.py"
+      - "scripts/write_v9_public_data.py"
+      - "tests/test_fr_official_scope.py"
+  schedule:
+    - cron: "10,25,40,55 * * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish official scope receipts only, never tariffs
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: native-fr-official-scope-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_fr_official_scope.py -v
+          python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+  qualify:
+    needs: guard
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: FR:etotem_official
+            slug: etotem
+            adapter: direct-offers.js
+            folder: runtime-overrides
+          - source: FR:freshmile_official
+            slug: freshmile
+            adapter: direct-offers.js
+            folder: runtime-overrides
+          - source: FR:qovoltis_official
+            slug: qovoltis
+            adapter: direct-offers.js
+            folder: runtime-overrides
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ matrix.source }}
+          ADAPTER: ${{ matrix.adapter }}
+          FOLDER: ${{ matrix.folder }}
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
+          engine=$(jq -er .publicDataEngine <<<"$running")
+          runtime=$(jq -er .runtimeBase <<<"$running")
+          [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
+          expected=$(sha256sum "$FOLDER/assets/v9/adapters/$ADAPTER" | cut -d' ' -f1)
+          observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/$ADAPTER" | sha256sum | cut -d' ' -f1)
+          [[ "$observed" == "$expected" ]]
+          mkdir base output
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          mapfile -t paths < <(python scripts/stage_fr_official_scope.py paths "$SOURCE")
+          [[ "${#paths[@]}" == 1 ]]
+          git archive "$revision" data-manifest.json runtime/data/v9/source-registry.json snapshot-inputs/source-renewals.json "${paths[@]}" | tar -xf - -C base
+          python scripts/stage_fr_official_scope.py select "$SOURCE" --base base --engine "$engine" | tee output/selection.json
+          jq -e '.publication==false' output/selection.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-fr-official-scope-${{ matrix.slug }}-${{ github.run_attempt }}
+          path: output/selection.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: qualify
+    if: always() && github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && (needs.qualify.result == 'success' || needs.qualify.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-fr-official-scope-*-${{ github.run_attempt }}
+          path: verified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
+          engine=$(jq -er .publicDataEngine <<<"$running")
+          runtime=$(jq -er .runtimeBase <<<"$running")
+          [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
+          gh auth setup-git
+          failed=0
+          for pair in FR:etotem_official/etotem FR:freshmile_official/freshmile FR:qovoltis_official/qovoltis; do
+            source=${pair%/*}; slug=${pair#*/}
+            selection="$PWD/verified/native-fr-official-scope-$slug-$GITHUB_RUN_ATTEMPT/selection.json"
+            [[ -f "$selection" ]] || continue
+            if ! jq -e --arg s "$source" '.source==$s and .decision=="accepted" and .publication==false' "$selection" >/dev/null; then continue; fi
+            adapter=direct-offers.js; folder=runtime-overrides
+            expected=$(sha256sum "$folder/assets/v9/adapters/$adapter" | cut -d' ' -f1)
+            if ! observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/$adapter" | sha256sum | cut -d' ' -f1) || [[ "$observed" != "$expected" ]]; then
+              echo "::warning::$source runtime mismatch"; failed=1; continue
+            fi
+            if ! git fetch --depth=1 origin refs/heads/v9-public-data; then failed=1; continue; fi
+            parent=$(git rev-parse FETCH_HEAD)
+            work="$RUNNER_TEMP/native-$slug"
+            if ! git worktree add --detach "$work" "$parent"; then failed=1; continue; fi
+            # Re-read and requalify the exact admitted archive on the actual
+            # current parent. No stale whole-snapshot copy or relabelling.
+            if ! report=$(python scripts/stage_fr_official_scope.py apply "$source" --base "$work" --engine "$engine" --selection "$selection"); then
+              echo "::warning::$source archive or runtime validation failed"; failed=1; continue
+            fi
+            echo "$report"
+            if ! jq -e '.decision=="accepted"' <<<"$report" >/dev/null; then continue; fi
+            git -C "$work" config user.name 'github-actions[bot]'
+            git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C "$work" add -A
+            git -C "$work" commit -m "Refresh $source from exact native CPO receipt $GITHUB_RUN_ID"
+            revision=$(git -C "$work" rev-parse HEAD)
+            hash=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+            jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+            git -C "$work" add current.json
+            git -C "$work" commit -m "Select verified $source CPO data $GITHUB_RUN_ID"
+            if ! git -C "$work" push origin HEAD:refs/heads/v9-public-data; then
+              echo "::warning::$source pointer write uncertain; next poll checks exact state before retry."; failed=1; continue
+            fi
+          done
+          exit "$failed"
