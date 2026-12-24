@@ -65,9 +65,14 @@ jobs:
             running=$(curl -fsS --max-time 25 'https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/shell-config.json')
             [[ "$(jq -er .publicDataEngine <<<"$running")" == "$engine" ]]
             export ELECTRA_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/electra-deployed-engine"
-            bash scripts/check_electra_direct_deployed_engine.sh "$running" "$RUNNER_TEMP/electra-deployed-engine" "$ELECTRA_DEPLOYED_ENGINE_DIR"
+            bash scripts/check_electra_direct_deployed_engine.sh "$running" "$ELECTRA_DEPLOYED_ENGINE_DIR"
             node tests/electra-direct-energy-live.mjs output/candidate.json base/runtime/data/v9/france-static/all.json.gz base/runtime/data/v9/france-direct-offers.json
+            # Exercise the exact native writer CLI on a separate disposable signed parent.
+            cp -a base "$RUNNER_TEMP/electra-writer-disposable"
+            python3 scripts/stage_electra_direct_energy.py --base "$RUNNER_TEMP/electra-writer-disposable" --out "$RUNNER_TEMP/electra-writer-proof" --engine "$engine" --artifact-id "$artifact" --apply
+            jq -e '.decision == "applied"' "$RUNNER_TEMP/electra-writer-proof/report.json"
             python3 scripts/verify_electra_direct_disposable_parent.py base output
+            diff -qr base "$RUNNER_TEMP/electra-writer-disposable"
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -108,7 +113,8 @@ jobs:
           running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
           engine=$(jq -er .publicDataEngine <<<"$running")
           [[ "$engine" =~ ^[a-f0-9]{64}$ ]]
-          bash scripts/check_electra_direct_deployed_engine.sh "$running"
+          export ELECTRA_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/electra-deployed-engine"
+          bash scripts/check_electra_direct_deployed_engine.sh "$running" "$ELECTRA_DEPLOYED_ENGINE_DIR"
           git fetch --depth=1 origin refs/heads/v9-public-data
           parent=$(git rev-parse FETCH_HEAD)
           work="$RUNNER_TEMP/electra-direct-native"
