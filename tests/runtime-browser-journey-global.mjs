@@ -461,6 +461,13 @@ await page.route('https://router.project-osrm.org/**',route=>{
   mockCalls.route++;
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({code:'Ok',routes:[{distance:2500,duration:300}]})});
 });
+// Check this build's own data. Once the site runs the same engine, the shell would
+// otherwise load the live public data and these fixed scenarios would test that instead.
+let livePointerReads=0;
+await page.route('https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/v9-public-data/current.json',route=>{
+  livePointerReads++;
+  return route.fulfill({status:404,headers:{'access-control-allow-origin':'*'},body:''});
+});
 let shellState=null;
 try{
   await page.goto('http://127.0.0.1:8765/v9-production-shell/',{waitUntil:'domcontentloaded',timeout:45000});
@@ -473,6 +480,7 @@ try{
   shellState=await page.evaluate(()=>({marker:window.__TCC_V9_SHELL__,config:window.__TCC_V9_SHELL_CONFIG__,compareType:typeof window.compare,operatorFilter:!!document.querySelector('#simOperatorFilter')}));
   assert.equal(shellState.marker?.error,undefined,shellState);
   assert.equal(shellState.marker?.ready,true,shellState);
+  assert.ok(livePointerReads>0,'the live public pointer must have been intercepted');
   assert.equal(shellState.operatorFilter,true,shellState);
   await page.evaluate(()=>{
     document.querySelector('nav button[data-tab="compare"]')?.click();

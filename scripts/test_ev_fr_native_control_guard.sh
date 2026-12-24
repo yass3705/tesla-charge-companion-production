@@ -69,6 +69,9 @@ gh(){
     own) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/deploy-exact-reve-ui-handoff.yml","event":"workflow_dispatch"}]}' ;;
     preview-push) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-iphone-preview.yml","event":"push"}]}' ;;
     preview-dispatch) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-iphone-preview.yml","event":"workflow_dispatch"}]}' ;;
+    global-pr) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-global-mac-preview.yml","event":"pull_request"}]}' ;;
+    global-nightly) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-global-mac-preview.yml","event":"schedule"}]}' ;;
+    global-dispatch) printf '%s\n' '{"total_count":1,"workflow_runs":[{"id":11,"path":".github/workflows/deploy-v9-global-mac-preview.yml","event":"workflow_dispatch"}]}' ;;
     *) printf '%s\n' '{"total_count":0,"workflow_runs":[]}' ;;
   esac
 }
@@ -86,5 +89,16 @@ check_queue competing 2 1
 check_queue own 0 5
 check_queue preview-push 0 5
 check_queue preview-dispatch 2 1
+check_queue global-pr 0 5
+check_queue global-nightly 2 1
+check_queue global-dispatch 2 1
+# The exemption above holds only while a pull request can reach neither writing job.
+python3 - <<'PY'
+import re
+s=open('.github/workflows/deploy-v9-global-mac-preview.yml').read()
+jobs=dict(re.findall(r"\n  ([a-z-]+):\n(?:    .*\n)*?    if: (.*)\n",s))
+assert jobs['deploy']=="github.event_name == 'workflow_dispatch' && inputs.publish == true",jobs['deploy']
+assert jobs['publish-data']=="github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true)",jobs['publish-data']
+PY
 check_queue auth 1 1
 echo 'Publication queue guard fixtures passed; no write, no provider call.'
