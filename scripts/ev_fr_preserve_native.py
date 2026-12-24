@@ -20,7 +20,24 @@ GROUP='station-profile-tariff-equivalent-v2'
 ALIAS='national-registered-operator-alias-exact-v2'
 ALIAS_KEYS=frozenset('schema country operatorAlias stationId targetPdcId profile sourceLocationPk sourceEvsePk physicalReference sourceStatus observedAt lotReceipt sourceRawSha256 rawGridSha256 pricingSha256 geometryPin inventoryPin selectionPin irveReceiptSha256 irveVersion proofSha256'.split())
 REGISTRY_KEYS=frozenset('registry registryObserved prefix network owner operator registrationType registrationStatus sourceLabel nationalLabel'.split())
-REGISTRY_RULES={('LIDL','LIDLFRANCE','FRLDL'):('Lidl France','LIDL','LIDL'),('RESEAUEBORN','EASYCHARGE','FREBN'):('Réseau eborn','SPBR1','EASY CHARGE'),('ZEPHYRE','ZEPHYREFRZP1','FRZP1'):('ZEPHYRE','ZEPHYRE','ZEPHYRE'),('BORNECO','BORNECOFRBHM','FRBHM'):('BORNECO','BORNECO','BORNECO')}
+# Same closed table as Data Lab scripts/ev_fr_national_operator_alias.mjs, with the registry date, type and status observed.
+# FRATL, FRRVE and FREFL are the three exceptions authorised by the project owner on 2026-12-24; their real status is kept.
+ACTIVE=('Recharge','Actif')
+REGISTRY_RULES={
+ ('LIDL','LIDLFRANCE','FRLDL'):('Lidl France','LIDL','LIDL','2026-12-22',*ACTIVE),
+ ('RESEAUEBORN','EASYCHARGE','FREBN'):('Réseau eborn','SPBR1','EASY CHARGE','2026-12-22',*ACTIVE),
+ ('ZEPHYRE','ZEPHYREFRZP1','FRZP1'):('ZEPHYRE','ZEPHYRE','ZEPHYRE','2026-12-22',*ACTIVE),
+ ('BORNECO','BORNECOFRBHM','FRBHM'):('BORNECO','BORNECO','BORNECO','2026-12-22',*ACTIVE),
+ ('QWELLO','QWELLOGMBHFRQWC','FRQWC'):('Qwello France SAS','QWELLO FRANCE SAS','QWELLO FRANCE SAS','2026-12-24',*ACTIVE),
+ ('ENERSTOCK','ENERSTOCKFRENT','FRENT'):('Enerstock Charging Station','ENERSTOCK','ENERSTOCK','2026-12-24',*ACTIVE),
+ ('MOBIVE','CITEOSMOBILITEELECTRIQUEPARISCOGELUMIDF','FRMBI'):('MOBIVE',"Territoire d'Énergie Lot-et-Garonne (TE47)",'COGELUM IDF (CITEOS)','2026-12-24',*ACTIVE),
+ ('EASYCHARGE','EASYCHARGEFRECH','FRECH'):('Easy Charge','EASY CHARGE','EASY CHARGE','2026-12-24',*ACTIVE),
+ ('DRIVECO','DRIVECOPARTNERNETWORK','FRSSD'):('DRIVECO','DRIVECO','DRIVECO','2026-12-24',*ACTIVE),
+ ('ATLANTE','ATLANTEFRANCE','FRALD'):('Alpis - Drive','Alpis','Atlante France','2026-12-24',*ACTIVE),
+ ('ATLANTE','ATLANTEFRANCE','FRATL'):('Atlante','-','-','2026-12-24','Recharge','Suspendu'),
+ ('REVEOCHARGE','REVEOSYADENFRRVE','FRRVE'):('REVEO','SAS LOAD STATIONS','SAS LOAD STATIONS','2026-12-24','Commun','Actif'),
+ ('ROAD','ROADFREFL','FREFL'):('Road','ROAD B.V.','ROAD B.V.','2026-12-24','Commun','Actif'),
+}
 GROUP_KEYS=frozenset('schema country stationId sourceLocationPk sourceUnits targetPdcIds unresolvedTargetPdcIds profile lotReceipt sourceRawSha256 observedAt pricingSha256 geometryPin inventoryPin selectionPin irveReceiptSha256 irveVersion allSourceUnitsOperational physicalCorrespondence perPdcStatusInferred proofSha256'.split())
 # Exact 87 previously published native v1 offers. Official admission 50878825138,
 # protected deployment 50879569263; immutable public tree d593276b7a42c69472198f80b45dd8a5b62f562c.
@@ -56,9 +73,9 @@ def registry_norm(value): return normalized(unicodedata.normalize('NFKD',str(val
 def registry_valid(proof,targets):
     try:
         if not isinstance(proof,dict) or set(proof)!=REGISTRY_KEYS:return False
-        if proof['registry']!='https://afirev.fr/prefixes/consulter-l-annuaire/' or proof['registryObserved']!='2026-12-22' or proof['registrationType']!='Recharge' or proof['registrationStatus']!='Actif':return False
+        if proof['registry']!='https://afirev.fr/prefixes/consulter-l-annuaire/':return False
         known=REGISTRY_RULES.get((registry_norm(proof['sourceLabel']),registry_norm(proof['nationalLabel']),proof['prefix']))
-        return bool(known==tuple(proof[x] for x in ('network','owner','operator')) and targets and all(re.fullmatch(r'FR[A-Z0-9]{3}E[A-Z0-9]+',x) and x.startswith(proof['prefix']+'E') for x in targets))
+        return bool(known==tuple(proof[x] for x in ('network','owner','operator','registryObserved','registrationType','registrationStatus')) and targets and all(re.fullmatch(r'FR[A-Z0-9]{3}E[A-Z0-9]+',x) and x.startswith(proof['prefix']+'E') for x in targets))
     except (ValueError,TypeError,KeyError):return False
 def offer_marker(offer,kind):
     m=offer.get('metadata',{});update=m.get('tariffUpdateEvidence') or {}

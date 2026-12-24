@@ -118,6 +118,21 @@ def make_alias():
     row['metadata']={'identityEvidence':ALIAS,'checkedAt':obs,'electroverseLocationPk':'1000','electroverseEvsePk':'1001','physicalReference':'FR*LDL*E123','sourceStatus':'AVAILABLE','lotReceipt':r,'sourceRawSha256':r,'operatorAliasEvidence':e}
     return row
 class AliasPreservation(unittest.TestCase):
+    def test_every_registry_rule_keeps_its_own_date_type_and_status(self):
+        from ev_fr_preserve_native import registry_valid
+        rows=[('Lidl','LIDL FRANCE','FRLDL','Lidl France','LIDL','LIDL','2026-12-22','Recharge','Actif'),
+              ('Qwello','QWELLO GMBH | FR*QWC','FRQWC','Qwello France SAS','QWELLO FRANCE SAS','QWELLO FRANCE SAS','2026-12-24','Recharge','Actif'),
+              ('MObiVE','CITEOS MOBILITÉ ELECTRIQUE PARIS - COGELUM IDF','FRMBI','MOBIVE',"Territoire d'Énergie Lot-et-Garonne (TE47)",'COGELUM IDF (CITEOS)','2026-12-24','Recharge','Actif'),
+              ('Atlante','ATLANTE FRANCE','FRALD','Alpis - Drive','Alpis','Atlante France','2026-12-24','Recharge','Actif'),
+              ('Atlante','ATLANTE FRANCE','FRATL','Atlante','-','-','2026-12-24','Recharge','Suspendu'),
+              ('Révéo Charge','REVEO SYADEN | FR*RVE','FRRVE','REVEO','SAS LOAD STATIONS','SAS LOAD STATIONS','2026-12-24','Commun','Actif'),
+              ('Road','ROAD | FR*EFL','FREFL','Road','ROAD B.V.','ROAD B.V.','2026-12-24','Commun','Actif')]
+        for a,b,prefix,network,owner,operator,day,kind,status in rows:
+            proof={**registry(),'sourceLabel':a,'nationalLabel':b,'prefix':prefix,'network':network,'owner':owner,'operator':operator,'registryObserved':day,'registrationType':kind,'registrationStatus':status}
+            self.assertTrue(registry_valid(proof,[prefix+'E1']),a)
+            self.assertFalse(registry_valid(proof,[prefix+'E1','FRONEE1']))
+            for field,wrong in (('registryObserved','2026-12-23'),('registrationType','Commun' if kind=='Recharge' else 'Recharge'),('registrationStatus','Actif' if status=='Suspendu' else 'Suspendu'),('prefix','FRONE'),('owner','X')):
+                self.assertFalse(registry_valid({**proof,field:wrong},[prefix+'E1']),(a,field))
     def test_exact_alias_and_group_alias_retained(self):
         with tempfile.TemporaryDirectory() as work:
             prior,now=Path(work)/'old',Path(work)/'new';a=make_alias()
