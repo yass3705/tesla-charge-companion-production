@@ -1,0 +1,59 @@
+{
+  "schema": "tcc/mobidata-direct-scoped-review/v1",
+  "publicationEligible": false,
+  "proofStatus": "current_signed_national_identity_and_complete_retained_source_scope",
+  "parentRevision": "9b8c92fdf8bc6fd6b770c48e00514e11ee5d0148",
+  "parentManifestSha": "d5186341cacebd8791f0fce50eddb09f525a154064f1a93bbd378edeaae2bcac",
+  "nationalArchiveSha": "00016dd506f427ec13ef45e46e2c5b6fa9d981c0632c7f03d122b9fcd11b0d0c",
+  "registerRun": "51334497066",
+  "rawReceiptSha": "b7f7de99e1b9d0f79e5ee402784c66284251d7e032272a2103d917bdde02eedb",
+  "retrievalStartedAt": "2026-12-24T10:21:50.971208+00:00",
+  "retrievalEndedAt": "2026-12-24T10:22:46.524566+00:00",
+  "tariffCount": 38,
+  "associationCount": 38,
+  "nativeConnectorProfiles": {
+    "DEWLNEP000709": {
+      "kind": "AC",
+      "powerKw": 22.0
+    },
+    "DEWLNEP000710": {
+      "kind": "AC",
+      "powerKw": 22.0
+    }
+  },
+  "reviewOnlyMobidataDirectOffers": [
+    {
+      "schema": "tcc/mobidata-direct-exact/v1",
+      "siteId": "bnetza-site:579c437054d48825f2fc",
+      "operator": "Wirelane GmbH",
+      "evseId": "DEWLNEP000709",
+      "kind": "AC",
+      "powerKw": 22.0,
+      "currency": "EUR",
+      "pricePerKwh": 0.69,
+      "taxIncluded": true,
+      "completePureEnergy": true,
+      "audience": "AD_HOC_PAYMENT",
+      "associationId": "140843",
+      "tariffId": "133692",
+      "sourceEvseUid": "262938838",
+      "sourceId": "datex2_wirelane",
+      "licenseUrl": "http://dcat-ap.de/def/licenses/cc-zero",
+      "attribution": "Wirelane Datex II",
+      "sourceUpdatedAt": "2026-12-22T02:32:59Z",
+      "observedBefore": "2026-12-24T10:22:46.524566+00:00",
+      "retrievedAt": "2026-12-24T10:22:43.521280+00:00",
+      "registerSha": "99a321c3ae6014b97be267282f8d15a98333d47d9bf373b8fefd4248135ae43d"
+    }
+  ],
+  "held": [
+    {
+      "evseId": "DE*WLN*EP000710",
+      "reason": "missing_or_conflicting_ad_hoc_association"
+    }
+  ],
+  "remaining": [
+    "independent_trusted_collection_receipt_admission",
+    "candidate_browser_QA"
+  ]
+}
