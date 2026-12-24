@@ -18,3 +18,5 @@ jobs:
           PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_positive_ingress.py' -v
           PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_homogeneous_review.py' -v
           PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_stage_electra_scoped.py' -v
+
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_retain_electra_native_positive.py' -v
