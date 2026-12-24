@@ -1,0 +1,50 @@
+name: Electroverse France national integration contract
+# Read-only proof on the genuine journal and the current public parent. No environment, no write, no supplier call.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ev-fr-native-auto.yml
+      - .github/workflows/ev-fr-native-epoch-proof.yml
+      - scripts/ev_fr_*
+      - scripts/test_ev_fr_*
+      - tests/test_ev_fr_*
+permissions: {contents: read, actions: read}
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          bash -n scripts/ev_fr_native_relay.sh scripts/ev_fr_national_auto_stage.sh scripts/ev_fr_automatic_stage.sh
+          node scripts/test_ev_fr_national_checkpoint.mjs
+          bash scripts/test_ev_fr_native_control_guard.sh
+          bash tests/test_ev_fr_relay_snapshot_diagnostics.sh
+          node tests/test_ev_fr_direct_predecessor.mjs
+          python3 tests/test_ev_fr_direct_predecessor_workflow.py
+  genuine-national:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - name: Qualify the real national backlog twice on one exact parent, without publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIONAL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          first="$RUNNER_TEMP/first"; again="$RUNNER_TEMP/again"; mkdir -p "$first" "$again"
+          SECONDS=0; bash scripts/ev_fr_automatic_stage.sh admission "$first"; echo "Qualification: ${SECONDS}s"
+          jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and .publication==false' "$first/admission.json" >/dev/null
+          if jq -e '.additions+.replacements>0' "$first/admission.json" >/dev/null; then
+            export REQUESTED_PARENT=$(jq -er .parent "$first/admission.json") REQUESTED_GENERATION=$(jq -er .generation "$first/admission.json")
+            export REQUESTED_JOURNAL=$(jq -er .journal "$first/admission.json") REQUESTED_LOT=$(jq -er .lot "$first/admission.json")
+            SECONDS=0; status=0; bash scripts/ev_fr_automatic_stage.sh consume "$again" || status=$?; echo "Re-derivation: ${SECONDS}s"
+            if [[ "$status" == 42 ]]; then echo 'Public parent advanced: candidate correctly refused.'; exit 0; fi
+            [[ "$status" == 0 ]]
+            cmp <(jq -S . "$first/admission.json") <(jq -S . "$again/admission.json")
+            echo 'Candidate independently reproduced; nothing published.'
+          fi
