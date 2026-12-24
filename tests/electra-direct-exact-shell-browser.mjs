@@ -15,7 +15,7 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const OFFERS='snapshot-inputs/FR/direct/electra_exact_direct_offers.json';
 const directCandidate=process.argv[3]?await fs.readFile(process.argv[3]):null;
 const locations=[['FR',48.79956,2.03901],['IT',42.288761,14.007062],['DE',48.698,9.017],['ES',40.4168,-3.7038],['CH',47.3769,8.5417],
- ['NL',52.3676,4.9041],['BE',50.8503,4.3517],['GB',51.5074,-0.1278],['MA',34.0209,-6.8416]];
+ ['NL',52.3676,4.9041],['BE',50.8503,4.3517],['GB',51.5074,-0.1278],['MA',33.5731,-7.5898]];
 const results=[];
 const receipt=JSON.parse(await fs.readFile(path.join(out,'shell-only-receipt.json'),'utf8'));
 // Stream already SHA-verified signed data directly from disk, avoiding an extra large Playwright/CDP body copy.
@@ -68,7 +68,7 @@ async function open(country,lat,lon,width,overlay,baseline=false){
       }
     },{country,lat,lon,overlay});
     await page.locator('#v9AllNetworks').click();
-    for(const [id,value] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
+    for(const [id,value] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:country==='MA'?'5':'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
       await page.locator('#'+id).fill(value);
     console.log('Start bounded comparison',country,width);
     await page.evaluate(()=>{
