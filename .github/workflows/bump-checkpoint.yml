@@ -1,0 +1,78 @@
+name: Bump retained checkpoint exact direct tariff admission
+on:
+  push:
+    branches: [qualify/bump-checkpoint-20261224]
+  workflow_dispatch:
+    inputs:
+      publication:
+        type: boolean
+        default: false
+      qualification:
+        type: string
+        required: true
+        description: Exact qualification artifact ID
+permissions: {}
+jobs:
+  qualify:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.publication)
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python3 -m unittest discover -s tests -p "test_bump_checkpoint_review.py" -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/bump_checkpoint_publication.sh qualify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bump-checkpoint-qualification
+          path: bump-checkpoint-report.json
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publication &&
+      inputs.qualification == '17778356505' &&
+      github.repository == 'yass3705/tesla-charge-companion-production' &&
+      github.ref == 'refs/heads/main' && github.actor == 'yass3705' &&
+      github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python3 -m unittest discover -s tests -p "test_bump_checkpoint_review.py" -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/bump_checkpoint_publication.sh publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bump-checkpoint-published
+          path: bump-checkpoint-report.json
+          retention-days: 30
+  verify-live:
+    needs: publish
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - run: node tests/runtime-bump-checkpoint-live.mjs
