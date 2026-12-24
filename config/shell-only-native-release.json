@@ -1,0 +1,57 @@
+{
+  "receipt": {
+    "branchTip": "5543abef63751a7283ec4cb1a0e9315ce34585c3",
+    "candidateManifestSHA": "273f9fc6c6c800defc526272ac5a97d46c717c54321b1e05f9ed3bc5e1acf5d3",
+    "exactPublicFilesSHA": "8a6ad15d1c26be76cb34ece392f2c287e8015662fae30d3b8a14b807101ddc21",
+    "newBridgeSHA": "bf5c77c34d030604f2c9dfb4428df861a0a4e32ac326d53b6e2be1d2d74b12c4",
+    "newEngine": "ef3a5b890a33709f9fb8518d8414556682ada82b1ef097dddc617173fd04c824",
+    "newPublicManifestSHA": "e7d48c1e0565040fd804fe6f5d91b2bfc6566266e754cd6fb16be1972d7f5259",
+    "oldEngine": "773cbba08a3f491e43599ddf53aeac3f733f3b532f5fef316a2924dc5e64136d",
+    "oldRuntimeFingerprint": "sha256:455b371c14342a83d55fdfde0e3f2a63e7e3f967c2c84fb3fc31b6fe7bffd697",
+    "oldShellHashes": {
+      "v9-production-shell/bridge.js": "0de5eed4ea89e24f09a0f8c9e1f4a815039fc49c84a9bde0ccaadffe83747d66",
+      "v9-production-shell/index.html": "acb2a2fbee34cc196dc4f679b97eedbc0d3c9da0c99bfdf179c68664912df425",
+      "v9-production-shell/shell-config.json": "399a8899fdf1106c48dba90964576e62719f830ae3c4948a3ff9ab921a53d41b"
+    },
+    "oldSiteManifestSHA": "ca5f405025432ccecbe949a7d7c1d1de9823473f2d4998dcb8befe407632dbf3",
+    "oldStableCandidateSha": "00ebfce0985ea9237c1a66fcd62256f46b84e3d9",
+    "pointer": {
+      "manifestSha256": "e56960e81a8b359896e3587390f7df2b00663d51815f83b50fb319d22a373d36",
+      "revision": "cb5e13b04d83bd021976749333834aec04cbd4d3",
+      "schemaVersion": 1
+    },
+    "publicDataFileCount": 2186,
+    "publication": false,
+    "runtimeAssetsPreserved": 53,
+    "schemaVersion": 1,
+    "scope": "all_current_public_data_exact_shell_only",
+    "snapshotId": "2026-12-24-r51542438146",
+    "sourceArtifact": {
+      "archive_download_url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17573086031/zip",
+      "created_at": "2026-12-22T17:04:11Z",
+      "digest": "sha256:6c6d73e940238e5ab21b7a937083c36ed971814586614d2bce3c47e37c8a8ce0",
+      "expired": false,
+      "expires_at": "2026-12-24T17:04:03Z",
+      "id": 17573086031,
+      "name": "guarded-reve-ui-handoff-not-published",
+      "node_id": "MDg6QXJ0aWZhY3QxNzU3MzA4NjAzMQ==",
+      "size_in_bytes": 130641105,
+      "updated_at": "2026-12-22T17:04:11Z",
+      "url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17573086031",
+      "workflow_run": {
+        "head_branch": "main",
+        "head_repository_id": 1389080856,
+        "head_sha": "21274cb7dd8864a5eeef7b15d9d0e0f83a9c686e",
+        "id": 51116760632,
+        "repository_id": 1389080856
+      }
+    },
+    "unchangedRuntimeAssetSHA": "a0b8a3ba2b5f154316963ff07669b71a5170d4dd0e5fe5061e7ab0190ef808a1"
+  },
+  "prepRun": 51542438146,
+  "deployRun": 51542940601,
+  "deployHead": "d749c3e684592e43a615b8f70ee52ebbeab959ed",
+  "prepArtifact": 17750855195,
+  "prepArtifactDigest": "sha256:df2ba9892b43b247e383e545649ba41301cb45a45cb2e2cbe1e4ef5b65754738",
+  "rebindRevision": "d7a4f0d7c14ea2cc48e4276d6d95f7d8cf4d1213"
+}
