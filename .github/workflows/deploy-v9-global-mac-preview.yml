@@ -282,7 +282,7 @@ jobs:
           echo "datalab_sha=$DATALAB_SHA_INPUT" >> "$GITHUB_OUTPUT"
           echo "snapshot_id=$SNAPSHOT_ID_INPUT" >> "$GITHUB_OUTPUT"
       - name: Check out the guarded refresh resolver (read only)
-        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && github.head_ref == 'fix/shell-only-native-release-provenance' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && (github.head_ref == 'fix/shell-only-native-release-provenance' || github.head_ref == 'fix/electra-direct-future-signed-grid-fixture') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/checkout@v4
         with:
           path: deployed-engine-resolver
@@ -294,7 +294,7 @@ jobs:
           persist-credentials: false
       - name: Resolve the deployed engine for a data-only build
         id: deployed
-        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && github.head_ref == 'fix/shell-only-native-release-provenance' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && (github.head_ref == 'fix/shell-only-native-release-provenance' || github.head_ref == 'fix/electra-direct-future-signed-grid-fixture') && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
