@@ -1,0 +1,47 @@
+{
+  "source": "datex2_wirelane",
+  "retrievalStartedAt": "2026-12-24T10:21:50.971208+00:00",
+  "retrievalEndedAt": "2026-12-24T10:22:46.524566+00:00",
+  "requests": [
+    {
+      "url": "https://api.mobidata-bw.de/ocpdb/api/public/v1/sources",
+      "requestedAt": "2026-12-24T10:21:50.971343+00:00",
+      "receivedAt": "2026-12-24T10:21:55.742878+00:00",
+      "status": 200,
+      "sha256": "eef6ab481919a26d29f8dd18a85f41877f3ccd8cc0b969300e451146d791426c",
+      "bytes": 9080,
+      "file": "sources.json",
+      "retryAfter": null
+    },
+    {
+      "url": "https://api.mobidata-bw.de/ocpdb/api/public/ocpi/3.0/locations/382083",
+      "requestedAt": "2026-12-24T10:21:58.745517+00:00",
+      "receivedAt": "2026-12-24T10:22:13.589734+00:00",
+      "status": 200,
+      "sha256": "00cb7fee2eb1631da73c4280992a6e3b6dfc1f9a99c5ed8644e9075c0514a63c",
+      "bytes": 2553,
+      "file": "location-382083.json",
+      "retryAfter": null
+    },
+    {
+      "url": "https://api.mobidata-bw.de/ocpdb/api/public/ocpi/3.0/tariff-associations?source_uid=datex2_wirelane&sorted_by=id&limit=100",
+      "requestedAt": "2026-12-24T10:22:16.591364+00:00",
+      "receivedAt": "2026-12-24T10:22:28.473007+00:00",
+      "status": 200,
+      "sha256": "ef9404d879930e15b7d419523a3b03d597ffe512f4545027e38912bbd664d686",
+      "bytes": 14800,
+      "file": "tariff-associations-1.json",
+      "retryAfter": null
+    },
+    {
+      "url": "https://api.mobidata-bw.de/ocpdb/api/public/ocpi/3.0/tariffs?source_uid=datex2_wirelane&sorted_by=id&limit=100",
+      "requestedAt": "2026-12-24T10:22:31.508063+00:00",
+      "receivedAt": "2026-12-24T10:22:43.521280+00:00",
+      "status": 200,
+      "sha256": "6c084bcb9032de1da1cf40da170e6b29c4ef6dd056bafd9fc61c40bcc3163f09",
+      "bytes": 19638,
+      "file": "tariffs-1.json",
+      "retryAfter": null
+    }
+  ]
+}
