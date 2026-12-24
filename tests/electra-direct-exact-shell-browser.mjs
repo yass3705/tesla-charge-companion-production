@@ -11,7 +11,7 @@ const manifest=JSON.parse(await fs.readFile(path.join(out,'public-data-rebind.js
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const OFFERS='snapshot-inputs/FR/direct/electra_exact_direct_offers.json';
 const directCandidate=process.argv[3]?await fs.readFile(process.argv[3]):null;
-const locations=[['FR',48.79956,2.03901],['IT',41.9028,12.4964],['DE',48.698,9.017],['ES',40.4168,-3.7038],['CH',47.3769,8.5417],
+const locations=[['FR',48.79956,2.03901],['IT',42.288761,14.007062],['DE',48.698,9.017],['ES',40.4168,-3.7038],['CH',47.3769,8.5417],
  ['NL',52.3676,4.9041],['BE',50.8503,4.3517],['GB',51.5074,-0.1278],['MA',34.0209,-6.8416]];
 const results=[];
 async function open(country,lat,lon,width,overlay){
@@ -35,7 +35,8 @@ async function open(country,lat,lon,width,overlay){
       return route.fulfill({headers,body});
     });
     await page.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{address:{country_code:country.toLowerCase()}}}));
-    await page.route('https://router.project-osrm.org/**',r=>r.fulfill({json:{code:'Ok',routes:[{distance:0,duration:0}]}}));
+    await page.route('https://router.project-osrm.org/**',r=>r.abort());
+    await page.addInitScript(({country,lat,lon})=>sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),country),{country,lat,lon});
     await page.goto(origin+'/v9-production-shell/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
     const bridge=await page.locator('script[src*="v9-production-shell/bridge.js"]').getAttribute('src');
@@ -50,14 +51,19 @@ async function open(country,lat,lon,width,overlay){
       }
     },{country,lat,lon,overlay});
     await page.locator('#v9AllNetworks').click();
-    for(const [id,value] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:overlay?'1':'2',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
+    for(const [id,value] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
       await page.locator('#'+id).fill(value);
-    const result=await page.evaluate(async()=>{
-      const area=await window.compare();
-      // Never spin on a paginated asynchronous control. The real search
-      // result is sufficient for the unchanged-data international smoke.
-      return {country:area?.query?.countryCode,count:area?.stations?.length,overflow:document.documentElement.scrollWidth>innerWidth};
+    console.log('Start bounded comparison',country,width);
+    await page.evaluate(()=>{
+      window.__EXACT_SHELL_PROOF__=null;
+      window.compare().then(area=>{
+        window.__EXACT_SHELL_PROOF__={country:area?.query?.countryCode,count:area?.stations?.length,
+          cards:document.querySelectorAll('#results .v9-result-card').length,overflow:document.documentElement.scrollWidth>innerWidth};
+      }).catch(e=>{window.__EXACT_SHELL_PROOF__={error:String(e)}});
     });
+    const result=await page.waitForFunction(()=>window.__EXACT_SHELL_PROOF__,null,{timeout:90000}).then(h=>h.jsonValue());
+    assert.equal(result.error,undefined);
+    assert.ok(result.cards>0,country+' empty displayed results');
     assert.equal(result.country,country);
     assert.ok(result.count>0,country+' empty local region');
     assert.equal(result.overflow,false,country+' overflow');
@@ -102,9 +108,9 @@ async function open(country,lat,lon,width,overlay){
   }finally{await browser.close();}
 }
 {
+  if(directCandidate)for(const width of [1280,390])results.push({viewport:width,...await open('FR',48.79956,2.03901,width,true)});
   for(const [country,lat,lon] of locations){
     results.push({viewport:1280,...await open(country,lat,lon,1280,false)});
   }
-  if(directCandidate)for(const width of [1280,390])results.push({viewport:width,...await open('FR',48.79956,2.03901,width,true)});
   console.log(JSON.stringify({exactPublicEngine:manifest.engine,results,publication:false}));
 }
