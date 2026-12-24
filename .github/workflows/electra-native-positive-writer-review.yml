@@ -1,0 +1,20 @@
+name: Electra native positive writer offline qualification
+on:
+  push:
+    branches:
+      - qualify/electra-native-positive-writer-20261224
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_stage_electra_native_positive.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_positive_ingress.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_homogeneous_review.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_stage_electra_scoped.py' -v
