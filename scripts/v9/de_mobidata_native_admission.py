@@ -15,15 +15,20 @@ REPO="yass3705/tesla-charge-companion-data-lab"
 REPO_ID=1339783323
 WORKFLOW=".github/workflows/de-mobidata-wirelane-daily.yml"
 ARTIFACT="mobidata-wirelane-native-1"
+APPROVED_MERGE="46e8b067f9316de8870c6197e9e10765869e019b"
+WORKFLOW_ID=466755670
 # Hashes of the decoded, exact reviewed Data Lab code, not a mutable branch name.
 APPROVED_CODE = {"scripts/de_mobidata_wirelane_collect.py":"fc09c7d81ddcaafe9670437ef3b7ab93bc925ccf651ac1fcc17aaf0d51bdc86e","scripts/de_mobidata_wirelane_guard.py":"039c613b40ed06b7d65cb7faf6bd30da6a1fae9a0387bc5cc3eb57258a80b535",".github/workflows/de-mobidata-wirelane-daily.yml":"60c4d83492ae19b369e96aa05eabed7cd30c6876b1c2d6c1b8975c5717821fd7"}
-def verify_native(run, jobs, artifact, archive, sources):
+def verify_native(run, jobs, artifact, archive, sources, lineage):
     req(run["repository"]["id"]==REPO_ID and run["repository"]["full_name"]==REPO and
-        run["head_repository"]["id"]==REPO_ID and run["path"]==WORKFLOW and
+        run["head_repository"]["id"]==REPO_ID and run["path"]==WORKFLOW and run["workflow_id"]==WORKFLOW_ID and
         run["event"]=="schedule" and run["head_branch"]=="main" and
         run["status"]=="completed" and run["conclusion"]=="success" and run["run_attempt"]==1,
         "native_run_identity")
     req(re.fullmatch(r"[a-f0-9]{40}",run["head_sha"]) is not None,"native_sha")
+    req(lineage["status"] in ("ahead","identical") and lineage["base_commit"]["sha"]==APPROVED_MERGE and
+        lineage["merge_base_commit"]["sha"]==APPROVED_MERGE and
+        lineage["behind_by"]==0 and lineage["url"]==f"https://api.github.com/repos/{REPO}/compare/{APPROVED_MERGE}...{run['head_sha']}", "native_merge_lineage")
     req(set(sources)==set(APPROVED_CODE) and all(sha(sources[p])==v for p,v in APPROVED_CODE.items()),"executed_code_not_reviewed")
     req(jobs["total_count"]==len(jobs["jobs"]), "job_list_partial")
     candidates=[j for j in jobs["jobs"] if j["name"]=="collect"]
@@ -64,12 +69,12 @@ def verify_native(run, jobs, artifact, archive, sources):
 if __name__=="__main__":
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
-    for name in ("run","jobs","artifact","archive","code_root","out"):
+    for name in ("run","jobs","artifact","archive","code_root","lineage","out"):
         parser.add_argument(name,type=pathlib.Path)
     args=parser.parse_args()
     p,raw=verify_native(json.loads(args.run.read_bytes()),json.loads(args.jobs.read_bytes()),
                         json.loads(args.artifact.read_bytes()),args.archive.read_bytes(),
-                        {n:(args.code_root/n).read_bytes() for n in APPROVED_CODE})
+                        {n:(args.code_root/n).read_bytes() for n in APPROVED_CODE},json.loads(args.lineage.read_bytes()))
     args.out.mkdir(parents=True,exist_ok=False)
     for name,value in raw.items(): (args.out/name).write_bytes(value)
     print(json.dumps(p,indent=2))

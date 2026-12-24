@@ -87,7 +87,8 @@ jobs:
               mkdir -p "executed/$(dirname "$file")"
               curl -fsS --max-time 60 "https://raw.githubusercontent.com/$dl/$head/$file" > "executed/$file"
             done
-            python3 scripts/v9/de_mobidata_native_admission.py run.json jobs.json artifact.json source.zip executed raw > origin.json
+            gh api "repos/$dl/compare/46e8b067f9316de8870c6197e9e10765869e019b...$head" > lineage.json
+            python3 scripts/v9/de_mobidata_native_admission.py run.json jobs.json artifact.json source.zip executed lineage.json raw > origin.json
           fi
       - name: Recompute exact identity and candidate; no deployment
         run: |

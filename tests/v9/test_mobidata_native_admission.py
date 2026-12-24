@@ -21,13 +21,14 @@ def build_fixture(native=True):
     archive=z.getvalue()
     run={"repository":{"id":a.REPO_ID,"full_name":a.REPO},"head_repository":{"id":a.REPO_ID},
         "path":a.WORKFLOW,"event":"schedule","head_branch":"main","status":"completed","conclusion":"success",
-        "run_attempt":1,"id":1,"head_sha":"b"*40,"updated_at":end}
+        "run_attempt":1,"id":1,"head_sha":"b"*40,"updated_at":end,"workflow_id":a.WORKFLOW_ID}
     job={"name":"collect","run_id":1,"head_sha":"b"*40,"run_attempt":1,"conclusion":"success","started_at":start,"completed_at":end,
          "steps":[{"name":n,"conclusion":"success"} for n in ("Verify native daily cooldown and prior refusals","Collect exact public source scope","Retain both complete and stopped attempts")]}
     jobs={"total_count":1,"jobs":[job]}
     artifact={"id":2,"name":a.ARTIFACT,"expired":False,"workflow_run":{"id":1,"repository_id":a.REPO_ID,"head_repository_id":a.REPO_ID,"head_branch":"main","head_sha":"b"*40},"digest":"sha256:"+sha(archive),"created_at":end}
     sources={"fixture.py":b"fixture"}
-    return run,jobs,artifact,archive,sources
+    lineage={"status":"ahead","behind_by":0,"base_commit":{"sha":a.APPROVED_MERGE},"merge_base_commit":{"sha":a.APPROVED_MERGE},"url":f"https://api.github.com/repos/{a.REPO}/compare/{a.APPROVED_MERGE}...{run['head_sha']}"}
+    return run,jobs,artifact,archive,sources,lineage
 class Provenance(unittest.TestCase):
     def assert_ok(self,x):
         with patch.object(a,"APPROVED_CODE",{"fixture.py":sha(b"fixture")}):
@@ -51,6 +52,9 @@ class Provenance(unittest.TestCase):
         with self.assertRaises(ValueError):self.assert_ok(x)
     def test_failed_step(self):
         x=build_fixture();x[1]["jobs"][0]["steps"][1]["conclusion"]="failure"
+        with self.assertRaises(ValueError):self.assert_ok(x)
+    def test_wrong_lineage(self):
+        x=build_fixture();x[5]["merge_base_commit"]["sha"]="c"*40
         with self.assertRaises(ValueError):self.assert_ok(x)
     def test_rerun(self):
         x=build_fixture();x[0]["run_attempt"]=2
