@@ -84,7 +84,7 @@ check_queue(){
 }
 check_queue ok 0 5
 check_queue transient-count 0 6
-check_queue incomplete 1 3
+check_queue incomplete 3 3
 check_queue competing 2 1
 check_queue own 0 5
 check_queue preview-push 0 5

@@ -320,6 +320,7 @@ jobs:
           # Another writer at work is a delay, not a failure: the relay requalifies this lot.
           queue=0; publication_queue_idle "$GITHUB_RUN_ID" || queue=$?
           [[ "$queue" != 2 ]] || superseded "Another public data writer is active"
+          [[ "$queue" != 3 ]] || superseded "The publication queue cannot be proved idle"
           [[ "$queue" == 0 ]]
           [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
           git -C production diff --name-only "$prev" "$next" | sort > actual-files.txt
