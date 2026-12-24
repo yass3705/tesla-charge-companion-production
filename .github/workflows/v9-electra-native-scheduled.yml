@@ -1,0 +1,105 @@
+name: Electra FR recurring exact tariff integration
+on:
+  schedule:
+    - cron: '12,27,42,57 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: electra-native-reviewed-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  select:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.review.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root=https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production
+          mkdir -p base/snapshot-inputs/FR/platforms/electra
+          curl -fsS --max-time 25 "$root/v9-public-data/current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          curl -fsS --max-time 25 "$root/$revision/data-manifest.json" > base/data-manifest.json
+          curl -fsS --max-time 25 "$root/$revision/snapshot-inputs/FR/platforms/electra/manifest.json" > base/snapshot-inputs/FR/platforms/electra/manifest.json
+          run=$(python3 scripts/native_electra_consumer.py select --base base)
+          [[ -z "$run" || "$run" =~ ^[1-9][0-9]{0,15}$ ]]
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+  qualify:
+    if: github.event_name == 'workflow_dispatch' && needs.select.outputs.run != ''
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/electra_native_consumer.sh qualify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: electra-native-review-only
+          path: electra-native-report.json
+          retention-days: 30
+  publish:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.run_attempt == 1 && needs.select.outputs.run != ''
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_stage_electra_native_positive.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_retain_electra_native_positive.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_consumer.py' -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/electra_native_consumer.sh publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: electra-native-report
+          path: electra-native-report.json
+          if-no-files-found: error
+          retention-days: 30
+  verify-live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: electra-native-report
+      - run: |
+          if jq -e '.publication==true and ((.added|length)+(.released|length)+(.repriced // [] | length))>0' electra-native-report.json; then
+            npm install --no-save --no-package-lock playwright@1.55.1
+            node tests/runtime-electra-native-live.mjs electra-native-report.json
+          fi
