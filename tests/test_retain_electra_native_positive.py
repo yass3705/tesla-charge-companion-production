@@ -56,6 +56,14 @@ class Retain(unittest.TestCase):
   nf=self.next["files"];p=core.read(self.new,nf,core.REVIEW);p["platforms"]["electra"]["review"]=[hold];core.write(self.new,nf,core.REVIEW,p)
   self.assertEqual(self.retain()["released"],1)
   self.assertEqual(core.read(self.new,nf,core.REVIEW)["platforms"]["electra"]["review"],[])
+ def test_reprice_retains_only_exact_prior_or_missing(self):
+  original=copy.deepcopy(self.offers(self.old,self.outer))
+  self.case.doc["generatedAt"]="2026-12-29T07:10:00Z"
+  t=self.case.doc["locations"][0]["chargeTariffs"][0];t["currentPricePerKwh"]=.60;t["elements"][0]["priceComponents"][0]["price"]=.60
+  q=self.case.review();self.case.stage(q)
+  self.replace_rows(self.new,self.next,[original[0]])
+  result=self.retain();self.assertEqual(result["added"],1);self.assertEqual(result["restoredProof"],1)
+  self.assertEqual(self.offers(self.new,self.next),self.offers(self.old,self.outer))
  def test_tampered_prior_proof(self):
   f=self.outer["files"];idx=core.read(self.old,f,core.INDEX);idx[native.KEY][0]["candidate"]["tariff"]["currentPricePerKwh"]=.01;core.write(self.old,f,core.INDEX,idx)
   with self.assertRaises(ValueError):self.retain()

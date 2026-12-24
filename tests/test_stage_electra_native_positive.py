@@ -53,6 +53,23 @@ class TestStage(unittest.TestCase):
   self.doc["locations"][0]["chargeTariffs"][0]["currentPricePerKwh"]=.60
   self.doc["locations"][0]["chargeTariffs"][0]["elements"][0]["priceComponents"][0]["price"]=.60
   self.assertEqual(self.stage(orig)["paths"],[])
+ def test_reprice_only_newer_complete_grid(self):
+  orig=self.review();self.stage(orig)
+  self.doc["generatedAt"]="2026-12-29T07:10:00Z"
+  self.doc["locations"][0]["chargeTariffs"][0]["currentPricePerKwh"]=.60
+  self.doc["locations"][0]["chargeTariffs"][0]["elements"][0]["priceComponents"][0]["price"]=.60
+  q=self.review();self.assertEqual({x["member"]["status"] for x in q["candidates"]},{"repricing"})
+  res=self.stage(q);self.assertEqual(len(res["repriced"]),2);self.assertEqual(res["added"],[])
+  self.assertEqual(self.stage(q)["paths"],[])
+  _,ts=core.tiles(self.root,self.outer["files"]);self.assertTrue(all(o["pricing"]==core.price(.60) for o in ts["t_92_10.json.gz"]["emspOffers"]))
+ def test_reprice_refuses_old_or_complex_grid(self):
+  orig=self.review();self.stage(orig)
+  self.doc["locations"][0]["chargeTariffs"][0]["currentPricePerKwh"]=.60
+  self.doc["locations"][0]["chargeTariffs"][0]["elements"][0]["priceComponents"][0]["price"]=.60
+  self.assertEqual(n.audit(self.root,self.doc,self.access,self.outer)["candidates"],[])
+  self.doc["generatedAt"]="2026-12-29T07:10:00Z"
+  self.doc["locations"][0]["chargeTariffs"][0]["elements"][0]["priceComponents"].append({"type":"PARKING_TIME","price":15})
+  self.assertEqual(n.audit(self.root,self.doc,self.access,self.outer)["candidates"],[])
  def test_invalid_recompute(self):
   orig=self.review();self.assertRaises(ValueError,self.stage,orig,{"candidates":[]})
 if __name__=="__main__":unittest.main()

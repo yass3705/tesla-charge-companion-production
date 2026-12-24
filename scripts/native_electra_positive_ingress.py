@@ -69,5 +69,5 @@ def main():
     result=stage.stage(a.base,outer,doc,access,original,receipt,recomputed)
     if result["paths"]:(a.base/DATA).write_bytes(encode(outer)+b"\n")
     result.update(sourceRunId=run["id"],reviewArtifactId=arc["id"],reviewArchiveSha256=rd,currentNational=current,parentRevision=pointer["revision"],parentManifestSha256=pointer["manifestSha256"],publication=False)
-    a.out.write_bytes(encode(result)+b"\n");print(json.dumps({k:len(result[k]) for k in ("added","released","withheld","paths")}))
+    a.out.write_bytes(encode(result)+b"\n");print(json.dumps({k:len(result[k]) for k in ("added","released","repriced","withheld","paths")}))
 if __name__=="__main__":main()

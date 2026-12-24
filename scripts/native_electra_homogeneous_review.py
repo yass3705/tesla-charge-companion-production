@@ -3,6 +3,7 @@ This produces review candidates only; no provider call or runtime publication.
 """
 import argparse,collections,csv,gzip,hashlib,io,json,math,re,unicodedata,zipfile
 from pathlib import Path
+from datetime import datetime
 import stage_electra_scoped as core
 
 def tokens(x):
@@ -40,6 +41,26 @@ def archive_file(path,digest,suffix):
         matches=[n for n in z.namelist() if n==suffix or n.endswith("/"+suffix)]
         if len(matches)!=1:raise ValueError("archive member")
         return z.read(matches[0])
+def utc_time(value):
+    try:
+        t=datetime.fromisoformat(value.replace("Z","+00:00"))
+        return t if t.tzinfo else None
+    except (ValueError,TypeError,AttributeError):return None
+def pure_prior_rate(offer):
+    try:
+        rate=offer["pricing"]["rules"][0]["pricePerKwh"]
+        if type(rate) in (int,float) and math.isfinite(rate) and rate>=0 and offer["pricing"]==core.price(rate):return rate
+    except (ValueError,KeyError,TypeError,IndexError):pass
+    return None
+def eligible_reprice(offer,loc,k,rate,generated,held):
+    before=pure_prior_rate(offer)
+    meta=offer.get("metadata",{})
+    a,b=utc_time(meta.get("checkedAt")),utc_time(generated)
+    return (before is not None and before!=rate and a is not None and b is not None and a<b
+            and offer.get("provider")=="Electra" and offer.get("countries")==["FR"] and offer.get("currency")=="EUR"
+            and offer.get("id") not in held and meta.get("electraLocationId")==loc
+            and [core.norm(x) for x in offer.get("evseIds",[])]==[k]
+            and meta.get("verified") is True and core.norm(meta.get("nationalEvseId"))==k)
 def coverage(doc,typed_partial,*,retrospective=False):
     if doc.get("country")!="FR" or doc.get("schemaVersion")!=1:raise ValueError("source country/schema")
     if doc.get("mode")=="partial_non_publishable":
@@ -81,15 +102,17 @@ def audit(base,doc,access,outer):
             if len(s["chargeTariffs"])!=1:raise ValueError("multiple_grid")
             tariff=s["chargeTariffs"][0];rate=core.pure_energy(tariff)
             if any(x and x!=k and (x.startswith("FR") or x in national) for k,e in zip(keys,units) for x in [core.norm(e.get("physicalReference"))]):raise ValueError("conflicting_national_ref")
-            if any(len(offers[k])>1 or (offers[k] and (offers[k][0][1].get("metadata",{}).get("electraLocationId")!=s["id"] or offers[k][0][1]["pricing"]!=core.price(rate))) for k in keys):raise ValueError("incumbent_price_or_identity_conflict")
+            if any(len(offers[k])>1 or (offers[k] and (offers[k][0][1].get("metadata",{}).get("electraLocationId")!=s["id"] or (offers[k][0][1]["pricing"]!=core.price(rate) and not eligible_reprice(offers[k][0][1],s["id"],k,rate,doc["generatedAt"],held)))) for k in keys):raise ValueError("incumbent_price_or_identity_conflict")
             for k,e,(r,g,raw) in zip(keys,units,n):
                 if k not in positive or k in excluded or nonactive(e) or k not in access:continue
-                previous=offers[k]; decision="missing" if not previous else "held" if previous[0][1]["id"] in held else "already_admitted"
+                previous=offers[k]; decision="missing" if not previous else "held" if previous[0][1]["id"] in held else "repricing" if previous[0][1]["pricing"]!=core.price(rate) else "already_admitted"
                 stats[decision]+=1
                 if decision=="already_admitted":continue
                 item={"pdc":k,"irveRawCode":raw,"sourceEvseId":e["evseId"],"physicalRef":e.get("physicalReference"),"status":decision,"sourceStatus":e.get("status"),"noPhysicalInference":True,"nationalActive":True,"access":access[k]}
                 if previous:
-                    tile,old=previous[0];item.update(tile=tile,offerId=old["id"],offerCanonicalSha256=core.sha(core.encode(old)),review=held[old["id"]])
+                    tile,old=previous[0];item.update(tile=tile,offerId=old["id"],offerCanonicalSha256=core.sha(core.encode(old)))
+                    if decision=="held":item["review"]=held[old["id"]]
+                    if decision=="repricing":item["previousPrice"]=pure_prior_rate(old)
                 result.append({"stationId":sid,"sourceLocationId":s["id"],"groupCount":len(keys),"groupMembers":sorted(keys),"nationalStationFields":row[:8],"connector":c,"powerKw":p,"tariff":tariff,"member":item})
         except (ValueError,KeyError,TypeError) as e:
             stats["held_"+str(e)[:80]]+=1
@@ -120,3 +143,4 @@ def main():
     result=audit(a.base,doc,access,outer);result.update(sourceArchiveSha=a.source_sha,sourceGzipSha=core.sha(raw),nationalArchiveSha=a.irve_sha,manifestSha=a.manifest_sha,sourceGeneratedAt=doc["generatedAt"],coverage=route)
     a.out.write_bytes(core.encode(result)+b"\n");print(json.dumps({"stats":result["stats"],"candidates":len(result["candidates"]), "coverage":route}))
 if __name__=="__main__":main()
+

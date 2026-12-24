@@ -25,7 +25,7 @@ def history(idx):
     for p in rows:
         digest=p["proofSha256"]
         check(digest not in out,"native receipts duplicate")
-        payload={k:v for k,v in p.items() if k!="proofSha256" and not (p["kind"]=="addition" and k=="offerCanonicalSha256")}
+        payload={k:v for k,v in p.items() if k!="proofSha256" and not (p["kind"] in {"addition","repricing"} and k=="offerCanonicalSha256")}
         check(core.sha(core.encode(payload))==digest,"native receipt digest")
         out[digest]=p
     return out
@@ -74,10 +74,10 @@ def retain(target,source,old,manifest):
     excluded={core.norm(x["id_pdc_itinerance"]) for x in d["records"]}
     check(not positive&excluded,"status contradiction")
     before=f.copy(); changed=set(); released=set(); added=[]; restored=[]; blocked=[]
-    for p in sorted(prior.values(),key=lambda x:(x["kind"]!="addition",x["proofSha256"])):
+    for p in sorted(prior.values(),key=lambda x:(x["kind"]=="held_release",x["proofSha256"])):
         try:
             c=p["candidate"];m=c["member"];k=m["pdc"];sid=c["stationId"]
-            check(p["schemaVersion"]==1 and p["kind"] in {"addition","held_release"},"proof type")
+            check(p["schemaVersion"]==1 and p["kind"] in {"addition","held_release","repricing"},"proof type")
             proof=p["sourceReceipt"]
             check(proof["mode"]=="review_only" and proof["publication"] is False,"source proof mode")
             check(m["noPhysicalInference"] is True and m["nationalActive"] is True and m["access"]["conditionAcces"]=="Accès libre","prior eligibility")
@@ -99,11 +99,15 @@ def retain(target,source,old,manifest):
             name,o=byold[k][0]
             check(name==p["tile"] and o["id"]==oid and not oldholds[oid],"previous offer not admitted")
             check(o["metadata"]["electraLocationId"]==c["sourceLocationId"] and o["pricing"]==core.price(rate) and core.sha(core.encode(o))==p["offerCanonicalSha256"],"previous offer changed")
-            if p["kind"]=="addition":
+            if p["kind"] in {"addition","repricing"}:
                 check(o["metadata"].get("scopedReceiptSha256")==p["proofSha256"] and o["metadata"].get("noAvailabilityInference") is True,"addition binding")
                 if bykey[k]:
-                    check(len(bykey[k])==1 and bykey[k][0][0]==name and bykey[k][0][1]["id"]==oid and bykey[k][0][1]["pricing"]==o["pricing"],"current offer conflict")
+                    check(len(bykey[k])==1 and bykey[k][0][0]==name and bykey[k][0][1]["id"]==oid,"current offer conflict")
                     cur=bykey[k][0][1]
+                    if p["kind"]=="repricing" and core.sha(core.encode(cur))==m["offerCanonicalSha256"] and not holds[oid]:
+                        j=ts[name]["emspOffers"].index(cur);new_o=copy.deepcopy(o)
+                        ts[name]["emspOffers"][j]=new_o;bykey[k]=[(name,new_o)];byid[oid]=[(name,new_o)];changed.add(name);restored.append(oid);continue
+                    check(cur["pricing"]==o["pricing"],"current offer conflict")
                     if cur==o:continue
                     check(cur.get("provider")==o.get("provider") and cur.get("evseIds")==o.get("evseIds") and cur.get("metadata",{}).get("electraLocationId")==c["sourceLocationId"],"current identity conflict")
                     # An older compiler may regenerate the exact same price

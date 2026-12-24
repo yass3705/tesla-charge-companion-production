@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 const report=JSON.parse(await fs.readFile(process.argv[2],'utf8'));
 assert.equal(report.publication,true);
 const groups=new Map();
-for(const r of [...report.added,...report.released]){
+for(const r of [...report.added,...report.released,...(report.repriced||[])]){
   const key=JSON.stringify([r.station,r.location,r.price]);
   if(!groups.has(key))groups.set(key,{id:r.station,latitude:r.latitude,longitude:r.longitude,country:'FR',rate:r.price,keys:[],location:r.location});
   const group=groups.get(key);if(!group.keys.includes(r.pdc))group.keys.push(r.pdc);

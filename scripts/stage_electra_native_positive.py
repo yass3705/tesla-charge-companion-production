@@ -1,4 +1,4 @@
-"""Scoped positive-only Electra native compiler. No network or publication here.
+"""Scoped positive and exact reprice Electra native compiler. No network or publication here.
 
 The caller must validate official GitHub run/job/artifact lineage, the review
 archive and canonical source/national archives, and bind the actual signed
@@ -25,7 +25,7 @@ def candidate_map(report):
 
 def stage(base,outer,doc,access,original,receipt,recomputed):
     """Admit only identical previously reviewed candidates still exact now.
-    Never reprice or delete existing offers, and do not infer availability."""
+    Only reprice a newer exact single pure-energy grid; never delete existing offers or infer availability."""
     require(receipt["mode"]=="review_only" and receipt["publication"] is False,"receipt mode")
     require(original["coverage"] in {"full_candidate","partial_exact_scope_only"},"unsupported coverage")
     require(original["sourceArchiveSha"]==receipt["sourceArchiveSha256"] and
@@ -55,7 +55,7 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
     require(isinstance(prior,list),"native receipts shape")
     all_history={x["proofSha256"]:x for x in prior}
     require(len(all_history)==len(prior),"native receipt duplicate")
-    added=[]; released=[]; withheld=[]; changed=set(); removed=set()
+    added=[]; released=[]; repriced=[]; withheld=[]; changed=set(); removed=set(); replacements={}
     # Changes are planned in memory and committed only after all guards.
     for key,c in current.items():
         if previous.get(key)!=c:
@@ -77,6 +77,23 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
             all_history[digest]=proof; tiles[name]["emspOffers"].append(offer)
             by_key[k].append((name,offer));by_id[offer["id"]].append((name,offer))
             added.append({"pdc":k,"offerId":offer["id"],"price":rate,"tile":name,"station":c["stationId"],"location":loc,"latitude":c["nationalStationFields"][3],"longitude":c["nationalStationFields"][4]});changed.add(name)
+        elif m["status"]=="repricing":
+            oid=m["offerId"]
+            if len(by_key[k])!=1 or len(by_id[oid])!=1 or holds[oid]:
+                withheld.append({"key":key,"reason":"repricing incumbent not unique or held"});continue
+            name,o=by_key[k][0]
+            if name!=m["tile"] or o["id"]!=oid or core.sha(core.encode(o))!=m["offerCanonicalSha256"] or not n.eligible_reprice(o,loc,k,rate,doc["generatedAt"],{k for k,v in holds.items() if v}):
+                withheld.append({"key":key,"reason":"repricing incumbent changed"});continue
+            proof={"schemaVersion":1,"kind":"repricing","candidate":c,"sourceReceipt":receipt,"sourceGzipSha256":original["sourceGzipSha"],"sourceGeneratedAt":doc["generatedAt"],"tile":name}
+            digest=core.sha(core.encode(proof))
+            require(digest not in all_history,"competing repricing proof")
+            new=copy.deepcopy(o)
+            new["pricing"]=core.price(rate)
+            new["metadata"].update(checkedAt=doc["generatedAt"],sourceArtifactId=receipt["sourceArtifactId"],sourceRunId=receipt["sourceRunId"],sourceGzipSha256=original["sourceGzipSha"],tariffId=c["tariff"]["chargeTariffId"],tariffAttributionEvidence=core.MARKER,sourceScope="whole_station_single_grid",scopedReceiptSha256=digest,physicalCorrespondenceInferred=False,noAvailabilityInference=True)
+            j=tiles[name]["emspOffers"].index(o);tiles[name]["emspOffers"][j]=new;replacements[name,j]=new
+            by_key[k]=[(name,new)];by_id[oid]=[(name,new)]
+            proof["offerCanonicalSha256"]=core.sha(core.encode(new));proof["proofSha256"]=digest;all_history[digest]=proof
+            repriced.append({"pdc":k,"offerId":oid,"previousPrice":m["previousPrice"],"price":rate,"tile":name,"station":c["stationId"],"location":loc,"latitude":c["nationalStationFields"][3],"longitude":c["nationalStationFields"][4]});changed.add(name)
         elif m["status"]=="held":
             oid=m["offerId"]
             h=m["review"]; expected_station=[c["stationId"]]
@@ -96,8 +113,8 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
             require(digest not in all_history,"competing held proof")
             all_history[digest]=proof;removed.add(oid); released.append({"pdc":k,"offerId":oid,"price":rate,"tile":name,"station":c["stationId"],"location":loc,"latitude":c["nationalStationFields"][3],"longitude":c["nationalStationFields"][4]})
         else: raise ValueError("unexpected review status")
-    if not (added or released):return {"added":[],"released":[],"withheld":withheld,"paths":[]}
-    require(all(t["emspOffers"][:len(old_rows[name])]==old_rows[name] for name,t in tiles.items()),"incumbent changed")
+    if not (added or released or repriced):return {"added":[],"released":[],"repriced":[],"withheld":withheld,"paths":[]}
+    require(all(t["emspOffers"][:len(old_rows[name])]==[replacements.get((name,j),o) for j,o in enumerate(old_rows[name])] for name,t in tiles.items()),"unrelated incumbent changed")
     old_reviews=plat["review"];plat["review"]=[x for x in old_reviews if x["offerId"] not in removed]
     require(len(old_reviews)-len(plat["review"])==len(removed),"held review count")
     for t in idx["tiles"]:
@@ -112,8 +129,8 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
     core.write(base,f,core.INDEX,idx);plat["manifestSha256"]=f[core.INDEX]
     if isinstance(plat.get("evaluatedOffers"),int):plat["evaluatedOffers"]+=len(added)
     if isinstance(plat.get("transitions"),dict):plat["transitions"]["same_station"]=plat["transitions"].get("same_station",0)+len(added)
-    plat["nativeScheduledHomogeneous"]={"added":len(added),"released":len(released),"sourceRunId":receipt["sourceRunId"],"availabilityInferred":False}
+    plat["nativeScheduledHomogeneous"]={"added":len(added),"released":len(released),"repriced":len(repriced),"sourceRunId":receipt["sourceRunId"],"availabilityInferred":False}
     core.write(base,f,core.REVIEW,rev)
     paths=sorted(k for k in f if f[k]!=before[k])
     require(set(f)==set(before) and set(paths)=={core.INDEX,core.REVIEW}|{core.PREFIX+x for x in changed},"unrelated path change")
-    return {"added":added,"released":released,"withheld":withheld,"paths":paths}
+    return {"added":added,"released":released,"repriced":repriced,"withheld":withheld,"paths":paths}

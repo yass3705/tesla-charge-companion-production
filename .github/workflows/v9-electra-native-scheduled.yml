@@ -99,7 +99,7 @@ jobs:
         with:
           name: electra-native-report
       - run: |
-          if jq -e '.publication==true and ((.added|length)+(.released|length))>0' electra-native-report.json; then
+          if jq -e '.publication==true and ((.added|length)+(.released|length)+(.repriced // [] | length))>0' electra-native-report.json; then
             npm install --no-save --no-package-lock playwright@1.55.1
             node tests/runtime-electra-native-live.mjs electra-native-report.json
           fi

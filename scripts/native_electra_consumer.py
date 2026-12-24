@@ -31,7 +31,7 @@ def mark(base,report):
     sch.require(plat["manifestSha256"]==f[core.INDEX],"current review pointer")
     sch.require(report["publication"] is False and type(report["sourceRunId"]) is int and report["sourceRunId"]>0,"invalid reviewed result")
     sch.require(type(report["reviewArtifactId"]) is int and re.fullmatch(r"[a-f0-9]{64}",report["reviewArchiveSha256"]),"review lineage")
-    now={"sourceRunId":report["sourceRunId"],"reviewArtifactId":report["reviewArtifactId"],"reviewArchiveSha256":report["reviewArchiveSha256"],"national":report["currentNational"],"nationalStaticSha256":f[core.STATIC],"nationalDynamicSha256":f[native.DYNAMIC],"added":len(report["added"]),"released":len(report["released"]),"withheld":len(report["withheld"]),"scope":"exact_review_not_full_tariff_refresh","availabilityInferred":False}
+    now={"sourceRunId":report["sourceRunId"],"reviewArtifactId":report["reviewArtifactId"],"reviewArchiveSha256":report["reviewArchiveSha256"],"national":report["currentNational"],"nationalStaticSha256":f[core.STATIC],"nationalDynamicSha256":f[native.DYNAMIC],"added":len(report["added"]),"released":len(report["released"]),"repriced":len(report.get("repriced",[])),"withheld":len(report["withheld"]),"scope":"exact_review_not_full_tariff_refresh","availabilityInferred":False}
     prev=idx.get(MARK)
     if prev==now:return report
     sch.require(not prev or prev["sourceRunId"]<=now["sourceRunId"],"stale source review")
