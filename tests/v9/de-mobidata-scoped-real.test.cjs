@@ -1,0 +1,27 @@
+// Offline, exact real-byte adapter exercise; no production writes.
+const fs=require('node:fs'),zlib=require('node:zlib'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const adapter=require('../../runtime-overrides/assets/v9/adapters/germany-national.js');
+const [proofPath,manifestPath,tilePath]=process.argv.slice(2);
+assert.ok(proofPath&&manifestPath&&tilePath,'usage: node test.cjs <review.json> <data-manifest.json> <t_104_21.json.gz>');
+const proof=JSON.parse(fs.readFileSync(proofPath)),bytes=fs.readFileSync(manifestPath),tile=fs.readFileSync(tilePath);
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+assert.equal(proof.publicationEligible,false);
+assert.equal(sha(bytes),proof.parentManifestSha);
+assert.equal(sha(tile),JSON.parse(bytes).files['snapshot-inputs/DE/tiles/t_104_21.json.gz']);
+const [offer]=proof.reviewOnlyMobidataDirectOffers;
+assert.equal(proof.reviewOnlyMobidataDirectOffers.length,1);
+const [site]=JSON.parse(zlib.gunzipSync(tile)).filter(x=>x.id===offer.siteId);
+assert.ok(site);
+const orig=structuredClone(site);const b=adapter.normalizeSite(site);
+const candidate={...site,nativeConnectorProfiles:proof.nativeConnectorProfiles,mobidataDirectOffers:proof.reviewOnlyMobidataDirectOffers};
+const v=adapter.normalizeSite(candidate);
+assert.equal(b.offers.length,0);assert.equal(v.offers.length,1);
+assert.deepEqual(v.offers[0].evseIds,[offer.evseId]);assert.equal(v.offers[0].pricing.rules[0].pricePerKwh,offer.pricePerKwh);
+assert.equal(v.evses.length,2);
+assert.equal(v.evses[0].connectors[0].powerKw,22);assert.equal(v.evses[1].connectors[0].powerKw,22);
+assert.deepEqual(site,orig);
+let altered=structuredClone(candidate);altered.mobidataDirectOffers[0].associationId='';
+assert.equal(adapter.normalizeSite(altered).offers.length,0);
+altered=structuredClone(candidate);altered.mobidataDirectOffers.push(altered.mobidataDirectOffers[0]);
+assert.equal(adapter.normalizeSite(altered).offers.length,0);
+console.log('PASS real current signed site: one offer, two exact profiles, original unchanged, invalid and duplicate associations held');

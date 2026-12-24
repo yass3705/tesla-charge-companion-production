@@ -69,6 +69,35 @@
     return{offers,diagnostics};
   }
 
+  function mobidataExactOffers(site){
+    const rows=Array.isArray(site.mobidataDirectOffers)?site.mobidataDirectOffers:[];
+    const byId=new Map(),present=new Set((site.evseIds||[]).map(text));
+    for(const row of rows){
+      const id=text(row?.evseId);
+      if(!present.has(id))continue;
+      if(!byId.has(id))byId.set(id,[]);
+      byId.get(id).push(row);
+    }
+    const offers=[];
+    for(const [id,matches] of byId){
+      if(matches.length!==1)continue;
+      const r=matches[0],p=site.nativeConnectorProfiles?.[id],price=r.pricePerKwh,kind=text(p?.kind),power=p?.powerKw;
+      if(r.schema!=='tcc/mobidata-direct-exact/v1'||r.audience!=='AD_HOC_PAYMENT'||r.currency!=='EUR'||
+         r.taxIncluded!==true||r.completePureEnergy!==true||r.siteId!==site.id||r.operator!==site.operator||
+         typeof price!=='number'||!Number.isFinite(price)||price<0||!['AC','DC'].includes(kind)||
+         typeof power!=='number'||!Number.isFinite(power)||power<=0||r.kind!==kind||r.powerKw!==power||
+         !text(r.associationId)||!text(r.tariffId)||!text(r.sourceEvseUid)||!text(r.sourceId)||!text(r.licenseUrl)||
+         !text(r.sourceUpdatedAt)||!text(r.retrievedAt)||!text(r.registerSha))continue;
+      offers.push({
+        id:'mobidata-de:'+text(r.sourceId)+':'+id,provider:text(site.operator)+' Direct',kind:'direct',
+        subscriptionId:null,countries:['DE'],currency:'EUR',evseIds:[id],connectorKinds:[kind],
+        minPowerKw:power,maxPowerKw:power,pricing:{type:'rules',rules:[{scope:'allDay',start:'00:00',end:'24:00',billing:'kwh',currency:'EUR',pricePerKwh:price,chargePerMinute:0,connectionFee:0,idlePerMinute:0,afterMinutesRate:0,afterMinutesThreshold:0,days:null,ocpiDurationBands:[]}]},
+        metadata:{verified:true,identityMode:'exact_bnetza_public_evse_with_mobidata_ad_hoc_association',source:'MobiData BW',sourceId:r.sourceId,sourceEvseUid:r.sourceEvseUid,associationId:r.associationId,tariffId:r.tariffId,licenseUrl:r.licenseUrl,attribution:r.attribution||null,sourceUpdatedAt:r.sourceUpdatedAt,retrievedAt:r.retrievedAt,registerSha:r.registerSha}
+      });
+    }
+    return offers;
+  }
+
   function normalizeSite(site,{sourceId='germany-national-snapshot',ionityOfferBySiteId}={}){
     if(!site||!text(site.id))return null;
     const lat=num(site?.coordinates?.latitude),lon=num(site?.coordinates?.longitude);
@@ -88,6 +117,9 @@
     }
     const ionity=ionityOfferBySiteId?.get?.(text(site.id));
     if(ionity)offers.push(ionity);
+    // Exact supplemental prices may only be provided by the signed national source qualification.
+    // Do not replace existing scoped or station-wide direct rates.
+    if(!tariff&&!ionity&&!site?.pricing?.directCpo)offers.push(...mobidataExactOffers(site));
     return{
       canonicalId:'DE:national:'+site.id,
       aliases:[site.id,...(site.sourceStationIds||[]).map(text).filter(Boolean),...ids],
@@ -112,5 +144,5 @@
     if(ionityDiagnostics)Object.defineProperty(stations,'ionityDiagnostics',{value:ionityDiagnostics,enumerable:false});
     return stations;
   }
-  return{normalizeSite,normalizePayload,simplePreferredTariff,buildIonityExactOverlay,coordKey};
+  return{normalizeSite,normalizePayload,simplePreferredTariff,buildIonityExactOverlay,mobidataExactOffers,coordKey};
 });

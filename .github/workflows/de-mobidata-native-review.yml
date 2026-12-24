@@ -1,0 +1,111 @@
+name: DE Wirelane native admission and isolated browser review
+on:
+  push:
+    branches:
+      - qualify/de-wirelane-native-admission-20261224
+  pull_request:
+    paths:
+      - ".github/workflows/de-mobidata-native-review.yml"
+      - "scripts/v9/*mobidata*.py"
+      - "tests/v9/*mobidata*"
+      - "runtime-overrides/assets/v9/adapters/germany-national.js"
+  schedule:
+    - cron: "07 12 * * *"
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 tests/v9/test_mobidata_native_admission.py -v
+          python3 tests/v9/test_de_mobidata_source_scope.py
+          node tests/v9/de-mobidata-exact.test.cjs
+      - name: Fetch immutable public national revision and native archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p base/snapshot-inputs/DE/tiles
+          repo=https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production
+          if [[ "$EVENT_NAME" == schedule ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+            curl -fsS --max-time 60 "$repo/v9-public-data/current.json" > base/current.json
+          else
+            # Deliberately pinned local opening evidence and exact signed base.
+            printf '%s\n' '{"schemaVersion":1,"revision":"9b8c92fdf8bc6fd6b770c48e00514e11ee5d0148","manifestSha256":"d5186341cacebd8791f0fce50eddb09f525a154064f1a93bbd378edeaae2bcac"}' > base/current.json
+          fi
+          rev=$(jq -er .revision base/current.json); hash=$(jq -er .manifestSha256 base/current.json)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ && "$hash" =~ ^[0-9a-f]{64}$ ]]
+          for file in data-manifest.json snapshot-inputs/DE/all.json.gz snapshot-inputs/DE/tiles/manifest.json snapshot-inputs/DE/tiles/t_104_21.json.gz; do
+            curl -fsS --max-time 150 "$repo/$rev/$file" > "base/$file"
+          done
+          echo "$hash  base/data-manifest.json" | sha256sum -c
+          receipt=$(jq -e '.nativeDailyReceipts.DE|select(.sourceId=="germany-production-snapshot" and .mode=="complete")' base/data-manifest.json)
+          run=$(jq -er .run <<<"$receipt"); id=$(jq -er .artifactId <<<"$receipt"); csv=$(jq -er .sourceSha <<<"$receipt")
+          [[ "$run" =~ ^[0-9]+$ && "$id" =~ ^[0-9]+$ && "$csv" =~ ^[0-9a-f]{64}$ ]]
+          dl=yass3705/tesla-charge-companion-data-lab
+          gh api "repos/$dl/actions/runs/$run" > national-run.json
+          jq -e --argjson run "$run" '.id==$run and .repository.id==1339783323 and .path==".github/workflows/national-de.yml" and .head_branch=="main" and .conclusion=="success"' national-run.json
+          gh api "repos/$dl/actions/runs/$run/artifacts?per_page=100" > national-artifacts.json
+          jq -ec --argjson id "$id" --argjson run "$run" '[.artifacts[]|select(.id==$id and .workflow_run.id==$run and .expired==false and (.name|startswith("daily-DE-")))]|select(length==1)|.[0]' national-artifacts.json > national-artifact.json
+          zipsha=$(jq -er '.digest|sub("^sha256:";"")' national-artifact.json)
+          [[ "$zipsha" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$dl/actions/artifacts/$id/zip" > national.zip
+          echo "$zipsha  national.zip" | sha256sum -c
+          printf 'REV=%s\nMANIFEST_SHA=%s\nZIP_SHA=%s\nREGISTER_SHA=%s\nREGISTER_RUN=%s\n' "$rev" "$hash" "$zipsha" "$csv" "$run" >> "$GITHUB_ENV"
+      - name: Select existing local evidence, or independently admit completed native acquisition
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != schedule ]]; then
+            cp -a docs/v9-rebuild/evidence/de-mobidata-wirelane-20261224/ raw
+            echo '{"native":false,"openingEvidence":"locally retained public raw responses"}' > origin.json
+          else
+            [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+            dl=yass3705/tesla-charge-companion-data-lab
+            gh api "repos/$dl/actions/workflows/de-mobidata-wirelane-daily.yml/runs?branch=main&event=schedule&per_page=20" > runs.json
+            # Never silently fall back from a failed current scheduled acquisition to an old one.
+            run=$(jq -er '.workflow_runs|sort_by(.created_at)|last|select(.status=="completed" and .conclusion=="success" and .run_attempt==1)|.id' runs.json)
+            gh api "repos/$dl/actions/runs/$run" > run.json
+            gh api "repos/$dl/actions/runs/$run/jobs?per_page=100" > jobs.json
+            gh api "repos/$dl/actions/runs/$run/artifacts?per_page=100" > artifacts.json
+            jq -ec '[.artifacts[]|select(.name=="mobidata-wirelane-native-1" and .expired==false)]|select(length==1)|.[0]' artifacts.json > artifact.json
+            id=$(jq -er .id artifact.json); head=$(jq -er .head_sha run.json)
+            [[ "$run" =~ ^[0-9]+$ && "$id" =~ ^[0-9]+$ && "$head" =~ ^[0-9a-f]{40}$ ]]
+            gh api "repos/$dl/actions/artifacts/$id/zip" > source.zip
+            for file in scripts/de_mobidata_wirelane_collect.py scripts/de_mobidata_wirelane_guard.py .github/workflows/de-mobidata-wirelane-daily.yml; do
+              mkdir -p "executed/$(dirname "$file")"
+              curl -fsS --max-time 60 "https://raw.githubusercontent.com/$dl/$head/$file" > "executed/$file"
+            done
+            python3 scripts/v9/de_mobidata_native_admission.py run.json jobs.json artifact.json source.zip executed raw > origin.json
+          fi
+      - name: Recompute exact identity and candidate; no deployment
+        run: |
+          set -euo pipefail
+          python3 scripts/v9/de_mobidata_scoped_review.py raw national.zip base "$REV" "$MANIFEST_SHA" "$ZIP_SHA" "$REGISTER_SHA" "$REGISTER_RUN" > proof.json
+          node tests/v9/de-mobidata-scoped-real.test.cjs proof.json base/data-manifest.json base/snapshot-inputs/DE/tiles/t_104_21.json.gz
+          python3 scripts/v9/build_de_mobidata_review.py base proof.json candidate
+          jq -e '.publication==false' candidate/candidate-review.json
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - name: Browser exact candidate desktop and mobile
+        run: node tests/v9/de-mobidata-scoped-browser.mjs candidate proof.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: de-mobidata-independent-review
+          path: |
+            origin.json
+            proof.json
+            candidate/candidate-review.json
+          if-no-files-found: warn
+          retention-days: 7
