@@ -1,0 +1,146 @@
+name: Native Electroverse France, newest price and national links
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/v9-ev-fr-latest-native.yml"
+      - "scripts/ev_fr_linked_rules.mjs"
+      - "scripts/ev_fr_latest_candidates.mjs"
+      - "scripts/test_ev_fr_linked_rules.mjs"
+      - "scripts/stage_ev_fr_latest.py"
+      - "scripts/verify_ev_fr_latest.cjs"
+      - "scripts/ev_fr_preserve_native.py"
+      - "scripts/write_v9_public_data.py"
+      - "tests/test_ev_fr_latest.py"
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the newest verified Electroverse France prices
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: native-ev-fr-latest-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          node scripts/test_ev_fr_linked_rules.mjs
+          python3 -m unittest discover -s tests -p test_ev_fr_latest.py -v
+          python3 -m unittest discover -s tests -p test_ev_fr_preserve_native.py -v
+          python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+  qualify:
+    needs: guard
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      decision: ${{ steps.select.outputs.decision }}
+      digest: ${{ steps.select.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
+          work="$RUNNER_TEMP/ev"; mkdir -p "$work/code" output
+          # Same reviewed Data Lab commits as the native exact path: one place decides them.
+          issuer=$(sed -n 's/^national_issuer=//p' scripts/ev_fr_national_auto_stage.sh)
+          foundation=$(sed -n 's/^foundation=//p' scripts/ev_fr_automatic_stage.sh)
+          for pair in "issuer:$issuer" "foundation:$foundation"; do
+            sha=${pair#*:}; [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            git init -q "$work/${pair%%:*}"
+            git -C "$work/${pair%%:*}" fetch -q --depth=1 --filter=blob:none "$lab" "$sha"
+            git -C "$work/${pair%%:*}" sparse-checkout set --no-cone /scripts/ /config/
+            git -C "$work/${pair%%:*}" -c remote.origin.url="$lab" -c remote.origin.promisor=true -c remote.origin.partialclonefilter=blob:none checkout -q --detach FETCH_HEAD
+          done
+          cp "$work"/foundation/scripts/ev_fr_{historical_identity,pricing_qualification}.mjs "$work/code/"
+          cp "$work"/issuer/scripts/ev_fr_{after,national_v2,national_tcc_source,national_operator_alias,national_group_qualification}.mjs "$work/code/"
+          curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o "$work/code/price-compiler-source.mjs"
+          cfg="$work/issuer/config/ev-fr-national-tcc-admission-v2.json"
+          generation=$(jq -er .generation "$cfg"); inventory=$(jq -er .inventoryCommit "$cfg")
+          git clone -q --no-tags --single-branch -b "ev-fr-national-v2/$generation" "$lab" "$work/national"
+          git clone -q --no-checkout --depth=1 --no-tags -b ev-fr-journal/fr-live-20261221-02 "$lab" "$work/inventory"
+          git -C "$work/inventory" checkout -q --detach "$inventory"
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
+          git fetch -q --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD); mkdir base
+          git show "$commit:current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json); [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          paths=(data-manifest.json runtime/data/v9/source-registry.json runtime/data/v9/france-static/all.json.gz snapshot-inputs/source-renewals.json snapshot-inputs/FR/irve-source-review.json.gz snapshot-inputs/FR/platforms/electroverse)
+          # These two exist only after the first publication.
+          for file in runtime/data/v9/france-electroverse-linked-offers.json snapshot-inputs/FR/electroverse-linked-evidence.json.gz; do
+            if git cat-file -e "$revision:$file" 2>/dev/null; then paths+=("$file"); fi
+          done
+          git archive "$revision" "${paths[@]}" | tar -xf - -C base
+          node scripts/ev_fr_latest_candidates.mjs "$work" base/runtime/data/v9/france-static/all.json.gz output/candidates.json.gz
+          python3 scripts/stage_ev_fr_latest.py check --base base --engine "$engine" --candidates output/candidates.json.gz | tee output/report.json
+          echo "decision=$(jq -er .decision output/report.json)" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum output/candidates.json.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ev-fr-latest-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: qualify
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && needs.qualify.outputs.decision == 'accepted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-ev-fr-latest-${{ github.run_attempt }}
+          path: verified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.qualify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          echo "$DIGEST  verified/candidates.json.gz" | sha256sum -c -
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
+          gh auth setup-git
+          git fetch -q --depth=1 origin refs/heads/v9-public-data
+          work="$RUNNER_TEMP/native-ev-fr-latest"
+          git worktree add -q --detach "$work" FETCH_HEAD
+          # Applied to the current parent: only what is still missing or older. The plain push refuses any concurrent change.
+          python3 scripts/stage_ev_fr_latest.py apply --base "$work" --engine "$engine" --candidates verified/candidates.json.gz | tee report.json
+          jq -e '.decision=="accepted"' report.json >/dev/null || exit 0
+          git -C "$work" config user.name 'github-actions[bot]'
+          git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$work" add -A
+          git -C "$work" commit -qm "Refresh Electroverse France with the newest extracted prices $GITHUB_RUN_ID"
+          revision=$(git -C "$work" rev-parse HEAD)
+          digest=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+          jq -cn --arg revision "$revision" --arg digest "$digest" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+          git -C "$work" add current.json
+          git -C "$work" commit -qm "Select verified Electroverse France prices $GITHUB_RUN_ID"
+          git -C "$work" push origin HEAD:refs/heads/v9-public-data
