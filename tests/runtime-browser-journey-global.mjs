@@ -279,7 +279,66 @@ async function checkDole(page){
   return result;
 }
 
+async function checkFreshBois(page){
+  // The new native tariff proof is exact-PDC, distinct from legacy station-wide and eMSP data.
+  const origin='http://127.0.0.1:8765';
+  const manifest=await (await fetch(origin+'/manifest.json')).json();
+  const sha=b=>createHash('sha256').update(b).digest('hex');
+  const bytes=async p=>{const r=await fetch(origin+'/'+p);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert.equal(sha(b),manifest.files.find(x=>x.path===p)?.sha256);return b;};
+  const sourcePath='snapshot-inputs/FR/direct/electra_exact_direct_offers.json';
+  const sourceBytes=await bytes(sourcePath);
+  const receipts=JSON.parse(await bytes('snapshot-inputs/source-renewals.json'));
+  const r=receipts.sources.find(x=>x.id==='france-electra-direct-exact').served;
+  assert.equal(r.artifactId,17670985073);
+  assert.equal(r.archiveSha256,'77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6');
+  assert.equal(r.derived.policy,'electra_direct_energy_scope_v1');
+  assert.equal(r.files[sourcePath],sha(sourceBytes));
+  const offers=JSON.parse(sourceBytes).offers;
+  const exact=offers.filter(o=>o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0')&&o.evseIds?.includes('FRELCE2EV6'));
+  assert.ok(exact.length>0,'verified exact Bois PDC scope missing');
+  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
+  await page.locator('#v9AllNetworks').click();
+  for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
+    await page.locator('#'+id).fill(value);
+  await page.evaluate(()=>window.TCCV9ProductionShell.saveSelectedSubscriptions(window,['electra-plus-smart']));
+  const quotes=await page.evaluate(async()=>{
+    await window.compare();
+    while(document.querySelector('.v9-more-stations'))document.querySelector('.v9-more-stations').click();
+    const out={};
+    for(const id of ['FRELCE2EV6','FRELCE85DQ']){
+      const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary')?.textContent.includes(id));
+      out[id]=[...(point?.querySelectorAll('[data-v9-lane-label]')||[])].map(e=>({label:e.dataset.v9LaneLabel,state:e.dataset.v9TariffState,total:+e.dataset.v9EffectiveTotal,text:e.textContent}));
+    }
+    return out;
+  });
+  const kwh=45+2.5*.15;
+  for(const id of ['FRELCE2EV6','FRELCE85DQ']){
+    for(const [label,rate] of [['Direct',.54],['Electra+ Smart',.34]]){
+      const q=quotes[id].find(x=>x.label===label);
+      assert.equal(q?.state,'priced');
+      assert.ok(Math.abs(q.total-kwh*rate)<.005,JSON.stringify(q));
+      assert.match(q.text,/Frais de congestion non vérifiés/);
+    }
+    const emsp=quotes[id].find(x=>x.label==='Electra');
+    assert.ok(Math.abs(emsp.total-kwh*.49)<.005,JSON.stringify(emsp));
+  }
+  await page.locator('#simTarget').fill('90');
+  await page.evaluate(async()=>{await window.compare();});
+  const direct=page.locator('.v9-pdc-detail').filter({hasText:'FRELCE2EV6'}).locator('[data-v9-lane-label="Direct"]').first();
+  assert.notEqual(await direct.getAttribute('data-v9-tariff-state'),'priced');
+  assert.match(await direct.textContent(),/Frais de congestion non vérifiés/);
+  const global=page.locator('#v9GlobalCongestion');
+  await global.uncheck();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.v9-pdc-detail')].find(e=>e.querySelector('summary')?.textContent.includes('FRELCE2EV6'))?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9TariffState==='priced');
+  await global.check();
+  await page.evaluate(()=>window.TCCV9ProductionShell.saveSelectedSubscriptions(window,[]));
+  await page.locator('#simTarget').fill('80');
+  console.log('Exact native Direct Bois verified',JSON.stringify(quotes));
+}
+
 async function checkBois(page){
+  if(process.env.TCC_EXACT_FRESH_ELECTRA==='1')return checkFreshBois(page);
   assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();

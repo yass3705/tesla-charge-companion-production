@@ -290,6 +290,7 @@ jobs:
           sparse-checkout: |
             scripts
             config
+            tests
           persist-credentials: false
       - name: Resolve the deployed engine for a data-only build
         id: deployed
@@ -704,7 +705,18 @@ jobs:
           done
           cat /tmp/tcc-global-preview-server.log
           exit 1
+      - name: Retain exact native Electra scopes in the shell-only data build
+        if: steps.deployed.outputs.bridge != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ENGINE: ${{ steps.deployed.outputs.engine }}
+        run: |
+          set -euo pipefail
+          python3 deployed-engine-resolver/scripts/retain_electra_direct_for_build.py --root dist/v9-global-preview --engine "$EXPECTED_ENGINE"
+          cp deployed-engine-resolver/tests/runtime-browser-journey-global.mjs production/tests/runtime-browser-journey-global.mjs
       - name: Browser journey
+        env:
+          TCC_EXACT_FRESH_ELECTRA: ${{ steps.deployed.outputs.bridge != '' && '1' || '' }}
         run: node production/tests/runtime-browser-journey-global.mjs
       - name: Report source status
         run: |
