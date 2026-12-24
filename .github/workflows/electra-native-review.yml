@@ -1,0 +1,42 @@
+name: Electra FR recurring qualification fixture (offline only)
+on:
+  push:
+    branches: [qualify/electra-native-review-20261224]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_native_electra_homogeneous_review.py -v
+      - name: Replay latest independently retained archives against exact signed parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lab=yass3705/tesla-charge-companion-data-lab
+          gh api "repos/$lab/actions/artifacts/17670985073/zip" > "$RUNNER_TEMP/electra.zip"
+          gh api "repos/$lab/actions/artifacts/17752707080/zip" > "$RUNNER_TEMP/irve.zip"
+          repo=https://github.com/yass3705/tesla-charge-companion-production.git
+          git clone -q --filter=blob:none --single-branch --no-checkout --depth=1 -b v9-public-data "$repo" "$RUNNER_TEMP/data"
+          git -C "$RUNNER_TEMP/data" fetch -q --depth=1 origin a5041f6dc1115fbbe32e90f5fd9474551911f7c4
+          git -C "$RUNNER_TEMP/data" sparse-checkout set --no-cone /data-manifest.json /runtime/data/v9/france-static/all.json.gz /runtime/data/v9/france-irve-dynamic-status.json.gz /snapshot-inputs/FR/irve-source-review.json.gz /snapshot-inputs/FR/platforms/electra/
+          git -C "$RUNNER_TEMP/data" checkout -q --detach a5041f6dc1115fbbe32e90f5fd9474551911f7c4
+          python3 scripts/native_electra_homogeneous_review.py --base "$RUNNER_TEMP/data" --manifest-sha a0990de12dfbfeda5012396b86d572a834328eb50c4c6bfbe268824f5a959563 --source "$RUNNER_TEMP/electra.zip" --source-sha 77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6 --source-member partial-source-locations.json.gz --irve "$RUNNER_TEMP/irve.zip" --irve-sha d5dad3b70f0845dbc61cc456791219fd0aaf3d0d7e13895c7e01bf633f1f2160 --typed-partial electra_identity_drift_partial --retrospective --out "$RUNNER_TEMP/review.json"
+          python3 - "$RUNNER_TEMP/review.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]));assert r['coverage']=='retrospective_fixture_only' and r['publication'] is False
+          assert len(r['candidates'])==10 and all(x['member']['status']=='held' for x in r['candidates'])
+          assert {x['stationId'] for x in r['candidates']}=={'FRS50P50158001','FREVZPF4078414A6E844178508EEB89CDA4'}
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: electra-native-review-fixture
+          path: ${{ runner.temp }}/review.json
+          if-no-files-found: error
+          retention-days: 30
