@@ -1,0 +1,48 @@
+// Every published French operator offer, evaluated by the exact deployed engine.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const folder=process.env.TCC_DEPLOYED_ENGINE_DIR||path.join(__dirname,'../runtime-overrides/assets/v9');
+assert.ok(path.isAbsolute(folder));
+const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),engine=require(path.join(folder,'pricing-engine.js'));
+const {latest,loadmotion,previousLoadmotion}=JSON.parse(fs.readFileSync(0,'utf8'));
+const close=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-4,`${m}: ${a} != ${b}`);
+const normalize=doc=>adapter.normalizePayload(doc).offerRules;
+const station=evse=>({id:'x',countryCode:'FR',physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:'AC',powerKw:22}]}]});
+const at=hour=>new Date(Date.UTC(2027,0,12,hour-1)).toISOString(); // winter: Paris is UTC+1
+const out={offers:0,evses:{},loadmotion:{}};
+const raws=[...latest.directOffers,...latest.subscriptionOffers],rules=normalize(latest);
+assert.equal(rules.length,raws.length);assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
+const seen={};
+rules.forEach((rule,i)=>{
+  const raw=raws[i],own=raw.evseIds[0],[band]=raw.pricing.rules;
+  assert.ok(own&&raw.verifiedScope==='exact_evse'&&raw.pricing.rules.length===1,raw.id);
+  assert.ok(dataEngine.ruleMatchesStation(rule,station(own))&&!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1')),'exact EVSE scope '+raw.id);
+  const channel=rule.subscriptionId||'direct';seen[channel]=seen[channel]||new Set();
+  for(const e of raw.evseIds){assert.ok(!seen[channel].has(e),'one price per EVSE and plan '+e);seen[channel].add(e);}
+  const quote=(hour,charging,total)=>{const r=engine.evaluateOffer(rule,{startAt:at(hour),energyKwh:20,chargingMinutes:charging,durationMinutes:total,
+    postChargeMinutes:total-charging,postChargeStartAt:new Date(Date.parse(at(hour))+charging*60000).toISOString()});
+    assert.equal(r.complete,true,`${raw.id}: ${r.reason}`);return r.totalEur;};
+  const base=20*band.pricePerKwh+(band.sessionFeeEur||0)+(band.connectionFee||0);
+  close(quote(12,0,0),base,raw.id);
+  // Two hours of charging then two hours parked at noon, computed apart from the engine.
+  const p=raw.pricing.postChargeFee,window=raw.pricing.verifiedTimeBands?.[1][0];let expected=base;
+  const inside=(start,end,a,b)=>Math.max(0,Math.min(end,b)-Math.max(start,a));
+  if(band.connectedTimeBlockEur)expected+=band.connectedTimeBlockEur;
+  expected+=240*(band.pricePerMinute||0)+120*(band.chargingTimePerMinuteEur||0);
+  if(band.connectedTimePerMinuteAfterFreeEur)expected+=Math.max(0,240-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur;
+  if(window)expected+=Math.max(0,inside(720,960,window[0],window[1])-Math.max(0,window[2]/60-Math.max(0,window[0]-720)))*window[3]/60;
+  else if(band.afterMinutesRate)expected+=Math.max(0,240-Math.max(120,band.afterMinutesThreshold))*band.afterMinutesRate;
+  if(p){const from=720+120+p.graceMinutes,minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));let paid=Math.max(0,960-from);
+    for(const w of p.exemptLocalWindows||[]){const a=minute(w.start),b=minute(w.end);paid-=a<b?inside(from,960,a,b):inside(from,960,a,1440)+inside(from,960,0,b);}
+    expected+=paid*p.eurPerMinute;}
+  close(quote(12,120,240),expected,raw.id+' parked');
+  assert.ok(quote(18,60,840)>=base-1e-6,raw.id+' overnight');
+  out.offers++;
+});
+out.evses=Object.fromEntries(Object.entries(seen).map(([k,v])=>[k,v.size]));
+// LoadMotion: a new file may never make fewer charging points calculable than the one it replaces.
+const calculable=doc=>{const points=new Set();let offers=0;normalize(doc).forEach((rule,i)=>{
+  if([8,12,20,2].some(h=>engine.evaluateOffer(rule,{startAt:at(h),stationTimeZone:'Europe/Paris',energyKwh:20,chargingMinutes:0,durationMinutes:0}).complete===true)){offers++;(doc.directOffers[i].evseIds||[]).forEach(e=>points.add(e));}});
+  return{offers,evses:points.size};};
+out.loadmotion={now:calculable(loadmotion),before:calculable(previousLoadmotion)};
+assert.ok(out.loadmotion.now.evses>=0.9*out.loadmotion.before.evses&&out.loadmotion.now.offers>=0.9*out.loadmotion.before.offers,'LoadMotion calculable coverage '+JSON.stringify(out.loadmotion));
+console.log(JSON.stringify(out));

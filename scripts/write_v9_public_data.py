@@ -26,6 +26,7 @@ from retain_fr_official_scope import retain as retain_official_scope
 from retain_evgo_lbb_latest import retain as retain_evgo_lbb
 from retain_plenitude_latest import retain as retain_plenitude
 from retain_zunder_latest import retain as retain_zunder
+from retain_fr_latest_direct import retain as retain_fr_latest
 from retain_electra_direct_energy import retain as retain_electra_direct
 from reve_source_receipt import FOOTER, row_for as reve_row, matched as reve_matched, replace_row as replace_reve_row, validate as validate_reve_footer, encode as encode_reve_footer
 
@@ -167,6 +168,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in zunder_report.items()})
             if zunder_report:
                 print(json.dumps({'zunderNativeRetention':zunder_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            latest_report=retain_fr_latest(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in latest_report.items()})
+            if latest_report:
+                print(json.dumps({'frLatestDirectRetention':latest_report},separators=(',',':')))
         if old:
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:
