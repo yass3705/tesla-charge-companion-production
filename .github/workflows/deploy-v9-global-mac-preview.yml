@@ -282,7 +282,7 @@ jobs:
           echo "datalab_sha=$DATALAB_SHA_INPUT" >> "$GITHUB_OUTPUT"
           echo "snapshot_id=$SNAPSHOT_ID_INPUT" >> "$GITHUB_OUTPUT"
       - name: Check out the guarded refresh resolver (read only)
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))
+        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && github.head_ref == 'fix/shell-only-native-release-provenance' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/checkout@v4
         with:
           path: deployed-engine-resolver
@@ -293,7 +293,7 @@ jobs:
           persist-credentials: false
       - name: Resolve the deployed engine for a data-only build
         id: deployed
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))
+        if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (inputs.refresh_data == true && inputs.publish != true))) || (github.event_name == 'pull_request' && github.head_ref == 'fix/shell-only-native-release-provenance' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -312,8 +312,9 @@ jobs:
             stable=$(jq -er .stableCommit <<<"$plan")
             bridge=$(jq -er .bridgeCommit <<<"$plan")
             bridge_sha=$(jq -er .bridgeSha256 <<<"$plan")
+            expected_engine=$(jq -er .engine <<<"$plan")
             [[ "$sha" =~ ^[0-9a-f]{40}$ && "$stable" =~ ^[0-9a-f]{40}$ && "$bridge" =~ ^[0-9a-f]{40}$ && "$bridge_sha" =~ ^[0-9a-f]{64}$ ]]
-            printf 'sha=%s\nstable=%s\nbridge=%s\nbridge_sha=%s\n' "$sha" "$stable" "$bridge" "$bridge_sha" >> "$GITHUB_OUTPUT"
+            printf 'sha=%s\nstable=%s\nbridge=%s\nbridge_sha=%s\nengine=%s\n' "$sha" "$stable" "$bridge" "$bridge_sha" "$expected_engine" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -784,6 +785,15 @@ jobs:
         run: |
           python3 -m unittest discover -s production/tests -p test_v9_public_data.py
           python3 production/scripts/package_v9_public_data.py dist/v9-global-preview dist/v9-public-data
+      - name: Verify the reconstructed data-only package against the exact deployed engine
+        if: steps.deployed.outputs.bridge != ''
+        env:
+          EXPECTED_ENGINE: ${{ steps.deployed.outputs.engine }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_ENGINE" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(jq -er .engine dist/v9-public-data/data-manifest.json)" == "$EXPECTED_ENGINE" ]]
+          echo "Exact reconstructed package engine: $EXPECTED_ENGINE"
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.refresh_data == true)
         with:
