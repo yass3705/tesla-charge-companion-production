@@ -13,6 +13,7 @@ import stage_electra_native_positive as native
 
 KEY=native.KEY
 DYNAMIC=native.DYNAMIC
+MARK="nativeScheduledReviewReceipt"
 
 def check(ok,why):
     if not ok: raise ValueError(why)
@@ -52,7 +53,7 @@ def retain(target,source,old,manifest):
     of=old["files"]; f=manifest["files"]
     if core.INDEX not in of or core.INDEX not in f:return None
     oi=core.read(target,of,core.INDEX)
-    if not oi.get(KEY):return None
+    if not oi.get(KEY) and not oi.get(MARK):return None
     prior=history(oi)
     if old["engine"]!=manifest["engine"]:return {"held":"engine changed","paths":[]}
     _,ots=core.tiles(target,of); idx,ts=core.tiles(source,f)
@@ -126,7 +127,11 @@ def retain(target,source,old,manifest):
                 released.add(oid)
         except (ValueError,KeyError,TypeError) as e:
             blocked.append({"proofSha256":p["proofSha256"],"reason":str(e)})
-    if prior==new and not changed and not released:return {"added":0,"released":0,"held":blocked,"paths":[]}
+    mark=oi.get(MARK);current_mark=idx.get(MARK)
+    retain_mark=bool(mark and (not current_mark or mark["sourceRunId"]>current_mark["sourceRunId"]))
+    if current_mark and mark and current_mark["sourceRunId"]==mark["sourceRunId"]:
+        check(current_mark==mark,"conflicting native review marker")
+    if prior==new and not changed and not released and not retain_mark:return {"added":0,"released":0,"held":blocked,"paths":[]}
     if released:
         rows=plat["review"];plat["review"]=[r for r in rows if r["offerId"] not in released]
         check(len(rows)-len(plat["review"])==len(released),"review removal count")
@@ -135,6 +140,7 @@ def retain(target,source,old,manifest):
         if name in changed:
             b=core.write(source,f,core.PREFIX+name,ts[name]);t.update(count=len(ts[name]["emspOffers"]),bytes=len(b),sha256=core.sha(b))
     idx[KEY]=sorted(prior.values(),key=lambda p:p["proofSha256"])
+    if retain_mark:idx[MARK]=mark
     allrows=[o for t in ts.values() for o in t["emspOffers"]]
     idx["stats"].update(publishedOffers=len(allrows),publishedEvseIds=len({core.norm(k) for o in allrows for k in o["evseIds"] if core.norm(k)}),
                         publishedLocations=len({o["metadata"]["electraLocationId"] for o in allrows if o.get("metadata",{}).get("electraLocationId")}))

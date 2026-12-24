@@ -76,7 +76,7 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
             require(digest not in all_history,"competing addition proof")
             all_history[digest]=proof; tiles[name]["emspOffers"].append(offer)
             by_key[k].append((name,offer));by_id[offer["id"]].append((name,offer))
-            added.append({"pdc":k,"offerId":offer["id"],"price":rate,"tile":name});changed.add(name)
+            added.append({"pdc":k,"offerId":offer["id"],"price":rate,"tile":name,"station":c["stationId"],"location":loc,"latitude":c["nationalStationFields"][3],"longitude":c["nationalStationFields"][4]});changed.add(name)
         elif m["status"]=="held":
             oid=m["offerId"]
             h=m["review"]; expected_station=[c["stationId"]]
@@ -94,7 +94,7 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
             proof={"schemaVersion":1,"kind":"held_release","candidate":c,"sourceReceipt":receipt,"sourceGzipSha256":original["sourceGzipSha"],"sourceGeneratedAt":doc["generatedAt"],"tile":name,"offerCanonicalSha256":m["offerCanonicalSha256"]}
             digest=core.sha(core.encode(proof));proof["proofSha256"]=digest
             require(digest not in all_history,"competing held proof")
-            all_history[digest]=proof;removed.add(oid); released.append({"pdc":k,"offerId":oid,"price":rate,"tile":name})
+            all_history[digest]=proof;removed.add(oid); released.append({"pdc":k,"offerId":oid,"price":rate,"tile":name,"station":c["stationId"],"location":loc,"latitude":c["nationalStationFields"][3],"longitude":c["nationalStationFields"][4]})
         else: raise ValueError("unexpected review status")
     if not (added or released):return {"added":[],"released":[],"withheld":withheld,"paths":[]}
     require(all(t["emspOffers"][:len(old_rows[name])]==old_rows[name] for name,t in tiles.items()),"incumbent changed")

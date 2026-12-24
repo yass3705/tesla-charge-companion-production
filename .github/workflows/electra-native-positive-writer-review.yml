@@ -20,3 +20,7 @@ jobs:
           PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_stage_electra_scoped.py' -v
 
           PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_retain_electra_native_positive.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_native_electra_consumer.py' -v
+          PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_v9_public_data.py' -v
+          bash -n scripts/electra_native_consumer.sh
+          node --check tests/runtime-electra-native-live.mjs
