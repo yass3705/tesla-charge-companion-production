@@ -132,11 +132,40 @@ class PagesPublishGateTest(unittest.TestCase):
         self.assertIn("Verify official Pages hashes and select matching signed data", after)
         self.assertIn("guarded_tcc_exact_release.py publish", after)
 
+    def test_native_shell_only_pages_requires_verified_owner_prep_and_exact_cas(self):
+        source = (WORKFLOWS / "electra-direct-exact-shell-deploy.yml").read_text()
+        self.assertEqual(events(source), {"workflow_dispatch"})
+        self.assertIn("permissions: {}", source)
+        prep = block(block(block(source, "on:"), "workflow_dispatch:", 2), "prep_run_id:", 6)
+        self.assertIn("required: true", prep)
+        self.assertIn("type: string", prep)
+        deploy = block(block(source, "jobs:"), "deploy:", 2)
+        for requirement in ("github.repository == 'yass3705/tesla-charge-companion-production'",
+                            "github.ref == 'refs/heads/main'", "github.run_attempt == 1",
+                            "group: v9-public-data-publication", "name: github-pages"):
+            self.assertIn(requirement, deploy)
+        self.assertIn("group: v9-global-pages-publish", block(source, "concurrency:"))
+        self.assertEqual(source.count("actions/deploy-pages@"), 1)
+        before, after = deploy.split("actions/deploy-pages@", 1)
+        for requirement in ('"$OWNER" == yass3705', 'Verify native owner exact successful dry-run receipt',
+                            'electra-direct-exact-shell-review.yml', 'prepare_exact_shell_data.py verify',
+                            'Shared-lock check of exact signed parent and actually served shell',
+                            'Final exact CAS before Pages', 'refs/heads/v9-public-data'):
+            self.assertIn(requirement, before)
+        for requirement in ('Verify new shell actually served, preserving exact runtime and data',
+                            'check_electra_direct_deployed_engine.sh',
+                            'Rebind public data engine only under exact current-parent CAS',
+                            'prepare_exact_shell_data.py check-current',
+                            '== data-manifest.json', 'git -C "$work" push origin HEAD:refs/heads/v9-public-data'):
+            self.assertIn(requirement, after)
+        self.assertNotIn("publish_v9_public_data", deploy)
+        self.assertNotIn("force-push", deploy)
+
     def test_all_pages_actions_are_covered(self):
         pages = {path.name for path in WORKFLOWS.glob("*.yml")
                  if "actions/deploy-pages@" in path.read_text()}
         self.assertEqual(pages, {"deploy-v9-global-mac-preview.yml", "deploy-v9-iphone-preview.yml", "publish-v9-pinned-pages.yml",
-                                 "deploy-exact-reve-ui-handoff.yml", "deploy-verified-tcc-handoff.yml"})
+                                 "deploy-exact-reve-ui-handoff.yml", "deploy-verified-tcc-handoff.yml", "electra-direct-exact-shell-deploy.yml"})
 
 
 if __name__ == "__main__":
