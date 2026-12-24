@@ -5,7 +5,7 @@ set -euo pipefail
 site=https://yass3705.github.io/tesla-charge-companion-production
 running="$1"
 dest="$2"
-jq -e '.runtimeBase=="runtime" and .observedCandidateSha=="00ebfce0985ea9237c1a66fcd62256f46b84e3d9" and .runtimeFingerprint=="sha256:455b371c14342a83d55fdfde0e3f2a63e7e3f967c2c84fb3fc31b6fe7bffd697" and .publicDataEngine=="773cbba08a3f491e43599ddf53aeac3f733f3b532f5fef316a2924dc5e64136d"' <<<"$running" >/dev/null
+jq -e '.runtimeBase=="runtime" and .observedCandidateSha=="00ebfce0985ea9237c1a66fcd62256f46b84e3d9" and .runtimeFingerprint=="sha256:455b371c14342a83d55fdfde0e3f2a63e7e3f967c2c84fb3fc31b6fe7bffd697" and .publicDataEngine=="ef3a5b890a33709f9fb8518d8414556682ada82b1ef097dddc617173fd04c824"' <<<"$running" >/dev/null
 mkdir -p "$dest"
 for pair in pricing-engine.js:fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c session-engine.js:71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8 offer-engine.js:e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29; do
  name=${pair%:*}; expected=${pair#*:}
