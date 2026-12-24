@@ -1,0 +1,163 @@
+name: Deploy exact current-data shell-only TCC release
+run-name: Exact shell-only Pages handoff ${{ inputs.prep_run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      prep_run_id:
+        description: Exact successful shell-only preparation run on current main
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: v9-global-pages-publish
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify native owner exact successful dry-run receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREP: ${{ inputs.prep_run_id }}
+          OWNER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          [[ "$PREP" =~ ^[0-9]+$ && "$OWNER" == yass3705 ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ "$(gh api "$repo/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          gh api "$repo/actions/runs/$PREP" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+             .event=="workflow_dispatch" and .head_branch=="main" and .head_sha==$sha and .run_attempt==1 and
+             .status=="completed" and .conclusion=="success" and .path==".github/workflows/electra-direct-exact-shell-review.yml" and
+             .repository.full_name==$repo and .head_repository.full_name==$repo' >/dev/null
+          gh api "$repo/actions/runs/$PREP/jobs" | jq -e '
+             [.jobs[].steps[]|select(.name=="Verify actual shell-only unchanged data proof after browser test" and .conclusion=="success")]|length==1' >/dev/null
+          gh api "$repo/actions/runs/$PREP/artifacts?name=guarded-reve-ui-handoff-not-published" > artifact-listing.json
+          jq -e --argjson prep "$PREP" '
+              .total_count==1 and .artifacts[0].expired==false and .artifacts[0].workflow_run.id==$prep and
+              (.artifacts[0].digest|test("^sha256:[0-9a-f]{64}$"))' artifact-listing.json >/dev/null
+          id=$(jq -er '.artifacts[0].id' artifact-listing.json)
+          sha=$(jq -er '.artifacts[0].digest|sub("^sha256:";"")' artifact-listing.json)
+          gh api "$repo/actions/artifacts/$id/zip" > exact-prep.zip
+          printf '%s  %s\n' "$sha" exact-prep.zip | sha256sum -c
+          python3 scripts/prepare_exact_shell_data.py extract --archive exact-prep.zip --archive-sha "$sha" --out handoff
+          python3 scripts/prepare_exact_shell_data.py verify --out handoff
+      - name: Shared-lock check of exact signed parent and actually served shell
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREP: ${{ inputs.prep_run_id }}
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          receipt=handoff/shell-only-receipt.json
+          [[ "$(jq -er .snapshotId "$receipt")" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-r${PREP}$ ]]
+          git fetch --depth=1 origin refs/heads/v9-public-data
+          tip=$(git rev-parse FETCH_HEAD)
+          [[ "$tip" == "$(jq -er .branchTip "$receipt")" ]]
+          work="$RUNNER_TEMP/exact-shell-public"
+          git worktree add --detach "$work" "$tip"
+          python3 scripts/prepare_exact_shell_data.py check-current --public "$work" --tip "$tip" --out handoff
+          mkdir -p live/v9-production-shell
+          for p in manifest.json v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
+            curl -fsS --max-time 25 -H 'Cache-Control: no-cache' "$site/$p" > "live/$p"
+          done
+          if cmp -s live/manifest.json handoff/v9-global-preview/manifest.json &&
+             cmp -s live/v9-production-shell/shell-config.json handoff/v9-global-preview/v9-production-shell/shell-config.json &&
+             cmp -s live/v9-production-shell/index.html handoff/v9-global-preview/v9-production-shell/index.html &&
+             cmp -s live/v9-production-shell/bridge.js handoff/v9-global-preview/v9-production-shell/bridge.js; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Exact tested Pages site already live; continue only the verified data engine rebind."
+          else
+            [[ "$(sha256sum live/manifest.json | cut -d' ' -f1)" == "$(jq -er .oldSiteManifestSHA "$receipt")" ]]
+            for p in v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
+              [[ "$(sha256sum "live/$p" | cut -d' ' -f1)" == "$(jq -er --arg p "$p" '.oldShellHashes[$p]' "$receipt")" ]]
+            done
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          path: handoff/v9-global-preview
+          name: exact-shell-pages-${{ github.run_attempt }}
+      - name: Final exact CAS before Pages
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          receipt=handoff/shell-only-receipt.json
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$(jq -er .branchTip "$receipt")" ]]
+          name="exact-shell-pages-$GITHUB_RUN_ATTEMPT"
+          for i in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$name" | jq -e --arg name "$name" '
+              .total_count==1 and .artifacts[0].name==$name and .artifacts[0].expired==false' >/dev/null; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/deploy-pages@v4
+        if: steps.current.outputs.deploy == 'true'
+        id: pages
+        with:
+          artifact_name: exact-shell-pages-${{ github.run_attempt }}
+      - name: Verify new shell actually served, preserving exact runtime and data
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          dir=handoff/v9-global-preview
+          ok=0
+          for i in {1..6}; do
+            matched=1
+            for p in manifest.json v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
+              if ! curl -fsS --max-time 25 "$site/$p?exact-shell=$GITHUB_RUN_ID-$i" | cmp - "$dir/$p"; then matched=0; break; fi
+            done
+            if [[ "$matched" == 1 ]]; then ok=1;break;fi
+            sleep 10
+          done
+          [[ "$ok" == 1 ]]
+          running=$(cat "$dir/v9-production-shell/shell-config.json")
+          bash scripts/check_electra_direct_deployed_engine.sh "$running" "$RUNNER_TEMP/new-verified-runtime"
+      - name: Rebind public data engine only under exact current-parent CAS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          receipt=handoff/shell-only-receipt.json
+          work="$RUNNER_TEMP/exact-shell-public"
+          tip=$(jq -er .branchTip "$receipt")
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$tip" ]]
+          python3 scripts/prepare_exact_shell_data.py check-current --public "$work" --tip "$tip" --out handoff
+          cp handoff/public-data-rebind.json "$work/data-manifest.json"
+          [[ "$(git -C "$work" diff --name-only)" == data-manifest.json ]]
+          gh auth setup-git
+          git -C "$work" config user.name 'github-actions[bot]'
+          git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$work" add data-manifest.json
+          git -C "$work" commit -m "Rebind exact unchanged public data to verified shell engine $GITHUB_RUN_ID"
+          revision=$(git -C "$work" rev-parse HEAD)
+          hash=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+          [[ "$hash" == "$(jq -er .newPublicManifestSHA "$receipt")" ]]
+          jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+          git -C "$work" add current.json
+          git -C "$work" commit -m "Select unchanged public data with exact shell $GITHUB_RUN_ID"
+          git -C "$work" push origin HEAD:refs/heads/v9-public-data
+          result=$(git -C "$work" rev-parse HEAD)
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$result" ]]
+          jq -n --arg revision "$revision" --arg manifest "$hash" --arg tip "$result" --arg engine "$(jq -er .newEngine "$receipt")"             '{revision:$revision,manifestSha256:$manifest,tip:$tip,engine:$engine,unchangedAllData:true}' >> "$GITHUB_STEP_SUMMARY"

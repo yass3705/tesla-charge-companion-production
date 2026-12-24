@@ -1,0 +1,115 @@
+name: Review exact current-data shell-only TCC release
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/electra-direct-exact-shell-review.yml"
+      - "scripts/prepare_exact_shell_data.py"
+      - "tests/electra-direct-exact-shell-browser.mjs"
+      - "tests/test_prepare_exact_shell_data.py"
+      - "v9-production-shell/bridge.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: exact-shell-review-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'yass3705/tesla-charge-companion-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Recover immutable currently served site artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          mkdir -p live/v9-production-shell
+          for p in manifest.json v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
+            curl -fsS --max-time 25 -H 'Cache-Control: no-cache' "$site/$p" > "live/$p"
+          done
+          snapshot=$(jq -er .snapshotId live/v9-production-shell/shell-config.json)
+          [[ "$snapshot" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-r([0-9]+)$ ]]
+          run="${BASH_REMATCH[1]}"
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/$run" > original-run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .event=="workflow_dispatch" and .head_branch=="main" and .run_attempt==1 and
+            .status=="completed" and .conclusion=="success" and
+            (.path==".github/workflows/deploy-v9-global-mac-preview.yml" or .path==".github/workflows/electra-direct-exact-shell-review.yml") and
+            .repository.full_name==$repo and .head_repository.full_name==$repo' original-run.json >/dev/null
+          gh api "$repo/actions/runs/$run/artifacts?name=guarded-reve-ui-handoff-not-published" > original-listing.json
+          jq -e --argjson run "$run" '
+            .total_count==1 and .artifacts[0].expired==false and
+            .artifacts[0].workflow_run.id==$run and .artifacts[0].workflow_run.head_repository_id==1389080856 and
+            (.artifacts[0].digest|test("^sha256:[0-9a-f]{64}$"))' original-listing.json >/dev/null
+          jq '.artifacts[0]' original-listing.json > original-artifact.json
+          id=$(jq -er .id original-artifact.json)
+          sha=$(jq -er '.digest|sub("^sha256:";"")' original-artifact.json)
+          gh api "$repo/actions/artifacts/$id/zip" > original-source.zip
+          printf '%s  %s\n' "$sha" original-source.zip | sha256sum -c
+          python3 scripts/prepare_exact_shell_data.py extract --archive original-source.zip --archive-sha "$sha" --out original
+      - name: Retain original exact deployed source before expiry
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-shell-original-source-retained
+          path: |
+            original-source.zip
+            original-artifact.json
+            original-run.json
+          retention-days: 30
+          if-no-files-found: error
+      - run: python3 -m unittest discover -s tests -p test_prepare_exact_shell_data.py -v
+      - name: Prepare candidate with every actual signed current public data file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          tip=$(git rev-parse FETCH_HEAD)
+          mkdir -p public
+          git show "$tip:current.json" > pointer.json
+          revision=$(jq -er .revision pointer.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          git archive "$revision" | tar -xf - -C public
+          cp pointer.json public/current.json
+          snapshot="$(TZ=Europe/Paris date +%F)-r$GITHUB_RUN_ID"
+          python3 scripts/prepare_exact_shell_data.py prepare --original original/v9-global-preview --public public --live live --bridge v9-production-shell/bridge.js --tip "$tip" --snapshot "$snapshot" --source-artifact original-artifact.json --out prepared
+          echo "$tip" > reviewed-tip
+          # Actual direct source is independently requalified on the exact
+          # unchanged parent. This overlay is ONLY for the browser test and
+          # will never be included in the shell-only deployment artifact.
+          engine=$(jq -er .engine public/data-manifest.json)
+          python3 scripts/stage_electra_direct_energy.py --base public --out electra-review --engine "$engine"
+      - name: Browser exercise of exact shell and separate direct tariff candidate
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.55.1
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory prepared/v9-global-preview > "$RUNNER_TEMP/shell-only-preview.log" 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8765/v9-production-shell/shell-config.json >/dev/null && break; sleep 1; done
+          if [[ -f electra-review/candidate.json ]]; then
+            node tests/electra-direct-exact-shell-browser.mjs prepared electra-review/candidate.json
+          else
+            node tests/electra-direct-exact-shell-browser.mjs prepared
+          fi
+      - name: Verify actual shell-only unchanged data proof after browser test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_exact_shell_data.py verify --out prepared
+          tip=$(cat reviewed-tip)
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$tip" ]]
+          python3 scripts/prepare_exact_shell_data.py check-current --public public --tip "$tip" --out prepared
+          jq -e '.scope=="all_current_public_data_exact_shell_only" and .publication==false' prepared/shell-only-receipt.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guarded-reve-ui-handoff-not-published
+          path: prepared/
+          if-no-files-found: error
+          retention-days: 7
