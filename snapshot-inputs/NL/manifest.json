@@ -3,9 +3,9 @@
   "country": "NL",
   "coverage": "partial-fail-closed",
   "primaryFile": "runtime/all.json.gz",
-  "stationCount": 80633,
-  "configurationCount": 91531,
-  "pricedConfigurationCount": 78397,
+  "stationCount": 72534,
+  "configurationCount": 83150,
+  "pricedConfigurationCount": 70939,
   "tileCount": 36,
   "policy": "DOT-NL compiled runtime; unsupported and non-direct tariff configurations remain fail-closed.",
   "sourceManifest": "runtime/manifest.json"
