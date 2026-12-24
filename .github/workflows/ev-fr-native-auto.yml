@@ -139,7 +139,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/auto"
+          # Status 42 means only that another verified source moved the public parent. Nothing was staged: requalify the
+          # whole candidate on the new parent, at most three times. Every other failure still stops immediately.
+          for attempt in 1 2 3; do
+            status=0; bash scripts/ev_fr_automatic_stage.sh admission "$RUNNER_TEMP/auto" || status=$?
+            [[ "$status" == 42 && "$attempt" != 3 ]] || break
+            find "$RUNNER_TEMP/auto" -mindepth 1 -maxdepth 1 ! -name state ! -name official-run-metadata -exec rm -rf {} +
+          done
+          [[ "$status" == 0 ]] || exit "$status"
           jq -e '(.schema=="tcc/ev-fr-native-auto-admission/v1" or .schema=="tcc/ev-fr-native-auto-admission/v2") and .publication==false' "$RUNNER_TEMP/auto/admission.json" >/dev/null
           printf 'admission=%s\n' "$(jq -c . "$RUNNER_TEMP/auto/admission.json")" >> "$GITHUB_OUTPUT"
           jq -c . "$RUNNER_TEMP/auto/admission.json" >> "$GITHUB_STEP_SUMMARY"
@@ -281,6 +288,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
       - name: Independently re-derive same native generation and lot under shared publication lock
+        id: publication
         env:
           GH_TOKEN: ${{ github.token }}
           ADMISSION: ${{ needs.qualify.outputs.admission }}
@@ -294,7 +302,11 @@ jobs:
           export REQUESTED_JOURNAL=$(jq -er .journal "$RUNNER_TEMP/admitted.json")
           export REQUESTED_LOT=$(jq -er .lot "$RUNNER_TEMP/admitted.json")
           work="$RUNNER_TEMP/consume"; mkdir "$work"
-          bash scripts/ev_fr_automatic_stage.sh consume "$work"
+          # Before any push, a moved public parent only supersedes this candidate; the relay requalifies it.
+          superseded(){ echo "::notice::Public parent advanced before publication; candidate superseded, nothing written."; echo "superseded=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          status=0; bash scripts/ev_fr_automatic_stage.sh consume "$work" || status=$?
+          [[ "$status" != 42 ]] || superseded
+          [[ "$status" == 0 ]]
           cmp <(jq -S . "$RUNNER_TEMP/admitted.json") <(jq -S . "$work/admission.json")
           cd "$work/code"
           repo=https://github.com/yass3705/tesla-charge-companion-production.git
@@ -303,14 +315,14 @@ jobs:
           digest=$(jq -er .candidateSha cas-proof.json)
           [[ "$next" =~ ^[0-9a-f]{40}$ && "$prev" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
           current() { git -C production ls-remote --exit-code origin "$ref" | cut -f1; }
-          [[ "$(current)" == "$prev" ]]
+          [[ "$(current)" == "$prev" ]] || superseded
           [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
           publication_queue_idle "$GITHUB_RUN_ID"
           [[ "$(git -C production rev-parse "$next^^")" == "$prev" ]]
           git -C production diff --name-only "$prev" "$next" | sort > actual-files.txt
           jq -r '.files[]' staged-report.json | (cat; echo current.json) | sort > expected-files.txt
           cmp actual-files.txt expected-files.txt
-          [[ "$(current)" == "$prev" ]]
+          [[ "$(current)" == "$prev" ]] || superseded
           [[ "$(git -C production ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
           export GIT_CONFIG_VALUE_0='!gh auth git-credential'
@@ -319,6 +331,10 @@ jobs:
           pointer=$(curl -fsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
           [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
           jq -c --arg pointer "$next" --arg actor "$GITHUB_ACTOR" --arg event "$GITHUB_EVENT_NAME" '.+{publication:true,pointer:$pointer,actor:$actor,event:$event}' "$work/admission.json" >> "$GITHUB_STEP_SUMMARY"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Confirm exact native publication
+        if: steps.publication.outputs.published == 'true'
+        run: echo "Exact native publication read back."
   native-relay:
     needs: [qualify, publish, environment-probe]
     if: >-

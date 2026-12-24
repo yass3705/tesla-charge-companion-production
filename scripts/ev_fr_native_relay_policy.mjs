@@ -43,9 +43,22 @@ export function checkpointOrigin(run,proof,artifacts,id){
     w?.id!==run.id||w.repository_id!==repo||w.head_repository_id!==repo||w.head_branch!=='main'||w.head_sha!==run.head_sha)return null;
  return {run:run.id,artifact:a.id,digest:a.digest.slice(7)};
 }
-export function decision({admission,national,published,current=null,terminal=false}){
+// 'published' needs the read-back step of the successful publish job; a successful job without it wrote nothing.
+export function publication(proof){
+ const p=proof.jobs.filter(x=>x.name==='publish'&&x.status==='completed'&&x.conclusion==='success');
+ if(p.length!==1)return 'none';
+ const named=n=>p[0].steps?.filter(x=>x.name===n&&x.status==='completed')??[];
+ assert(named('Independently re-derive same native generation and lot under shared publication lock').map(x=>x.conclusion).join()==='success','RELAY_PUBLICATION_STEP');
+ const done=named('Confirm exact native publication');
+ // Runs from before this contract have no confirmation step and only succeeded after publishing.
+ if(!done.length)return 'published';
+ assert(done.length===1&&['success','skipped'].includes(done[0].conclusion),'RELAY_PUBLICATION_STEP');
+ return done[0].conclusion==='success'?'published':'superseded';
+}
+export function decision({admission,national,published,superseded=false,current=null,terminal=false}){
  assert(admission?.publication===false&&['tcc/ev-fr-native-auto-admission/v1','tcc/ev-fr-native-auto-admission/v2'].includes(admission.schema));
  if(admission.schema==='tcc/ev-fr-native-auto-admission/v2'&&admission.generation===generation&&(admission.additions+admission.replacements)>0){
+   if(superseded){assert(published===false);return 'superseded-positive-requalify';}
    assert(published===true,'RELAY_POSITIVE_NOT_PUBLISHED');
    return 'successful-positive-check-next-backlog';
  }
@@ -59,6 +72,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const [mode,...a]=process.argv.slice(2);
  if(mode==='verify'){const [kind,id,run,jobs]=a;console.log(verifyUpstream(JSON.parse(fs.readFileSync(run)),JSON.parse(fs.readFileSync(jobs)),{mode:kind,id}));}
  else if(mode==='checkpoint'){const [id,run,jobs,artifacts]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(JSON.stringify(checkpointOrigin(read(run),read(jobs),read(artifacts),id))); }
- else if(mode==='decision'){const [admission,national,published,current,terminal]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(decision({admission:read(admission),national:national&&fs.existsSync(national)?read(national):null,published:published==='true',current:current||null,terminal:terminal==='true'}));}
+ else if(mode==='decision'){const [admission,national,published,current,terminal]=a;const read=p=>JSON.parse(fs.readFileSync(p));console.log(decision({admission:read(admission),national:national&&fs.existsSync(national)?read(national):null,published:published==='true'||published==='published',superseded:published==='superseded',current:current||null,terminal:terminal==='true'}));}
+ else if(mode==='publication')console.log(publication(JSON.parse(fs.readFileSync(a[0]))));
  else throw Error('Unsupported relay policy mode');
 }

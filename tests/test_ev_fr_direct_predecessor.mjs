@@ -17,7 +17,7 @@ for(const x of [{total_count:0,artifacts:[]},{total_count:2,artifacts:[a,a]},{to
 const parent='a'.repeat(40),issuer='c'.repeat(40),binding='d'.repeat(64),generation='fr-live-national-20261222-01';
 const plan={generation,parent,qualify:Array.from({length:24},(_,i)=>({lot:i+1,receipt:(i+1).toString(16).padStart(64,'0')})),held:[]};
 const initial=prepare({parent,issuer,binding,generation,plan});
-const first=select(plan,initial);
+const first=select(plan,initial,12);
 assert.equal(first[0].lot,1);
 initial.decisions=first.map(x=>x.receipt);
 const next=prepare({previous:initial,parent,issuer,binding,generation,plan});

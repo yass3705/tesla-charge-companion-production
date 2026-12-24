@@ -31,6 +31,8 @@ export function prepare({previous,parent,generation,issuer,binding,plan}){
  if(previous?.schema===base.schema&&previous.generation===generation&&hex(previous.binding,64)&&hex(previous.parent,40)&&hex(previous.issuer,40)){
    const positive=x=>Number.isSafeInteger(x)&&x>0;
    const hinted=Object.entries(previous.outcomes??{}).filter(([r,o])=>hex(r,64)&&known.has(r)&&(positive(o?.draftCounts?.['new:review_unknown_status'])||positive(o?.scenarioChanged))).map(([r])=>r);
+   // A qualified lot whose publication lost its parent is only reconsidered first; it is never assumed served.
+   if(known.has(previous.positive?.receipt))hinted.unshift(previous.positive.receipt);
    base.priority=[...new Set([...(Array.isArray(previous.priority)?previous.priority.filter(r=>hex(r,64)&&known.has(r)):[]),...hinted])];
  }
  if(!valid(previous,generation,issuer))return base;
@@ -45,8 +47,9 @@ export function prepare({previous,parent,generation,issuer,binding,plan}){
  const done=new Set(base.decisions);base.priority=base.priority.filter(r=>!done.has(r)&&(base.retries[r]??0)<3);
  return base;
 }
-export function select(plan,state,cap=12){
- assert(Number.isSafeInteger(cap)&&cap>0&&cap<=12);
+export const LOT_CAP=48; // each reuses one verified journal view, so a lot costs seconds
+export function select(plan,state,cap=LOT_CAP){
+ assert(Number.isSafeInteger(cap)&&cap>0&&cap<=LOT_CAP);
  const done=new Set(state.decisions);
  const pending=plan.qualify.filter(x=>!done.has(x.receipt)&&(state.retries[x.receipt]??0)<3);
  const priority=new Set(Array.isArray(state.priority)?state.priority:[]);

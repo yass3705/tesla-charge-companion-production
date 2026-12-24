@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=7f9eeff76898ba8f24b6838b977c39c5ed973d97
+national_issuer=87367dd0ff4fcd481268ef6b1ecba2d854fc01f4
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.
@@ -24,6 +24,19 @@ if [[ "$#" == 2 && "$1" == api && "$2" =~ ^repos/yass3705/tesla-charge-companion
 else exec "$TCC_REAL_GH" "$@"; fi
 SH
 chmod 700 "$TCC_OFFICIAL_CACHE/bin/gh"
+# One completed inspection of the exact pinned journal is reused inside this job only (see inspectNationalOnce).
+export NATIONAL_VIEW_CACHE="$TCC_OFFICIAL_CACHE/national-view.bin"
+# The same official run objects, listed 100 at a time instead of one request per lot. Only completed first attempts
+# are kept; the reader still proves every field, and any run absent from the list is fetched individually.
+for page in 1 2 3 4 5 6 7 8 9 10; do
+  list=$("$TCC_REAL_GH" api "repos/yass3705/tesla-charge-companion-data-lab/actions/workflows/464232655/runs?per_page=100&page=$page") || break
+  while IFS= read -r row; do
+    id=$(jq -er .id <<< "$row"); [[ "$id" =~ ^[0-9]+$ ]] || continue
+    key=$(printf "repos/yass3705/tesla-charge-companion-data-lab/actions/runs/%s" "$id" | sha256sum | cut -d' ' -f1)
+    [[ -f "$TCC_OFFICIAL_CACHE/$key.json" ]] || printf '%s\n' "$row" > "$TCC_OFFICIAL_CACHE/$key.json"
+  done < <(jq -c '.workflow_runs[]|select(.status=="completed" and .run_attempt==1)' <<< "$list")
+  [[ "$(jq '.workflow_runs|length' <<< "$list")" == 100 ]] || break
+done
 export PATH="$TCC_OFFICIAL_CACHE/bin:$PATH"
 export NATIONAL_INVENTORY_ROOT="$work/national-inventory"
 git clone -q --no-checkout --depth=2 --no-tags --filter=blob:none -b main "$lab" "$NATIONAL_ADMISSION_ROOT"
@@ -53,17 +66,17 @@ else
     f=$(jq -er .eventFile <<< "$h")
     run=$(git -C national show "$c:$f" | jq -er .run)
     [[ "$run" =~ ^[0-9]+$ ]]
-    if node --input-type=module - "$run" <<'JS'
+    if node --input-type=module - "$run" "$seq" <<'JS'
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 const root=process.env.NATIONAL_ADMISSION_ROOT;
-const {officialRun}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
+const {officialRun,epochAt}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
 const a=JSON.parse(fs.readFileSync(root+'/config/ev-fr-national-tcc-admission-v2.json'));
 const id=process.argv[2];const endpoint='repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id;
 const get=p=>JSON.parse(execFileSync('gh',['api',p],{encoding:'utf8'}));
 const r=get(endpoint),jobsProof=r.conclusion==='failure'?get(endpoint+'/jobs?per_page=100'):undefined;
-officialRun(r,{id,workflowId:a.workflowId,workflowHead:a.workflowHead,jobsProof});
+officialRun(r,{id,workflowId:a.workflowId,workflowHead:epochAt(a,Number(process.argv[3])).workflowHead,jobsProof});
 JS
     then
       JOURNAL_SHA="$c"; break
@@ -81,7 +94,7 @@ cat > national-driver.mjs <<'JS'
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {inspectNational,queuePlan} from './ev_fr_national_tcc_source.mjs';
+import {inspectNationalOnce,queuePlan} from './ev_fr_national_tcc_source.mjs';
 import {stageNational} from './ev_fr_national_tcc_stage.mjs';
 import {digest} from './ev_fr_national_v2.mjs';
 const e=process.env;
@@ -90,7 +103,7 @@ const manifest=JSON.parse(fs.readFileSync(e.NATIONAL_ADMISSION_ROOT+'/config/ev-
 assert.equal(digest(manifest),a.manifestPin);
 const g=JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/compare/'+e.NATIONAL_ADMISSION_ISSUER+'...main?per_page=1'],{encoding:'utf8'}));
 assert.equal(g.merge_base_commit.sha,e.NATIONAL_ADMISSION_ISSUER);
-const v=await inspectNational({root:'national',commit:e.JOURNAL_SHA,inventoryRoot:e.NATIONAL_INVENTORY_ROOT,inventoryCommit:e.NATIONAL_INVENTORY_SHA,admission:a,fetchOfficialRun:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id],{encoding:'utf8'})),fetchOfficialJobs:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id+'/jobs?per_page=100'],{encoding:'utf8'}))});
+const v=await inspectNationalOnce({root:'national',commit:e.JOURNAL_SHA,inventoryRoot:e.NATIONAL_INVENTORY_ROOT,inventoryCommit:e.NATIONAL_INVENTORY_SHA,admission:a,fetchOfficialRun:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id],{encoding:'utf8'})),fetchOfficialJobs:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id+'/jobs?per_page=100'],{encoding:'utf8'}))},e.NATIONAL_VIEW_CACHE);
 if(process.argv[2]==='plan') {
  const plan=queuePlan(v,e.TCC_TIP);
  console.log(JSON.stringify(plan));
@@ -158,7 +171,13 @@ JS
     reviewed=$((reviewed+1)); continue
   fi
   if ! node national-driver.mjs stage > staged-report.json; then echo "::warning::National lot $JOURNAL_LOT held by exact stager"; failed=$((failed+1)); record "$receipt" retry; continue; fi
-  node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json
+  if ! node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json; then
+    # Another verified source published during this qualification: nothing is staged, the caller may restart on the new parent.
+    if [[ "$(git ls-remote --exit-code https://github.com/yass3705/tesla-charge-companion-production.git refs/heads/v9-public-data | cut -f1)" != "$TCC_TIP" ]]; then
+      echo "Public parent advanced during national lot $JOURNAL_LOT; no mutation." >&2; exit 42
+    fi
+    exit 1
+  fi
   if [[ -z "${REQUESTED_LOT:-}" ]]; then
     nextBinding=$(node "$checkpoint" binding staged-update)
     candidate=$(jq -er .candidateSha staged-report.json)

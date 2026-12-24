@@ -61,20 +61,19 @@ dispatch(){
   gh workflow run ev-fr-native-auto.yml -R "$repo" --ref main -f "native_relay_id=$GITHUB_RUN_ID"
   echo "Requested native qualification after $reason"
 }
-published=false
-if jq -e '[.jobs[]|select(.name=="publish" and .status=="completed" and .conclusion=="success")]|length==1' "$work/jobs.json" >/dev/null; then published=true; fi
+published=$(node "$policy" publication "$work/jobs.json")
 national="$work/artifact/national-no-change.json"
 if [[ ! -f "$national" ]] && jq -e --arg g "$gen" '.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .decision=="no-change"' "$admission" >/dev/null; then national="$admission"; fi
 choice=$(node "$policy" decision "$admission" "$national" "$published" "" false)
 case "$choice" in
-  successful-positive-check-next-backlog|bounded-verified-backlog) dispatch "$choice"; exit 0 ;;
+  successful-positive-check-next-backlog|superseded-positive-requalify|bounded-verified-backlog) dispatch "$choice"; exit 0 ;;
   no-national-checkpoint) echo "No verified national checkpoint; schedule fallback."; exit 0 ;;
   wait) ;;
   *) echo "Unexpected relay decision" >&2; exit 1 ;;
 esac
 public_file(){ relay_gh_read api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/$1?ref=$2"; }
 latest_verified(){
-  local commit h event seq path run
+  local commit h event seq path run whead
   commit=$(relay_gh_read api "repos/$lab/git/ref/heads/ev-fr-national-v2/$gen" --jq .object.sha); [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || return 1
   h=$(public_file head.json "$commit")
   if [[ "$(jq -er .event <<< "$h")" == in-flight ]]; then
@@ -83,14 +82,17 @@ latest_verified(){
   fi
   jq -e --arg g "$gen" '.generation==$g and .event=="verified" and .sequence>0' <<< "$h" >/dev/null || return 1
   path=$(jq -er .eventFile <<< "$h"); [[ "$path" =~ ^events/[0-9]{8}\.json$ ]] || return 1
+  # Exact admitted collector revision for this journal epoch; the reader independently rechecks its full authority.
+  seq=$(jq -er .sequence <<< "$h"); whead=9707a310fed028a49d2b88530af63b4d12b5172a
+  if ((seq<=666)); then whead=5544bb1abf654c3dbe123f592f14d84d11064a2e; fi
   run=$(public_file "$path" "$commit" | jq -er .run); [[ "$run" =~ ^[0-9]+$ ]] || return 1
   local meta
   meta=$(relay_gh_read api "repos/$lab/actions/runs/$run") || return 1
-  jq -e --argjson id "$run" '.id==$id and .repository.id==1339783323 and .head_repository.id==1339783323 and .workflow_id==464232655 and .path==".github/workflows/ev-fr-national-v2-inactive.yml" and .head_branch=="qualify/ev-fr-national-v2" and .head_sha=="5544bb1abf654c3dbe123f592f14d84d11064a2e" and .run_attempt==1 and .status=="completed" and .event=="workflow_dispatch" and (.actor.id==302232195 or (.actor.id==41898282 and .actor.login=="github-actions[bot]")) and .triggering_actor.id==.actor.id' <<< "$meta" >/dev/null || return 1
+  jq -e --argjson id "$run" --arg whead "$whead" '.id==$id and .repository.id==1339783323 and .head_repository.id==1339783323 and .workflow_id==464232655 and .path==".github/workflows/ev-fr-national-v2-inactive.yml" and .head_branch=="qualify/ev-fr-national-v2" and .head_sha==$whead and .run_attempt==1 and .status=="completed" and .event=="workflow_dispatch" and (.actor.id==302232195 or (.actor.id==41898282 and .actor.login=="github-actions[bot]")) and .triggering_actor.id==.actor.id' <<< "$meta" >/dev/null || return 1
   if [[ "$(jq -er .conclusion <<< "$meta")" != success ]]; then
     [[ "$(jq -er .conclusion <<< "$meta")" == failure ]] || return 1
     # Relay eligibility is only a wake; the independent national reader rechecks exact job/step proofs before any data qualification.
-    relay_gh_read api "repos/$lab/actions/runs/$run/jobs?per_page=100" | jq -e --argjson id "$run" '.total_count==5 and (.jobs|length)==5 and ([.jobs[].name]|sort)==["access","collect","prepare","relay","relay-init"] and all(.jobs[];.run_id==$id and .run_attempt==1 and .head_sha=="5544bb1abf654c3dbe123f592f14d84d11064a2e" and .status=="completed") and ([.jobs[]|select(.name=="collect" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="access" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="relay" and .conclusion=="failure")]|length)==1' >/dev/null || return 1
+    relay_gh_read api "repos/$lab/actions/runs/$run/jobs?per_page=100" | jq -e --argjson id "$run" --arg whead "$whead" '.total_count==5 and (.jobs|length)==5 and ([.jobs[].name]|sort)==["access","collect","prepare","relay","relay-init"] and all(.jobs[];.run_id==$id and .run_attempt==1 and .head_sha==$whead and .status=="completed") and ([.jobs[]|select(.name=="collect" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="access" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="relay" and .conclusion=="failure")]|length)==1' >/dev/null || return 1
   fi
   printf '%s\n' "$commit"
 }
