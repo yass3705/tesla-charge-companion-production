@@ -66,17 +66,17 @@ else
     f=$(jq -er .eventFile <<< "$h")
     run=$(git -C national show "$c:$f" | jq -er .run)
     [[ "$run" =~ ^[0-9]+$ ]]
-    if node --input-type=module - "$run" <<'JS'
+    if node --input-type=module - "$run" "$seq" <<'JS'
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 const root=process.env.NATIONAL_ADMISSION_ROOT;
-const {officialRun}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
+const {officialRun,epochAt}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
 const a=JSON.parse(fs.readFileSync(root+'/config/ev-fr-national-tcc-admission-v2.json'));
 const id=process.argv[2];const endpoint='repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id;
 const get=p=>JSON.parse(execFileSync('gh',['api',p],{encoding:'utf8'}));
 const r=get(endpoint),jobsProof=r.conclusion==='failure'?get(endpoint+'/jobs?per_page=100'):undefined;
-officialRun(r,{id,workflowId:a.workflowId,workflowHead:a.workflowHead,jobsProof});
+officialRun(r,{id,workflowId:a.workflowId,workflowHead:epochAt(a,Number(process.argv[3])).workflowHead,jobsProof});
 JS
     then
       JOURNAL_SHA="$c"; break
