@@ -1,0 +1,65 @@
+name: Electra exact Atlante label requalification
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/electra-atlante-rename.yml"
+      - "scripts/requalify_electra_rename.py"
+      - "scripts/electra_rename_publication.sh"
+      - "tests/test_electra_rename.py"
+  workflow_dispatch:
+    inputs:
+      publication:
+        type: boolean
+        default: false
+        description: Restore the exact four scoped Electra prices after the verified IRVE label-only change
+permissions: {}
+jobs:
+  qualify:
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'workflow_dispatch' && !inputs.publication)
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_stage_electra_scoped.py -v
+          python3 -m unittest discover -s tests -p test_electra_rename.py -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/electra_rename_publication.sh qualify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: electra-exact-label-qualification
+          path: electra-rename-report.json
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publication && github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && github.actor == 'yass3705' && github.triggering_actor == 'yass3705' && github.run_attempt == 1
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_stage_electra_scoped.py -v
+          python3 -m unittest discover -s tests -p test_electra_rename.py -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/electra_rename_publication.sh publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: electra-exact-label-published
+          path: electra-rename-report.json
+          if-no-files-found: error
+          retention-days: 30
