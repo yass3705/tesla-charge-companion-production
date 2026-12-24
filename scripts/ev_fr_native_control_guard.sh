@@ -84,6 +84,8 @@ relay_latest_idle(){
 
 # All repository active queues must be complete before an exact publication.
 # A positively identified competing writer is an immediate refusal (status 2).
+# A listing that stays inconsistent proves nothing (status 3): no publication either,
+# but it is GitHub's counter lagging behind busy queues, not a failed read (status 1).
 # A pull request run of the global build only validates: both of its writing jobs
 # require a dispatch or the nightly schedule, so it is not a writer.
 publication_queue_idle(){
@@ -99,7 +101,7 @@ publication_queue_idle(){
         echo "publish guard: verified queue status=$st" >&2; break
       fi
       echo "publish guard: incomplete queue status=$st attempt=$i" >&2
-      [[ "$i" != 3 ]] || return 1
+      [[ "$i" != 3 ]] || return 3
       sleep "$((2*i))"
     done
   done
