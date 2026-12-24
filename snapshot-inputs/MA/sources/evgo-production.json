@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
-  "generated_at": "2026-12-23T07:53:38.514592+00:00",
-  "source_generated_at": "2026-12-23T07:53:38.514592+00:00",
+  "generated_at": "2026-12-24T01:57:24.666112+00:00",
+  "source_generated_at": "2026-12-24T01:57:24.666112+00:00",
   "source_report": "reports/morocco/evgo/latest-pin-hydration.json",
   "source_host": "cp.evgo.ma",
   "source_api_version": "v2",
@@ -39,14 +39,12 @@
     "evse_count": 55,
     "evse_count_with_model_encoded_power_candidate": 19,
     "native_status_counts": {
-      "available": 48,
-      "charging": 3,
-      "faulted": 2,
-      "unavailable": 2
+      "available": 50,
+      "charging": 1,
+      "unavailable": 4
     },
     "operational_class_counts": {
-      "available": 40,
-      "occupied_or_active_session": 2,
+      "available": 42,
       "out_of_service": 13
     },
     "charge_point_model_counts": {
@@ -66,7 +64,7 @@
       "longitude": -7.5935485,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-23 04:14:33.000",
+      "updatedAt": "2026-12-23 11:09:11.177",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -142,7 +140,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 4,
@@ -228,7 +226,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 19,
@@ -238,7 +236,7 @@
       "longitude": -8.5304915,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 17:21:43.000",
+      "updatedAt": "2026-12-23 20:45:41.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -314,7 +312,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 11,
@@ -324,7 +322,7 @@
       "longitude": -7.549544,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 11:49:02.000",
+      "updatedAt": "2026-12-23 20:58:52.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -400,7 +398,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 24,
@@ -486,7 +484,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 10,
@@ -496,7 +494,7 @@
       "longitude": -7.3471002,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:02:47.000",
+      "updatedAt": "2026-12-23 23:21:09.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -572,7 +570,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 6,
@@ -582,7 +580,7 @@
       "longitude": -8.013019,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:30:15.000",
+      "updatedAt": "2026-12-23 22:58:38.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -658,7 +656,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 25,
@@ -744,7 +742,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 9,
@@ -754,7 +752,7 @@
       "longitude": -7.6763425,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 21:58:45.000",
+      "updatedAt": "2026-12-23 21:00:02.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -830,7 +828,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 13,
@@ -840,7 +838,7 @@
       "longitude": -5.8444332,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:54:05.000",
+      "updatedAt": "2026-12-23 21:51:25.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -970,7 +968,7 @@
             {
               "id": "62",
               "name": "Type 2",
-              "format": "socket",
+              "format": "cable",
               "status": "active"
             }
           ]
@@ -1000,13 +998,13 @@
             {
               "id": "55",
               "name": "Type 2",
-              "format": "socket",
+              "format": "cable",
               "status": "active"
             }
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 22,
@@ -1092,7 +1090,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 17,
@@ -1102,7 +1100,7 @@
       "longitude": -9.5816053,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:28:04.000",
+      "updatedAt": "2026-12-23 20:58:23.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1178,7 +1176,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 12,
@@ -1188,7 +1186,7 @@
       "longitude": -5.3354619,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-23 07:41:15.000",
+      "updatedAt": "2026-12-23 09:31:10.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1198,9 +1196,9 @@
       "tariff_interpretation": "EVGO only: if no native price/tariff is present, treat charging as free (0 MAD).",
       "has_model_encoded_power_candidate": false,
       "pin_availability": {
-        "ava": 1,
+        "ava": 2,
         "unk": 0,
-        "una": 1
+        "una": 0
       },
       "evses": [
         {
@@ -1236,9 +1234,9 @@
         {
           "id": "34",
           "identifier": "13",
-          "status": "charging",
-          "operational_class": "occupied_or_active_session",
-          "isAvailable": false,
+          "status": "available",
+          "operational_class": "available",
+          "isAvailable": true,
           "isLongTermUnavailable": false,
           "isTemporarilyUnavailable": false,
           "currentType": "ac",
@@ -1264,7 +1262,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 27,
@@ -1350,7 +1348,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 5,
@@ -1360,7 +1358,7 @@
       "longitude": -7.6401545,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-23 07:48:44.578",
+      "updatedAt": "2026-12-23 23:14:33.802",
       "site_brand": null,
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1370,9 +1368,9 @@
       "tariff_interpretation": "EVGO only: if no native price/tariff is present, treat charging as free (0 MAD).",
       "has_model_encoded_power_candidate": true,
       "pin_availability": {
-        "ava": 5,
+        "ava": 6,
         "unk": 0,
-        "una": 1
+        "una": 0
       },
       "evses": [
         {
@@ -1528,9 +1526,9 @@
         {
           "id": "48",
           "identifier": "28",
-          "status": "charging",
-          "operational_class": "occupied_or_active_session",
-          "isAvailable": false,
+          "status": "available",
+          "operational_class": "available",
+          "isAvailable": true,
           "isLongTermUnavailable": false,
           "isTemporarilyUnavailable": false,
           "currentType": "ac",
@@ -1556,7 +1554,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 3,
@@ -1566,7 +1564,7 @@
       "longitude": -7.6312942,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 21:34:05.000",
+      "updatedAt": "2026-12-23 16:02:14.000",
       "site_brand": null,
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1642,7 +1640,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 18,
@@ -1652,7 +1650,7 @@
       "longitude": -7.6210742,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 14:36:21.000",
+      "updatedAt": "2026-12-23 20:23:14.539",
       "site_brand": null,
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1788,7 +1786,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 14,
@@ -1798,7 +1796,7 @@
       "longitude": -6.7960372,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 19:58:17.000",
+      "updatedAt": "2026-12-23 18:45:54.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1874,7 +1872,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 16,
@@ -1884,7 +1882,7 @@
       "longitude": -8.0792534,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:08:52.000",
+      "updatedAt": "2026-12-23 23:44:31.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1960,7 +1958,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 23,
@@ -1970,7 +1968,7 @@
       "longitude": -5.580928,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 22:25:14.000",
+      "updatedAt": "2026-12-23 13:25:41.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1981,17 +1979,17 @@
       "has_model_encoded_power_candidate": false,
       "pin_availability": {
         "ava": 0,
-        "unk": 2,
-        "una": 0
+        "unk": 0,
+        "una": 2
       },
       "evses": [
         {
           "id": "68",
           "identifier": "50",
-          "status": "faulted",
+          "status": "unavailable",
           "operational_class": "out_of_service",
           "isAvailable": false,
-          "isLongTermUnavailable": true,
+          "isLongTermUnavailable": false,
           "isTemporarilyUnavailable": false,
           "currentType": "ac",
           "chargePointModel": "AC22E-01",
@@ -2018,10 +2016,10 @@
         {
           "id": "69",
           "identifier": "51",
-          "status": "faulted",
+          "status": "unavailable",
           "operational_class": "out_of_service",
           "isAvailable": false,
-          "isLongTermUnavailable": true,
+          "isLongTermUnavailable": false,
           "isTemporarilyUnavailable": false,
           "currentType": "ac",
           "chargePointModel": "AC22E-01",
@@ -2046,7 +2044,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 15,
@@ -2056,7 +2054,7 @@
       "longitude": -5.0359375,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 17:32:50.779",
+      "updatedAt": "2026-12-23 21:46:31.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -2132,7 +2130,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 26,
@@ -2218,7 +2216,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     },
     {
       "locationId": 7,
@@ -2228,7 +2226,7 @@
       "longitude": -7.5318674,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-22 19:59:06.195",
+      "updatedAt": "2026-12-23 23:35:23.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -2304,7 +2302,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-23T07:53:38.514592+00:00"
+      "status_source_generated_at": "2026-12-24T01:57:24.666112+00:00"
     }
   ],
   "source_status_overlay": "reports/morocco/evgo/latest-status-overlay.json"
