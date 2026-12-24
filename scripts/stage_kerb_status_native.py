@@ -246,8 +246,11 @@ def prepare(archive,raw_artifact):
             or len(src["locations"])!=report["counts"]["locations"]
             or not isinstance(audit.get("substantiveConflictingLocationIds"),list)):
         raise ValueError("Operator archive generation or census mismatch")
+    if type(raw_artifact.get("_sourceJobId")) is not int or type(raw_artifact.get("_runAttempt")) is not int:
+        raise ValueError("Source job proof required")
     receipt={"source":SOURCE,"sourceRetrievedAt":gen,
              "runId":raw_artifact["workflow_run"]["id"],"artifactId":raw_artifact["id"],
+             "jobId":raw_artifact["_sourceJobId"],"runAttempt":raw_artifact["_runAttempt"],
              "sourceCommit":raw_artifact["workflow_run"]["head_sha"],"archiveSha256":sha(archive),
              "archiveFiles":{k:sha(files[k]) for k in (RAW,REPORT,AUDIT)},"publication":False}
     return src,receipt
@@ -302,15 +305,28 @@ def evaluate(base,engine,archive,artifact,*,apply=False,runtime=verify_runtime):
     return {**result,"decision":"accepted","changedPaths":sorted([RENEWALS]+([PATH] if new!=old else []))}
 
 
-def proven_job(artifact):
-    run=artifact["workflow_run"]["id"]
-    payload=api(f"/runs/{int(run)}/jobs?per_page=100")
+def bind_job(artifact,payload):
+    # Authenticate the source-specific successful job, including the archive
+    # creation time, even where an unrelated sibling caused the run to fail.
+    # An attempt >1 is allowed when the exact job/receipt window matches.
     if payload.get("total_count")!=len(payload.get("jobs",[])):
         raise ValueError("Incomplete source job list")
     jobs=[j for j in payload["jobs"] if j.get("name","").startswith("independent-residual-renewal (GB:connected_kerb_operator,")]
-    if len(jobs)!=1 or jobs[0].get("conclusion")!="success" or jobs[0].get("run_attempt")!=1:
-        raise ValueError("Exact successful operator job absent")
-    return artifact
+    if len(jobs)!=1:raise ValueError("Exact successful operator job absent")
+    j=jobs[0]
+    wf=artifact["workflow_run"]
+    if (j.get("status")!="completed" or j.get("conclusion")!="success" or
+            j.get("run_id")!=wf["id"] or j.get("head_sha")!=wf["head_sha"] or
+            j.get("head_branch")!="main" or type(j.get("run_attempt")) is not int or j["run_attempt"]<=0 or
+            type(j.get("id")) is not int or j["id"]<=0 or
+            not utc(j["started_at"])<=utc(artifact["created_at"])<=utc(j["completed_at"])):
+        raise ValueError("Archive is not from the exact successful operator job")
+    return {**artifact,"_sourceJobId":j["id"],"_runAttempt":j["run_attempt"]}
+
+
+def proven_job(artifact):
+    run=artifact["workflow_run"]["id"]
+    return bind_job(artifact,api(f"/runs/{int(run)}/jobs?per_page=100"))
 
 
 def exact(ident):

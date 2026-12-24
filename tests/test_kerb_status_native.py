@@ -54,8 +54,11 @@ def artifact(incoming):
         z.writestr("manifest.json",m.encode(manifest))
         for k,v in files.items():z.writestr(prefix+k,v)
     raw=buf.getvalue()
-    meta={"id":5,"size_in_bytes":len(raw),"digest":"sha256:"+m.sha(raw),"workflow_run":{"id":8,"head_sha":"a"*40}}
-    return raw,meta
+    meta={"id":5,"size_in_bytes":len(raw),"digest":"sha256:"+m.sha(raw),"workflow_run":{"id":8,"head_sha":"a"*40},"created_at":NEW}
+    job={"id":9,"name":"independent-residual-renewal (GB:connected_kerb_operator, GB_connected_kerb_operator, 50)",
+         "status":"completed","conclusion":"success","run_attempt":2,"run_id":8,"head_sha":"a"*40,
+         "head_branch":"main","started_at":NEW,"completed_at":"2026-12-24T09:00:01Z"}
+    return raw,m.bind_job(meta,{"total_count":1,"jobs":[job]})
 
 
 def put(root,path,body):
@@ -119,6 +122,17 @@ class TestKerb(unittest.TestCase):
             self.assertEqual(r["disposition"],"partial")
             self.assertEqual(rows["sources"][1],{"id":"other","disposition":"accepted","served":{"x":1}})
             with self.assertRaises(ValueError):m.prepare(raw+b"x",meta)
+
+    def test_archive_job_proof_window_and_retries(self):
+        old,fresh=fixture();raw,meta=artifact(fresh)
+        self.assertEqual(meta["_runAttempt"],2)
+        job={"id":9,"name":"independent-residual-renewal (GB:connected_kerb_operator, x)",
+             "status":"completed","conclusion":"success","run_attempt":2,"run_id":8,"head_sha":"a"*40,
+             "head_branch":"main","started_at":NEW,"completed_at":"2026-12-24T09:00:01Z"}
+        for change in ({"head_sha":"b"*40},{"conclusion":"failure"},{"started_at":"2026-12-24T09:00:02Z"},
+                       {"run_id":9},{"run_attempt":0}):
+            with self.assertRaises(ValueError):m.bind_job(meta,{"total_count":1,"jobs":[{**job,**change}]})
+        self.assertEqual(m.bind_job(meta,{"total_count":1,"jobs":[job]}),meta)
 
     def test_global_retention(self):
         old,fresh=fixture();raw,meta=artifact(fresh)
