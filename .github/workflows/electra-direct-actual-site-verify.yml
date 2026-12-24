@@ -1,0 +1,74 @@
+name: Electra direct actual public site verification
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/electra-direct-actual-site-verify.yml"
+permissions:
+  contents: read
+jobs:
+  public-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - name: Exercise actual public TCC independently on desktop and mobile
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const origin='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
+          const lat=48.79956,lon=2.03901,engine='ef3a5b890a33709f9fb8518d8414556682ada82b1ef097dddc617173fd04c824';
+          for(const width of [1280,390]){
+            const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+            try{
+              const page=await browser.newPage({viewport:{width,height:width===390?844:900},timezoneId:'Europe/Paris',serviceWorkers:'block'});
+              // Country is known; avoid map geocoder/routing network calls, preserve actual site/runtime/data untouched.
+              await page.route('https://nominatim.openstreetmap.org/**',r=>r.abort());
+              await page.route('https://router.project-osrm.org/**',r=>r.abort());
+              await page.addInitScript(({lat,lon})=>sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),'FR'),{lat,lon});
+              const evidence=[];
+              page.on('response',async r=>{
+                const u=r.url();
+                if(u.includes('raw.githubusercontent.com/yass3705/tesla-charge-companion-production/')&&u.includes('/current.json')){
+                  try{evidence.push(await r.json());}catch{}
+                }
+              });
+              await page.goto(origin,{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready===true,null,{timeout:60000});
+              assert.equal(await page.locator('script[src*="v9-production-shell/bridge.js"]').getAttribute('src'),'v9-production-shell/bridge.js?v='+engine);
+              await page.evaluate(({lat,lon})=>{
+                document.querySelector('nav button[data-tab="compare"]')?.click();
+                document.getElementById('compare')?.classList.add('active');
+                sessionStorage.setItem('tcc-v9-country:'+lat.toFixed(3)+','+lon.toFixed(3),'FR');
+                window.TCCV9ProductionShell.saveSelectedSubscriptions(window,['electra-plus-smart']);
+                for(const id of ['simNow','simTarget','simDate','simTime']){const d=document.getElementById(id)?.closest('details');if(d)d.open=true;}
+              },{lat,lon});
+              await page.locator('#v9AllNetworks').click();
+              for(const [id,value] of Object.entries({simOrigin:lat+', '+lon,simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
+                await page.locator('#'+id).fill(value);
+              const area=await page.evaluate(async()=>{const a=await window.compare();return {country:a?.query?.countryCode,count:a?.stations?.length,results:document.querySelectorAll('#results .v9-result-card').length};});
+              assert.equal(area.country,'FR');assert.ok(area.count>0);
+              const witness=await page.evaluate(()=>{
+                const ids=['FRELCE2EV6','FRELCE85DQ'],result={};
+                for(const id of ids){
+                  const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary')?.textContent.includes(id));
+                  if(point){
+                    let d=point;while(d){if(d.tagName==='DETAILS')d.open=true;d=d.parentElement;}
+                    result[id]=[...point.querySelectorAll('[data-v9-lane-label]')].map(e=>({label:e.dataset.v9LaneLabel,state:e.dataset.v9TariffState,total:e.dataset.v9EffectiveTotal,text:e.innerText,visible:!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)}));
+                  }
+                }
+                return result;
+              });
+              console.log(JSON.stringify({width,actualUrl:page.url(),engine,area,evidence,witness}));
+              for(const id of ['FRELCE2EV6','FRELCE85DQ']){
+                const direct=witness[id]?.find(x=>x.label==='Direct'),smart=witness[id]?.find(x=>x.label.includes('Electra+ Smart'));
+                assert.equal(direct?.state,'priced');assert.equal(smart?.state,'priced');
+                assert.ok(Math.abs(Number(direct.total)-24.3)<.005,JSON.stringify(direct));
+                assert.ok(Math.abs(Number(smart.total)-15.3)<.005,JSON.stringify(smart));
+                assert.match(direct.text,/Frais de congestion non vérifiés/);
+                assert.ok(direct.visible&&smart.visible);
+              }
+              console.log('ACTUAL LIVE BOIS D ARCY PASSED',width);
+            }finally{await browser.close();}
+          }
+          JS
