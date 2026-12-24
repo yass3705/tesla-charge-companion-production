@@ -83,8 +83,9 @@ latest_verified(){
   jq -e --arg g "$gen" '.generation==$g and .event=="verified" and .sequence>0' <<< "$h" >/dev/null || return 1
   path=$(jq -er .eventFile <<< "$h"); [[ "$path" =~ ^events/[0-9]{8}\.json$ ]] || return 1
   # Exact admitted collector revision for this journal epoch; the reader independently rechecks its full authority.
-  seq=$(jq -er .sequence <<< "$h"); whead=9707a310fed028a49d2b88530af63b4d12b5172a
-  if ((seq<=666)); then whead=5544bb1abf654c3dbe123f592f14d84d11064a2e; fi
+  seq=$(jq -er .sequence <<< "$h"); whead=b3e7908626b35a4e3834743067cdb9649a2b796f
+  if ((seq<=666)); then whead=5544bb1abf654c3dbe123f592f14d84d11064a2e
+  elif ((seq<=677)); then whead=9707a310fed028a49d2b88530af63b4d12b5172a; fi
   run=$(public_file "$path" "$commit" | jq -er .run); [[ "$run" =~ ^[0-9]+$ ]] || return 1
   local meta
   meta=$(relay_gh_read api "repos/$lab/actions/runs/$run") || return 1
