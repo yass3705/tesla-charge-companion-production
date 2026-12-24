@@ -139,6 +139,14 @@ class Latest(unittest.TestCase):
         self.assertIn("coverage dropped", report["sources"]["allego"]["refused"][0]["reason"])
         self.assertIn("older", report["sources"]["sdey"]["refused"][0]["reason"])
 
+    def test_a_vanished_loadmotion_network_keeps_its_served_prices(self):
+        doc = loadmotion("2026-12-21T09:00:00Z", .5)
+        doc["directOffers"] = [o for o in doc["directOffers"] if o["metadata"]["tenant"] != "loadstations"]
+        report = self.run_once(docs={**DOCS, "france-loadmotion-offers.json": doc})
+        self.assertEqual(report["sources"]["loadmotion"]["keptNetworks"], ["loadstations"])
+        served = json.loads((self.base / f.LM_PATH).read_bytes())["directOffers"]
+        self.assertEqual({o["metadata"]["tenant"]: o["pricing"]["rules"][0]["pricePerKwh"] for o in served}, {"loadstations": .4, "mobisdec": .5, "reveo": .5, "yes55": .5})
+
     def test_wrong_prices_are_refused(self):
         for bad in (0, 3, "0.4", True):
             with self.assertRaises(ValueError):

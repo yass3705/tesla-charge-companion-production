@@ -148,13 +148,11 @@ def loadmotion(archives, prior, served):
         try:
             files, receipt, created = archives.members(source, art, (name,))
             doc = json.loads(files[name])
-            rows = loaded(doc)
             if utc(doc["generatedAt"]) > utc(created) or utc(doc["generatedAt"]) < utc(served["generatedAt"]):
                 raise ValueError("not newer than the served extraction")
-            count = lambda offers: len({e for o in offers for e in o.get("evseIds") or []})
-            bounded("loadmotion EVSE", count(rows), count(served["directOffers"]))
-            bounded("loadmotion offers", len(rows), len(served["directOffers"]))
-            return (doc, {**receipt, "sourceRetrievedAt": doc["generatedAt"], "evses": count(rows), "offers": len(rows)}), refused
+            doc, kept = loaded(doc, served)
+            points = {e for o in doc["directOffers"] for e in o.get("evseIds") or []}
+            return (doc, {**receipt, "sourceRetrievedAt": doc["generatedAt"], "evses": len(points), "offers": len(doc["directOffers"]), "keptNetworks": kept}), refused
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             if archives.pinned is not None:
                 raise
@@ -242,7 +240,8 @@ def evaluate(base, engine, selection=None, apply=False):
         if result:
             new_lm, receipts["loadmotion"] = result
             state["loadmotion"] = receipts["loadmotion"]
-        report["loadmotion"] = {"decision": "renewed" if result else "kept", "refused": refused, "sourceRetrievedAt": (new_lm or served_lm)["generatedAt"]}
+        report["loadmotion"] = {"decision": "renewed" if result else "kept", "refused": refused, "sourceRetrievedAt": (new_lm or served_lm)["generatedAt"],
+                                "keptNetworks": (state.get("loadmotion") or {}).get("keptNetworks")}
     if selection is not None and receipts != selection["receipts"]:
         raise ValueError("source archives changed since qualification")
     if not receipts:

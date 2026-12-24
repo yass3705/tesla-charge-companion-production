@@ -4,7 +4,7 @@ Each compiler turns the newest verified Data Lab extraction into prices for exac
 national register. Whatever the published text does not settle (power between two bands, unclear fee,
 free charging, several prices) is held and counted, never guessed.
 """
-import gzip, json, math, re
+import gzip, json, math, re, unicodedata
 from collections import Counter, defaultdict
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
@@ -16,6 +16,11 @@ class Held(ValueError):
 
 def key(evse):
     return re.sub(r"[^A-Z0-9]", "", str(evse).upper())
+
+
+def plain(text):
+    bare = "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c))
+    return re.sub(r"[^A-Z0-9]+", " ", bare.upper()).strip()
 
 
 def load(raw):
@@ -134,20 +139,33 @@ class Result:
 def official(doc, dataset, field="dataset"):
     if doc.get(field) != dataset or doc.get("country") != "FR":
         raise ValueError(f"{dataset} source contract changed")
-    return doc["generatedAt"] if "generatedAt" in doc else doc.get("retrievedAt") or doc["date"]
+    # Fixed grids keep their first date while unchanged; the refresh date is the last check of the page.
+    return max(d for d in (doc.get("generatedAt"), doc.get("retrievedAt"), doc.get("date"), (doc.get("refresh") or {}).get("refreshedAt")) if d)
 
 
-def loaded(doc):
-    """LoadMotion publishes complete offers; only the known file contract is accepted."""
+LM_NETWORKS = {"yes55", "loadstations", "reveo", "mobisdec"}
+
+
+def loaded(doc, served):
+    """LoadMotion publishes complete offers. A network that vanished or shrank keeps its served offers."""
     offers = doc["directOffers"]
     if doc.get("mode") != "verified_loadmotion_direct" or doc.get("country") != "FR" or doc.get("subscriptionOffers"):
         raise ValueError("LoadMotion source contract changed")
     if len({o["id"] for o in offers}) != len(offers) or any(not o["id"].startswith("loadmotion-") or o["currency"] != "EUR" for o in offers):
         raise ValueError("LoadMotion offers invalid")
-    tenants = {o["metadata"]["tenant"] for o in offers}
-    if tenants != {"yes55", "loadstations", "reveo", "mobisdec"}:
-        raise ValueError(f"LoadMotion networks changed: {sorted(tenants)}")
-    return offers
+    of = lambda rows, name: [o for o in rows if o["metadata"]["tenant"] == name]
+    size = lambda rows: (len(rows), len({e for o in rows for e in o.get("evseIds") or []}))
+    if {o["metadata"]["tenant"] for o in offers} - LM_NETWORKS:
+        raise ValueError("LoadMotion network unknown")
+    merged, kept = [], []
+    for name in sorted(LM_NETWORKS):
+        new, old = of(offers, name), of(served["directOffers"], name)
+        if any(n < 0.8 * o for n, o in zip(size(new), size(old))):
+            kept.append(name)
+        merged += old if name in kept else new
+    if len(kept) == len(LM_NETWORKS):
+        raise ValueError("every LoadMotion network shrank")
+    return {**doc, "directOffers": merged}, kept
 
 
 def allego(files, out):
@@ -418,16 +436,18 @@ def ouest_charge(files, out):
 def alize(files, out):
     doc = load(files["alize_toulouse_official.json"])
     checked, band = official(doc, "alize-toulouse-official"), doc["operatorDirect"]["alizeLibertePublic"]["normalBelow22Kw"]
-    if doc["billing"]["overstayBasis"] != "connection_time" if "billing" in doc else False:
-        raise ValueError("Alizé billing basis changed")
-    if band.get("connectionSurchargeException"):
-        # Published exception to the 120-minute threshold; its places must be known before any fee is shown.
-        raise ValueError("Alizé exception to qualify: " + json.dumps(band["connectionSurchargeException"], ensure_ascii=False)[:400])
+    exception = band.get("connectionSurchargeException") or {"station": "", "surchargeAfterMinutes": None}
+    if set(exception) != {"station", "surchargeAfterMinutes"}:
+        raise ValueError("Alizé exception changed: " + json.dumps(exception, ensure_ascii=False)[:400])
+    place = plain(exception["station"]).split(" ")[-1]
 
     def price(kind, power, rows):
         if kind != "AC" or power > 22.1:
             hold("starting_price_only")
-        return {"direct": after(energy(band["eurPerKwh"]), band["surchargeAfterMinutes"], band["connectionSurchargeEurPerMinute"], span(band["surchargeWindow"]))}
+        special = {bool(place) and place in plain(f"{r[1]} {r[2]}") for r in rows}
+        if len(special) != 1:
+            hold("special_site_tariff")
+        return {"direct": after(energy(band["eurPerKwh"]), (exception if special.pop() else band)["surchargeAfterMinutes"], band["connectionSurchargeEurPerMinute"], span(band["surchargeWindow"]))}
     out.grid(out.register.scope(lambda r, c: c.startswith("FRM31") and r[10] == "Toulouse Métropole"), price, checked)
 
 
