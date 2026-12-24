@@ -287,7 +287,9 @@ jobs:
         with:
           path: deployed-engine-resolver
           ref: ${{ github.sha }}
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
           persist-credentials: false
       - name: Resolve the deployed engine for a data-only build
         id: deployed
@@ -303,6 +305,17 @@ jobs:
           run="${BASH_REMATCH[1]}"
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
           sha=$(gh api "$api" --jq 'select(.head_branch == "main" and .event == "workflow_dispatch" and .path == ".github/workflows/deploy-v9-global-mac-preview.yml") | .head_sha')
+          prep_path=$(gh api "$api" --jq .path)
+          if [[ "$prep_path" == ".github/workflows/electra-direct-exact-shell-review.yml" ]]; then
+            plan=$(python3 deployed-engine-resolver/scripts/tcc_shell_only_release.py --expected-snapshot "$version")
+            sha=$(jq -er .engineCommit <<<"$plan")
+            stable=$(jq -er .stableCommit <<<"$plan")
+            bridge=$(jq -er .bridgeCommit <<<"$plan")
+            bridge_sha=$(jq -er .bridgeSha256 <<<"$plan")
+            [[ "$sha" =~ ^[0-9a-f]{40}$ && "$stable" =~ ^[0-9a-f]{40}$ && "$bridge" =~ ^[0-9a-f]{40}$ && "$bridge_sha" =~ ^[0-9a-f]{64}$ ]]
+            printf 'sha=%s\nstable=%s\nbridge=%s\nbridge_sha=%s\n' "$sha" "$stable" "$bridge" "$bridge_sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             sha=$(python3 deployed-engine-resolver/scripts/tcc_refresh_exact_handoff_resolver.py --expected-snapshot "$version")
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
@@ -326,6 +339,17 @@ jobs:
         with:
           path: production
           ref: ${{ steps.deployed.outputs.sha || github.sha }}
+      - name: Restore exact verified shell-only bridge for data-only build
+        if: steps.deployed.outputs.bridge != ''
+        env:
+          BRIDGE_COMMIT: ${{ steps.deployed.outputs.bridge }}
+          BRIDGE_SHA: ${{ steps.deployed.outputs.bridge_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BRIDGE_COMMIT" =~ ^[0-9a-f]{40}$ && "$BRIDGE_SHA" =~ ^[0-9a-f]{64}$ ]]
+          curl -fsS --max-time 30 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$BRIDGE_COMMIT/v9-production-shell/bridge.js" > "$RUNNER_TEMP/exact-shell-bridge.js"
+          printf '%s  %s\n' "$BRIDGE_SHA" "$RUNNER_TEMP/exact-shell-bridge.js" | sha256sum -c
+          cp "$RUNNER_TEMP/exact-shell-bridge.js" production/v9-production-shell/bridge.js
       - name: Check out the current data-only REVE compiler
         if: steps.deployed.outputs.sha != ''
         uses: actions/checkout@v4
@@ -354,7 +378,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: yass3705/tesla-charge-companion-stable
-          ref: ${{ steps.pins.outputs.stable_sha }}
+          ref: ${{ steps.deployed.outputs.stable || steps.pins.outputs.stable_sha }}
           path: stable
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -460,11 +484,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git -C stable rev-parse HEAD)" = "${{ steps.pins.outputs.stable_sha }}"
+          test "$(git -C stable rev-parse HEAD)" = "${{ steps.deployed.outputs.stable || steps.pins.outputs.stable_sha }}"
           test "$(git -C datalab rev-parse HEAD)" = "${{ steps.pins.outputs.datalab_sha }}"
           python production/scripts/build_refresh_candidate_config.py \
             --base production/config/snapshots/2026-10-06-r14-complete-left-join.json \
-            --stable-sha "${{ steps.pins.outputs.stable_sha }}" \
+            --stable-sha "${{ steps.deployed.outputs.stable || steps.pins.outputs.stable_sha }}" \
             --datalab-sha "${{ steps.pins.outputs.datalab_sha }}" \
             --snapshot-id "${{ steps.pins.outputs.snapshot_id }}" \
             --use-stable-tesla-data --use-country-tesla-priority --use-datalab-nl \
