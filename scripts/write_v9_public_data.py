@@ -11,6 +11,7 @@ from ev_fr_preserve_native import preserve
 from retain_it_de_native_inventory import retained
 from native_country_source_renewals import annotate as native_footer
 from retain_uk_pcpr_latest import retain as retain_uk
+from retain_kerb_status_latest import retain as retain_kerb_status
 from retain_atlante_latest import retain as retain_atlante
 from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
@@ -107,6 +108,11 @@ def writer(target, source, *, delta=False):
             files.update({p: row['sha256'] for p,row in uk_report.items()})
             if uk_report:
                 print(json.dumps({'ukPcprLatestRetention':uk_report}, separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            kerb_status_report=retain_kerb_status(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in kerb_status_report.items()})
+            if kerb_status_report:
+                print(json.dumps({'kerbNativeStatusRetention':kerb_status_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
             atlante_report=retain_atlante(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in atlante_report.items()})
