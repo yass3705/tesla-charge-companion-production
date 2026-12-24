@@ -9,6 +9,8 @@ on:
       - 'scripts/pages_snapshot_run.sh'
       - 'scripts/check_published_pages.py'
       - 'tests/test_check_published_pages.py'
+      - 'scripts/tcc_shell_only_release.py'
+      - 'config/shell-only-native-release.json'
       - '.github/workflows/v9-published-pages-watchdog.yml'
   push:
     branches: [main]
@@ -48,20 +50,24 @@ jobs:
           grep -Fq "Exact receipt does not bind the selected Pages deployment" <<<"$wrong"
           python scripts/check_published_pages.py --publish-run "$snapshot_run"
 
-      - name: Replay native shell-only prep artifact, actual deployment and signed successor (read only)
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/shell-only-native-release-provenance'
+      - name: Replay the recorded exact release, its prep artifact and signed successor (read only)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python -m py_compile scripts/tcc_shell_only_release.py
-          plan=$(python scripts/tcc_shell_only_release.py --expected-deploy 51542940601 --check-archive)
-          jq -e '.engineCommit=="21274cb7dd8864a5eeef7b15d9d0e0f83a9c686e" and .stableCommit=="00ebfce0985ea9237c1a66fcd62256f46b84e3d9" and .bridgeCommit=="d749c3e684592e43a615b8f70ee52ebbeab959ed" and .engine=="ef3a5b890a33709f9fb8518d8414556682ada82b1ef097dddc617173fd04c824"' <<<"$plan"
-          if python scripts/tcc_shell_only_release.py --expected-deploy 51542438146; then
+          record=config/shell-only-native-release.json
+          deploy=$(jq -er .deployRun "$record"); prep=$(jq -er .prepRun "$record")
+          plan=$(python scripts/tcc_shell_only_release.py --expected-deploy "$deploy" --check-archive)
+          jq -e --slurpfile r "$record" '.engine==$r[0].receipt.newEngine and .bridgeCommit==$r[0].deployHead and
+            .engineCommit==($r[0].engineBase.head // $r[0].receipt.sourceArtifact.workflow_run.head_sha) and
+            (.engineAssets|length)==(($r[0].receipt.changedRuntimeAssets // {})|length)' <<<"$plan"
+          if python scripts/tcc_shell_only_release.py --expected-deploy "$prep"; then
             echo "Preparation run was incorrectly trusted as a deployment" >&2; exit 1
           fi
-          snapshot_run=$(bash scripts/pages_snapshot_run.sh 51542940601)
-          test "$snapshot_run" = 51542438146
+          snapshot_run=$(bash scripts/pages_snapshot_run.sh "$deploy")
+          test "$snapshot_run" = "$prep"
           python scripts/check_published_pages.py --publish-run "$snapshot_run"
 
   observe:
