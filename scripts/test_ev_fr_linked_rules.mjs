@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {link,register,stationOf} from './ev_fr_linked_rules.mjs';
+const group=(cur,kw,ids)=>['c','l',cur,kw,ids.length,null,ids];
+const row=(id,name,lat,op,...groups)=>[id,name,'1 rue',lat,2,op,1,'',groups];
+const unit=(pk,reference,price,standard='IEC_62196_T2',power=22,status='AVAILABLE')=>({pk,reference,status,plugs:[{standard,power,price}]});
+const site=(id,name,lat,operator,...units)=>({id,name,operator,lat,lon:2,observedAt:'2026-12-24T00:00:00Z',receipt:'r',units});
+const run=(rows,sites,registered)=>{const r=link({reg:register(rows),sites,registered});return {...r,by:Object.fromEntries(r.links.map(l=>[l.code,[l.rule,l.price]]))};};
+const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'ALDI SARL',group('AC',22,['FR*ALN*E'+(100+i)]))),
+  sites:Array.from({length:n},(_,i)=>site('e'+i,'Other '+i,45+i/10,'ALDI Nord',unit('u'+i,'FR*ALN*E'+(100+i),1)))});
+
+{ // Operator names: five identical codes within 15 m confirm a pair, four do not; a registered pair stays native.
+  const a=five(5),b=five(4);
+  assert.equal(run(a.rows,a.sites).by.FRALNE100[0],'exact-code-corroborated-operator');
+  assert.deepEqual(run(b.rows,b.sites).by,{});
+  assert.deepEqual(run(a.rows,a.sites,()=>true).by,{});
+  // 100 m away is the same place, 300 m is not.
+  const near=a.sites.map(s=>({...s,units:[...s.units]}));near.push(site('x','X',46+.0009,'ALDI Nord',unit('ux','FR*ALN*E900',1)),site('y','Y',47+.0027,'ALDI Nord',unit('uy','FR*ALN*E901',1)));
+  const rows=[...a.rows,row('SX','X1',46,'ALDI SARL',group('AC',22,['FRALNE900'])),row('SY','Y1',47,'ALDI SARL',group('AC',22,['FRALNE901']))];
+  const r=run(rows,near).by;assert.ok(r.FRALNE900);assert.ok(!r.FRALNE901);
+  // One code on two units, a stopped unit or a DC plug on an AC code: no price.
+  assert.ok(!run(a.rows,[...a.sites,site('z','Z',45,'ALDI Nord',unit('uz','FRALNE100',1))]).by.FRALNE100);
+  const off=five(6);off.sites[0].units[0].status='OUTOFORDER';off.sites[1].units[0].plugs[0].standard='CHADEMO';
+  const o=run(off.rows,off.sites).by;assert.ok(!o.FRALNE100&&!o.FRALNE101&&o.FRALNE102);
+}
+{ // End of code: unique in the station, never after another digit, right current.
+  const rows=[row('A','Super U Imphy',45,'EVZEN',group('AC',22,['FREVZEAFSA1']),group('DC',50,['FREVZEAGOP1','FREVZEAGOP2']))];
+  const r=run(rows,[site('1','Super U Imphy',45,'EVzen',unit('a','AFSA-1',1),unit('b','AGOP-1',2,'IEC_62196_T2_COMBO',50),unit('c','AGOP-2',3,'IEC_62196_T2_COMBO',50))]).by;
+  assert.deepEqual(r,{FREVZEAFSA1:['code-suffix-same-station',1],FREVZEAGOP1:['code-suffix-same-station',2],FREVZEAGOP2:['code-suffix-same-station',3]});
+  // Identified but without a usable price: the station price never fills it in.
+  const held=run(rows,[site('1','Super U Imphy',45,'EVzen',unit('a','AFSA-1',null),unit('b','ZZZ',5))]).by;assert.ok(!held.FREVZEAFSA1);
+  const digits=[row('B','Mairie de Dole',46,'X',group('AC',22,['FRXXXE5123','FRXXXE6124']))];
+  assert.deepEqual(run(digits,[site('1','Mairie de Dole',46,'X',unit('a','123',1),unit('b','124',2))]).by,{});
+}
+{ // One price for the station: same current and power, all units priced alike.
+  const rows=[row('A','Best Hotel Lyon',45,'ELECTRA',group('DC',150,['FRELCENY5R','FRELCEENRN']),group('AC',22,['FRELCEAAAA']))];
+  const dc=(pk,price,kw=150,st)=>unit(pk,pk,price,'IEC_62196_T2_COMBO',kw,st);
+  assert.deepEqual(Object.keys(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1),dc('02',1))]).by),['FRELCEENRN','FRELCENY5R']);
+  for(const units of [[dc('01',1),dc('02',2)],[dc('01',1),dc('02',null)],[dc('01',1,400)],[dc('01',1,150,'INOPERATIVE')]])
+    assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',...units)]).by,{});
+  // Position alone also needs a confirmed operator, and a single operator around.
+  assert.deepEqual(run(rows,[site('1','Tout autre nom',45,'Izivia',dc('01',1))]).by,{});
+  assert.equal(Object.keys(run(rows,[site('1','Tout autre nom',45,'Electra',dc('01',1))]).by).length,2);
+  const two=register([...rows,row('B','Voisin',45.0001,'IZIVIA',group('DC',150,['FRIZIE1']))]);
+  assert.equal(stationOf(two,site('1','Tout autre nom',45,'Electra')),null);
+  // Two sources with different prices for one point: none.
+  assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1)),site('2','Best Hotel Lyon',45,'Electra',dc('09',2))]).by,{});
+}
+console.log('linked rules ok');

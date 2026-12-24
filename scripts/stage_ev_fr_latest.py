@@ -1,0 +1,247 @@
+"""Serve the newest extracted Electroverse price in France.
+
+Two effects, both from tcc/ev-fr-latest-candidates/v1 (scripts/ev_fr_latest_candidates.mjs):
+1. an offer already served keeps its identity, and takes the newer price of its own Electroverse units;
+2. charging points without any Electroverse offer get one through the three authorised links, in a separate file.
+The native exact path keeps its own offers: they are never rewritten here.
+"""
+import argparse, copy, datetime as dt, gzip, json, subprocess
+from collections import Counter, defaultdict
+from pathlib import Path
+from ev_fr_preserve_native import PREFIX, REVIEW, STATIC, normalized, offer_tiles
+from stage_v9_collection import sha, utc
+from stage_verified_uk_pcpr import encode, verified_file
+
+POLICY = "ev_fr_latest_v1"
+PATH = "runtime/data/v9/france-electroverse-linked-offers.json"
+EVIDENCE = "snapshot-inputs/FR/electroverse-linked-evidence.json.gz"
+REGISTRY = "runtime/data/v9/source-registry.json"
+RENEWALS = "snapshot-inputs/source-renewals.json"
+DATA, POINTER = "data-manifest.json", "current.json"
+ID, MARK = "france-electroverse-linked", "servedIdentityLatestPrice"
+RULES = ("exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price")
+ROUTE = {"id": ID, "label": "France Electroverse tariffs linked to national charging points", "adapter": "direct-offer-json",
+         "path": PATH.removeprefix("runtime/"), "countries": ["FR"], "capabilities": ["tariff"], "priority": {"tariff": 80},
+         "refresh": "every-collection", "active": True, "optional": True,
+         "policy": "Only charging points without an Electroverse offer; three links authorised by the project owner; one unambiguous price."}
+WEEK = dt.timedelta(days=7)
+# Rewriting the served tiles makes the native path review its lots again: small batches wait up to one day.
+BATCH, EVERY = 300, dt.timedelta(hours=20)
+NATIVE = ("identityEvidence", "tariffUpdateEvidence", "operatorAliasEvidence", "groupTariffEvidence")
+
+
+def engine(mode, **values):
+    done = subprocess.run(["node", "scripts/verify_ev_fr_latest.cjs", mode], input=json.dumps(values), text=True, capture_output=True)
+    if done.returncode:
+        raise ValueError("engine check: " + done.stderr[-1500:])
+    return json.loads(done.stdout)
+
+
+def served_at(offer):
+    m = offer.get("metadata") or {}
+    return m.get("checkedAt") or m.get("fetchedAt")
+
+
+def renewed(offer, units, tariffs, usable, now):
+    """The offer with the newest price of its own source units, or the reason why it stays as it is.
+    No age limit: whatever its age, a newer extraction is closer to today's price than the served one."""
+    m = offer.get("metadata") or {}
+    if any(m.get(k) for k in NATIVE):
+        return None, "native_path"
+    pks = [str(p) for p in m.get("electroverseEvsePks") or [m.get("electroverseEvsePk")] if p is not None]
+    found = [units[p] for p in pks if p in units]
+    if not pks or not found:
+        return None, "not_extracted_again"
+    if len(found) != len(pks) or any(u[1] != str(m.get("electroverseLocationPk")) for u in found) or offer.get("subscriptionId"):
+        return None, "source_units_changed"
+    observed, receipt = found[0][2], found[0][3]
+    if not served_at(offer) or utc(observed) <= utc(served_at(offer)):
+        return None, "already_latest"
+    if utc(observed) > now:
+        return None, "extraction_date_invalid"
+    only = {str(p) for p in m.get("connectorPks") or []}
+    plugs = [c for u in found for c in u[4] if (c[0] in only if only else not str(c[1]).startswith("DOMESTIC"))]
+    if only and {c[0] for c in plugs} != only:
+        return None, "source_units_changed"
+    prices = {c[2] for c in plugs}
+    if len(prices) != 1 or prices & {None} or not prices <= usable:
+        return None, "new_price_unsettled"
+    pricing = tariffs[prices.pop()]
+    if pricing == offer["pricing"]:
+        return None, "same_price"
+    meta = {k: v for k, v in m.items() if k != "tariffHash"}
+    meta.update(fetchedAt=observed, checkedAt=observed, **{MARK: {"lotReceipt": receipt, "previousObservedAt": served_at(offer)}})
+    return {**offer, "pricing": pricing, "metadata": meta}, "renewed"
+
+
+def write_tiles(root, files, inner, tiles, changed):
+    """Rewrite changed tiles and every digest that binds them. Returns the new bytes by path."""
+    out = {}
+    for t in inner["tiles"]:
+        if t["file"] in changed:
+            raw = gzip.compress(encode(tiles[t["file"]]), mtime=0)
+            t.update(count=len(tiles[t["file"]]["emspOffers"]), bytes=len(raw), sha256=sha(raw))
+            out[PREFIX + t["file"]] = raw
+    review = json.loads(gzip.decompress(verified_file(root, {"files": files}, REVIEW)))
+    platform = review["platforms"]["electroverse"]
+    if platform["manifestSha256"] != files[PREFIX + "manifest.json"]:
+        raise ValueError("IRVE review does not bind the Electroverse manifest")
+    out[PREFIX + "manifest.json"] = encode(inner)
+    platform["manifestSha256"] = sha(out[PREFIX + "manifest.json"])
+    out[REVIEW] = gzip.compress(encode(review), mtime=0)
+    return out
+
+
+def overlay(links, tariffs, usable, served, before, now):
+    """One offer per rule, price and extraction day; a link older than a week stays only if it was already served."""
+    groups, evidence, held = defaultdict(list), {}, Counter()
+    for l in links:
+        proof = [l["rule"], l["site"], l["receipt"], l["observedAt"]]
+        if l["code"] in served:
+            held["already_served"] += 1
+        elif l["price"] not in usable:
+            held["price_not_calculable"] += 1
+        elif utc(l["observedAt"]) > now or (now - utc(l["observedAt"]) > WEEK and before.get(l["code"]) != proof):
+            held["extraction_too_old"] += 1
+        else:
+            groups[l["rule"], l["price"], l["observedAt"][:10]].append(l)
+            evidence[l["code"]] = proof
+    offers = []
+    for (rule, price, day), found in groups.items():
+        pricing = tariffs[price]
+        offers.append({"id": f"electroverse-linked:{rule}:{sha(encode([pricing, day]))[:16]}", "provider": "Electroverse", "countries": ["FR"],
+                       "currency": "EUR", "priority": 80, "verifiedScope": "exact_evse", "evseIds": sorted({i for l in found for i in l["ids"]}),
+                       "pricing": pricing, "metadata": {"verified": True, "identityMode": rule, "timeZone": "Europe/Paris",
+                                                        "checkedAt": min(l["observedAt"] for l in found), "source": "Electroverse national journal"}})
+    return sorted(offers, key=lambda o: o["id"]), evidence, dict(held)
+
+
+def add_route(registry):
+    rows = [r for r in registry["sources"] if r.get("id") != ID]
+    if any(r.get("path") == ROUTE["path"] for r in rows):
+        raise ValueError("linked Electroverse path already routed")
+    return {**registry, "sources": [*rows, ROUTE]}
+
+
+def footer(renewals, evidence):
+    rows = [r for r in renewals["sources"] if r["id"] != ID]
+    rows.append({"id": ID, "countries": ["FR"], "disposition": "accepted", "served": {
+        "source": "Electroverse France", "sourceRetrievedAt": min(v[3] for v in evidence["links"].values()), "runId": None, "artifactId": None, "state": "accepted"}})
+    return {**renewals, "sources": rows}
+
+
+def codes(tiles):
+    return {normalized(e) for t in tiles.values() for o in t["emspOffers"] for e in o.get("evseIds") or []}
+
+
+def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    pointer, raw = json.loads((base / POINTER).read_bytes()), (base / DATA).read_bytes()
+    manifest = json.loads(raw)
+    files = manifest["files"]
+    if sha(raw) != pointer["manifestSha256"] or manifest["engine"] != engine_id:
+        raise ValueError("parent manifest or engine")
+    if found.get("schema") != "tcc/ev-fr-latest-candidates/v1" or found.get("publication") is not False:
+        raise ValueError("candidate scope")
+    if found["staticSha256"] != files[STATIC]:
+        return {"decision": "register_changed", "publication": False}
+    read = lambda p: verified_file(base, manifest, p)
+    previous = json.loads(gzip.decompress(read(EVIDENCE))) if EVIDENCE in files else {"links": {}}
+    tariffs = found["tariffs"]
+    usable = set(check("tariffs", tariffs=tariffs)["usable"])
+
+    inner, tiles = offer_tiles(base, files)
+    units = {u[0]: u for u in found["units"]}
+    counts, fresh, energy = Counter(), defaultdict(dict), 0
+    for name, tile in tiles.items():
+        for i, offer in enumerate(tile["emspOffers"]):
+            new, why = renewed(offer, units, tariffs, usable, now)
+            counts[why] += 1
+            if new:
+                fresh[name][i] = new
+                energy += {r["pricePerKwh"] for r in new["pricing"]["rules"]} != {r.get("pricePerKwh") for r in offer["pricing"]["rules"]}
+    last = previous.get("tilesRenewedAt")
+    due = counts["renewed"] >= BATCH or (counts["renewed"] and (not last or now - utc(last) >= EVERY))
+    out = {}
+    if due:
+        for name, rows in fresh.items():
+            for i, new in rows.items():
+                tiles[name]["emspOffers"][i] = new
+        out.update(write_tiles(base, files, inner, tiles, set(fresh)))
+        last = now.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    offers, links, held = overlay(found["links"], tariffs, usable, codes(tiles), previous["links"], now)
+    if not offers or (previous["links"] and len(links) < .5 * len(previous["links"])):
+        raise ValueError(f"linked coverage dropped: {len(links)}, {len(previous['links'])} before")
+    document = {"schemaVersion": 1, "country": "FR", "generatedAt": max(v[3] for v in links.values()), "emspOffers": offers}
+    proof = check("offers", document=document)
+    evidence = {"policy": POLICY, "generation": found["generation"], "journal": found["journal"], "tilesRenewedAt": last,
+                "offersSha256": sha(encode(document)), "links": links}
+    out.update({PATH: encode(document), EVIDENCE: gzip.compress(encode(evidence), mtime=0),
+                REGISTRY: encode(add_route(json.loads(read(REGISTRY)))), RENEWALS: encode(footer(json.loads(read(RENEWALS)), evidence))})
+    changed = {p: b for p, b in out.items() if files.get(p) != sha(b)}
+    report = {"publication": False, "tiles": {"decision": "renewed" if due else "waiting" if counts["renewed"] else "none", "offers": dict(counts), "energyPriceChanged": energy},
+              "links": {"chargingPoints": len(links), "byRule": dict(Counter(v[0] for v in links.values())), "offers": len(offers), "held": held},
+              "runtimeProof": proof, "journal": found["journal"], "parentRevision": pointer["revision"], "changedPaths": len(changed)}
+    if not due and PATH not in changed:
+        return {"decision": "unchanged", **report}
+    files.update({p: sha(b) for p, b in changed.items()})
+    if apply:
+        for p, b in changed.items():
+            (base / p).parent.mkdir(parents=True, exist_ok=True)
+            (base / p).write_bytes(b)
+        (base / DATA).write_bytes(encode(manifest))
+    return {"decision": "accepted", **report}
+
+
+def retain(target, source, old, manifest):
+    """Keep both effects when a global build replaces the public data. target: served tree; source: candidate tree."""
+    before, after = old["files"], manifest["files"]
+    if old["engine"] != manifest["engine"] or not all(p in before for p in (PATH, EVIDENCE)) or not all(
+            p in after for p in (PREFIX + "manifest.json", REVIEW, REGISTRY, RENEWALS)):
+        return None
+    kept = lambda p: verified_file(target, old, p)
+    document, evidence = json.loads(kept(PATH)), json.loads(gzip.decompress(kept(EVIDENCE)))
+    if evidence.get("policy") != POLICY or evidence["offersSha256"] != sha(kept(PATH)):
+        raise ValueError("linked Electroverse proof unbound")
+    prior = {o["id"]: o for t in offer_tiles(target, before)[1].values() for o in t["emspOffers"] if (o.get("metadata") or {}).get(MARK)}
+    inner, tiles = offer_tiles(source, after)
+    changed = set()
+    for name, tile in tiles.items():
+        for i, offer in enumerate(tile["emspOffers"]):
+            mine = prior.get(offer.get("id"))
+            if (mine and mine["evseIds"] == offer["evseIds"] and served_at(offer) and utc(served_at(offer)) < utc(served_at(mine))
+                    and not any((offer.get("metadata") or {}).get(k) for k in NATIVE)):
+                tile["emspOffers"][i] = mine
+                changed.add(name)
+    out = write_tiles(source, after, inner, tiles, changed) if changed else {}
+    taken = codes(tiles)
+    for offer in document["emspOffers"]:
+        offer["evseIds"] = [e for e in offer["evseIds"] if normalized(e) not in taken]
+    document["emspOffers"] = [o for o in document["emspOffers"] if o["evseIds"]]
+    evidence["links"] = {k: v for k, v in evidence["links"].items() if k not in taken}
+    if evidence["links"]:
+        evidence["offersSha256"] = sha(encode(document))
+        read = lambda p: json.loads(verified_file(source, manifest, p))
+        out.update({PATH: encode(document), EVIDENCE: gzip.compress(encode(evidence), mtime=0),
+                    REGISTRY: encode(add_route(read(REGISTRY))), RENEWALS: encode(footer(read(RENEWALS), evidence))})
+    for p, b in out.items():
+        (source / p).parent.mkdir(parents=True, exist_ok=True)
+        (source / p).write_bytes(b)
+        after[p] = sha(b)
+    return {"tiles": len(changed), "links": len(evidence["links"])}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("check", "apply"))
+    parser.add_argument("--base", type=Path, required=True)
+    parser.add_argument("--engine", required=True)
+    parser.add_argument("--candidates", type=Path, required=True)
+    a = parser.parse_args()
+    found = json.loads(gzip.decompress(a.candidates.read_bytes()))
+    print(json.dumps(evaluate(a.base, a.engine, found, a.mode == "apply"), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

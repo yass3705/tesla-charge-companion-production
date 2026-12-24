@@ -8,6 +8,7 @@ import sys
 from carry_fr_electroverse_exact import carry
 from retain_direct_last_good import retain as retain_direct
 from ev_fr_preserve_native import preserve
+from stage_ev_fr_latest import retain as retain_ev_fr_latest
 from retain_it_de_native_inventory import retained
 from native_country_source_renewals import annotate as native_footer
 from retain_uk_pcpr_latest import retain as retain_uk
@@ -103,6 +104,10 @@ def writer(target, source, *, delta=False):
                 report=preserve(target,source,old,manifest)
             if report:
                 print(json.dumps({"electroverseNativeRetention":report},separators=(",",":")))
+        if old:
+            latest_ev=retain_ev_fr_latest(target,source,old,manifest)
+            if latest_ev:
+                print(json.dumps({"electroverseLatestRetention":latest_ev},separators=(",",":")))
         if old:
             direct_report = retain_direct(source, old["files"], files, lambda p: (target / safe(p)).read_bytes())
             files.update({p: row["sha256"] for p, row in direct_report.items()})

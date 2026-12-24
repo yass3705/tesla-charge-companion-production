@@ -1,0 +1,133 @@
+import copy, datetime as dt, gzip, json, sys, tempfile, unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import stage_ev_fr_latest as latest
+from stage_ev_fr_latest import DATA, EVIDENCE, MARK, PATH, POINTER, PREFIX, REGISTRY, RENEWALS, REVIEW, STATIC, encode, sha
+
+NOW = dt.datetime(2026, 12, 25, tzinfo=dt.timezone.utc)
+TILE = PREFIX + "t_90_4.json.gz"
+
+
+def price(kwh):
+    return {"type": "rules", "rules": [{"scope": "allDay", "start": "00:00", "end": "24:00", "billing": "kwh", "currency": "EUR", "pricePerKwh": kwh}]}
+
+
+def offer(code, pks, kwh=.56, **meta):
+    return {"id": "o-" + code, "provider": "Electroverse", "countries": ["FR"], "currency": "EUR", "verifiedScope": "exact_evse", "evseIds": [code],
+            "pricing": price(kwh), "metadata": {"electroverseLocationPk": "9", "electroverseEvsePks": pks, "fetchedAt": "2026-10-04T00:00:00Z", **meta}}
+
+
+def unit(pk, tariff, site="9", at="2026-12-24T00:00:00Z"):
+    return [pk, site, at, "r" * 64, [["c" + pk, "IEC_62196_T2", tariff], ["d" + pk, "DOMESTIC_F", None]]]
+
+
+def linked(code, tariff=1, at="2026-12-24T00:00:00Z"):
+    return {"code": code, "ids": [code], "rule": "station-single-price", "price": tariff, "site": "9", "units": ["1"], "observedAt": at, "receipt": "r" * 64}
+
+
+def tree(root, offers, **extra):
+    inner = {"country": "FR", "tiles": [{"file": "t_90_4.json.gz"}]}
+    blob = gzip.compress(encode({"country": "FR", "emspOffers": offers}), mtime=0)
+    inner["tiles"][0].update(sha256=sha(blob), count=len(offers), bytes=len(blob))
+    files = {TILE: blob, PREFIX + "manifest.json": encode(inner), STATIC: gzip.compress(b"[]", mtime=0), REGISTRY: encode({"sources": []}),
+             RENEWALS: encode({"sources": []}), **extra}
+    files[REVIEW] = gzip.compress(encode({"platforms": {"electroverse": {"manifestSha256": sha(files[PREFIX + "manifest.json"])}}}), mtime=0)
+    for p, b in files.items():
+        (root / p).parent.mkdir(parents=True, exist_ok=True)
+        (root / p).write_bytes(b)
+    manifest = {"engine": "e", "files": {p: sha(b) for p, b in files.items()}}
+    seal(root, manifest)
+    return manifest
+
+
+def seal(root, manifest=None):
+    if manifest:
+        (root / DATA).write_bytes(encode(manifest))
+    (root / POINTER).write_bytes(encode({"revision": "a" * 40, "manifestSha256": sha((root / DATA).read_bytes())}))
+
+
+def tiles(root):
+    return {o["id"]: o for o in json.loads(gzip.decompress((root / TILE).read_bytes()))["emspOffers"]}
+
+
+class Latest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name) / "served"
+        self.root.mkdir()
+        self.candidate = Path(work.name) / "global"
+        self.candidate.mkdir()
+
+    def found(self, units, links, tariffs=(.56, .59, .40)):
+        return {"schema": "tcc/ev-fr-latest-candidates/v1", "publication": False, "generation": "g", "journal": "j", "staticSha256": sha(gzip.compress(b"[]", mtime=0)),
+                "tariffs": [price(p) for p in tariffs], "units": units, "links": links}
+
+    def run_it(self, found, now=NOW, apply=True):
+        out = latest.evaluate(self.root, "e", found, apply, now)
+        if apply:
+            seal(self.root)
+        return out
+
+    def test_a_served_offer_takes_the_newest_price_of_its_own_units(self):
+        tree(self.root, [offer("FRA1", ["1", "2"]), offer("FRA2", ["3"]), offer("FRA3", ["4"]), offer("FRA4", ["5"]), offer("FRA5", ["6"]),
+                         offer("FRA6", ["1"], identityEvidence="historical-exact-verified"), offer("FRA7", ["7"], fetchedAt="2026-12-24T12:00:00Z")])
+        units = [unit("1", 1), unit("2", 1), unit("3", 0), unit("4", None), unit("5", 1, site="other"), unit("7", 1)]
+        report = self.run_it(self.found(units, [linked("FRB1"), linked("FRA1")]))
+        self.assertEqual(report["tiles"]["offers"], {"renewed": 1, "same_price": 1, "new_price_unsettled": 1, "source_units_changed": 1, "not_extracted_again": 1, "native_path": 1, "already_latest": 1})
+        now = tiles(self.root)
+        self.assertEqual(now["o-FRA1"]["pricing"], price(.59))
+        self.assertEqual((now["o-FRA1"]["metadata"]["checkedAt"], now["o-FRA1"]["metadata"][MARK]["previousObservedAt"]), ("2026-12-24T00:00:00Z", "2026-10-04T00:00:00Z"))
+        self.assertTrue(all(now["o-FRA" + i]["pricing"] == price(.56) for i in "234567"))
+        # Two units of one offer with two prices stay as served.
+        self.assertEqual(latest.renewed(offer("X", ["1", "3"]), {u[0]: u for u in units}, [price(.56), price(.59)], {0, 1}, NOW)[1], "new_price_unsettled")
+        # A served point is never doubled by a link.
+        served = json.loads((self.root / PATH).read_bytes())["emspOffers"]
+        self.assertEqual([o["evseIds"] for o in served], [["FRB1"]])
+        # Every digest follows, and a second pass changes nothing.
+        files = json.loads((self.root / DATA).read_bytes())["files"]
+        self.assertTrue(all(sha((self.root / p).read_bytes()) == h for p, h in files.items()))
+        self.assertEqual(json.loads(gzip.decompress((self.root / REVIEW).read_bytes()))["platforms"]["electroverse"]["manifestSha256"], files[PREFIX + "manifest.json"])
+        self.assertEqual(self.run_it(self.found(units, [linked("FRB1"), linked("FRA1")]))["decision"], "unchanged")
+
+    def test_small_tile_batches_wait_but_not_more_than_a_day(self):
+        tree(self.root, [offer("FRA1", ["1"]), offer("FRA2", ["2"])])
+        self.run_it(self.found([unit("1", 1)], [linked("FRB1")]))
+        more = self.found([unit("1", 1), unit("2", 1)], [linked("FRB1")])
+        self.assertEqual(self.run_it(more, NOW + dt.timedelta(hours=2))["tiles"]["decision"], "waiting")
+        self.assertEqual(self.run_it(more, NOW + dt.timedelta(hours=21))["tiles"]["decision"], "renewed")
+
+    def test_old_links_stay_only_when_already_served(self):
+        tree(self.root, [offer("FRA1", ["1"])])
+        self.run_it(self.found([], [linked("FRB1"), linked("FRB2"), linked("FRB4")]))
+        later = NOW + dt.timedelta(days=9)
+        report = self.run_it(self.found([], [linked("FRB1"), linked("FRB2"), linked("FRB4"), linked("FRB3")]), later)
+        self.assertEqual(report["links"]["held"], {"extraction_too_old": 1})
+        with self.assertRaisesRegex(ValueError, "coverage dropped"):
+            self.run_it(self.found([], [linked("FRB3", at="2027-01-02T00:00:00Z")]), later)
+
+    def test_incomplete_price_and_changed_register_are_refused(self):
+        tree(self.root, [offer("FRA1", ["1"])])
+        broken = self.found([unit("1", 1)], [linked("FRB1", 1), linked("FRB2", 2)])
+        broken["tariffs"][1] = {"type": "unknown"}
+        report = self.run_it(broken)
+        self.assertEqual((report["tiles"]["offers"], report["links"]["chargingPoints"]), ({"new_price_unsettled": 1}, 1))
+        self.assertEqual(self.run_it({**broken, "staticSha256": "0" * 64}, apply=False)["decision"], "register_changed")
+
+    def test_global_build_keeps_both(self):
+        tree(self.root, [offer("FRA1", ["1"]), offer("FRA2", ["2"])])
+        self.run_it(self.found([unit("1", 1), unit("2", 1)], [linked("FRB1"), linked("FRB2")]))
+        old = json.loads((self.root / DATA).read_bytes())
+        # The global build brings the October prices back, one newer offer, and its own offer for FRB2.
+        manifest = tree(self.candidate, [offer("FRA1", ["1"]), offer("FRA2", ["2"], .40, checkedAt="2026-12-25T00:00:00Z"), offer("FRB2", ["8"])])
+        self.assertEqual(latest.retain(self.root, self.candidate, old, manifest), {"tiles": 1, "links": 1})
+        now = tiles(self.candidate)
+        self.assertEqual([now[i]["pricing"] for i in ("o-FRA1", "o-FRA2")], [price(.59), price(.40)])
+        self.assertEqual([o["evseIds"] for o in json.loads((self.candidate / PATH).read_bytes())["emspOffers"]], [["FRB1"]])
+        self.assertTrue(all(sha((self.candidate / p).read_bytes()) == h for p, h in manifest["files"].items()))
+        self.assertIsNone(latest.retain(self.root, self.candidate, {**old, "engine": "other"}, manifest))
+
+
+if __name__ == "__main__":
+    unittest.main()
