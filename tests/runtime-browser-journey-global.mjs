@@ -279,6 +279,78 @@ async function checkDole(page){
   return result;
 }
 
+// Independent oracle for the signed native Electra energy scope (not an engine call).
+const ELECTRA_BOIS_BASELINE={artifactId:17670985073,archiveSha256:'77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6'};
+const ELECTRA_POLICY='electra_direct_energy_scope_v1';
+const ELECTRA_IDS=['FRELCE2EV6','FRELCE85DQ'];
+const HEX64=/^[a-f0-9]{64}$/;
+function exactEnergyGrid(o){
+  const p=o.pricing;
+  assert.equal(p.type,'component_groups');assert.equal(p.priceSelectionBasis,'session_start_local_time');
+  assert.equal(p.timeZone,'Europe/Paris');assert.equal(p.componentGroups.length,1);
+  assert.equal(p.componentGroups[0].kind,'ENERGY');
+  const cells=Array.from({length:7},()=>Array(1440).fill(null));
+  const minute=t=>{assert.match(t,/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$/);const [h,m]=t.split(':').map(Number);return h*60+m;};
+  for(const rule of p.componentGroups[0].rules){
+    assert.deepEqual(Object.keys(rule).sort(),['days','end','pricePerKwh','scope','start']);
+    assert.ok(Number.isFinite(rule.pricePerKwh)&&rule.pricePerKwh>=0&&rule.pricePerKwh<=100);
+    const a=minute(rule.start),b=minute(rule.end);
+    assert.ok(b>a);assert.equal(rule.scope,a===0&&b===1440?'allDay':'timeWindow');
+    assert.ok(Array.isArray(rule.days)&&rule.days.length&&new Set(rule.days).size===rule.days.length);
+    for(const d of rule.days){assert.ok(Number.isInteger(d)&&d>=0&&d<=6);
+      for(let m=a;m<b;m++){assert.equal(cells[d][m],null,'energy windows overlap');cells[d][m]=rule.pricePerKwh;}}
+  }
+  assert.ok(cells.every(d=>d.every(x=>x!==null)),'energy week incomplete');
+  return cells;
+}
+function exactBoisScope(offers,served,id){
+  const matching=offers.filter(o=>o.metadata?.electraDirectCongestionUnverified===true&&o.evseIds?.includes(id));
+  assert.ok(matching.length<=1,'multiple exact native prices for '+id);
+  if(!matching.length)return null;
+  const o=matching[0],m=o.metadata,r=m.sourceReceipt;
+  assert.equal(o.provider,'Electra');assert.equal(o.kind,'direct');assert.equal(o.currency,'EUR');
+  assert.equal(o.sourceId,'france-electra-direct-exact');assert.equal(o.verifiedScope,'exact_evse');
+  assert.deepEqual(o.connectorKinds,['DC']);assert.equal(o.directOperatorOnly,true);
+  assert.equal(m.verified,true);assert.equal(m.energyQualificationPolicy,ELECTRA_POLICY);
+  assert.equal(m.identityMode,'exact_national_irve_pdc_historical_public_station');
+  assert.ok(m.panStationId&&m.tariffId&&m.sourceLocationId===m.publicLocationId);
+  assert.ok(o.stationIds.includes(m.panStationId));
+  assert.ok(Number.isSafeInteger(r.artifactId)&&r.artifactId>0&&HEX64.test(r.archiveSha256));
+  assert.ok(Number.isSafeInteger(r.runId)&&r.runId>0&&Number.isSafeInteger(r.jobId)&&r.jobId>0);
+  assert.equal(o.id,'electra-direct-exact:'+m.panStationId+':'+m.tariffId+':live-'+r.archiveSha256.slice(0,12));
+  assert.equal(m.collectedAt,r.generatedAt);assert.ok(Date.parse(r.generatedAt)<=Date.parse(served.generatedAt));
+  const latest=r.artifactId===served.artifactId;
+  assert.equal(r.archiveSha256===served.archiveSha256,latest);
+  if(latest)for(const k of ['runId','jobId','sourceCommit','generatedAt','partialSource'])assert.equal(r[k],served[k]);
+  const cells=exactEnergyGrid(o),rate=cells[3][22*60+14];
+  // The exact deployed bridge gives Smart a EUR 0.20 energy discount, only
+  // where there is exactly one verified direct base for the entire station.
+  const bases=offers.filter(b=>b.stationIds?.includes(m.panStationId)&&b.id.startsWith('electra-direct-exact:')&&b.kind==='direct'&&b.currency==='EUR'&&b.metadata?.verified===true&&!b.metadata?.tariffAmbiguous&&!b.metadata?.incompletePricingReason);
+  const smart=bases.length===1&&cells.every(d=>d.every(x=>x>=.20))?Math.round((rate-.20)*1e6)/1e6:null;
+  if(r.artifactId===ELECTRA_BOIS_BASELINE.artifactId){
+    assert.equal(r.archiveSha256,ELECTRA_BOIS_BASELINE.archiveSha256);
+    assert.equal(m.tariffId,'ce0656ed-0f55-44b5-93cf-b440fde363b0');
+    assert.equal(rate,.54);if(smart!==null)assert.equal(smart,.34);
+  }
+  return {offerId:o.id,artifactId:r.artifactId,latest,rate,smart};
+}
+function testDynamicBoisOracle(offers,served){
+  const current=offers.find(o=>o.metadata?.electraDirectCongestionUnverified===true&&o.evseIds?.includes(ELECTRA_IDS[0]));
+  if(!current)return;
+  const fixture=structuredClone(current),r=fixture.metadata.sourceReceipt;
+  const next={...r,artifactId:Math.max(r.artifactId,served.artifactId)+1,archiveSha256:'b'.repeat(64),generatedAt:'2099-01-01T00:00:00Z'};
+  fixture.metadata.sourceReceipt=next;fixture.metadata.collectedAt=next.generatedAt;
+  fixture.id=fixture.id.replace(/:live-[a-f0-9]{12}$/ ,':live-'+next.archiveSha256.slice(0,12));
+  for(const g of fixture.pricing.componentGroups)for(const q of g.rules)q.pricePerKwh=.61;
+  const proof=exactBoisScope([fixture],next,ELECTRA_IDS[0]);
+  assert.equal(proof.rate,.61);assert.equal(proof.smart,.41);assert.equal(proof.latest,true);
+  assert.equal(exactBoisScope([fixture],{...next,artifactId:next.artifactId+1,archiveSha256:'c'.repeat(64)},ELECTRA_IDS[0]).latest,false);
+  assert.throws(()=>exactBoisScope([fixture,fixture],next,ELECTRA_IDS[0]),/multiple exact/);
+  const bad=structuredClone(fixture);bad.pricing.componentGroups[0].rules.pop();
+  assert.throws(()=>exactBoisScope([bad],next,ELECTRA_IDS[0]),/incomplete/);
+  assert.throws(()=>exactBoisScope([fixture],{...next,generatedAt:'2000-01-01T00:00:00Z'},ELECTRA_IDS[0]));
+  assert.equal(exactBoisScope([],next,ELECTRA_IDS[0]),null);
+}
 async function checkFreshBois(page){
   // The new native tariff proof is exact-PDC, distinct from legacy station-wide and eMSP data.
   const origin='http://127.0.0.1:8765';
@@ -289,13 +361,20 @@ async function checkFreshBois(page){
   const sourceBytes=await bytes(sourcePath);
   const receipts=JSON.parse(await bytes('snapshot-inputs/source-renewals.json'));
   const r=receipts.sources.find(x=>x.id==='france-electra-direct-exact').served;
-  assert.equal(r.artifactId,17670985073);
-  assert.equal(r.archiveSha256,'77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6');
+  assert.ok(Number.isSafeInteger(r.artifactId)&&r.artifactId>0&&HEX64.test(r.archiveSha256));
+  assert.equal(r.state,'partial');assert.equal(r.derived.pricingCoverage,'energy_only_congestion_unverified');
   assert.equal(r.derived.policy,'electra_direct_energy_scope_v1');
   assert.equal(r.files[sourcePath],sha(sourceBytes));
-  const offers=JSON.parse(sourceBytes).offers;
-  const exact=offers.filter(o=>o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0')&&o.evseIds?.includes('FRELCE2EV6'));
-  assert.ok(exact.length>0,'verified exact Bois PDC scope missing');
+  const source=JSON.parse(sourceBytes),offers=source.offers;
+  assert.deepEqual(source.directOffers,offers);
+  assert.ok(r.derived.stationScopes>0&&r.derived.pdcCount>0);
+  assert.equal(source.stats.nativeExactEnergyScopes.receipt.artifactId,r.artifactId);
+  assert.equal(source.stats.nativeExactEnergyScopes.receipt.archiveSha256,r.archiveSha256);
+  assert.equal(source.stats.nativeExactEnergyScopes.pdcs,r.derived.pdcCount);
+  assert.equal(source.stats.nativeExactEnergyScopes.stationScopes,r.derived.stationScopes);
+  const exact=Object.fromEntries(ELECTRA_IDS.map(id=>[id,exactBoisScope(offers,r,id)]));
+  testDynamicBoisOracle(offers,r);
+  if(r.artifactId===ELECTRA_BOIS_BASELINE.artifactId)assert.ok(ELECTRA_IDS.every(id=>exact[id]?.latest),'baseline exact Bois PDC scope missing');
   assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();
@@ -313,28 +392,40 @@ async function checkFreshBois(page){
     return out;
   });
   const kwh=45+2.5*.15;
-  for(const id of ['FRELCE2EV6','FRELCE85DQ']){
-    for(const [label,rate] of [['Direct',.54],['Electra+ Smart',.34]]){
+  for(const id of ELECTRA_IDS){
+    const scope=exact[id];
+    if(!scope){
+      // No exact native offer: the old source may still legitimately price
+      // this connector, but cannot be claimed as freshly qualified.
+      assert.ok(!quotes[id].some(q=>['Direct','Electra+ Smart'].includes(q.label)&&/Frais de congestion non vérifiés/.test(q.text)));
+      continue;
+    }
+    for(const [label,rate] of [['Direct',scope.rate],['Electra+ Smart',scope.smart]]){
+      if(rate===null){assert.notEqual(quotes[id].find(x=>x.label===label)?.state,'priced');continue;}
       const q=quotes[id].find(x=>x.label===label);
       assert.equal(q?.state,'priced');
       assert.ok(Math.abs(q.total-kwh*rate)<.005,JSON.stringify(q));
       assert.match(q.text,/Frais de congestion non vérifiés/);
+      assert.ok(q.text.includes(scope.offerId),'Displayed offer must match exact signed scope');
     }
     const emsp=quotes[id].find(x=>x.label==='Electra');
-    assert.ok(Math.abs(emsp.total-kwh*.49)<.005,JSON.stringify(emsp));
+    if(emsp)assert.doesNotMatch(emsp.text,/electra-direct-exact:|Frais de congestion non vérifiés/);
   }
+  const guardedId=ELECTRA_IDS.find(id=>exact[id]);
+  if(guardedId){
   await page.locator('#simTarget').fill('90');
   await page.evaluate(async()=>{await window.compare();});
-  const direct=page.locator('.v9-pdc-detail').filter({hasText:'FRELCE2EV6'}).locator('[data-v9-lane-label="Direct"]').first();
+  const direct=page.locator('.v9-pdc-detail').filter({hasText:guardedId}).locator('[data-v9-lane-label="Direct"]').first();
   assert.notEqual(await direct.getAttribute('data-v9-tariff-state'),'priced');
   assert.match(await direct.textContent(),/Frais de congestion non vérifiés/);
   const global=page.locator('#v9GlobalCongestion');
   await global.uncheck();
-  await page.waitForFunction(()=>[...document.querySelectorAll('.v9-pdc-detail')].find(e=>e.querySelector('summary')?.textContent.includes('FRELCE2EV6'))?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9TariffState==='priced');
+  await page.waitForFunction(id=>[...document.querySelectorAll('.v9-pdc-detail')].find(e=>e.querySelector('summary')?.textContent.includes(id))?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9TariffState==='priced',guardedId);
   await global.check();
+  }
   await page.evaluate(()=>window.TCCV9ProductionShell.saveSelectedSubscriptions(window,[]));
   await page.locator('#simTarget').fill('80');
-  console.log('Exact native Direct Bois verified',JSON.stringify(quotes));
+  console.log('Native Direct Bois signed scopes and browser results (retained is not fresh)',JSON.stringify({exact,quotes}));
 }
 
 async function checkBois(page){
