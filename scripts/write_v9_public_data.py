@@ -17,6 +17,7 @@ from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
 from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_electra_hold_requalification import retain as retain_electra_hold_requalification
+from retain_electra_local_hold import retain as retain_electra_local_hold
 from retain_fr_exact_direct_latest import retain as retain_fr_exact
 from retain_e55c_native import retain as retain_e55c
 from retain_bump_native import retain as retain_bump
@@ -167,6 +168,9 @@ def writer(target, source, *, delta=False):
             exact_hold_report=retain_electra_hold_requalification(target,source,old,manifest)
             if exact_hold_report:
                 print(json.dumps({'electraExactHoldRetention':exact_hold_report},separators=(',',':')))
+            local_hold_report=retain_electra_local_hold(target,source,old,manifest)
+            if local_hold_report:
+                print(json.dumps({'electraLocalHoldRetention':local_hold_report},separators=(',',':')))
         if old:
             electra_direct_report=retain_electra_direct(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in electra_direct_report.items()})
