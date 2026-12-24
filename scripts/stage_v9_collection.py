@@ -43,7 +43,7 @@ def utc(value):
     return dt
 
 
-def candidates(records, source, run, *, artifact_name=None):
+def candidates(records, source, run, *, artifact_name=None, workflow=WORKFLOW):
     name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     ordered = sorted(records, key=lambda a: (utc(a["created_at"]), a["id"]), reverse=True)
     for artifact in ordered:
@@ -59,7 +59,7 @@ def candidates(records, source, run, *, artifact_name=None):
         metadata = run(ref["id"])
         # A failed sibling job does not invalidate this source's completed receipt.
         if (metadata.get("id") == ref["id"] and metadata.get("status") == "completed"
-                and metadata.get("path") == WORKFLOW and metadata.get("head_branch") == "main"
+                and metadata.get("path") == workflow and metadata.get("head_branch") == "main"
                 and metadata.get("head_sha") == ref["head_sha"]
                 and metadata.get("event") in ("schedule", "workflow_dispatch")
                 and (metadata.get("repository") or {}).get("id") == ref.get("repository_id")):
@@ -186,7 +186,7 @@ def complete_artifact_listing(name):
     raise ValueError("Artifact listing exceeded its safety bound")
 
 
-def latest_candidates(source, *, artifact_name=None):
+def latest_candidates(source, *, artifact_name=None, workflow=WORKFLOW):
     name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     # Restart the entire read-only snapshot, not an individual page. A partial
     # list never participates in newest-first selection. HTTP failures (including
@@ -200,7 +200,7 @@ def latest_candidates(source, *, artifact_name=None):
             if attempt == 2:
                 raise
             time.sleep(attempt + 1)
-    return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"), artifact_name=artifact_name)
+    return candidates(records, source, lambda run_id: api(f"/runs/{int(run_id)}"), artifact_name=artifact_name, workflow=workflow)
 
 
 def stage_available(ordered, source, out, fetch=download, *, evgo_baseline=None, dotnl_boundary=None, prepare=None):
