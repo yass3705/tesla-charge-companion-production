@@ -79,6 +79,13 @@ def stage(base,outer,doc,access,original,receipt,recomputed):
             added.append({"pdc":k,"offerId":offer["id"],"price":rate,"tile":name});changed.add(name)
         elif m["status"]=="held":
             oid=m["offerId"]
+            h=m["review"]; expected_station=[c["stationId"]]
+            allowed=(h.get("currentStationIds")==expected_station and
+                     [core.norm(x) for x in h.get("evseIds",[])]==[k] and
+                     ((h.get("reason")=="connector_or_operator_changed" and h.get("previousStationIds")==expected_station) or
+                      (h.get("reason")=="new_unique" and h.get("previousStationIds")==[])))
+            if not allowed:
+                withheld.append({"key":key,"reason":"unreviewed or conflicting hold semantics"});continue
             if len(by_key[k])!=1 or len(by_id[oid])!=1 or holds[oid]!=[m["review"]]:
                 withheld.append({"key":key,"reason":"current review changed"});continue
             name,o=by_key[k][0]

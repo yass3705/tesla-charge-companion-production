@@ -65,6 +65,7 @@ def main():
     sch.require(sha(b)==pointer["manifestSha256"],"signed public base")
     outer=json.loads(b);access,current=current_national(a.base,outer,a.work)
     recomputed=n.audit(a.base,doc,access,outer)
+    receipt={**receipt,"reviewArtifactId":arc["id"],"reviewArchiveSha256":rd,"currentNational":current,"currentPublicRevision":pointer["revision"],"currentPublicManifestSha256":pointer["manifestSha256"],"currentNationalStaticSha256":outer["files"][n.core.STATIC],"currentNationalStatusSha256":outer["files"][stage.DYNAMIC]}
     result=stage.stage(a.base,outer,doc,access,original,receipt,recomputed)
     if result["paths"]:(a.base/DATA).write_bytes(encode(outer)+b"\n")
     result.update(sourceRunId=run["id"],reviewArtifactId=arc["id"],reviewArchiveSha256=rd,currentNational=current,parentRevision=pointer["revision"],parentManifestSha256=pointer["manifestSha256"],publication=False)

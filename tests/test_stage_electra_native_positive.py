@@ -38,10 +38,16 @@ class TestStage(unittest.TestCase):
  def test_hold_release_not_reprice(self):
   orig=self.review();self.stage(orig)
   f=self.outer["files"];idx,ts=core.tiles(self.root,f);offer=ts["t_92_10.json.gz"]["emspOffers"][0]
-  r=core.read(self.root,f,core.REVIEW);r["platforms"]["electra"]["review"]=[{"offerId":offer["id"],"reason":"identity"}];core.write(self.root,f,core.REVIEW,r)
+  r=core.read(self.root,f,core.REVIEW);r["platforms"]["electra"]["review"]=[{"offerId":offer["id"],"reason":"connector_or_operator_changed","currentStationIds":["s"],"previousStationIds":["s"],"evseIds":["FRAE1"]}];core.write(self.root,f,core.REVIEW,r)
   orig=self.review();self.receipt["candidateCount"]=1
   res=self.stage(orig);self.assertEqual(len(res["released"]),1);self.assertEqual(res["added"],[])
   self.assertEqual(core.tiles(self.root,f)[1]["t_92_10.json.gz"]["emspOffers"][0],offer)
+ def test_unrelated_hold_not_released(self):
+  orig=self.review();self.stage(orig)
+  f=self.outer["files"];_,ts=core.tiles(self.root,f);offer=ts["t_92_10.json.gz"]["emspOffers"][0]
+  r=core.read(self.root,f,core.REVIEW);r["platforms"]["electra"]["review"]=[{"offerId":offer["id"],"reason":"fee_unclear","currentStationIds":["s"],"previousStationIds":["s"],"evseIds":["FRAE1"]}];core.write(self.root,f,core.REVIEW,r)
+  orig=self.review();self.receipt["candidateCount"]=1
+  res=self.stage(orig);self.assertEqual(res["paths"],[]);self.assertEqual(len(res["withheld"]),1)
  def test_price_conflict_preserves_all(self):
   orig=self.review();self.stage(orig)
   self.doc["locations"][0]["chargeTariffs"][0]["currentPricePerKwh"]=.60
