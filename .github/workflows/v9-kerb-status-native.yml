@@ -1,0 +1,137 @@
+name: Native Connected Kerb status-only renewal
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/v9-kerb-status-native.yml"
+      - "scripts/stage_kerb_status_native.py"
+      - "scripts/verify_kerb_status_native.cjs"
+      - "scripts/retain_kerb_status_latest.py"
+      - "scripts/write_v9_public_data.py"
+      - "tests/test_kerb_status_native.py"
+  schedule:
+    - cron: "11,26,41,56 * * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified statuses on existing exact Connected Kerb guest connectors (no prices)
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: native-kerb-status-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_kerb_status_native.py -v
+          python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+  qualify:
+    needs: guard
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
+          engine=$(jq -er .publicDataEngine <<<"$running")
+          runtime=$(jq -er .runtimeBase <<<"$running")
+          [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
+          expected=$(sha256sum runtime-overrides/assets/v9/adapters/uk-open-feeds.js | cut -d' ' -f1)
+          observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/uk-open-feeds.js" | sha256sum | cut -d' ' -f1)
+          [[ "$observed" == "$expected" ]]
+          mkdir base output
+          git fetch --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          git archive "$revision" data-manifest.json runtime/data/v9/source-registry.json snapshot-inputs/source-renewals.json snapshot-inputs/UK/sources/uk_connected_kerb_v9.json.gz snapshot-inputs/UK/sources/uk_connected_kerb_midhope_verified_v9.json.gz | tar -xf - -C base
+          python scripts/stage_kerb_status_native.py select --base base --engine "$engine" | tee output/selection.json
+          jq -e '.publication==false' output/selection.json
+          # Actual admitted archive must also work through the writer on a
+          # disposable signed base, not merely through a preview calculation.
+          if jq -e '.decision=="accepted"' output/selection.json >/dev/null; then
+            cp base/data-manifest.json output/before-manifest.json
+            python scripts/stage_kerb_status_native.py apply --base base --engine "$engine" --selection output/selection.json | tee output/writer-proof.json
+            jq -e '.decision=="accepted" and .publication==false' output/writer-proof.json
+            jq -e -s '(.[0].files|keys)==(.[1].files|keys) and (.[0].files|del(."snapshot-inputs/UK/sources/uk_connected_kerb_v9.json.gz",."snapshot-inputs/source-renewals.json"))==(.[1].files|del(."snapshot-inputs/UK/sources/uk_connected_kerb_v9.json.gz",."snapshot-inputs/source-renewals.json")) and (.[0]|del(.files))==(.[1]|del(.files))' output/before-manifest.json base/data-manifest.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-kerb-status-${{ github.run_attempt }}
+          path: output/selection.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: qualify
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-kerb-status-${{ github.run_attempt }}
+          path: verified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          selection="$PWD/verified/selection.json"
+          if ! jq -e '.source=="GB:connected_kerb_operator" and .decision=="accepted" and .publication==false' "$selection" >/dev/null; then exit 0; fi
+          site=https://yass3705.github.io/tesla-charge-companion-production
+          running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
+          engine=$(jq -er .publicDataEngine <<<"$running")
+          runtime=$(jq -er .runtimeBase <<<"$running")
+          [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
+          expected=$(sha256sum runtime-overrides/assets/v9/adapters/uk-open-feeds.js | cut -d' ' -f1)
+          observed=$(curl -fsS --max-time 25 "$site/$runtime/assets/v9/adapters/uk-open-feeds.js" | sha256sum | cut -d' ' -f1)
+          [[ "$observed" == "$expected" ]]
+          gh auth setup-git
+          git fetch --depth=1 origin refs/heads/v9-public-data
+          parent=$(git rev-parse FETCH_HEAD)
+          work="$RUNNER_TEMP/native-kerb-status"
+          git worktree add --detach "$work" "$parent"
+          report=$(python scripts/stage_kerb_status_native.py apply --base "$work" --engine "$engine" --selection "$selection")
+          echo "$report"
+          if ! jq -e '.decision=="accepted"' <<<"$report" >/dev/null; then exit 0; fi
+          diff=$(git -C "$work" diff --name-only)
+          expected_diff=$( (echo data-manifest.json; jq -r '.changedPaths[]' <<<"$report") | LC_ALL=C sort )
+          if [[ "$diff" != "$expected_diff" ]]; then echo "Unexpected status-only write scope"; exit 1; fi
+          git -C "$work" config user.name 'github-actions[bot]'
+          git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$work" add -A
+          git -C "$work" commit -m "Refresh existing exact Connected Kerb statuses $GITHUB_RUN_ID"
+          revision=$(git -C "$work" rev-parse HEAD)
+          hash=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+          jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+          git -C "$work" add current.json
+          git -C "$work" commit -m "Select verified Connected Kerb status-only data $GITHUB_RUN_ID"
+          # Non-force push is a final CAS even if a different native writer
+          # updates the public branch before the selected pointer is committed.
+          git -C "$work" push origin HEAD:refs/heads/v9-public-data
