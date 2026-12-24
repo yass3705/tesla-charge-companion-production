@@ -1,18 +1,1 @@
-{
-  "state": "accepted",
-  "source": "FR:labornebleue_direct",
-  "runId": 51124588720,
-  "artifactId": 17575961364,
-  "sourceCommit": "5544bb1abf654c3dbe123f592f14d84d11064a2e",
-  "archiveSha256": "571a52d24a3010cacd882c1a113b62ea73ddfab6e6dcfd22d89db01eabd8aef0",
-  "sourceRetrievedAt": "2026-12-22T17:35:19.729699Z",
-  "dataSha256": "5f248ac4acbe4474910472104baf0b86857aed237b20d507de7d2ac51ac2398e",
-  "publication": false,
-  "rejectedNewerArchives": [],
-  "directOffers": 231,
-  "subscriptions": 231,
-  "heldConfigurations": {
-    "missing_or_ambiguous_evse": 406
-  },
-  "unsupportedRules": 6
-}
+{"archiveSha256":"3a09bda05088099746a3e1ecc8e27d1d528212b2af70eeb3e05cb6c93783a54e","artifactId":17688176708,"dataSha256":"c50ef85206da1ab0f6ce10c50c02ba8fe45355eadc3e1fb67990ddd4cba7740e","nativeAdmission":{"directOffers":{"changedPrices":0,"freshEVSEs":544,"heldEVSEs":25,"newEVSEs":0},"heldConfigurations":{"missing_or_ambiguous_evse":414},"nationalSha256":"a21aa2856fe46f048edd839580092b70efca5c003109e7bf085a07999e25b151","subscriptionOffers":{"changedPrices":0,"freshEVSEs":544,"heldEVSEs":25,"newEVSEs":0},"unsupportedRules":6},"publication":false,"rejectedNewerArchives":[],"runId":51393446480,"source":"FR:labornebleue_direct","sourceCommit":"7fce254cdab59d9a153d5be669503ab349420411","sourceRetrievedAt":"2026-12-23T17:23:49.836519Z","state":"partial"}
