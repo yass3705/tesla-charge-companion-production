@@ -4,11 +4,11 @@ sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"scripts"))
 from prepare_exact_shell_data import prepare,verify_release,verify_current,dump,sha,BRIDGE,CONFIG,INDEX,CONTRACT
 from package_v9_public_data import engine_fingerprint
 class ExactShell(unittest.TestCase):
-    def fixture(self,root):
+    def fixture(self,root,served=b"old bridge"):
         original=root/"original";live=root/"live";public=root/"public"
         original.mkdir();public.mkdir()
         def write(p,b):p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
-        for p,b in {BRIDGE:b"old bridge",INDEX:b"shell index",CONTRACT:dump({"snapshotId":"2026-12-22-r1"}),
+        for p,b in {BRIDGE:served,INDEX:b"shell index",CONTRACT:dump({"snapshotId":"2026-12-22-r1"}),
                     "runtime/assets/v9/pricing-engine.js":b"pricing",
                     "runtime/assets/v9/session-engine.js":b"session",
                     "runtime/data/v9/old.json":b"obsolete",
@@ -54,4 +54,42 @@ class ExactShell(unittest.TestCase):
             shutil.copyfile(original/BRIDGE,live/BRIDGE)
             (public/"runtime/data/v9/new.json").write_bytes(b"tampered")
             with self.assertRaises(ValueError):prepare(original,public,live,bridge,"2026-12-24-r2","a"*40,{"id":1},root/"out")
+    def engine(self,root):
+        served=b"served guardElectraDirectCongestion partitionElectraDirectPdcGroups"
+        original,public,live,_,old=self.fixture(root,served)
+        a="runtime/assets/v9/session-engine.js"
+        src=root/"repo/runtime-overrides/assets/v9/session-engine.js";src.parent.mkdir(parents=True);src.write_bytes(b"faster session")
+        pins={a:("runtime-overrides/assets/v9/session-engine.js",sha(b"session"),sha(b"faster session"))}
+        return original,public,live,old,a,src,pins
+    @patch("prepare_exact_shell_data.verify_candidate",lambda root:None)
+    def test_reviewed_engine_release_moves_only_pinned_modules(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td);original,public,live,old,a,src,pins=self.engine(root);out=root/"out"
+            with patch("prepare_exact_shell_data.REVIEWED_ENGINE_ASSETS",pins):
+                r=prepare(original,public,live,original/BRIDGE,"2026-12-24-r2","a"*40,{"id":1},out,root/"repo")
+                self.assertEqual(list(r["changedRuntimeAssets"]),[a]);self.assertEqual(r["runtimeAssetsPreserved"],1)
+                candidate=out/"v9-global-preview"
+                self.assertEqual((candidate/a).read_bytes(),b"faster session")
+                self.assertEqual((candidate/BRIDGE).read_bytes(),(original/BRIDGE).read_bytes())
+                for p,d in old["files"].items():self.assertEqual(sha((candidate/p).read_bytes()),d)
+                verify_current(public,"a"*40,out)
+                (candidate/a).write_bytes(b"tampered")
+                with self.assertRaises(ValueError):verify_release(candidate,out)
+            # Same receipt, other reviewed set: refused.
+            with self.assertRaises(ValueError):verify_release(candidate,out)
+    @patch("prepare_exact_shell_data.verify_candidate",lambda root:None)
+    def test_engine_release_rejects_unreviewed_module_served_drift_or_new_bridge(self):
+        for case in ("module","served","bridge"):
+            with tempfile.TemporaryDirectory() as td:
+                root=pathlib.Path(td);original,public,live,old,a,src,pins=self.engine(root);bridge=original/BRIDGE
+                if case=="module":src.write_bytes(b"unreviewed")
+                elif case=="served":pins={a:(pins[a][0],"0"*64,pins[a][2])}
+                else:bridge=root/"bridge.js"
+                with patch("prepare_exact_shell_data.REVIEWED_ENGINE_ASSETS",pins),self.assertRaises(ValueError):
+                    prepare(original,public,live,bridge,"2026-12-24-r2","a"*40,{"id":1},root/"out",root/"repo")
+    def test_reviewed_pins_match_the_repository(self):
+        from prepare_exact_shell_data import REVIEWED_ENGINE_ASSETS
+        repo=pathlib.Path(__file__).resolve().parents[1]
+        self.assertEqual(len(REVIEWED_ENGINE_ASSETS),3)
+        for source,_,after in REVIEWED_ENGINE_ASSETS.values():self.assertEqual(sha((repo/source).read_bytes()),after)
 if __name__=="__main__":unittest.main()

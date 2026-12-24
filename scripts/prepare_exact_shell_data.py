@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Prepare an exact shell-only TCC release from the currently served artifact.
+"""Prepare an exact TCC release from the currently served artifact.
 
 Every public data byte is preserved from the latest signed public-data parent.
-No runtime JS is rebuilt, and the engine identity is recomputed because it
-includes the shell bridge. This command never publishes.
+Two scopes only: a new shell bridge, or the runtime modules listed in
+REVIEWED_ENGINE_ASSETS, each pinned to its exact served and reviewed bytes.
+Nothing is rebuilt, and the engine identity is recomputed because it covers
+these files. This command never publishes.
 """
 import argparse
 import copy
@@ -22,6 +24,17 @@ HEX64=re.compile(r"[0-9a-f]{64}")
 BRIDGE="v9-production-shell/bridge.js"
 CONFIG="v9-production-shell/shell-config.json"
 INDEX="v9-production-shell/index.html"
+SHELL_SCOPE="all_current_public_data_exact_shell_only"
+ENGINE_SCOPE="all_current_public_data_exact_reviewed_engine_only"
+# Served path -> source path in this repository, served SHA-256, reviewed SHA-256 (PR 301).
+REVIEWED_ENGINE_ASSETS={
+ "runtime/assets/v9/data-engine.js":("runtime-overrides/assets/v9/data-engine.js",
+  "e58718d0f4d3f6daf79bd8012f7003117a793d8cdde9a02f2e6597d8dca582f2","325dcca1d63a6d1c79af527f519fb64a9c3769e2fe7329efb4b31ffeef063163"),
+ "runtime/assets/v9/adapters/direct-offers.js":("runtime-overrides/assets/v9/adapters/direct-offers.js",
+  "fce3ba983150edc68a58bb753bdbbc5c58d59c95bc7396b7549e8b5cc2bacb2a","5107738d4c30f96e7525149bad84682a744f62d5683d0d7a7f4c68ae84002c4c"),
+ "runtime/assets/v9/browser-loaders.js":("runtime-owned/assets/v9/browser-loaders.js",
+  "9fa5e0d6d4e47f140b827275b9069d138c1ddbd87ec222109101c69f569dff54","9ef36f609998060f0d656f80ac9cd67c4fe0be65e8d50492cf4fa3d327bdeb2b"),
+}
 MANIFEST="manifest.json"
 CONTRACT="runtime-contract.json"
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -65,6 +78,14 @@ def bind_current(public,tip):
             raise ValueError("signed public data bytes differ: "+p)
     return pointer,manifest
 
+def changed_engine(receipt):
+    """Exact reviewed module set of this receipt; empty for a shell-only release."""
+    changed=receipt.get("changedRuntimeAssets",{})
+    if receipt.get("scope")==SHELL_SCOPE and not changed:return {}
+    if receipt.get("scope")!=ENGINE_SCOPE or changed!={p:{"source":s,"old":o,"new":n} for p,(s,o,n) in REVIEWED_ENGINE_ASSETS.items()}:
+        raise ValueError("release scope is not the exact reviewed engine set")
+    return changed
+
 def verify_release(candidate,out):
     verify_candidate(candidate)
     receipt=load(out/"shell-only-receipt.json");rebind=load(out/"public-data-rebind.json")
@@ -79,16 +100,21 @@ def verify_release(candidate,out):
     data={p:r["sha256"] for p,r in new_rows.items() if include(p)}
     if data!=rebind["files"] or sha(dump(data))!=receipt["exactPublicFilesSHA"] or any(filehash(checked_path(candidate,p))!=d for p,d in data.items()):
         raise ValueError("candidate data is not the exact signed public set")
-    # Except shell metadata, the bridge, and the exact signed public data:
+    changed=changed_engine(receipt)
+    if changed and new_rows[BRIDGE]!=old_rows[BRIDGE]:raise ValueError("engine release also changed the bridge")
+    for p,pin in changed.items():
+        if old_rows[p]["sha256"]!=pin["old"] or new_rows[p]["sha256"]!=pin["new"] or filehash(checked_path(candidate,p))!=pin["new"]:
+            raise ValueError("engine module differs from its reviewed bytes: "+p)
+    # Except shell metadata, the bridge or reviewed modules, and the exact signed public data:
     # the complete previously deployed artifact is byte-for-byte unchanged.
-    preserved=lambda indexed:{p:r for p,r in indexed.items() if not include(p) and p not in (BRIDGE,CONFIG,CONTRACT)}
+    preserved=lambda indexed:{p:r for p,r in indexed.items() if not include(p) and p not in (BRIDGE,CONFIG,CONTRACT) and p not in changed}
     if preserved(old_rows)!=preserved(new_rows):raise ValueError("unexpected nondata shell/runtime mutation")
-    runtime=lambda indexed:{p:r["sha256"] for p,r in indexed.items() if p.startswith("runtime/assets/v9/") and p.endswith(".js")}
+    runtime=lambda indexed:{p:r["sha256"] for p,r in indexed.items() if p.startswith("runtime/assets/v9/") and p.endswith(".js") and p not in changed}
     if runtime(old_rows)!=runtime(new_rows) or sha(dump(runtime(new_rows)))!=receipt["unchangedRuntimeAssetSHA"]:
         raise ValueError("runtime JavaScript changed")
     return receipt
 
-def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out):
+def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out,engine_root=None):
     verify_candidate(original)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-r\d+",snapshot):raise ValueError("snapshot identity")
     for p in (MANIFEST,CONFIG,INDEX,BRIDGE):
@@ -119,10 +145,18 @@ def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out):
         dest=checked_path(candidate,name);dest.write_bytes(data)
         indexed[name]={"path":name,"bytes":len(data),"sha256":sha(data)}
     bridge_bytes=bridge.read_bytes()
-    if sha(bridge_bytes)==indexed[BRIDGE]["sha256"]:raise ValueError("no new bridge")
+    changed={}
+    if engine_root is None:
+        if sha(bridge_bytes)==indexed[BRIDGE]["sha256"]:raise ValueError("no new bridge")
+    elif sha(bridge_bytes)!=indexed[BRIDGE]["sha256"]:raise ValueError("engine release must keep the served bridge")
     if b"guardElectraDirectCongestion" not in bridge_bytes or b"partitionElectraDirectPdcGroups" not in bridge_bytes:
         raise ValueError("exact qualified shell guard absent")
-    replace(BRIDGE,bridge_bytes)
+    if engine_root is None:replace(BRIDGE,bridge_bytes)
+    else:
+        for p,(source,before,after) in REVIEWED_ENGINE_ASSETS.items():
+            module=checked_path(engine_root,source).read_bytes()
+            if indexed[p]["sha256"]!=before or sha(module)!=after:raise ValueError("engine module differs from its reviewed bytes: "+p)
+            replace(p,module);changed[p]={"source":source,"old":before,"new":after}
     manifest["snapshotId"]=snapshot;manifest["files"]=list(indexed.values())
     new_engine=engine_fingerprint(manifest)
     if new_engine==old_engine:raise ValueError("shell engine fingerprint unchanged")
@@ -140,14 +174,15 @@ def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out):
     rebind={**live_data,"snapshotId":snapshot,"engine":new_engine}
     (out/"public-data-rebind.json").write_bytes(dump(rebind))
     shutil.copyfile(original/MANIFEST,out/"source-manifest.json")
-    runtime={p:r["sha256"] for p,r in indexed.items() if p.startswith("runtime/assets/v9/") and p.endswith(".js")}
-    receipt={"schemaVersion":1,"scope":"all_current_public_data_exact_shell_only","publication":False,
+    runtime={p:r["sha256"] for p,r in indexed.items() if p.startswith("runtime/assets/v9/") and p.endswith(".js") and p not in changed}
+    receipt={"schemaVersion":1,"scope":ENGINE_SCOPE if changed else SHELL_SCOPE,"publication":False,
         "snapshotId":snapshot,"sourceArtifact":source_receipt,"branchTip":tip,"pointer":pointer,
         "oldEngine":old_engine,"newEngine":new_engine,"oldSiteManifestSHA":filehash(original/MANIFEST),
         "oldShellHashes":{p:filehash(original/p) for p in (CONFIG,INDEX,BRIDGE)},
         "candidateManifestSHA":filehash(candidate/MANIFEST),"newPublicManifestSHA":filehash(out/"public-data-rebind.json"),
         "exactPublicFilesSHA":sha(dump(live_data["files"])),"publicDataFileCount":len(live_data["files"]),
         "unchangedRuntimeAssetSHA":sha(dump(runtime)),"runtimeAssetsPreserved":len(runtime),
+        **({"changedRuntimeAssets":changed} if changed else {}),
         "newBridgeSHA":sha(bridge_bytes),
         "oldStableCandidateSha":old_config.get("observedCandidateSha"),"oldRuntimeFingerprint":old_config.get("runtimeFingerprint")}
     (out/"shell-only-receipt.json").write_bytes(dump(receipt))
@@ -169,10 +204,10 @@ def main():
     parser.add_argument("--archive",type=pathlib.Path);parser.add_argument("--archive-sha")
     parser.add_argument("--original",type=pathlib.Path);parser.add_argument("--public",type=pathlib.Path);parser.add_argument("--live",type=pathlib.Path)
     parser.add_argument("--bridge",type=pathlib.Path);parser.add_argument("--snapshot");parser.add_argument("--tip")
-    parser.add_argument("--source-artifact",type=pathlib.Path);parser.add_argument("--out",type=pathlib.Path,required=True)
+    parser.add_argument("--source-artifact",type=pathlib.Path);parser.add_argument("--engine-root",type=pathlib.Path);parser.add_argument("--out",type=pathlib.Path,required=True)
     a=parser.parse_args()
     if a.mode=="extract":extract_original(a.archive,a.out,a.archive_sha)
-    elif a.mode=="prepare":print(json.dumps(prepare(a.original,a.public,a.live,a.bridge,a.snapshot,a.tip,load(a.source_artifact),a.out),sort_keys=True))
+    elif a.mode=="prepare":print(json.dumps(prepare(a.original,a.public,a.live,a.bridge,a.snapshot,a.tip,load(a.source_artifact),a.out,a.engine_root),sort_keys=True))
     elif a.mode=="verify":print(json.dumps(verify_release(a.out/"v9-global-preview",a.out),sort_keys=True))
     else:print(json.dumps(verify_current(a.public,a.tip,a.out),sort_keys=True))
 if __name__=="__main__":main()

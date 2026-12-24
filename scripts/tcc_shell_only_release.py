@@ -5,7 +5,7 @@ from package_v9_public_data import engine_fingerprint
 from prepare_reve_ui_handoff import live_tip,read_live,read
 from verify_tcc_exact_pages_readonly import (REPO,ORIGIN,HEX40,HEX64,sha,gh,bytes_url,
     prove_artifact,fetch_archive)
-from prepare_exact_shell_data import extract_original,verify_release
+from prepare_exact_shell_data import extract_original,verify_release,changed_engine
 
 PREP=".github/workflows/electra-direct-exact-shell-review.yml"
 DEPLOY=".github/workflows/electra-direct-exact-shell-deploy.yml"
@@ -41,14 +41,19 @@ def resolve(expected_snapshot=None,expected_deploy=None,check_archive=False):
     prep,deploy=pin["prepRun"],pin["deployRun"]
     head=pin["deployHead"];old=r["sourceArtifact"]["workflow_run"]
     before=r["branchTip"];anchor=pin["rebindRevision"]
-    if (r.get("schemaVersion")!=1 or r.get("scope")!="all_current_public_data_exact_shell_only"
+    changed=changed_engine(r) # raises unless shell-only or the exact reviewed module set
+    # A reviewed engine release starts from an earlier exact release: keep its own full build as the compiler base.
+    base=pin["engineBase"] if changed else {"run":old["id"],"head":old["head_sha"]}
+    if (r.get("schemaVersion")!=1 or not HEX40.fullmatch(base["head"])
         or r.get("publication") is not False or r.get("runtimeAssetsPreserved",0)<2
         or not all(HEX40.fullmatch(s) for s in (head,old["head_sha"],before,anchor,r["oldStableCandidateSha"]))
         or not all(HEX64.fullmatch(r[k]) for k in ("oldEngine","newEngine","newBridgeSHA","newPublicManifestSHA","candidateManifestSHA"))
         or not re.fullmatch(r"\d{4}-\d{2}-\d{2}-r"+str(prep),r["snapshotId"])
         or expected_snapshot not in (None,r["snapshotId"]) or expected_deploy not in (None,deploy)):
         raise ValueError("Unknown or inconsistent reviewed shell-only release")
-    for runid,workflow,h in ((prep,PREP,head),(deploy,DEPLOY,head),(old["id"],ORIGINAL,old["head_sha"])):
+    chain=[(prep,PREP,head),(deploy,DEPLOY,head),(base["run"],ORIGINAL,base["head"])]
+    if changed:chain.append((old["id"],PREP,old["head_sha"]))
+    for runid,workflow,h in chain:
         check_run(gh(f"actions/runs/{runid}"),runid,workflow,h)
     actual=gh(f"actions/runs/{deploy}")
     if actual["display_title"]!=f"Exact shell-only Pages handoff {prep}":
@@ -69,13 +74,16 @@ def resolve(expected_snapshot=None,expected_deploy=None,check_archive=False):
     files={x["path"]:x for x in live_manifest["files"]}
     if len(files)!=len(live_manifest["files"]):raise ValueError("Duplicate manifest paths")
     engine_assets=[p for p in files if p.startswith("runtime/assets/v9/") and p.endswith(".js")]
-    if len(engine_assets)!=r["runtimeAssetsPreserved"]:raise ValueError("Runtime asset count differs")
+    if len(engine_assets)!=r["runtimeAssetsPreserved"]+len(changed):raise ValueError("Runtime asset count differs")
     for p in [CONFIG,INDEX,BRIDGE,*engine_assets]:
         body=bytes_url(ORIGIN,p)
         if sha(body)!=files[p]["sha256"] or len(body)!=files[p]["bytes"]:
             raise ValueError("Live shell asset differs: "+p)
     if files[BRIDGE]["sha256"]!=r["newBridgeSHA"] or sha(read(head,BRIDGE))!=r["newBridgeSHA"]:
         raise ValueError("Reviewed bridge source does not match actual live bytes")
+    for p,pinned in changed.items():
+        if files[p]["sha256"]!=pinned["new"] or sha(read(head,pinned["source"]))!=pinned["new"]:
+            raise ValueError("Reviewed engine source does not match actual live bytes: "+p)
     # Signed data-only rebind anchored to this deployment; do not require later data bytes unchanged.
     _,old_public,_=read_live(before)
     raw=read(anchor,"data-manifest.json");bound=json.loads(raw)
@@ -101,8 +109,9 @@ def resolve(expected_snapshot=None,expected_deploy=None,check_archive=False):
             if verified!=r:raise ValueError("Actual prep artifact differs from reviewed durable record")
     if live_tip()!=tip:raise ValueError("Current data ref advanced while verifying native shell-only release")
     return {"snapshotId":r["snapshotId"],"deploymentRun":deploy,"engine":r["newEngine"],
-            "engineCommit":old["head_sha"],"stableCommit":r["oldStableCandidateSha"],
-            "bridgeCommit":head,"bridgeSha256":r["newBridgeSHA"]}
+            "engineCommit":base["head"],"stableCommit":r["oldStableCandidateSha"],
+            "bridgeCommit":head,"bridgeSha256":r["newBridgeSHA"],
+            "engineAssets":[{"commit":head,"source":x["source"],"sha256":x["new"]} for x in changed.values()]}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

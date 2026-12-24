@@ -5,7 +5,32 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const text=v=>String(v==null?'':v).trim();
-  const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+  // Same result as a JSON round trip for the plain JSON data handled here, without serializing every offer to text.
+  // Anything else (class instance, toJSON, own __proto__ key) keeps the original round trip.
+  const viaJson=v=>{const encoded=JSON.stringify(v);return encoded===undefined?undefined:JSON.parse(encoded);};
+  function copy(v){
+    switch(typeof v){
+      case'string':case'boolean':return v;
+      case'number':return Number.isFinite(v)?v+0:null;
+      case'object':break;
+      default:return viaJson(v);
+    }
+    if(v===null)return null;
+    if(Array.isArray(v)){
+      const out=new Array(v.length);
+      for(let i=0;i<v.length;i++){const item=copy(v[i]);out[i]=item===undefined?null:item;}
+      return out;
+    }
+    const proto=Object.getPrototypeOf(v);
+    if((proto!==Object.prototype&&proto!==null)||typeof v.toJSON==='function')return viaJson(v);
+    const out={};
+    for(const key of Object.keys(v)){
+      if(key==='__proto__')return viaJson(v);
+      const item=copy(v[key]);if(item!==undefined)out[key]=item;
+    }
+    return out;
+  }
+  const clone=v=>v==null?v:copy(v);
   const normOperator=v=>text(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
   const operatorIds=raw=>[...new Set((raw.operatorIds||raw.operatorAliases||[]).map(normOperator).filter(Boolean))];
   const networkIds=raw=>[...new Set((raw.networkIds||raw.networkAliases||[]).map(normOperator).filter(Boolean))];

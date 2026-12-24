@@ -315,7 +315,10 @@ jobs:
             bridge_sha=$(jq -er .bridgeSha256 <<<"$plan")
             expected_engine=$(jq -er .engine <<<"$plan")
             [[ "$sha" =~ ^[0-9a-f]{40}$ && "$stable" =~ ^[0-9a-f]{40}$ && "$bridge" =~ ^[0-9a-f]{40}$ && "$bridge_sha" =~ ^[0-9a-f]{64}$ ]]
-            printf 'sha=%s\nstable=%s\nbridge=%s\nbridge_sha=%s\nengine=%s\n' "$sha" "$stable" "$bridge" "$bridge_sha" "$expected_engine" >> "$GITHUB_OUTPUT"
+            assets=$(jq -c '.engineAssets // []' <<<"$plan")
+            jq -e 'type=="array" and all(.[]; (.commit|test("^[0-9a-f]{40}$")) and (.sha256|test("^[0-9a-f]{64}$")) and
+              (.source|test("^runtime-(overrides|owned)/assets/v9/([a-z0-9-]+/)?[a-z0-9-]+[.]js$")))' <<<"$assets" >/dev/null
+            printf 'sha=%s\nstable=%s\nbridge=%s\nbridge_sha=%s\nengine=%s\nengine_assets=%s\n' "$sha" "$stable" "$bridge" "$bridge_sha" "$expected_engine" "$assets" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -352,6 +355,18 @@ jobs:
           curl -fsS --max-time 30 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$BRIDGE_COMMIT/v9-production-shell/bridge.js" > "$RUNNER_TEMP/exact-shell-bridge.js"
           printf '%s  %s\n' "$BRIDGE_SHA" "$RUNNER_TEMP/exact-shell-bridge.js" | sha256sum -c
           cp "$RUNNER_TEMP/exact-shell-bridge.js" production/v9-production-shell/bridge.js
+      - name: Restore exact reviewed engine modules for data-only build
+        if: steps.deployed.outputs.bridge != '' && steps.deployed.outputs.engine_assets != '[]'
+        env:
+          ENGINE_ASSETS: ${{ steps.deployed.outputs.engine_assets }}
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r commit source sha; do
+            [[ -f "production/$source" ]]
+            curl -fsS --max-time 30 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$commit/$source" > "$RUNNER_TEMP/exact-engine-module.js"
+            printf '%s  %s\n' "$sha" "$RUNNER_TEMP/exact-engine-module.js" | sha256sum -c
+            cp "$RUNNER_TEMP/exact-engine-module.js" "production/$source"
+          done < <(jq -r '.[]|[.commit,.source,.sha256]|@tsv' <<<"$ENGINE_ASSETS")
       - name: Check out the current data-only REVE compiler
         if: steps.deployed.outputs.sha != ''
         uses: actions/checkout@v4

@@ -8,12 +8,48 @@
   const text=v=>String(v==null?'':v).trim();
   const normalized=new Map();
   const norm=v=>{const key=text(v);if(normalized.has(key))return normalized.get(key);const result=key.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');if(normalized.size>=4096)normalized.clear();normalized.set(key,result);return result;};
-  const clone=v=>v==null?v:JSON.parse(JSON.stringify(v));
+  // Same result as a JSON round trip for the plain JSON data handled here, without serializing every offer to text.
+  // Anything else (class instance, toJSON, own __proto__ key) keeps the original round trip.
+  const viaJson=v=>{const encoded=JSON.stringify(v);return encoded===undefined?undefined:JSON.parse(encoded);};
+  function copy(v){
+    switch(typeof v){
+      case'string':case'boolean':return v;
+      case'number':return Number.isFinite(v)?v+0:null;
+      case'object':break;
+      default:return viaJson(v);
+    }
+    if(v===null)return null;
+    if(Array.isArray(v)){
+      const out=new Array(v.length);
+      for(let i=0;i<v.length;i++){const item=copy(v[i]);out[i]=item===undefined?null:item;}
+      return out;
+    }
+    const proto=Object.getPrototypeOf(v);
+    if((proto!==Object.prototype&&proto!==null)||typeof v.toJSON==='function')return viaJson(v);
+    const out={};
+    for(const key of Object.keys(v)){
+      if(key==='__proto__')return viaJson(v);
+      const item=copy(v[key]);if(item!==undefined)out[key]=item;
+    }
+    return out;
+  }
+  const clone=v=>v==null?v:copy(v);
+  const compareText=new Intl.Collator().compare; // String.prototype.localeCompare with default arguments
+  const sortByKey=(values,keyOf,compare=compareText)=>values.map(value=>({value,key:keyOf(value)})).sort((a,b)=>compare(a.key,b.key)).map(x=>x.value);
   const uniq=values=>[...new Set((values||[]).filter(Boolean))];
   const number=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
 
   function operatorId(value){
     const raw=typeof value==='object'?(value?.id||value?.name):value;
+    return typeof raw==='string'?memoOperator(raw):operatorKey(raw);
+  }
+  const operatorKeys=new Map();
+  function memoOperator(raw){
+    let id=operatorKeys.get(raw);
+    if(id===undefined){id=operatorKey(raw);if(operatorKeys.size>=16384)operatorKeys.clear();operatorKeys.set(raw,id);}
+    return id;
+  }
+  function operatorKey(raw){
     const n=norm(raw);
     if(!n)return'unknown';
     if(n==='tesla'||n.startsWith('tesla-'))return'tesla';
@@ -92,11 +128,11 @@
     const aliases=fragmentKeys(fragment,source);entity.aliases=uniq([...entity.aliases,...aliases]);for(const k of aliases)entity._keys.add(k);
     entity.provenance.push({sourceId:source.id,sourceStationId:text(fragment?.sourceStationId||fragment?.id),updatedAt:fragment?.updatedAt||null});mergeOffers(entity,fragment,source);return entity;
   }
-  function publicEntity(entity){const out={...entity};delete out._fieldRanks;delete out._offerRanks;delete out._keys;out.aliases=uniq(out.aliases).sort();out.provenance=out.provenance.slice().sort((a,b)=>`${a.sourceId}|${a.sourceStationId}`.localeCompare(`${b.sourceId}|${b.sourceStationId}`));out.offers=out.offers.slice().sort((a,b)=>offerSemanticKey(a,out.countryCode).localeCompare(offerSemanticKey(b,out.countryCode)));return out;}
+  function publicEntity(entity){const out={...entity};delete out._fieldRanks;delete out._offerRanks;delete out._keys;out.aliases=uniq(out.aliases).sort();out.provenance=sortByKey(out.provenance,p=>`${p.sourceId}|${p.sourceStationId}`);out.offers=sortByKey(out.offers,o=>offerSemanticKey(o,out.countryCode));return out;}
   function resolveEntities(items){
-    const ordered=items.slice().sort((a,b)=>deterministicFragmentKey(a).localeCompare(deterministicFragmentKey(b))),entities=[],keyIndex=new Map();
+    const ordered=sortByKey(items,deterministicFragmentKey),entities=[],keyIndex=new Map();
     for(const item of ordered){const keys=fragmentKeys(item.fragment,item.source);let entity=null;for(const key of keys){if(keyIndex.has(key)){entity=keyIndex.get(key);break;}}if(!entity){entity=newEntity(item.fragment,item.source);entities.push(entity);}mergeFragment(entity,item.fragment,item.source);for(const key of entity._keys)keyIndex.set(key,entity);}
-    return entities.map(publicEntity).sort((a,b)=>a.id.localeCompare(b.id));
+    return entities.map(publicEntity).sort((a,b)=>compareText(a.id,b.id));
   }
 
   function connectorKind(value={}){const raw=text(value?.kind||value?.currentType||value?.powerType||value?.plugName).toUpperCase();if(raw.includes('DC')||raw.includes('CCS')||raw.includes('CHADEMO'))return'DC';if(raw.includes('AC')||raw.includes('TYPE2')||raw.includes('TYPE 2'))return'AC';const power=number(value?.powerKw);return power!=null&&power>22?'DC':'AC';}
@@ -109,16 +145,21 @@
     return out;
   }
   function anyExact(wanted,have){return(wanted||[]).some(v=>have.has(text(v)));}
-  function identityScopeMatches(rule,station){
-    const operatorAliases=[...(rule?.operatorIds||[]),...(rule?.operatorAliases||[])].map(operatorId).filter(v=>v&&v!=='unknown');
-    const networkAliases=[...(rule?.networkIds||[]),...(rule?.networkAliases||[])].map(operatorId).filter(v=>v&&v!=='unknown');
+  function ruleScope(rule){
+    return{
+      operatorAliases:[...(rule?.operatorIds||[]),...(rule?.operatorAliases||[])].map(operatorId).filter(v=>v&&v!=='unknown'),
+      networkAliases:[...(rule?.networkIds||[]),...(rule?.networkAliases||[])].map(operatorId).filter(v=>v&&v!=='unknown')
+    };
+  }
+  function identityScopeMatches(rule,station,scope){
+    const {operatorAliases,networkAliases}=scope||ruleScope(rule);
     if(!operatorAliases.length&&!networkAliases.length)return true;
     const op=operatorId(station?.physicalOperator),network=operatorId(station?.networkBrand);
     return(operatorAliases.length&&operatorAliases.includes(op))||(networkAliases.length&&networkAliases.includes(network));
   }
-  function ruleMatchesStation(rule,station,tokens){
+  function ruleMatchesStation(rule,station,tokens,scope){
     const country=text(station?.countryCode).toUpperCase(),countries=(rule?.countries||[]).map(x=>text(x).toUpperCase());if(countries.length&&!countries.includes('*')&&!countries.includes(country))return false;
-    if(!identityScopeMatches(rule,station))return false;
+    if(!identityScopeMatches(rule,station,scope))return false;
     const ids=tokens||stationIdentityTokens(station);
     if((rule?.stationIds||[]).length&&!anyExact(rule.stationIds,ids))return false;
     if((rule?.evseIds||[]).length&&!anyExact(rule.evseIds,ids))return false;
@@ -127,15 +168,16 @@
     return true;
   }
   function ruleToOffer(rule,station,source){
+    // materializeOffer deep-copies the whole offer once; no rule data is shared with the result.
     const offer=materializeOffer({
       id:rule.id,provider:rule.provider,kind:rule.offerKind||'direct',subscriptionId:rule.subscriptionId||null,countries:rule.countries||[station.countryCode],currency:rule.currency||'EUR',
-      connectorKinds:clone(rule.connectorKinds)||[],operatorIds:clone(rule.operatorIds)||[],networkIds:clone(rule.networkIds)||[],networkAliases:clone(rule.networkAliases)||[],stationIds:clone(rule.stationIds)||[],evseIds:clone(rule.evseIds)||[],connectorIds:clone(rule.connectorIds)||[],plugNames:clone(rule.plugNames)||[],minPowerKw:rule.minPowerKw??null,maxPowerKw:rule.maxPowerKw??null,
-      pricing:clone(rule.pricing)||{},ratesByCountry:clone(rule.ratesByCountry)||null,validFrom:rule.validFrom||null,validThrough:rule.validThrough||null,validityBasis:rule.validityBasis||null,priority:number(rule.priority)??priorityFor(source,'tariff',rule),metadata:clone(rule.metadata)||null
+      connectorKinds:rule.connectorKinds||[],operatorIds:rule.operatorIds||[],networkIds:rule.networkIds||[],networkAliases:rule.networkAliases||[],stationIds:rule.stationIds||[],evseIds:rule.evseIds||[],connectorIds:rule.connectorIds||[],plugNames:rule.plugNames||[],minPowerKw:rule.minPowerKw??null,maxPowerKw:rule.maxPowerKw??null,
+      pricing:rule.pricing||{},ratesByCountry:rule.ratesByCountry||null,validFrom:rule.validFrom||null,validThrough:rule.validThrough||null,validityBasis:rule.validityBasis||null,priority:number(rule.priority)??priorityFor(source,'tariff',rule),metadata:rule.metadata||null
     },station.countryCode);
     if(offer){offer.sourceId=source.id;offer.priority=number(offer.priority)??priorityFor(source,'tariff',rule);}return offer;
   }
   function applyOfferRules(stations,ruleItems){
-    const rules=ruleItems||[],index=new Map(),generic=[];
+    const rules=ruleItems||[],index=new Map(),generic=[],scopes=new Array(rules.length);
     rules.forEach((entry,i)=>{
       const ids=uniq([...(entry.rule?.stationIds||[]),...(entry.rule?.evseIds||[])].map(text));
       if(!ids.length)generic.push(i);
@@ -155,7 +197,7 @@
       for(const token of tokens)for(const id of index.get(token)||[])matching.add(id);
       for(const id of [...matching].sort((a,b)=>a-b)){
         const {rule,source}=rules[id];
-        if(!ruleMatchesStation(rule,out,tokens))continue;
+        if(!ruleMatchesStation(rule,out,tokens,scopes[id]||(scopes[id]=ruleScope(rule))))continue;
         const offer=ruleToOffer(rule,out,source);
         if(!offer)continue;
         const key=offerSemanticKey(offer,out.countryCode),next={score:number(offer.priority)??priorityFor(source,'tariff',rule),sourceId:text(source.id)},current=ranks.get(key);
@@ -165,7 +207,7 @@
         else{positions.set(key,out.offers.length);out.offers.push(offer);}
         ranks.set(key,next);
       }
-      out.offers.sort((a,b)=>offerSemanticKey(a,out.countryCode).localeCompare(offerSemanticKey(b,out.countryCode)));return out;
+      out.offers=sortByKey(out.offers,o=>offerSemanticKey(o,out.countryCode));return out;
     });
   }
 

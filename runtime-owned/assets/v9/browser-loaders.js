@@ -54,13 +54,15 @@
   function createShardedOfferLoader({source,basePath='..',adapter,fetchImpl}={}){
     if(!source?.manifest||!source?.root)throw new Error('sharded offer source manifest/root missing');
     if(!adapter?.normalizePayload)throw new Error('direct offer adapter missing');
-    let manifestPromise=null;
+    let manifestPromise=null,current=new Map();
     return async function(query={}){
       manifestPromise=manifestPromise||fetchJson(join(basePath,source.manifest),fetchImpl);
-      const manifest=await manifestPromise,tiles=selectTiles(manifest,query);
-      const payloads=await Promise.all(tiles.map(t=>fetchJson(join(basePath,`${source.root}${t.file}`),fetchImpl)));
-      const offerRules=[];for(const payload of payloads)offerRules.push(...adapter.normalizePayload(payload).offerRules);
-      return{stations:[],offerRules};
+      const manifest=await manifestPromise,tiles=selectTiles(manifest,query),kept=new Map();
+      // Keep only the tiles of the latest area: moving the map slightly reuses them, a distant area releases them.
+      for(const {file} of tiles)kept.set(file,current.get(file)||fetchJson(join(basePath,`${source.root}${file}`),fetchImpl).then(payload=>adapter.normalizePayload(payload).offerRules));
+      current=kept;
+      try{return{stations:[],offerRules:(await Promise.all(kept.values())).flat()};}
+      catch(error){if(current===kept)current=new Map();throw error;} // a failed tile is always requested again
     };
   }
 

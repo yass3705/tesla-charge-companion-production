@@ -127,6 +127,9 @@ jobs:
             for p in manifest.json v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
               if ! curl -fsS --max-time 25 "$site/$p?exact-shell=$GITHUB_RUN_ID-$i" | cmp - "$dir/$p"; then matched=0; break; fi
             done
+            while read -r p; do
+              if ! curl -fsS --max-time 25 "$site/$p?exact-shell=$GITHUB_RUN_ID-$i" | cmp - "$dir/$p"; then matched=0; break; fi
+            done < <(jq -r '(.changedRuntimeAssets // {})|keys[]' handoff/shell-only-receipt.json)
             if [[ "$matched" == 1 ]]; then ok=1;break;fi
             sleep 10
           done

@@ -7,6 +7,9 @@ on:
       - "tests/electra-direct-exact-shell-browser.mjs"
       - "tests/test_prepare_exact_shell_data.py"
       - "v9-production-shell/bridge.js"
+      - "runtime-overrides/assets/v9/data-engine.js"
+      - "runtime-overrides/assets/v9/adapters/direct-offers.js"
+      - "runtime-owned/assets/v9/browser-loaders.js"
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,7 +82,10 @@ jobs:
           git archive "$revision" | tar -xf - -C public
           cp pointer.json public/current.json
           snapshot="$(TZ=Europe/Paris date +%F)-r$GITHUB_RUN_ID"
-          python3 scripts/prepare_exact_shell_data.py prepare --original original/v9-global-preview --public public --live live --bridge v9-production-shell/bridge.js --tip "$tip" --snapshot "$snapshot" --source-artifact original-artifact.json --out prepared
+          # An unchanged bridge means this is the reviewed engine release: only the pinned modules may move.
+          mode=()
+          if cmp -s live/v9-production-shell/bridge.js v9-production-shell/bridge.js; then mode=(--engine-root .); fi
+          python3 scripts/prepare_exact_shell_data.py prepare "${mode[@]}" --original original/v9-global-preview --public public --live live --bridge v9-production-shell/bridge.js --tip "$tip" --snapshot "$snapshot" --source-artifact original-artifact.json --out prepared
           echo "$tip" > reviewed-tip
           # Actual direct source is independently requalified on the exact
           # unchanged parent. This overlay is ONLY for the browser test and
@@ -106,7 +112,7 @@ jobs:
           tip=$(cat reviewed-tip)
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$tip" ]]
           python3 scripts/prepare_exact_shell_data.py check-current --public public --tip "$tip" --out prepared
-          jq -e '.scope=="all_current_public_data_exact_shell_only" and .publication==false' prepared/shell-only-receipt.json
+          jq -e '(.scope=="all_current_public_data_exact_shell_only" or .scope=="all_current_public_data_exact_reviewed_engine_only") and .publication==false' prepared/shell-only-receipt.json
       - uses: actions/upload-artifact@v4
         with:
           name: guarded-reve-ui-handoff-not-published
