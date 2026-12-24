@@ -1,9 +1,8 @@
 // Every published Zunder offer, evaluated by the exact deployed engine at every band and across midnight.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const root=path.join(__dirname,'..'),adapter=require(path.join(root,'runtime-overrides/assets/v9/adapters/direct-offers.js'));
-const folder=process.env.TCC_DEPLOYED_ENGINE_DIR||path.join(root,'runtime-overrides/assets/v9');
-const engine=require(path.join(folder,'pricing-engine.js'));
-const dataEngine=require(path.join(root,'runtime-overrides/assets/v9/data-engine.js'));
+const folder=process.env.TCC_DEPLOYED_ENGINE_DIR||path.join(__dirname,'../runtime-overrides/assets/v9');
+assert.ok(path.isAbsolute(folder));
+const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),engine=require(path.join(folder,'pricing-engine.js'));
 const {france,spain}=JSON.parse(fs.readFileSync(0,'utf8'));
 const close=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-4,`${m}: ${a} != ${b}`);
 // Winter day: Paris and Madrid are UTC+1, the Canary Islands UTC.

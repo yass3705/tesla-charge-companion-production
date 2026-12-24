@@ -22,8 +22,6 @@ permissions: {}
 concurrency:
   group: native-zunder-${{ github.ref }}
   cancel-in-progress: false
-env:
-  ENGINE_FILES: adapters/direct-offers.js data-engine.js pricing-engine.js session-engine.js
 jobs:
   guard:
     runs-on: ubuntu-24.04
@@ -57,7 +55,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          engine=$(bash scripts/check_live_offer_engine.sh $ENGINE_FILES)
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
           mkdir base output
           git fetch -q --depth=2 origin refs/heads/v9-public-data
           commit=$(git rev-parse FETCH_HEAD)
@@ -100,7 +99,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          engine=$(bash scripts/check_live_offer_engine.sh $ENGINE_FILES)
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
           gh auth setup-git
           git fetch -q --depth=1 origin refs/heads/v9-public-data
           work="$RUNNER_TEMP/native-zunder"
