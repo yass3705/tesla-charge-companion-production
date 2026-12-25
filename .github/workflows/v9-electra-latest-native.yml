@@ -5,6 +5,7 @@ on:
       - ".github/workflows/v9-electra-latest-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_electra_latest.py"
+      - "scripts/electra_links.py"
       - "scripts/stage_v9_collection.py"
       - "scripts/electra_tariff_compiler.mjs"
       - "scripts/stage_electra_scoped.py"

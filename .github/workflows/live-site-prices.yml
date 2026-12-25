@@ -1,0 +1,24 @@
+name: Prices really shown by the public page
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/live-site-prices.yml"
+      - "tests/live-site-prices.mjs"
+  schedule:
+    - cron: "52 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live-site-prices-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock playwright@1.55.1
+      - run: node tests/live-site-prices.mjs

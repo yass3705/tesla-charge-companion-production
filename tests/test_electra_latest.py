@@ -78,6 +78,32 @@ class Electra(unittest.TestCase):
         places, dates = s.merge([(late, None), (full, None)])
         self.assertEqual((len(places), dates["a1"], dates["a2"]), (len(PLACES), AT, OLD))
 
+    def test_points_whose_code_differs(self):
+        many = lambda name, lat, cpo, codes, *t, **k: [place(f"{name}{i}", lat + i / 100, codes(i), *t, cpo=cpo, **k) for i in range(12)]
+        rows = [*(station(f"T{i}", 46 + i / 100, (*AC, [f"FRTWN{i:05}A", f"FRTWN{i:05}B"])) for i in range(12)), station("V", 47.0, (*AC, ["FRREVE12345"])), station("H", 47.1, (*AC, ["FRREVE22222", "FRREVE33333"])),
+                station("O", 47.2, (*AC, ["FRREVE44444"])), station("D", 47.3, (*AC, ["FRREVE55555"])), station("N", 47.4, (*DC, ["FRDRIE1"]), (*AC, ["FRDRIE2"])), station("G", 47.5, (*DC, ["FRGRFE1"]), (*AC, ["FRGRFE2"]))]
+        x, y = tariff("x", .3), tariff("y", .4)
+        places = [*many("twin", 46, "Pass", lambda i: [f"OLD{i}1", f"OLD{i}2"], SLOW), place("variant", 47.0, ["FR*REV*E12345*2"], SLOW), place("half", 47.1, ["FR*REV*E22222", "PRIVATE"], SLOW),
+                  place("other", 47.2, ["UNKNOWN9"], SLOW, cpo="Nobody"), place("dup1", 47.3, ["FR*REV*E55555"], SLOW), place("dup2", 47.3001, ["FR*REV*E55555"], SLOW),
+                  place("order", 47.4, ["FR*DRI*E1", "FR*DRI*E2"], x, y, plugs=BOTH, cpo="DRIVECO"), place("unsure", 47.5, ["FR*GRF*E1", "FR*GRF*E2"], x, y, plugs=BOTH, cpo="Greenflux")]
+        for r in rows:
+            r[5], r[2] = "BOUYGUES" if r[0][0] == "T" else "REVEO", "Place de la Mairie"
+        for p in places:
+            p["address"] = "Mairie"
+        build = lambda served, there=places: s.compile_electra(there, {p["id"]: AT for p in there}, rows, served)
+        made, _, summary = build([])
+        by = {o["evseIds"][0]: o for t in made.values() for o in t}
+        self.assertEqual({e: (o["pricing"]["rules"][0]["pricePerKwh"], (o["metadata"]["associationEvidence"] or {}).get("method")) for e, o in by.items() if not e.startswith("FRTWN")}, {
+            "FRREVE12345": (.32, "code_variant"), "FRREVE22222": (.32, None), "FRREVE33333": (.32, "same_station"), "FRREVE55555": (.32, None), "FRDRIE1": (.4, None), "FRDRIE2": (.3, None)})
+        self.assertEqual(sum(e.startswith("FRTWN") for e in by), 24)
+        self.assertEqual({(o["metadata"]["identityMode"], o["metadata"]["associationEvidence"]["method"]) for e, o in by.items() if e.startswith("FRTWN")}, {(s.LINKED, "operator_and_place")})
+        again = build([o for t in made.values() for o in t])
+        self.assertEqual((again[0], again[2]["changes"]), (made, {"same price": len(by), "withdrawn": 0}))
+        # Eleven coincidences are not enough to say that two names are one network.
+        self.assertFalse(any(e.startswith("FRTWN") for t in build([], places[1:])[0].values() for o in t for e in o["evseIds"]))
+        # Two locations claiming one point at two prices: no price.
+        self.assertNotIn("FRREVE12345", {e for t in build([], [*places, place("rival", 47.0, ["FR*REV*E12345*1"], FAST)])[0].values() for o in t for e in o["evseIds"]})
+
     def tree(self, root, tiles):
         listed = [{"id": n, "file": n + ".json.gz", "count": len(o), "sha256": sha(gzip.compress(encode({"schemaVersion": 1, "country": "FR", "emspOffers": o}), mtime=0))} for n, o in tiles.items()]
         gz = lambda x: gzip.compress(encode(x), mtime=0)
