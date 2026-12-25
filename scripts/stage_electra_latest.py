@@ -241,7 +241,11 @@ def newest(pinned):
         if ids is None:
             return islice(latest_candidates(source, **kind), ATTEMPTS)
         return candidates([api(f"/artifacts/{int(i)}") for i in ids], source, lambda run: api(f"/runs/{int(run)}"), **kind)
-    full, art = next((json.loads(gzip.decompress(verified_files(download(a["id"]), SOURCE, a)[1][MEMBER])), a) for a in pick(SOURCE, pinned and pinned[-1:]))
+    def complete(a):
+        files = verified_files(download(a["id"]), SOURCE, a)[1]
+        [name] = [n for n in files if n.rsplit("/", 1)[-1] == MEMBER]
+        return json.loads(gzip.decompress(files[name]))
+    full, art = next((complete(a), a) for a in pick(SOURCE, pinned and pinned[-1:]))
     out = [(full, art)]
     for a in pick(SOURCE, pinned and pinned[:-1], artifact_name=PARTIAL):
         doc = partial(a)
