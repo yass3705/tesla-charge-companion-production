@@ -852,6 +852,63 @@
       components:{...base.components,afterMinutes:{costEur:money(fee),billableMinutes:money(minutes),capEur:cap}}};
   }
 
+  // Published price elements in order: [kind, price, start, end, from, until, weekdays]. The first element that applies
+  // gives the price of its kind at each moment. Kinds: 0 energy per kWh, 1 fixed fee, 2 charging per hour, 3 plugged in
+  // after charging, per hour. Start and end are local minutes, from and until seconds since plug-in.
+  function evaluateExactGrid(offer,session,timeZone){
+    const pricing=offer.pricing,grid=pricing.grid,fail=reason=>({complete:false,reason,offerId:offer.id||null,timeZone});
+    const start=Date.parse(session.startAt),energy=num(session.energyKwh),post=Math.max(0,num(session.postChargeMinutes)??0),whole=num(session.durationMinutes);
+    const charging=num(session.chargingMinutes)??(whole==null?null:Math.max(0,whole-post)),duration=Math.max(whole??0,(charging??0)+post);
+    if(!timeZone||!Number.isFinite(start))return fail('exact_grid_local_clock_required');
+    if(energy==null||energy<0||charging==null||charging<0||duration>10080)return fail('exact_grid_invalid_session');
+    if(!Array.isArray(grid)||!grid.length||grid.some(e=>!Array.isArray(e)||![0,1,2,3].includes(e[0])||!(num(e[1])>=0)||!(e[2]>=0&&e[2]<1440&&e[3]>0&&e[3]<=1440&&e[2]!==e[3])||!(e[4]>=0)||e[5]!=null&&!(e[5]>e[4])))
+      return fail('exact_grid_invalid');
+    const rows=(Array.isArray(session.chargeTimeline)?session.chargeTimeline:[]).map(r=>[num(r.offsetMinutes)??0,num(r.durationMinutes)??0,num(r.energyKwh)??0]).filter(r=>r[1]>0&&r[2]>0);
+    const timed=rows.length>0&&Math.abs(rows.reduce((sum,r)=>sum+r[2],0)-energy)<=.01*energy+1e-6&&rows.every(r=>r[0]>=0&&r[0]+r[1]<=charging+.02);
+    const delivered=(a,b)=>timed?rows.reduce((sum,[at,span,kwh])=>sum+kwh*Math.max(0,Math.min(b,at+span)-Math.max(a,at))/span,0):energy*(b-a)/charging;
+    const find=(kind,pos,clock,day)=>grid.find(([k,,a,b,from,until,days])=>k===kind&&(a<b?clock>=a&&clock<b:clock>=a||clock<b)&&
+      pos*60>=from-1e-6&&(until==null||pos*60<until-1e-6)&&(!days||days.includes(day)));
+    const cost=[0,0,0,0],used=new Map(),locked=pricing.priceSelectionBasis==='session_start_local_time';
+    const bill=(element,quantity)=>{if(!element)return;const value=element[1]*quantity;cost[element[0]]+=value;if(value>0)used.set(element,(used.get(element)||0)+value);};
+    const known=clockFor(timeZone).minutes;
+    const local=pos=>{
+      const at=start+Math.round(pos*60000),key='grid'+Math.floor(at/60000);let found=known.get(key);
+      if(!found){
+        const minute=new Date(Math.floor(at/60000)*60000);found=[minuteOfDay(minute,timeZone),localDateParts(minute,timeZone)?.weekday];
+        if(known.size>=4096)known.clear();known.set(key,found);
+      }
+      return[found[0]+at%60000/60000,found[1],at];
+    };
+    const limits=[...new Set([charging,...grid.flatMap(e=>[e[4]/60,e[5]==null?0:e[5]/60])])];
+    const clocks=[...new Set([0,...grid.flatMap(e=>[e[2],e[3]%1440])])];
+    const [firstClock,firstDay]=local(0);if(firstClock==null||firstDay==null)return fail('exact_grid_local_clock_required');
+    bill(find(1,0,firstClock,firstDay),1);
+    if(charging===0&&energy>0){const first=find(0,0,firstClock,firstDay);if(!first&&grid.some(e=>e[0]===0))return fail('exact_grid_energy_gap');bill(first,energy);}
+    for(let pos=0,steps=0;pos<duration-1e-9;){
+      if(++steps>4096)return fail('exact_grid_guard');
+      const [clock,day,at]=local(pos);
+      // Next change of price: a published hour, a published duration, the end of the charge, or a full hour (clock changes).
+      let end=Math.min(duration,pos+60-(at/60000)%60);
+      for(const limit of limits)if(limit>pos+1e-6)end=Math.min(end,limit);
+      for(const c of clocks){const wait=((c-clock)%1440+1440)%1440;if(wait>1e-6)end=Math.min(end,pos+wait);}
+      const middle=(pos+end)/2,inside=(clock+middle-pos)%1440;
+      if(pos<charging-1e-9){
+        const element=locked?find(0,0,firstClock,firstDay):find(0,middle,inside,day);
+        if(!element&&energy>0&&grid.some(e=>e[0]===0))return fail('exact_grid_energy_gap');
+        bill(element,delivered(pos,end));bill(find(2,middle,inside,day),(end-pos)/60);
+      }else bill(find(3,middle,inside,day),(end-pos)/60);
+      pos=end;
+    }
+    const text=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),currency=offer.currency||'EUR';
+    const segments=[...used].map(([[kind,price,a,b,,,days],value])=>({totalEur:money(value),components:kind===3?{parkingTime:money(value)}:{},
+      rule:{scope:a===0&&b===1440?'allDay':'timeWindow',start:text(a),end:text(b),currency,days:days||null,
+        [['pricePerKwh','connectionFee','chargePerMinute','idlePerMinute'][kind]]:kind>1?money(price/60):price}}));
+    const components={segmentedPricing:{exactGrid:true,segments,totalEur:money(cost.reduce((a,b)=>a+b,0))}};
+    for(const [index,name] of ['energy','connectionFee','chargingTime','parkingTime'].entries())if(cost[index]>0)components[name]=money(cost[index]);
+    const finalized=applyMinimumTotal(pricing,cost.reduce((a,b)=>a+b,0),components);
+    return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer.id||null,currency,segmented:segments.length>1,timeZone};
+  }
+
   // The E55C CPO checkout has two independent dimensions: charging minutes
   // within local tariff windows, and parking minutes AFTER charging ends.
   // This E55C-only type avoids double-billing the session fee across windows.
@@ -924,6 +981,7 @@
       const base=evaluateCappedMinutes(pricing,session,timeZone);
       return{...base,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
+    if(pricing.type==='exact_grid')return evaluateExactGrid(offer,session,timeZone);
     if(pricing.type==='connected_kerb_midhope_guest_verified')return evaluateVerifiedMidhope(offer,session);
     if(pricing.type==='izivia_fast_fecamp_exact_20261205')return evaluateIziviaFecamp(offer,session,timeZone);
     const rules=[...(pricing.rules||[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])];
@@ -988,5 +1046,5 @@
     const finalized=applyMinimumTotal(pricing,total,components);
     return{complete:!longConnection,totalEur:finalized.totalEur,components:finalized.components,longConnection,offerId:offer?.id||null,currency:offer?.currency||'EUR',matchedRule:rule,segmented,timeZone};
   }
-  return{congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
+  return{evaluateExactGrid,congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
 });

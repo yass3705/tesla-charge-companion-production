@@ -70,7 +70,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - run: python3 -m unittest discover -s tests -p test_prepare_exact_shell_data.py -v
-      - run: node --test tests/v9-session-maximum.test.mjs
+      - run: node --test tests/v9-session-maximum.test.mjs tests/v9-exact-grid.test.mjs
       - name: Prepare candidate with every actual signed current public data file
         env:
           GH_TOKEN: ${{ github.token }}

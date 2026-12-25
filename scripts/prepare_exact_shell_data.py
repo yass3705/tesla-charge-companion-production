@@ -27,7 +27,7 @@ INDEX="v9-production-shell/index.html"
 SHELL_SCOPE="all_current_public_data_exact_shell_only"
 ENGINE_SCOPE="all_current_public_data_exact_reviewed_engine_only"
 # Served path -> source path in this repository, served SHA-256, reviewed SHA-256.
-# One set per engine release, oldest first (PR 301, then the session ceiling).
+# One set per engine release, oldest first (PR 301, the session ceiling, then the ordered price list).
 REVIEWED_ENGINE_RELEASES=({
  "runtime/assets/v9/data-engine.js":("runtime-overrides/assets/v9/data-engine.js",
   "e58718d0f4d3f6daf79bd8012f7003117a793d8cdde9a02f2e6597d8dca582f2","325dcca1d63a6d1c79af527f519fb64a9c3769e2fe7329efb4b31ffeef063163"),
@@ -38,6 +38,9 @@ REVIEWED_ENGINE_RELEASES=({
 },{
  "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
   "fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c","4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58"),
+},{
+ "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
+  "4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58","747d99d17b2e223cdf82f9f1cdf03b3b0184915192fee922931c8d11a314cd16"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]
