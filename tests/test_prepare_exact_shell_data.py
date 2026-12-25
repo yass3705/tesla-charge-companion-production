@@ -90,7 +90,7 @@ class ExactShell(unittest.TestCase):
     def test_reviewed_pins_match_the_repository(self):
         from prepare_exact_shell_data import REVIEWED_ENGINE_RELEASES
         repo=pathlib.Path(__file__).resolve().parents[1]
-        self.assertEqual([len(r) for r in REVIEWED_ENGINE_RELEASES],[3,1,1])
+        self.assertEqual([len(r) for r in REVIEWED_ENGINE_RELEASES],[3,1,2])
         latest={source:after for release in REVIEWED_ENGINE_RELEASES for source,_,after in release.values()}
         for source,after in latest.items():self.assertEqual(sha((repo/source).read_bytes()),after)
     def test_releases_add_up_on_the_last_full_build(self):

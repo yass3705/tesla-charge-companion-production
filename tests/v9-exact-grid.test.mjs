@@ -35,6 +35,10 @@ test('fixed fee, weekdays, floor and ceiling, energy of the charging curve',()=>
   near(price([[0,.6,...ALL,0,null]],'2027-01-12T12:00:00Z',100,60,0,{},{maximumTotalEur:50}),50);
   near(price([[0,.6,...D,0,null],[0,.4,...N,0,null]],'2027-01-12T20:30:00Z',30,60,0,{chargeTimeline:[{offsetMinutes:0,durationMinutes:30,energyKwh:20},{offsetMinutes:30,durationMinutes:30,energyKwh:10}]}),16);
   near(price(week,'2027-01-12T12:00:00Z',10,0),6);
+  // 25 € once, when the stay reaches two hours; a fee repeated by a later element stays one fee.
+  const late=[[1,25,...ALL,7200,null],[1,1,...ALL,0,null],[0,.5,...ALL,0,null]];
+  near(price(late,'2027-01-12T12:00:00Z',20,60,59),11);near(price(late,'2027-01-12T12:00:00Z',20,60,60),35);
+  near(price([[1,3,...D,7200,null],[1,3,...ALL,0,null],[0,.5,...ALL,0,null]],'2027-01-12T12:00:00Z',20,180),13);
 });
 test('clock changes: billed on the hours that really passed',()=>{
   const night=[[2,6,120,240,0,null],[2,0,...ALL,0,null]];
@@ -65,4 +69,27 @@ test('random lists against a minute by minute reading',()=>{
     expected+=at(1,0);for(let m=0;m<charge+post;m++)expected+=m<charge?at(0,m)*kwh/charge+at(2,m)/60:at(3,m)/60;
     near(price(grid,new Date(first).toISOString(),kwh,charge,post),expected);
   }
+});
+test('a price after a limit is due from that limit on, in every way the rules carry it',()=>{
+  const rule={scope:'allDay',start:'00:00',end:'24:00',billing:'kwh',currency:'EUR',pricePerKwh:.4,connectionFee:0,chargePerMinute:0,idlePerMinute:0,afterMinutesRate:0,afterMinutesThreshold:0,days:null,ocpiDurationBands:[]};
+  const quote=(pricing,chargingMinutes,postChargeMinutes=0,startAt='2027-01-12T09:00:00Z',energyKwh=20)=>engine.evaluateOffer({id:'x',currency:'EUR',pricing},
+    {startAt,stationTimeZone:'Europe/Paris',energyKwh,chargingMinutes,durationMinutes:chargingMinutes+postChargeMinutes,postChargeMinutes});
+  const day={...rule,scope:'timeWindow',start:'07:00',end:'22:00',ocpiDurationBands:[['ENERGY',10800,null,.4],['TIME',10800,null,.1],['PARKING_TIME',10800,null,.1]]},bands={type:'rules',rules:[rule,day]};
+  near(quote(bands,170),8);near(quote(bands,190),9);near(quote(bands,170,60),8+50*.1);near(quote(bands,600,0,'2027-01-12T18:00:00Z'),8); // 19:00 to 05:00: three hours end at 22:00
+  assert.deepEqual(quote(bands,190).components.segmentedPricing.segments.map(s=>s.rule.afterMinutesThreshold),[undefined,180]);
+  // The same price on the whole stay before and after: nothing changes; the fee follows the length of the stay.
+  near(quote({type:'rules',rules:[{...rule,ocpiDurationBands:[['ENERGY',0,900,.4],['ENERGY',900,null,.4],['FLAT',3600,null,2]]}]},50),8);
+  near(quote({type:'rules',rules:[{...rule,ocpiDurationBands:[['FLAT',3600,null,2]]}]},50,20),10);
+  const all={scope:'allDay'},groups={type:'component_groups',componentGroups:[{kind:'ENERGY',rules:[{...all,pricePerKwh:.5,energyStepWh:1000}]},{kind:'FLAT',rules:[{...all,sessionFeeEur:1,reservationState:'RESERVATION_EXPIRES'},{...all,sessionFeeEur:0}]},
+    {kind:'PARKING_TIME',rules:[{...all,idlePerMinute:0,maxDurationMinutes:31,parkingTimeStepSeconds:60},{...all,idlePerMinute:.05,minDurationMinutes:31,parkingTimeStepSeconds:60}]}]};
+  near(quote(groups,20,20,undefined,9.3),5+9*.05);near(quote(groups,60,20,undefined,9.3),5+20*.05);near(quote(groups,20,10,undefined,9.3),5);
+  // Two prices for the same moment, or a price missing past a limit: no total.
+  assert.equal(engine.elapsedGrid({pricing:{type:'rules',rules:[{...rule,maxDurationMinutes:60},{...rule,maxDurationMinutes:90,pricePerKwh:.6}]}},{startAt:'2027-01-12T09:00:00Z',stationTimeZone:'Europe/Paris',durationMinutes:30}),null);
+  assert.equal(quote({type:'rules',ocpiFirstMatch:true,rules:[{...rule,maxDurationMinutes:45}]},60).complete,false);
+  near(quote({type:'rules',ocpiFirstMatch:true,rules:[{...rule,maxDurationMinutes:45}]},30),8);assert.equal(quote({type:'rules',ocpiFirstMatch:true,rules:[{...rule,maxDurationMinutes:45}]},30,60).complete,false);
+  assert.equal(engine.elapsedGrid({pricing:{type:'rules',rules:[rule]}},{startAt:'2027-01-12T09:00:00Z',stationTimeZone:'Europe/Paris',durationMinutes:30}),null);
+  // The session engine takes the same path when hours are crossed with a charging curve.
+  const station={id:'S',countryCode:'FR',latitude:48.7,longitude:2,offers:[{id:'x',provider:'Electroverse',kind:'emsp',currency:'EUR',evseIds:['A'],countries:['FR'],pricing:bands}],evses:[{id:'A',evseId:'A',connectors:[{id:'c',kind:'AC',powerKw:22,plugName:'T2'}]}]};
+  const {best,incomplete}=session.evaluateStation(station,{startAt:'2027-01-12T17:00:00Z',energyKwh:30,chargingMinutes:300,durationMinutes:300,postChargeMinutes:0,chargeTimeline:[{offsetMinutes:0,durationMinutes:300,energyKwh:30}]});
+  assert.ok(best,JSON.stringify(incomplete));near(best.result,12+60*.1); // 18:00 to 23:00: the fee from 21:00 to 22:00
 });

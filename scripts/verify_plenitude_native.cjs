@@ -5,7 +5,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const folder=process.env.PLENITUDE_DEPLOYED_ENGINE_DIR;
 assert.ok(folder&&path.isAbsolute(folder),'exact deployed engine directory required');
-const hashes={'pricing-engine.js':['fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c','4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58','747d99d17b2e223cdf82f9f1cdf03b3b0184915192fee922931c8d11a314cd16'],'session-engine.js':'71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8','offer-engine.js':'e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29'};
+const hashes={'pricing-engine.js':['fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c','4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58','b9d4a4fb8486d892392697cc48b3f35868bf46e176edf3c8f2a060b4aaaa9662'],'session-engine.js':['71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8','90500b6a1329223be6f0dd6e35baa13ac4e3f7ec377bc7fbc0936548005c3c4f'],'offer-engine.js':'e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29'};
 for(const [name,sha] of Object.entries(hashes))
  assert.ok([sha].flat().includes(crypto.createHash('sha256').update(fs.readFileSync(path.join(folder,name))).digest('hex')),name);
 const engine=require(path.join(folder,'pricing-engine.js'));
