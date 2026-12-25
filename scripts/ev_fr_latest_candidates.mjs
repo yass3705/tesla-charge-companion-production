@@ -26,7 +26,7 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   };
   const sites=[];
   for(const v of view.verified){
-    if(v.origin!=='native-v2'||!(Date.parse(v.observedAt)<=now))continue;
+    if(!['native-v2','prior-v2'].includes(v.origin)||!(Date.parse(v.observedAt)<=now))continue;
     const d=v.detail;if(d.countryCode&&d.countryCode!=='FR')continue;
     const site={id:String(v.id),name:d.name,operator:d.operator?.name??'',lat:d.coordinates?.latitude,lon:d.coordinates?.longitude,
       observedAt:v.observedAt,receipt:v.nativeReceipt,units:[]};
@@ -51,27 +51,38 @@ const api=path=>JSON.parse(execFileSync('gh',['api',path],{encoding:'utf8',maxBu
 const git=(cwd,...a)=>execFileSync('git',['-C',cwd,...a],{encoding:'utf8',maxBuffer:2**28}).trim();
 async function nationalView(root,code){
   const source=await import(pathToFileURL(join(code,'ev_fr_national_tcc_source.mjs')).href);
-  const config=JSON.parse(fs.readFileSync(join(root,'issuer/config/ev-fr-national-tcc-admission-v2.json'))),known=new Map();
-  assert(config.schema==='tcc/ev-fr-national-source-admission/v2'&&config.approved===true);
+  const issuerRoot=join(root,'issuer'),config=JSON.parse(fs.readFileSync(join(issuerRoot,'config/ev-fr-national-tcc-admission-v2.json'))),known=new Map();
   for(let page=1;page<=20;page++){
     const rows=api(`${LAB}/actions/workflows/${config.workflowId}/runs?per_page=100&page=${page}`).workflow_runs;
     for(const r of rows)if(r.status==='completed'&&r.run_attempt===1)known.set(String(r.id),r);
     if(rows.length<100)break;
   }
   const run=id=>known.get(String(id))??api(`${LAB}/actions/runs/${id}`),jobs=id=>api(`${LAB}/actions/runs/${id}/jobs?per_page=100`);
-  // Newest durable verified event whose own run has finished: an event still in flight is never read.
-  const journal=join(root,'national');let commit=null;
-  for(const c of git(journal,'rev-list','--first-parent','HEAD').split('\n')){
-    const head=JSON.parse(git(journal,'show',c+':head.json'));
-    if(head.event!=='verified'||!(head.sequence>0))continue;
-    const id=JSON.parse(git(journal,'show',c+':'+head.eventFile)).run,found=run(id);
-    try{source.officialRun(found,{id,workflowId:config.workflowId,workflowHead:source.epochAt(config,head.sequence).workflowHead,
-      jobsProof:found.conclusion==='failure'?jobs(id):undefined});commit=c;break;}catch{}
-  }
-  assert(commit,'No verified national event');
-  git(journal,'checkout','-q','--detach',commit);
-  return source.inspectNational({root:journal,commit,inventoryRoot:join(root,'inventory'),inventoryCommit:config.inventoryCommit,
-    admission:config,fetchOfficialRun:run,fetchOfficialJobs:jobs});
+  const inspect=async journal=>{
+    git(journal,'checkout','-q','--detach','HEAD');
+    const admission=source.loadAdmission({issuerRoot,journalRoot:journal});
+    // Newest durable verified event whose own run has finished: an event still in flight is never read.
+    let commit=null;
+    for(const c of git(journal,'rev-list','--first-parent','HEAD').split('\n')){
+      const head=JSON.parse(git(journal,'show',c+':head.json'));
+      if(head.event!=='verified'||!(head.sequence>0))continue;
+      const id=JSON.parse(git(journal,'show',c+':'+head.eventFile)).run,found=run(id);
+      try{source.officialRun(found,{id,workflowId:admission.workflowId,workflowHead:source.epochAt(admission,head.sequence).workflowHead,
+        jobsProof:found.conclusion==='failure'?jobs(id):undefined});commit=c;break;}catch{}
+    }
+    if(!commit)return null;
+    git(journal,'checkout','-q','--detach',commit);
+    const inventoryRoot=journal+'-inventory',inventoryCommit=admission.inventoryCommit;assert(/^[a-f0-9]{40}$/.test(inventoryCommit));
+    fs.mkdirSync(inventoryRoot);git(inventoryRoot,'init','-q');
+    git(inventoryRoot,'fetch','-q','--depth=1','--no-tags',git(journal,'remote','get-url','origin'),inventoryCommit);
+    git(inventoryRoot,'checkout','-q','--detach',inventoryCommit);
+    return source.inspectNational({root:journal,commit,inventoryRoot,inventoryCommit,admission,fetchOfficialRun:run,fetchOfficialJobs:jobs});
+  };
+  // The current generation reads every site again: until it is finished, the previous one completes the picture.
+  const generations=fs.readdirSync(root).filter(x=>/^fr-live-national-\d{8}-\d{2}$/.test(x)).sort().reverse(),views=[];
+  for(const g of generations){const view=await inspect(join(root,g));if(view)views.push(view);if(views.length===2)break;}
+  assert(views.length,'No verified national event');
+  return views[1]?source.withPrior(views[0],views[1]):views[0];
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const [root,staticFile,out,,cached]=process.argv.slice(2),code=join(resolve(root),'code'),load=f=>import(pathToFileURL(join(code,f)).href);

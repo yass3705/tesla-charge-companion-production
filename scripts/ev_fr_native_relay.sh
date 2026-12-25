@@ -9,7 +9,17 @@ policy="$scriptdir/ev_fr_native_relay_policy.mjs"
 source "$scriptdir/ev_fr_native_control_guard.sh"
 repo=yass3705/tesla-charge-companion-production
 lab=yass3705/tesla-charge-companion-data-lab
-gen=fr-live-national-20261222-01
+# Newest generation that already holds a verified event; a generation still being prepared never hides the previous one.
+newest_generation(){
+  local ref h
+  while IFS= read -r ref; do
+    [[ "$ref" =~ ^refs/heads/ev-fr-national-v2/(fr-live-national-[0-9]{8}-[0-9]{2})$ ]] || continue
+    h=$(relay_gh_read api -H 'Accept: application/vnd.github.raw+json' "repos/$lab/contents/head.json?ref=${ref#refs/heads/}") || return 1
+    if (( $(jq -er .sequence <<< "$h") >= 2 )); then printf '%s\n' "${BASH_REMATCH[1]}"; return 0; fi
+  done < <(relay_gh_read api "repos/$lab/git/matching-refs/heads/ev-fr-national-v2/fr-live-national-" --jq '[.[].ref]|sort|reverse|.[]')
+  return 1
+}
+gen=$(newest_generation)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/artifact"
 official=$(relay_gh_read api "repos/$repo/actions/runs/$up"); printf "%s\n" "$official" > "$work/run.json"
@@ -63,7 +73,7 @@ dispatch(){
 }
 published=$(node "$policy" publication "$work/jobs.json")
 national="$work/artifact/national-no-change.json"
-if [[ ! -f "$national" ]] && jq -e --arg g "$gen" '.schema=="tcc/ev-fr-native-auto-admission/v2" and .generation==$g and .decision=="no-change"' "$admission" >/dev/null; then national="$admission"; fi
+if [[ ! -f "$national" ]] && jq -e '.schema=="tcc/ev-fr-native-auto-admission/v2" and (.generation|startswith("fr-live-national-")) and .decision=="no-change"' "$admission" >/dev/null; then national="$admission"; fi
 choice=$(node "$policy" decision "$admission" "$national" "$published" "" false)
 case "$choice" in
   successful-positive-check-next-backlog|superseded-positive-requalify|bounded-verified-backlog) dispatch "$choice"; exit 0 ;;
@@ -83,9 +93,11 @@ latest_verified(){
   jq -e --arg g "$gen" '.generation==$g and .event=="verified" and .sequence>0' <<< "$h" >/dev/null || return 1
   path=$(jq -er .eventFile <<< "$h"); [[ "$path" =~ ^events/[0-9]{8}\.json$ ]] || return 1
   # Exact admitted collector revision for this journal epoch; the reader independently rechecks its full authority.
-  seq=$(jq -er .sequence <<< "$h"); whead=b3e7908626b35a4e3834743067cdb9649a2b796f
-  if ((seq<=666)); then whead=5544bb1abf654c3dbe123f592f14d84d11064a2e
-  elif ((seq<=677)); then whead=9707a310fed028a49d2b88530af63b4d12b5172a; fi
+  seq=$(jq -er .sequence <<< "$h"); whead=6c89749e43e00dce5ba5eeb0dec0368b9f4d3e0c
+  if [[ "$gen" != fr-live-national-20261222-01 ]]; then :
+  elif ((seq<=666)); then whead=5544bb1abf654c3dbe123f592f14d84d11064a2e
+  elif ((seq<=677)); then whead=9707a310fed028a49d2b88530af63b4d12b5172a
+  elif ((seq<=831)); then whead=b3e7908626b35a4e3834743067cdb9649a2b796f; fi
   run=$(public_file "$path" "$commit" | jq -er .run); [[ "$run" =~ ^[0-9]+$ ]] || return 1
   local meta
   meta=$(relay_gh_read api "repos/$lab/actions/runs/$run") || return 1
@@ -103,7 +115,7 @@ for attempt in 0 1 2 3; do
   require_guard
   if commit=$(latest_verified); then
     terminal=false
-    if public_file state.json "$commit" | jq -e '.stage=="verified" and ((.queue|length)==0 or .stop!=null)' >/dev/null; then terminal=true; fi
+    if public_file state.json "$commit" | jq -e '.stage=="verified" and (.stop!=null or ((.queue|length)==0 and all(.reports[]; .resolution!=null or .attempts>=3 or (.reason|IN("provider_site_graphql_error","provider_page_unverified","connector_detail_unverified")|not))))' >/dev/null; then terminal=true; fi
     choice=$(node "$policy" decision "$admission" "$national" "$published" "$commit" "$terminal")
     if [[ "$choice" == new-official-verified-event ]]; then dispatch "$choice"; exit 0; fi
     if [[ "$choice" == terminal-no-new-event ]]; then echo "No new event and generation terminal/held; relay ends."; exit 0; fi
