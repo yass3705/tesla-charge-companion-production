@@ -154,7 +154,7 @@ class Latest(unittest.TestCase):
         return {c: {k: json.loads(v[0]) for k, v in codes.items()} for c, codes in out.prices.items()}, dict(out.held), fees
 
     def test_ionity_terminals_follow_their_site_and_number(self):
-        plug = lambda n, price, code="", fee=None: {"number": n, "sourceEvseId": code, "pricePerKwhEur": price, "directTariffObservation": {"observedFields": {"blockingFee": fee}}}
+        plug = lambda n, price, code="", fee=None: {"number": n, "sourceEvseId": code, "pricePerKwhEur": price, "blockingFee": fee, "directTariffObservation": {"observedFields": {"blockingFee": fee}}}
         site = lambda name, lat, lon, *plugs: {"uuid": name, "name": "IONITY " + name, "latitude": lat, "longitude": lon, "connectors": list(plugs)}
         doc = {"dataset": "ionity-direct-operated-stations-fr", "country": "FR", "operator": "IONITY", "generatedAt": AT, "locations": [
             site("Est", 47.0, 4.0, plug(1, .39), plug(51, .35), plug(2, .39, "FR*IOY*E400103"), plug(3, .39, fee=1)), site("Ouest", 47.0, 4.002, plug(1, .55)),
@@ -163,7 +163,25 @@ class Latest(unittest.TestCase):
                 place("Y2", "IONITY", "i", ("DC", 350, ["FRIOYE400201"]), lon=4.002)]
         prices, held, _ = self.compiled("ionity", {"ionity_direct_stations_france.json.gz": doc}, rows)
         self.assertEqual({k: v["rules"][0]["pricePerKwh"] for k, v in prices["direct"].items()}, {"FRIOYE400101": .39, "FRIOYE400151": .35, "FRIOYE400201": .55})
-        self.assertEqual(held, {"declared_code_differs": 1, "blocking_fee": 1, "site_not_unique_in_register": 1})
+        self.assertEqual(held, {"declared_code_differs": 1, "blocking_fee_not_settled": 1, "site_not_unique_in_register": 1})
+
+    def test_ionity_blocking_fee_depends_on_the_plug_in_hour(self):
+        euro = lambda v: {"amount": v, "currency": "EUR", "currencySymbol": "€", "displayCurrencyAsSuffix": True}
+        fee = {"from": "06:00", "to": "22:00", "minDuration": 60, "pricePerMinuteGross": euro("0.10"), "maxAmount": euro("49.98")}
+        plug = lambda n, f: {"number": n, "sourceEvseId": "", "pricePerKwhEur": .39, "blockingFee": f, "directTariffObservation": {"observedFields": {"blockingFee": f}}}
+        doc = {"dataset": "ionity-direct-operated-stations-fr", "country": "FR", "operator": "IONITY", "generatedAt": AT, "locations": [
+            {"uuid": "e", "name": "IONITY Est", "latitude": 47.0, "longitude": 4.0, "connectors": [plug(1, fee), plug(2, {**fee, "days": 1}), plug(3, {**fee, "maxAmount": {"amount": "49.98", "currency": "CHF"}})]}]}
+        prices, held, _ = self.compiled("ionity", {"ionity_direct_stations_france.json.gz": doc}, [place("Y1", "IONITY", "i", ("DC", 350, ["FRIOYE400101", "FRIOYE400102", "FRIOYE400103"]))])
+        self.assertEqual(held, {"blocking_fee_not_settled": 2})
+        got = prices["direct"]["FRIOYE400101"]
+        self.assertEqual([(r["start"], r["end"], r["pricePerKwh"], r.get("connectedTimePerMinuteAfterFreeEur"), r.get("connectedTimeFreeMinutes"), r.get("connectedTimeAfterFreeMaximumEur")) for r in got["rules"]],
+                         [("00:00", "06:00", .39, None, None, None), ("06:00", "22:00", .39, .1, 60, 49.98), ("22:00", "24:00", .39, None, None, None)])
+        offer = {"id": "latest-ionity-direct-x", "provider": "IONITY direct", "currency": "EUR", "countries": ["FR"], "verifiedScope": "exact_evse",
+                 "directOperatorOnly": True, "evseIds": ["FRIOYE400101"], "pricing": got, "metadata": {"timeZone": "Europe/Paris"}}
+        lm = loadmotion(AT, .5)
+        ran = f.subprocess.run(["node", "scripts/verify_fr_latest_direct.cjs"], cwd=ROOT, text=True, capture_output=True,
+                               input=json.dumps({"latest": {"country": "FR", "directOffers": [offer], "subscriptionOffers": []}, "loadmotion": lm, "previousLoadmotion": lm}))
+        self.assertEqual(ran.returncode, 0, ran.stderr[-1500:])
 
     def test_powerdot_connector_number_is_the_last_digit(self):
         def plug(number, *elements, **other):

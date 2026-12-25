@@ -26,15 +26,21 @@ CONFIG="v9-production-shell/shell-config.json"
 INDEX="v9-production-shell/index.html"
 SHELL_SCOPE="all_current_public_data_exact_shell_only"
 ENGINE_SCOPE="all_current_public_data_exact_reviewed_engine_only"
-# Served path -> source path in this repository, served SHA-256, reviewed SHA-256 (PR 301).
-REVIEWED_ENGINE_ASSETS={
+# Served path -> source path in this repository, served SHA-256, reviewed SHA-256.
+# One set per engine release, oldest first (PR 301, then the session ceiling).
+REVIEWED_ENGINE_RELEASES=({
  "runtime/assets/v9/data-engine.js":("runtime-overrides/assets/v9/data-engine.js",
   "e58718d0f4d3f6daf79bd8012f7003117a793d8cdde9a02f2e6597d8dca582f2","325dcca1d63a6d1c79af527f519fb64a9c3769e2fe7329efb4b31ffeef063163"),
  "runtime/assets/v9/adapters/direct-offers.js":("runtime-overrides/assets/v9/adapters/direct-offers.js",
   "fce3ba983150edc68a58bb753bdbbc5c58d59c95bc7396b7549e8b5cc2bacb2a","5107738d4c30f96e7525149bad84682a744f62d5683d0d7a7f4c68ae84002c4c"),
  "runtime/assets/v9/browser-loaders.js":("runtime-owned/assets/v9/browser-loaders.js",
   "9fa5e0d6d4e47f140b827275b9069d138c1ddbd87ec222109101c69f569dff54","9ef36f609998060f0d656f80ac9cd67c4fe0be65e8d50492cf4fa3d327bdeb2b"),
-}
+},{
+ "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
+  "fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c","4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58"),
+})
+# The release being prepared.
+REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]
 MANIFEST="manifest.json"
 CONTRACT="runtime-contract.json"
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -78,11 +84,12 @@ def bind_current(public,tip):
             raise ValueError("signed public data bytes differ: "+p)
     return pointer,manifest
 
+def pinned(release):return {p:{"source":s,"old":o,"new":n} for p,(s,o,n) in release.items()}
 def changed_engine(receipt):
     """Exact reviewed module set of this receipt; empty for a shell-only release."""
     changed=receipt.get("changedRuntimeAssets",{})
     if receipt.get("scope")==SHELL_SCOPE and not changed:return {}
-    if receipt.get("scope")!=ENGINE_SCOPE or changed!={p:{"source":s,"old":o,"new":n} for p,(s,o,n) in REVIEWED_ENGINE_ASSETS.items()}:
+    if receipt.get("scope")!=ENGINE_SCOPE or changed not in [pinned(x) for x in (*REVIEWED_ENGINE_RELEASES,REVIEWED_ENGINE_ASSETS)]:
         raise ValueError("release scope is not the exact reviewed engine set")
     return changed
 

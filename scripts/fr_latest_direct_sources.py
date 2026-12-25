@@ -466,6 +466,28 @@ def metres(a, b, c, d):
 IONITY_SITES = {"41e9a6c9-32fa-41b6-9e97-5a83e933d639": "4087", "d346adf6-617e-4b30-a8b9-c7e4fdaab6e6": "4334"}
 
 
+def ionity_price(plug):
+    """Energy, and since December 2026 a fee per connected minute after the first hour, with its own ceiling, owed only when
+    the charge starts within the published hours (IONITY price page: "pour une recharge débutant entre 6h-22h")."""
+    price, fee = energy(plug["pricePerKwhEur"]), plug["directTariffObservation"]["observedFields"].get("blockingFee")
+    if plug.get("blockingFee") != fee:
+        hold("blocking_fee_not_settled")
+    if fee is None:
+        return price
+    if not isinstance(fee, dict):
+        hold("blocking_fee_not_settled")
+    clock = lambda v: re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v))
+    amounts = [fee.get("pricePerMinuteGross") or {}, fee.get("maxAmount") or {}]
+    if (set(fee) != {"from", "to", "minDuration", "pricePerMinuteGross", "maxAmount"} or not clock(fee["from"]) or not clock(fee["to"]) or not "00:00" < fee["from"] < fee["to"]
+            or type(fee["minDuration"]) is not int or not 0 < fee["minDuration"] <= 600 or any(a.get("currency") != "EUR" or not re.fullmatch(r"\d+\.\d+", str(a.get("amount"))) for a in amounts)):
+        hold("blocking_fee_not_settled")
+    perminute, maximum = money(float(amounts[0]["amount"]), 2), money(float(amounts[1]["amount"]), 200)
+    late = {"connectedTimeFreeMinutes": fee["minDuration"], "connectedTimePerMinuteAfterFreeEur": perminute, "connectedTimeAfterFreeMaximumEur": maximum}
+    windows = [("00:00", fee["from"], {}), (fee["from"], fee["to"], late), (fee["to"], "24:00", {})]
+    return {"type": "rules", "timeZone": "Europe/Paris", "priceSelectionBasis": "session_start_local_time",
+            "rules": [{**price["rules"][0], "scope": "timeWindow", "start": a, "end": b, **extra} for a, b, extra in windows]}
+
+
 def ionity(files, out):
     """IONITY publishes its terminals by site and number; the register code is FRIOYE + site + two-digit number."""
     doc = load(files["ionity_direct_stations_france.json.gz"])
@@ -498,10 +520,11 @@ def ionity(files, out):
             declared = key(plug["sourceEvseId"] or "")
             if declared and declared != code:
                 out.held["declared_code_differs"] += 1
-            elif plug.get("blockingFee") is not None or plug["directTariffObservation"]["observedFields"].get("blockingFee") is not None:
-                out.held["blocking_fee"] += 1
             else:
-                out.exact(code, energy(plug["pricePerKwhEur"]), doc["generatedAt"])
+                try:
+                    out.exact(code, ionity_price(plug), doc["generatedAt"])
+                except Held as reason:
+                    out.held[str(reason)] += 1
 
 
 def powerdot(files, out):

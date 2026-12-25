@@ -88,8 +88,20 @@ class ExactShell(unittest.TestCase):
                 with patch("prepare_exact_shell_data.REVIEWED_ENGINE_ASSETS",pins),self.assertRaises(ValueError):
                     prepare(original,public,live,bridge,"2026-12-24-r2","a"*40,{"id":1},root/"out",root/"repo")
     def test_reviewed_pins_match_the_repository(self):
-        from prepare_exact_shell_data import REVIEWED_ENGINE_ASSETS
+        from prepare_exact_shell_data import REVIEWED_ENGINE_RELEASES
         repo=pathlib.Path(__file__).resolve().parents[1]
-        self.assertEqual(len(REVIEWED_ENGINE_ASSETS),3)
-        for source,_,after in REVIEWED_ENGINE_ASSETS.values():self.assertEqual(sha((repo/source).read_bytes()),after)
+        self.assertEqual([len(r) for r in REVIEWED_ENGINE_RELEASES],[3,1])
+        latest={source:after for release in REVIEWED_ENGINE_RELEASES for source,_,after in release.values()}
+        for source,after in latest.items():self.assertEqual(sha((repo/source).read_bytes()),after)
+    def test_releases_add_up_on_the_last_full_build(self):
+        from prepare_exact_shell_data import REVIEWED_ENGINE_RELEASES as R,pinned
+        from tcc_shell_only_release import engine_state
+        base={"run":1,"head":"b"*40};pin={"receipt":{"sourceArtifact":{"workflow_run":{"id":9,"head_sha":"c"*40}}}}
+        self.assertEqual(engine_state(pin,{}),({"run":9,"head":"c"*40},{}))
+        self.assertEqual(engine_state({**pin,"engineBase":base},pinned(R[0])),(base,pinned(R[0])))
+        both={**pinned(R[0]),**pinned(R[1])}
+        self.assertEqual(engine_state({**pin,"engineBase":base,"engineReleases":2},pinned(R[1])),(base,both))
+        self.assertEqual(engine_state({**pin,"engineBase":base,"engineReleases":2},{}),(base,both))
+        for bad,changed in (({"engineBase":base,"engineReleases":2},pinned(R[0])),({"engineReleases":1},pinned(R[0])),({"engineBase":base,"engineReleases":3},{}),({},pinned(R[0]))):
+            with self.assertRaises(ValueError):engine_state({**pin,**bad},changed)
 if __name__=="__main__":unittest.main()

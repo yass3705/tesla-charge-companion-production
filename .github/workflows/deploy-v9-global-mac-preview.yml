@@ -14,6 +14,7 @@ on:
       - "tests/v9-strict-ranking.test.mjs"
 
       - "tests/v9-pricing-time-zone.test.mjs"
+      - "tests/v9-session-maximum.test.mjs"
       - "tests/v9-tariff-lanes.test.mjs"
       - "tests/v9-ocpi-component-coverage.test.mjs"
       - "tests/v9-congestion-soc80.test.mjs"
@@ -695,6 +696,7 @@ jobs:
           TCC_STABLE_ROOT=stable node production/tests/france-irve-power-units.test.mjs dist/v9-global-preview
           node production/tests/v9-common-station-links.test.mjs
           node production/tests/v9-pricing-time-zone.test.mjs
+          if [[ -f production/tests/v9-session-maximum.test.mjs ]]; then node --test production/tests/v9-session-maximum.test.mjs; fi
           node production/tests/v9-spie-neuilly-post-charge.test.mjs
           node production/tests/v9-applied-tariff-description.test.mjs
           node production/tests/v9-tariff-lanes.test.mjs

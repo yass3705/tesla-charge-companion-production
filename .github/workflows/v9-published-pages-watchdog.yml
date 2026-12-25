@@ -62,7 +62,7 @@ jobs:
           plan=$(python scripts/tcc_shell_only_release.py --expected-deploy "$deploy" --check-archive)
           jq -e --slurpfile r "$record" '.engine==$r[0].receipt.newEngine and .bridgeCommit==$r[0].deployHead and
             .engineCommit==($r[0].engineBase.head // $r[0].receipt.sourceArtifact.workflow_run.head_sha) and
-            (.engineAssets|length)==(($r[0].receipt.changedRuntimeAssets // {})|length)' <<<"$plan"
+            (.engineAssets|length)>=(($r[0].receipt.changedRuntimeAssets // {})|length)' <<<"$plan"
           if python scripts/tcc_shell_only_release.py --expected-deploy "$prep"; then
             echo "Preparation run was incorrectly trusted as a deployment" >&2; exit 1
           fi
