@@ -17,6 +17,7 @@ from retain_atlante_latest import retain as retain_atlante
 from retain_lidl_plus_latest import retain as retain_lidl_plus
 from retain_belib_latest import retain as retain_belib
 from stage_electra_scoped import preserve as preserve_electra_scopes
+from retain_electra_latest import retain as retain_electra_latest
 from retain_electra_hold_requalification import retain as retain_electra_hold_requalification
 from retain_electra_local_hold import retain as retain_electra_local_hold
 from retain_electra_native_positive import retain as retain_electra_native_positive
@@ -29,6 +30,7 @@ from retain_plenitude_latest import retain as retain_plenitude
 from retain_zunder_latest import retain as retain_zunder
 from retain_fr_latest_direct import retain as retain_fr_latest
 from retain_swiss_national import retain as retain_swiss_national
+from retain_germany_national import retain as retain_germany_national
 from retain_official_cards import retain as retain_official_cards
 from retain_electra_direct_energy import retain as retain_electra_direct
 from reve_source_receipt import FOOTER, row_for as reve_row, matched as reve_matched, replace_row as replace_reve_row, validate as validate_reve_footer, encode as encode_reve_footer
@@ -186,10 +188,19 @@ def writer(target, source, *, delta=False):
             if swiss_report:
                 print(json.dumps({'swissNationalRetention':swiss_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
+            germany_report=retain_germany_national(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in germany_report.items()})
+            if germany_report:
+                print(json.dumps({'germanyNationalRetention':germany_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
             cards_report=retain_official_cards(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in cards_report.items()})
             if cards_report:
                 print(json.dumps({'officialTariffCardsRetention':cards_report},separators=(',',':')))
+        if old:
+            electra_latest_report=retain_electra_latest(target,source,old,manifest)
+            if electra_latest_report:
+                print(json.dumps({'electraLatestRetention':electra_latest_report},separators=(',',':')))
         if old:
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:

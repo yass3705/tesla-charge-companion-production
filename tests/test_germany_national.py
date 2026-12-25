@@ -1,0 +1,132 @@
+import gzip, json, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import stage_germany_national as g
+from build_germany_runtime_tiles import canonical_bytes
+from retain_germany_national import retain
+from stage_verified_uk_pcpr import encode, sha
+
+AT = "2026-12-25T04:30:00Z"
+AC, DC = ("IEC_62196_T2", "AC_3_PHASE", 22000), ("IEC_62196_T2_COMBO", "DC", 150000)
+
+
+def tariff(*parts, tax="NO"):
+    """Each part: (type, price[, from second[, to second]])."""
+    rows = [{"price_components": [{"type": t, "price": p, **({"tax_included": tax == "YES", "taxes": [{"name": "VAT", "percentage": "19"}]} if tax else {})}],
+             **({"restrictions": dict(zip(("min_duration", "max_duration"), rest))} if rest else {})} for t, p, *rest in parts]
+    return {"currency": "EUR", "elements": rows, **({"tax_included": tax} if tax else {})}
+
+
+def place(ref, lat, operator, *evses, **more):
+    return {"original_id": ref, "name": ref, "address": "Weg 1", "city": "Ulm", "postal_code": "89073", "coordinates": [lat, 10.0], "operator": {"name": operator},
+            "evses": [{"id": e, "connectors": [{"standard": s, "type": t, "power": kw}]} for e, (s, t, kw) in evses], **more}
+
+
+def feed(tariffs, places, **links):
+    return {"name": "x", "offer": "https://mobilithek.info/offers/1", "licence": "cc-zero", "updatedAt": AT, "tariffs": tariffs, "locations": places,
+            "links": [{"tariff": t, "audience": "AD_HOC_PAYMENT", "evses": e} for t, e in links.items()]}
+
+
+def document():
+    return {"retrievedAt": AT, "feeds": {
+        "datex2_enbw": feed({"fast": tariff(("ENERGY", .64705882), ("TIME", 12.10084034, 1800)), "slow": tariff(("ENERGY", .57142857), ("TIME", 6.05042017, 7200))},
+                            [place("1", 48.0, "ENBW", ("DE*EBW*E1*1", DC), ("DE*EBW*E1*2", AC))], fast=["DE*EBW*E1*1"], slow=["DE*EBW*E1*2"]),
+        "datex2_chargecloud": feed({"day": tariff(("ENERGY", .49), ("TIME", 4.8, 14460), ("TIME", 4.8, 14460), ("TIME", 0), ("TIME", 0), tax=None),
+                                    "night": tariff(("ENERGY", .49), ("TIME", 6, 14460), ("TIME", 6, 14460), *[("TIME", 0)] * 6, tax=None),
+                                    "cap": tariff(("FLAT", 1), ("ENERGY", .45), ("TIME", 0), ("TIME", 4.8, 14400), ("TIME", 0, 27900), tax=None)},
+                                   [place("2", 48.1, "Stadtwerke Stuttgart GmbH", ("DE*SWS*E1", AC)), place("3", 48.2, "Stadtwerke Bonn", ("DE*BON*E1", AC)), place("4", 48.5, "ecowerk", ("DE*ECO*E1", AC))],
+                                   day=["DE*SWS*E1"], night=["DE*BON*E1"], cap=["DE*ECO*E1"]),
+        "datex2_e_clearing_net": feed({"ac": tariff(("ENERGY", .403), ("TIME", 0), ("FLAT", 0)), "dc": tariff(("ENERGY", .504), ("TIME", 0), ("FLAT", 0))},
+                                      [place("5", 48.3, "Ladenetz", ("DESWDE1", AC), ("DESWDE2", DC), owner="Stadtwerke Düsseldorf AG")], ac=["DESWDE1", "DESWDE2"], dc=["DESWDE1", "DESWDE2"]),
+        "datex2_ecomovement": feed({"two": tariff(("ENERGY", .4), ("ENERGY", .5)), "other": tariff(("ENERGY", .9))},
+                                   [place("6", 48.4, "Mer Germany", ("DE*MER*E1", AC)), place("7", 48.0, "ENBW", ("DE*EBW*E1*1", DC)), place("8", 48.6, "Tesla", ("DE*TSL*E1", DC))], two=["DE*MER*E1"], other=["DE*EBW*E1*1", "DE*TSL*E1"])}}
+
+
+def site(ident, lat, operator, evses=(), points=2, kw=150.0):
+    return {"id": ident, "countryCode": "DE", "operator": operator, "coordinates": {"latitude": lat, "longitude": 10.0}, "evseIds": list(evses), "sourceStationIds": ["bnetza:" + ident], "declaredChargePoints": points,
+            "maxConnectionPowerKw": kw, "service": {"state": "unknown"}, "pricing": {"rankable": False}}
+
+
+STORED = {"countryCode": "DE", "dataset": "x", "sites": [site("a", 48.0, "EnBW mobility+ AG und Co.KG"), site("b", 48.0001, "Allego GmbH"), site("c", 48.1002, "Stadtwerke Stuttgart GmbH", points=1, kw=22.0),
+          site("d", 48.2, "Stadt Bonn", ["DEBONE1"], 1, 22.0), site("e", 48.3, "Stadtwerke Düsseldorf AG"), site("f", 48.4015, "Mer Germany GmbH")]}
+
+
+class Germany(unittest.TestCase):
+    def test_prices_go_to_exact_points(self):
+        sites, made, summary = g.compile_germany(document(), STORED)
+        by = {e: o for o in made["directOffers"] for e in o["evseIds"]}
+        rule = lambda e: by[e]["pricing"]["rules"][0]
+        self.assertEqual(rule("DE*EBW*E1*1"), {"scope": "allDay", "pricePerKwh": .77, "connectedTimeFreeMinutes": 30, "connectedTimePerMinuteAfterFreeEur": .24})
+        self.assertEqual((rule("DE*EBW*E1*2")["pricePerKwh"], by["DE*EBW*E1*2"]["connectorKinds"], by["DE*EBW*E1*2"]["provider"]), (.68, ["AC"], "EnBW"))
+        self.assertEqual(rule("DE*SWS*E1"), {"scope": "allDay", "pricePerKwh": .49, "connectedTimeFreeMinutes": 240, "connectedTimePerMinuteAfterFreeEur": .08})
+        self.assertEqual((by["DEBONE1"]["pricing"]["postChargeFeeUnknown"], rule("DEBONE1")), (True, {"scope": "allDay", "pricePerKwh": .49}))
+        self.assertEqual(by["DE*ECO*E1"]["pricing"]["verifiedTimeBands"], [.45, [[0, 1440, 14400, 4.8, 27900]], 1])
+        self.assertEqual([(rule(e)["pricePerKwh"], by[e]["provider"]) for e in ("DESWDE1", "DESWDE2")], [(.48, "Stadtwerke Düsseldorf AG"), (.6, "Stadtwerke Düsseldorf AG")])
+        self.assertFalse({"DE*MER*E1", "DE*TSL*E1"} & set(by))
+        self.assertEqual(g.engine_check(made, document()), {"prices": 7})
+        by["DE*SWS*E1"]["pricing"]["rules"][0]["pricePerKwh"] = .39
+        with self.assertRaises((ValueError, StopIteration)):
+            g.engine_check(made, document())
+
+    def test_stations(self):
+        sites, _, summary = g.compile_germany(document(), STORED)
+        by = {s["id"]: s for s in sites}
+        self.assertEqual((by["a"]["evseIds"], by["a"]["nativeConnectorProfiles"]["DE*EBW*E1*2"]), (["DE*EBW*E1*1", "DE*EBW*E1*2"], {"kind": "AC", "powerKw": 22}))
+        self.assertEqual((by["b"], by["d"]["evseIds"], by["f"]), (STORED["sites"][1], ["DEBONE1"], STORED["sites"][5]))
+        self.assertEqual(summary["locations"], {"charging point already served": 1, "new station": 1, "same operator 100 to 250 m away: left out": 1, "same operator, same place": 3})
+        [new] = [s for s in sites if s["id"].startswith("afir:")]
+        self.assertEqual((new["operator"], new["evseIds"]), ("ecowerk", ["DE*ECO*E1"]))
+        again, _, second = g.compile_germany(document(), {**STORED, "sites": sites})
+        self.assertEqual((again, second["newStations"]), (sites, 0))
+
+    def test_refusals(self):
+        refuse = lambda text, t, uid="datex2_ecomovement": self.assertRaisesRegex(g.Unsupported, text, g.pricing, t, uid)
+        refuse("no energy price", tariff(("FLAT", 0), ("TIME", 0)))
+        refuse("depends on the hour", tariff(("ENERGY", .3), ("ENERGY", .5)))
+        refuse("tax basis", tariff(("ENERGY", .5), tax=None))
+        refuse("without type", tariff(("ENERGY", .5), (None, 7.2)))
+        refuse("implausible", tariff(("ENERGY", 45)))
+        refuse("currency", {**tariff(("ENERGY", .5)), "currency": "CHF"})
+        self.assertTrue(g.pricing(tariff(("ENERGY", .5), ("TIME", 6, 14400), ("TIME", 0, 14400)), "datex2_wirelane")["postChargeFeeUnknown"])
+        _, made, _ = g.compile_germany(document(), STORED)
+        small = document()
+        del small["feeds"]["datex2_chargecloud"], small["feeds"]["datex2_enbw"]
+        with self.assertRaisesRegex(ValueError, "too small"):
+            g.compile_germany(small, STORED, made)
+
+    def tree(self, root):
+        files = {g.ALL: gzip.compress(canonical_bytes(STORED)), **g.tiles(STORED["sites"], {"schemaVersion": 1, "tileSizeDegrees": .5}), g.RENEWALS: encode({"sources": [{"id": "x", "countries": ["DE"]}]}), g.REGISTRY: encode({"sources": [{"id": "x"}]})}
+        for p, b in files.items():
+            (root / p).parent.mkdir(parents=True, exist_ok=True)
+            (root / p).write_bytes(b)
+        raw = encode({"engine": "e" * 64, "nativeDailyReceipts": {"DE": {}}, "files": {p: sha(b) for p, b in files.items()}})
+        (root / g.DATA).write_bytes(raw)
+        (root / g.POINTER).write_bytes(encode({"revision": "a" * 40, "manifestSha256": sha(raw)}))
+        return files
+
+    def test_publication_then_global_rebuild(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(g, "newest", return_value=(document(), {"id": 9, "workflow_run": {"id": 7}})):
+            root = Path(folder)
+            old = self.tree(root)
+            (files, manifest, _, _), report = g.compiled(root, "e" * 64)
+            self.assertEqual(report["decision"], "accepted")
+            self.assertTrue({g.ALL, g.INDEX, g.OFFERS, g.REGISTRY, g.RENEWALS} <= set(files))
+            self.assertEqual(json.loads(files[g.REGISTRY])["sources"][-1], g.ROUTE)
+            rebuilt = {**{p: sha(b) for p, b in old.items()}, g.ALL: manifest["files"][g.ALL]}
+            kept = retain(root, manifest["files"], rebuilt, files.get)
+            self.assertEqual(set(kept), {g.OFFERS, g.REGISTRY, g.RENEWALS})
+            self.assertEqual((root / g.OFFERS).read_bytes(), files[g.OFFERS])
+            with self.assertRaisesRegex(ValueError, "digest|not kept"):
+                retain(root, manifest["files"], {p: sha(b) for p, b in old.items()}, files.get)
+            for p, b in files.items():
+                (root / p).write_bytes(b)
+            raw = encode(manifest)
+            (root / g.DATA).write_bytes(raw)
+            (root / g.POINTER).write_bytes(encode({"revision": "b" * 40, "manifestSha256": sha(raw)}))
+            self.assertEqual(g.compiled(root, "e" * 64)[1]["decision"], "unchanged")
+
+
+if __name__ == "__main__":
+    unittest.main()
