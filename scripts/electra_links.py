@@ -4,6 +4,7 @@ Rules asked for by the project owner on 2026-12-25, for points that no exact cod
   code_variant        the two codes differ by a trailing connector number, at the same place
   same_station        other codes of the location are in that very station
   operator_and_place  same operator, same spot, same kinds of connector and same top power
+A location with two tariffs also needs to know which connector pays which: see price_use, by_use and by_order.
 Two operator names are the same network when exact codes or repeated coincidences of place and equipment confirm it.
 Measured on the 32,000 locations whose codes are all known: the price found this way is the right one 99.9 % of the time.
 """
@@ -22,6 +23,24 @@ label = lambda x: re.sub("[^A-Z0-9]", "", fold(x))
 words = lambda *x: {w for v in x for w in re.split("[^A-Z0-9]+", fold(v)) if len(w) >= 3 and w not in STOP}
 band = lambda kw: round(kw) if kw < 30 else round(kw / 10) * 10
 same_power = lambda a, b: abs(a - b) <= max(2, .12 * max(a, b))
+
+
+def variant(u, c):
+    """The two codes differ by a trailing connector number."""
+    a, b = sorted((u, c), key=len)
+    return len(a) >= 8 and len(b) - len(a) <= 3 and b.startswith(a) and b[len(a):].isdigit()
+
+
+def explained(unknown, links, known):
+    """unknown code of a location -> profile of the linked register code, when the link tells which connector it is."""
+    if links and all(rule == 2 for rule, _ in links.values()):
+        return dict.fromkeys(unknown)  # same kinds and same top power were required of the whole location
+    out = {}
+    for u in unknown:
+        profiles = {known[c]["profile"] for c, (rule, _) in links.items() if rule == 0 and variant(u, c)}
+        if len(profiles) == 1 and None not in profiles:
+            out[u] = profiles.pop()
+    return out
 
 
 def metres(a, b, c, d):
@@ -88,7 +107,7 @@ class Links:
         free = lambda s: [c for c in s["points"] if c not in self.claimed]
         for d, s in around:
             for c in free(s):
-                if any(len(a) >= 8 and len(b) - len(a) <= 3 and b.startswith(a) and b[len(a):].isdigit() for u in unknown for a, b in (sorted((u, c), key=len),)):
+                if any(variant(u, c) for u in unknown):
                     out.setdefault(c, (0, d))
         own = {id(s): (d, s) for d, s in around if any(c in p["exact"] for c in s["points"])}
         for d, s in own.values():
@@ -109,16 +128,30 @@ class Links:
         return {p["id"]: found for p in self.places if (found := self.candidates(p))}
 
 
-def price_use(places, known, compiled, content, plain, key, network):
-    """(network, price) -> how many places charge this one price on each kind of connector, and on each kind and power."""
+def family(codes):
+    """The code prefix of a location: one brand often gathers local networks that each have their own prices."""
+    return Counter(c[:5] for c in codes).most_common(1)[0][0] if codes else None
+
+
+def price_use(places, known, compiled, content, plain, key, network, linked=None):
+    """(network, price) -> the kind of connector, and the kind and power, on which places charge this one price; the kind
+    is also learned for (network, code prefix, price)."""
     kinds, powers = defaultdict(Counter), defaultdict(Counter)
     for p in places:
         prices = {fingerprint(t, compiled, content, plain) for t in p.get("chargeTariffs") or []}
-        profiles = [(known.get(key(e.get("evseId"))) or {}).get("profile") for e in p.get("evses") or []]
+        codes, links = [key(e.get("evseId")) for e in p.get("evses") or []], (linked or {}).get(p["id"], {})
+        profiles = [(known.get(c) or {}).get("profile") for c in codes]
+        if len(prices) == 1 and None not in prices and links and None in profiles:
+            # A connector number more or less: the linked code tells the kind, for the local network only.
+            clear = explained([c for c in codes if c not in known], links, known)
+            local = {(known[c]["profile"] if c in known else clear.get(c) or (None,))[0] if c not in known or known[c]["profile"] else None for c in codes}
+            if len(local) == 1 and None not in local:
+                kinds[network(p), family([*links, *(c for c in codes if c in known)]), *prices][local.pop()] += 1
         if len(prices) == 1 and None not in prices and profiles and all(profiles):
             at = network(p), *prices
             if len({k for k, _ in profiles}) == 1:
                 kinds[at][profiles[0][0]] += 1
+                kinds[network(p), family(codes), *prices][profiles[0][0]] += 1
             if len({(k, band(w)) for k, w in profiles}) == 1:
                 powers[at][profiles[0][0], band(profiles[0][1])] += 1
     settle = lambda seen: {a: k for a, n in seen.items() for k, m in n.most_common(1) if m >= USES and m / sum(n.values()) >= SHARE}
@@ -130,7 +163,25 @@ def fingerprint(tariff, compiled, content, plain):
     return repr(plain(pricing)) if pricing else None
 
 
-def by_use(place, profiles, present, use, compiled, content, plain, network):
+def by_order(place, profiles, present, reference, compiled, content, plain):
+    """profile -> (tariff, proof): of two tariffs, the dearer one is on the kind of connector that is dearer at this very
+    station in Electroverse. reference: kind -> the energy prices read there. Checked on some 2,000 stations whose answer was
+    also known by another proof (25 December 2026): 9,287 comparisons, no contradiction."""
+    tariffs = {fingerprint(t, compiled, content, plain): t for t in place.get("chargeTariffs") or []}
+    if None in tariffs or len(tariffs) != 2 or present != {"AC", "DC"} or any(len(reference.get(k) or ()) != 1 for k in present):
+        return {}
+    low, high = sorted(tariffs.values(), key=lambda t: energy(compiled[content(t)]))
+    slow, fast = (next(iter(reference[k])) for k in ("AC", "DC"))
+    if slow == fast or energy(compiled[content(low)]) == energy(compiled[content(high)]):
+        return {}
+    return {p: (high if (p[0] == "DC") == (fast > slow) else low, "same_price_order_as_electroverse_here") for p in profiles if p}
+
+
+def energy(pricing):
+    return max(r.get("pricePerKwh") or 0 for r in pricing["rules"])
+
+
+def by_use(place, profiles, present, use, compiled, content, plain, network, prefix=None):
     """profile -> (tariff, proof) when the use of each price elsewhere in the network tells the tariffs of a location apart."""
     tariffs = {fingerprint(t, compiled, content, plain): t for t in place.get("chargeTariffs") or []}
     if None in tariffs or len(tariffs) < 2:
@@ -138,8 +189,11 @@ def by_use(place, profiles, present, use, compiled, content, plain, network):
     kinds, powers = use
     real, out, name = {p for p in profiles if p}, {}, network(place)
     if present == {"AC", "DC"}:
-        owns = {k: [f for f in tariffs if kinds.get((name, f)) == k] for k in present}
-        left = [f for f in tariffs if (name, f) not in kinds]
+        seen = {f: {kinds.get((name, f)), kinds.get((name, prefix, f))} - {None} for f in tariffs}
+        if any(len(k) > 1 for k in seen.values()):
+            return {}
+        owns = {k: [f for f in tariffs if seen[f] == {k}] for k in present}
+        left = [f for f in tariffs if not seen[f]]
         if len(left) == 1 and len(tariffs) == 2 and None not in profiles:
             [first] = [k for k in present if owns[k]]
             if len({band(w) for k, w in real if k == first}) > 1:
@@ -147,8 +201,8 @@ def by_use(place, profiles, present, use, compiled, content, plain, network):
             owns[({"AC", "DC"} - {first}).pop()] = left
         elif left:
             [low, high] = sorted(tariffs, key=lambda f: tariffs[f].get("currentPricePerKwh") or 0) if len(tariffs) == 2 else (None, None)
-            energy = [tariffs[f].get("currentPricePerKwh") or 0 for f in (low, high) if f]
-            if label(name) in FAST_DEARER and None not in profiles and len({(k, band(w)) for k, w in real}) == 2 and energy and 0 < energy[0] < energy[1]:
+            cost = [tariffs[f].get("currentPricePerKwh") or 0 for f in (low, high) if f]
+            if label(name) in FAST_DEARER and None not in profiles and len({(k, band(w)) for k, w in real}) == 2 and cost and 0 < cost[0] < cost[1]:
                 return {p: (tariffs[high if p[0] == "DC" else low], "dearer_tariff_on_fast_charging") for p in real}
             return {}
         if all(len(v) == 1 for v in owns.values()):

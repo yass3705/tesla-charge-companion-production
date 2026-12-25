@@ -115,3 +115,94 @@ def charge_pass(payload, evidence):
                        "metadata":{"collectedAt": evidence["generatedAt"], "timeZone":"Europe/Paris"},
                        "pricing":{**direct["pricing"], "rules":[{**rule, "pricePerKwh":rate}]}})
     return result
+
+
+def cells(tariff):
+    """(clock segments, duration limits, price(dimension, segment, tier)): the first element that applies gives the price."""
+    if tariff.get("currency") != "EUR":
+        return
+    elements = []
+    for element in tariff.get("elements") or []:
+        limits = {k: v for k, v in (element.get("restrictions") or {}).items() if v not in (None, [], "")}
+        if set(limits) - {"startTime", "endTime", "minDuration", "maxDuration"}:
+            return
+        start, end = minute(limits.get("startTime", "00:00")) % 1440, minute(limits.get("endTime", "24:00")) or 1440
+        low, high = limits.get("minDuration") or 0, limits.get("maxDuration")
+        if start == end or type(low) is not int or low < 0 or high is not None and (type(high) is not int or high <= low):
+            return
+        prices = {}
+        for part in element.get("priceComponents") or []:
+            kind, price = part.get("type"), part.get("price")
+            if set(part) - {"type", "price"} or kind not in ("ENERGY", "FLAT", "TIME", "PARKING_TIME") or kind in prices or type(price) not in (int, float) or not math.isfinite(price) or price < 0:
+                return
+            prices[kind] = price
+        elements.append((start, end, low, math.inf if high is None else high, prices, set()))
+    clock = sorted({0, *(x % 1440 for e in elements for x in e[:2])})
+    tiers = sorted({0, *(x for e in elements for x in e[2:4] if x < math.inf)})
+    table = {}
+    for a in clock:
+        for t in tiers:
+            for kind in ("ENERGY", "FLAT", "TIME", "PARKING_TIME"):
+                for start, end, low, high, prices, used in elements:
+                    if kind in prices and (start <= a < end if start < end else a >= start or a < end) and low <= t < high:
+                        table[kind, a, t] = prices[kind]
+                        used.add(kind)
+                        break
+    # An element that never applies means that the order is not the one read here.
+    if any(set(prices) - used for *_, prices, used in elements):
+        return
+    return clock, tiers, lambda kind, a, t: table.get((kind, a, t), 0)
+
+
+def exact_pricing(tariff):
+    """Engine pricing of a tariff whose fees depend on the connection time, or None. What the served engine cannot compute
+    exactly (long sessions of some grids) matches no rule: it stays without a total, never with an approximate one."""
+    try:
+        grid = cells(tariff)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return
+    if not grid:
+        return
+    clock, tiers, price = grid
+    if any(price(k, a, t) != price(k, a, 0) for k in ("ENERGY", "FLAT") for a in clock for t in tiers):
+        return
+    energies, flats = {price("ENERGY", a, 0) for a in clock}, {price("FLAT", a, 0) for a in clock}
+    if 0 in energies and len(energies) > 1 or tariff.get("currentPricePerKwh") not in (None, *energies):
+        return
+    if energies == {0} and any(not price("FLAT", a, 0) and not price("TIME", a, t) for a in clock for t in tiers):
+        return  # no energy price and a free moment: the grid is incomplete, not free
+    fees = {a: [(price("TIME", a, t), price("PARKING_TIME", a, t)) for t in tiers] for a in clock}
+    joined = lambda same: spans(clock, same)
+    text = lambda n: f"{n // 60:02}:{n % 60:02}"
+    def rule(start, end, energy, flat, charge=0, idle=0, **more):
+        return {"scope": "allDay" if (start, end) == (0, 1440) else "timeWindow", "start": text(start), "end": text(end), "billing": "minute" if not energy and charge else "kwh", "currency": "EUR",
+                "pricePerKwh": energy, "chargePerMinute": round(charge / 60, 6), "connectionFee": flat, "idlePerMinute": round(idle / 60, 6), "congestionTimePerMinute": 0, "congestionStartSoc": 80,
+                "congestionThresholdSource": "default_soc80", "ocpiCongestionDurationBands": [], "afterMinutesRate": 0, "afterMinutesThreshold": 0, "afterMinutesComponent": None, "days": None, "ocpiDurationBands": [], **more}
+    if len(energies) == len(flats) == 1 and all(x == y for row in fees.values() for x, y in row):
+        bands = [[start, end, t, fees[a][i][0], (tiers + [None])[i + 1]] for i, t in enumerate(tiers) for a, start, end in joined(lambda a: fees[a][i]) if fees[a][i][0]]
+        if not bands:
+            return
+        [energy], [flat], first = energies, flats, bands[0]
+        return {"type": "rules", "rules": [rule(0, 1440, energy, flat, afterMinutesRate=round(first[3] / 60, 6), afterMinutesThreshold=round(first[2] / 60), afterMinutesComponent="CONNECTED_TIME")],
+                "verifiedTimeBands": [energy, bands, flat]}
+    rules = []
+    for i, low in enumerate(tiers):
+        limits = {**({"minDurationMinutes": low / 60} if low else {}), **({"maxDurationMinutes": tiers[i + 1] / 60} if i + 1 < len(tiers) else {})}
+        for a, start, end in joined(lambda a: (price("ENERGY", a, 0), price("FLAT", a, 0), fees[a][:i + 1])):
+            row, base = fees[a][:i + 1], (start, end, price("ENERGY", a, 0), price("FLAT", a, 0))
+            free = next((n for n, x in enumerate(row) if any(x)), 0)
+            if len(set(row)) == 1:
+                rules.append(rule(*base, *row[0], **limits))
+            elif len(set(row[free:])) == 1 and row[i][0] == row[i][1]:
+                rules.append(rule(*base, **limits, connectedTimeFreeMinutes=tiers[free] / 60, connectedTimePerMinuteAfterFreeEur=round(row[i][0] / 60, 6)))
+            elif not i:
+                return
+    return {"type": "rules", "rules": rules, "ocpiFirstMatch": True}
+
+
+def spans(clock, same):
+    """(a clock point, start, end) of the consecutive segments that share one value, across midnight too."""
+    starts = [a for i, a in enumerate(clock) if same(a) != same(clock[i - 1])]
+    if not starts:
+        return [(clock[0], 0, 1440)]
+    return [(a, a, (starts + starts)[i + 1] or 1440) for i, a in enumerate(starts)]

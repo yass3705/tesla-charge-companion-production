@@ -1,4 +1,4 @@
-import gzip, json, sys, tempfile, unittest
+import gzip, json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,6 +103,50 @@ class Electra(unittest.TestCase):
         self.assertFalse(any(e.startswith("FRTWN") for t in build([], places[1:])[0].values() for o in t for e in o["evseIds"]))
         # Two locations claiming one point at two prices: no price.
         self.assertNotIn("FRREVE12345", {e for t in build([], [*places, place("rival", 47.0, ["FR*REV*E12345*1"], FAST)])[0].values() for o in t for e in o["evseIds"]})
+
+    def test_two_tariffs_told_by_the_local_network_or_by_electroverse(self):
+        x, y = tariff("x", .3), tariff("y", .6)
+        rows = [station(f"L{i}", 45 + i / 10, (*AC, [f"FRBE3E1{i}"])) for i in range(4)] + [station("LM", 45.5, (*AC, ["FRBE3E2001"]), (*DC, ["FRBE3E2002"])), station("Z", 45.6, (*DC, ["FRZZZE1"]), (*AC, ["FRZZZE2"]))]
+        # The brand charges the same price on fast charging elsewhere.
+        rows += [station(f"F{i}", 46 + i / 10, (*DC, [f"FRXXXE1{i}"])) for i in range(4)]
+        places = [*(place(f"l{i}", 45 + i / 10, [f"FR*BE3*E1{i}*1"], x, cpo="Alize") for i in range(4)),
+                  place("two", 45.5, ["FR*BE3*E2001*1", "FR*BE3*E2002*1", "FR*BE3*E2002*2"], x, y, plugs=BOTH, cpo="Alize"), place("z", 45.6, ["FR*ZZZ*E1", "FR*ZZZ*E2"], x, y, plugs=BOTH, cpo="Other")]
+        elsewhere = [place(f"f{i}", 46 + i / 10, [f"FR*XXX*E1{i}"], x, plugs=BOTH[:1], cpo="Alize") for i in range(4)]
+        def prices(reference=None, there=places):
+            made, _, summary = s.compile_electra(there, {p["id"]: AT for p in there}, rows, [], reference)
+            return {o["evseIds"][0]: (o["pricing"]["rules"][0]["pricePerKwh"], o["metadata"]["tariffAttributionEvidence"]) for t in made.values() for o in t}
+        by = prices()
+        self.assertEqual({c: by[c][0] for c in ("FRBE3E2001", "FRBE3E2002")}, {"FRBE3E2001": .3, "FRBE3E2002": .6})
+        self.assertNotIn("FRZZZE1", by)
+        self.assertNotIn("FRBE3E2001", prices(there=[*places, *elsewhere]))
+        order = "same_price_order_as_electroverse_here"
+        # The dearer tariff goes where Electroverse is dearer, on slow charging too.
+        for ac, dc, slow, fast in ((.4, .7, .3, .6), (.7, .4, .6, .3)):
+            by = prices({"FRZZZE1": dc, "FRZZZE2": ac})
+            self.assertEqual((by["FRZZZE1"], by["FRZZZE2"]), ((fast, order), (slow, order)))
+        # Same price there, or one kind only: nothing is told.
+        for reference in ({"FRZZZE1": .5, "FRZZZE2": .5}, {"FRZZZE1": .5}):
+            self.assertNotIn("FRZZZE1", prices(reference))
+        # Two proofs that contradict each other: no price.
+        self.assertNotIn("FRBE3E2001", prices({"FRBE3E2001": .9, "FRBE3E2002": .5}))
+
+    def test_fees_that_depend_on_the_connection_time(self):
+        both = lambda price, **limits: [("TIME", price, limits), ("PARKING_TIME", price, limits)]
+        def grid(*parts):
+            return {"currency": "EUR", "currentPricePerKwh": None, "elements": [{"restrictions": {**FREE, **r}, "priceComponents": [{"type": k, "price": v}]} for k, v, r in parts]}
+        day, night = {"startTime": "08:00", "endTime": "22:00"}, {"startTime": "22:00", "endTime": "08:00"}
+        two_prices = grid(("ENERGY", .6, day), ("ENERGY", .4, night), *both(15, **day, minDuration=5400))
+        steps = grid(*both(5, minDuration=28800), ("ENERGY", .4, {}), *both(1.5))
+        parking = grid(("PARKING_TIME", 0, {"minDuration": 0, "maxDuration": 2700}), ("PARKING_TIME", 15, {"minDuration": 2700}), ("ENERGY", .6, {}))
+        sessions = [(two_prices, "12:00", 30, 0), (two_prices, "12:00", 120, 60), (two_prices, "20:50", 20, 0), (two_prices, "20:50", 600, 0), (steps, "12:00", 60, 0), (steps, "12:00", 480, 60), (parking, "12:00", 30, 10), (parking, "12:00", 30, 60)]
+        code = """const e=require('./runtime-overrides/assets/v9/pricing-engine.js');console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([pricing,at,charge,post])=>{
+          const start=new Date('2027-01-12T'+at+':00Z'),r=e.evaluateOffer({id:'x',currency:'EUR',pricing},{startAt:start.toISOString(),stationTimeZone:'Europe/Paris',energyKwh:20,chargingMinutes:charge,durationMinutes:charge+post,postChargeMinutes:post});return r.complete?r.totalEur:null})))"""
+        done = subprocess.run(["node", "-e", code], input=json.dumps([[s.exact_pricing(g), *rest] for g, *rest in sessions]), text=True, capture_output=True, cwd=ROOT, check=True)
+        # 21:50 in Paris: ten minutes at each price. A long session across 22:00, or parked after 45 minutes: no total rather than a wrong one.
+        self.assertEqual(json.loads(done.stdout), [12, 34.5, 10, None, 9.5, 25, 12, None])
+        # A free moment without energy price, or an element that could never apply: the grid is not understood.
+        self.assertIsNone(s.exact_pricing(grid(*both(8, minDuration=3600))))
+        self.assertIsNone(s.exact_pricing(grid(("ENERGY", .4, {}), *both(1), *both(5, minDuration=3600))))
 
     def tree(self, root, tiles):
         listed = [{"id": n, "file": n + ".json.gz", "count": len(o), "sha256": sha(gzip.compress(encode({"schemaVersion": 1, "country": "FR", "emspOffers": o}), mtime=0))} for n, o in tiles.items()]
