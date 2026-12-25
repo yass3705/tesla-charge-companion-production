@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=58f4625a5757d5b0618b6450635e31d34b5ffa43
+national_issuer=3d90d35671d8de8ea5c939e4d7285fc3fa5e326a
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.
@@ -44,14 +44,33 @@ git -C "$NATIONAL_ADMISSION_ROOT" fetch -q --depth=1 origin "$national_issuer"
 git -C "$NATIONAL_ADMISSION_ROOT" sparse-checkout set --no-cone /scripts/ /config/
 git -C "$NATIONAL_ADMISSION_ROOT" checkout -q --detach FETCH_HEAD
 cfg="$NATIONAL_ADMISSION_ROOT/config/ev-fr-national-tcc-admission-v2.json"
-export JOURNAL_GENERATION=$(jq -er .generation "$cfg")
-export NATIONAL_INVENTORY_SHA=$(jq -er .inventoryCommit "$cfg")
-if [[ -n "${REQUESTED_GENERATION:-}" && "$REQUESTED_GENERATION" != "$JOURNAL_GENERATION" ]]; then exit 3; fi
-jq -e --arg g "$JOURNAL_GENERATION" '.schema=="tcc/ev-fr-national-source-admission/v2" and .approved==true and .generation==$g and .workflowId==464232655 and .consumerWorkflowId==464106426' "$cfg" >/dev/null
-git clone -q --no-checkout --depth=1 --no-tags -b ev-fr-journal/fr-live-20261221-02 "$lab" "$NATIONAL_INVENTORY_ROOT"
-git -C "$NATIONAL_INVENTORY_ROOT" checkout -q --detach "$NATIONAL_INVENTORY_SHA"
+jq -e '.schema=="tcc/ev-fr-national-source-admission/v2" and .approved==true and .workflowId==464232655 and .consumerWorkflowId==464106426' "$cfg" >/dev/null
+# Newest generation holding a verified event, or the exact one to consume. Its admission is derived by the reviewed
+# reader from the reviewed collector manifest and from the first event of the journal, never from a constant here.
+git ls-remote --heads "$lab" 'refs/heads/ev-fr-national-v2/fr-live-national-*' | cut -f2 | sed 's@^refs/heads/ev-fr-national-v2/@@' | grep -E '^fr-live-national-[0-9]{8}-[0-9]{2}$' | sort -r > "$work/national-generations.txt"
+JOURNAL_GENERATION=''
+while IFS= read -r candidate; do
+  [[ -z "${REQUESTED_GENERATION:-}" || "$REQUESTED_GENERATION" == "$candidate" ]] || continue
+  rm -rf national; git clone -q --no-checkout --no-tags --single-branch -b "ev-fr-national-v2/$candidate" "$lab" national
+  if (( $(git -C national show HEAD:head.json | jq -er .sequence) >= 2 )); then JOURNAL_GENERATION=$candidate; break; fi
+done < "$work/national-generations.txt"
+if [[ -z "$JOURNAL_GENERATION" ]]; then echo "No national generation to read"; exit 3; fi
+export JOURNAL_GENERATION
 native="ev-fr-national-v2/$JOURNAL_GENERATION"
-git clone -q --no-checkout --no-tags --single-branch -b "$native" "$lab" national
+export NATIONAL_ADMISSION="$work/national-admission.json"
+mkdir -p "$work/national-first/events"; git -C national show HEAD:events/00000000.json > "$work/national-first/events/00000000.json"
+node --input-type=module - "$NATIONAL_ADMISSION_ROOT" "$work/national-first" > "$NATIONAL_ADMISSION" <<'JS'
+import {pathToFileURL} from 'node:url';
+const [issuerRoot,journalRoot]=process.argv.slice(2);
+const {loadAdmission}=await import(pathToFileURL(issuerRoot+'/scripts/ev_fr_national_tcc_source.mjs'));
+console.log(JSON.stringify(loadAdmission({issuerRoot,journalRoot})));
+JS
+[[ "$(jq -er .generation "$NATIONAL_ADMISSION")" == "$JOURNAL_GENERATION" ]]
+export NATIONAL_INVENTORY_SHA=$(jq -er .inventoryCommit "$NATIONAL_ADMISSION")
+[[ "$NATIONAL_INVENTORY_SHA" =~ ^[a-f0-9]{40}$ ]]
+git init -q "$NATIONAL_INVENTORY_ROOT"
+git -C "$NATIONAL_INVENTORY_ROOT" fetch -q --depth=1 --no-tags "$lab" "$NATIONAL_INVENTORY_SHA"
+git -C "$NATIONAL_INVENTORY_ROOT" checkout -q --detach "$NATIONAL_INVENTORY_SHA"
 # Pick latest durable verified event whose native run has finished successfully.
 # No pending or in-flight official run may be used, but its previous verified event remains eligible.
 if [[ -n "${REQUESTED_JOURNAL:-}" ]]; then
@@ -72,7 +91,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 const root=process.env.NATIONAL_ADMISSION_ROOT;
 const {officialRun,epochAt}=await import(pathToFileURL(root+'/scripts/ev_fr_national_tcc_source.mjs'));
-const a=JSON.parse(fs.readFileSync(root+'/config/ev-fr-national-tcc-admission-v2.json'));
+const a=JSON.parse(fs.readFileSync(process.env.NATIONAL_ADMISSION));
 const id=process.argv[2];const endpoint='repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id;
 const get=p=>JSON.parse(execFileSync('gh',['api',p],{encoding:'utf8'}));
 const r=get(endpoint),jobsProof=r.conclusion==='failure'?get(endpoint+'/jobs?per_page=100'):undefined;
@@ -94,13 +113,12 @@ cat > national-driver.mjs <<'JS'
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {inspectNationalOnce,queuePlan} from './ev_fr_national_tcc_source.mjs';
+import {inspectNationalOnce,queuePlan,loadAdmission} from './ev_fr_national_tcc_source.mjs';
 import {stageNational} from './ev_fr_national_tcc_stage.mjs';
-import {digest} from './ev_fr_national_v2.mjs';
 const e=process.env;
-const a=JSON.parse(fs.readFileSync(e.NATIONAL_ADMISSION_ROOT+'/config/ev-fr-national-tcc-admission-v2.json'));
-const manifest=JSON.parse(fs.readFileSync(e.NATIONAL_ADMISSION_ROOT+'/config/ev-fr-national-v2-admission.json'));
-assert.equal(digest(manifest),a.manifestPin);
+// Derived again from the reviewed files and the pinned journal: the exported copy only chose the event to read.
+const a=loadAdmission({issuerRoot:e.NATIONAL_ADMISSION_ROOT,journalRoot:'national'});
+assert.equal(a.inventoryCommit,e.NATIONAL_INVENTORY_SHA);
 const g=JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/compare/'+e.NATIONAL_ADMISSION_ISSUER+'...main?per_page=1'],{encoding:'utf8'}));
 assert.equal(g.merge_base_commit.sha,e.NATIONAL_ADMISSION_ISSUER);
 const v=await inspectNationalOnce({root:'national',commit:e.JOURNAL_SHA,inventoryRoot:e.NATIONAL_INVENTORY_ROOT,inventoryCommit:e.NATIONAL_INVENTORY_SHA,admission:a,fetchOfficialRun:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id],{encoding:'utf8'})),fetchOfficialJobs:id=>JSON.parse(execFileSync('gh',['api','repos/yass3705/tesla-charge-companion-data-lab/actions/runs/'+id+'/jobs?per_page=100'],{encoding:'utf8'}))},e.NATIONAL_VIEW_CACHE);

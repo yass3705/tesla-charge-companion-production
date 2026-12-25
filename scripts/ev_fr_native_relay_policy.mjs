@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-const repo=1389080856,workflow=464106426,path='.github/workflows/ev-fr-native-auto.yml',generation='fr-live-national-20261222-01';
+const repo=1389080856,workflow=464106426,path='.github/workflows/ev-fr-native-auto.yml';
+const generation=x=>typeof x==='string'&&/^fr-live-national-20\d{6}-\d{2}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 export function verifyUpstream(run,proof,{id,mode}){
  assert(String(run.id)===String(id)&&run.repository.id===repo&&run.head_repository.id===repo&&run.workflow_id===workflow&&run.path===path&&run.head_branch==='main'&&hex(run.head_sha)&&run.run_attempt===1&&['push','schedule','workflow_dispatch'].includes(run.event),'RELAY_UPSTREAM_ORIGIN');
@@ -57,13 +58,13 @@ export function publication(proof){
 }
 export function decision({admission,national,published,superseded=false,current=null,terminal=false}){
  assert(admission?.publication===false&&['tcc/ev-fr-native-auto-admission/v1','tcc/ev-fr-native-auto-admission/v2'].includes(admission.schema));
- if(admission.schema==='tcc/ev-fr-native-auto-admission/v2'&&admission.generation===generation&&(admission.additions+admission.replacements)>0){
+ if(admission.schema==='tcc/ev-fr-native-auto-admission/v2'&&generation(admission.generation)&&(admission.additions+admission.replacements)>0){
    if(superseded){assert(published===false);return 'superseded-positive-requalify';}
    assert(published===true,'RELAY_POSITIVE_NOT_PUBLISHED');
    return 'successful-positive-check-next-backlog';
  }
  if(!national)return 'no-national-checkpoint';
- assert(national.schema==='tcc/ev-fr-native-auto-admission/v2'&&national.generation===generation&&national.publication===false&&national.decision==='no-change'&&hex(national.journal));
+ assert(national.schema==='tcc/ev-fr-native-auto-admission/v2'&&generation(national.generation)&&national.publication===false&&national.decision==='no-change'&&hex(national.journal));
  if(national.remaining!=null){assert(Number.isSafeInteger(national.remaining)&&national.remaining>=0);if(national.remaining>0)return 'bounded-verified-backlog';}
  if(current!=null){assert(hex(current));if(current!==national.journal)return 'new-official-verified-event';}
  return terminal?'terminal-no-new-event':'wait';

@@ -73,11 +73,11 @@ jobs:
           cp "$work"/foundation/scripts/ev_fr_{historical_identity,pricing_qualification}.mjs "$work/code/"
           cp "$work"/issuer/scripts/ev_fr_{after,national_v2,national_tcc_source,national_operator_alias,national_group_qualification}.mjs "$work/code/"
           curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o "$work/code/price-compiler-source.mjs"
-          cfg="$work/issuer/config/ev-fr-national-tcc-admission-v2.json"
-          generation=$(jq -er .generation "$cfg"); inventory=$(jq -er .inventoryCommit "$cfg")
-          git clone -q --no-tags --single-branch -b "ev-fr-national-v2/$generation" "$lab" "$work/national"
-          git clone -q --no-checkout --depth=1 --no-tags -b ev-fr-journal/fr-live-20261221-02 "$lab" "$work/inventory"
-          git -C "$work/inventory" checkout -q --detach "$inventory"
+          # The three newest generations: the current one, the one it renews, and a spare while the current one has no verified lot yet.
+          git ls-remote --heads "$lab" 'refs/heads/ev-fr-national-v2/fr-live-national-*' | cut -f2 | sed 's@^refs/heads/ev-fr-national-v2/@@' | grep -E '^fr-live-national-[0-9]{8}-[0-9]{2}$' | sort | tail -n 3 > "$work/generations.txt"
+          while IFS= read -r generation; do
+            git clone -q --no-tags --single-branch -b "ev-fr-national-v2/$generation" "$lab" "$work/$generation"
+          done < "$work/generations.txt"
           export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
           engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
           git fetch -q --depth=2 origin refs/heads/v9-public-data
