@@ -39,13 +39,13 @@ const near=(actual,want,label)=>assert.ok(Math.abs(actual-want)<1e-6,
   assert.equal(cross.complete,true,JSON.stringify(cross));
   near(cross.totalEur,2*.57+.5,'whole-session ENERGY rounding');
 }
-// Duration bands use the original 61-minute tariff duration, not each slice.
+// A price that starts after one hour is due for the 61st minute only.
 {
   const offer=onlyRule({chargePerMinute:0,chargingTimeStepSeconds:60,
                          ocpiDurationBands:[['TIME',3600,null,.4]]});
   const cross=evaluate(offer);
   assert.equal(cross.complete,true,JSON.stringify(cross));
-  near(cross.totalEur,10*.3+61*.4+.5,'whole-session TIME band');
+  near(cross.totalEur,10*.3+1*.4+.5,'TIME band after one hour');
 }
 // The same charge and same unique whole-week rule stay valid across DST.
 {

@@ -207,7 +207,7 @@
       const postChargeMinutes=Math.max(0,num(currentSession.postChargeMinutes)??0);
       const unknownPostCharge=offer?.pricing?.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true;
       const validity=evaluateOfferValidity(offer,currentSession);
-      const deferred=offer.pricing?.rules?.some(rule=>rule.afterMinutesRate>0);
+      const deferred=offer.pricing?.rules?.some(rule=>rule.afterMinutesRate>0)||Boolean(PricingEngine.elapsedGrid(offer,currentSession));
       const locked=validity.complete&&!deferred?evaluateSessionStartLockedOffer(offer,currentSession):null;
       const timeline=validity.complete&&!locked&&!deferred?evaluateTimelineOffer(offer,currentSession):null;
       const feeRules=congestionRules(offer?.pricing);

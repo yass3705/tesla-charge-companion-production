@@ -103,9 +103,10 @@ const quote=pricing.evaluateOffer(offer,{
   durationMinutes:90,chargingMinutes:60,postChargeMinutes:30
 });
 assert.equal(quote.complete,true);
-assert.equal(quote.totalEur,12.6);
-assert.equal(quote.components.energy,4);
-assert.equal(quote.components.chargingTime,6);
+// Charged during the first hour: the prices of the second hour only apply to the parking.
+assert.equal(quote.totalEur,8.3);
+assert.equal(quote.components.energy,3.3);
+assert.equal(quote.components.chargingTime,2.4);
 assert.equal(quote.components.connectionFee,2);
 assert.equal(quote.components.parkingTime,0.6);
 

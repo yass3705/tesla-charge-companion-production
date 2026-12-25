@@ -852,6 +852,136 @@
       components:{...base.components,afterMinutes:{costEur:money(fee),billableMinutes:money(minutes),capEur:cap}}};
   }
 
+  // A price "after 3 hours" is due for the minutes after the third hour, never for the first ones. Rules that carry such
+  // limits are read as an ordered list (below); null: nothing to convert, or a term the list cannot carry.
+  const DIMENSIONS=['ENERGY','FLAT','TIME','PARKING_TIME'],GRID_FIELDS=new Set(['scope','start','end','billing','currency','days','daysOfWeek','pricePerKwh',
+    'chargePerMinute','chargingTimePerMinuteEur','idlePerMinute','connectionFee','sessionFeeEur','ocpiDurationBands','minDurationMinutes','maxDurationMinutes',
+    'energyStepWh','chargingTimeStepSeconds','parkingTimeStepSeconds','minPowerKw','maxPowerKw','validFromDate','validThroughDate','reservationState',
+    'afterMinutesThreshold','afterMinutesComponent','congestionStartSoc','congestionThresholdSource']); // the last four only qualify a rate, refused when there is one
+  const limited=rule=>num(rule?.minDurationMinutes)>0||num(rule?.maxDurationMinutes)>0||Array.isArray(rule?.ocpiDurationBands)&&rule.ocpiDurationBands.length>0;
+  const gridPrice=(rule,kind)=>(kind===0?num(rule.pricePerKwh):kind===1?(num(rule.connectionFee)??0)+(num(rule.sessionFeeEur)??0)
+    :kind===2?num(rule.chargePerMinute)??num(rule.chargingTimePerMinuteEur):num(rule.idlePerMinute))??0;
+  function gridRule(rule){
+    if(Object.entries(rule).some(([key,value])=>!GRID_FIELDS.has(key)&&value&&!(Array.isArray(value)&&!value.length))||rule.billing!=null&&!['kwh','minute'].includes(rule.billing))return null;
+    const allDay=rule.scope==='allDay',start=allDay?0:hm(rule.start,0)%1440,end=allDay?1440:hm(rule.end,1440)||1440,days=rule.daysOfWeek??rule.days;
+    const from=(num(rule.minDurationMinutes)??0)*60,until=rule.maxDurationMinutes==null?Infinity:num(rule.maxDurationMinutes)*60;
+    const bands=(rule.ocpiDurationBands||[]).map(b=>[DIMENSIONS.indexOf(String(b?.[0]).toUpperCase()),num(b?.[1])??0,b?.[2]==null?Infinity:num(b[2]),num(b?.[3])]);
+    if(!(until>from)||bands.some(([kind,low,high,value])=>kind<0||!(low>=0)||!(high>low)||!(value>=0))||
+      bands.some((p,i)=>bands.some((q,j)=>j>i&&p[0]===q[0]&&p[3]!==q[3]&&p[1]<q[2]&&q[1]<p[2])))return null;
+    return{rule,start:start===end?0:start,end:start===end?1440:end,days:Array.isArray(days)&&days.length?days.map(Number):null,from,until,bands,
+      rank:Number(!allDay)+Number(Array.isArray(days)&&days.length>0)+Number(rule.minDurationMinutes!=null||rule.maxDurationMinutes!=null)};
+  }
+  function elapsedGrid(offer,session={}){
+    const pricing=offer?.pricing||{},groups=pricing.type==='rules'?[{rules:pricing.rules}]:pricing.type==='component_groups'?pricing.componentGroups:null;
+    if(!Array.isArray(groups)||!groups.some(g=>Array.isArray(g?.rules)&&g.rules.some(limited)))return null;
+    if(pricing.postChargeFee||pricing.conditionalSessionFees?.length||pricing.longConnectionFee||groups.some(g=>!Array.isArray(g?.rules)))return null;
+    const timed=groups.some(g=>g.rules.some(r=>r.scope!=='allDay'||(r.daysOfWeek??r.days)?.length)),timeZone=offerTimeZone(offer,session)||(timed?null:'UTC');
+    const locked=pricing.priceSelectionBasis==='session_start_local_time',ordered=pricing.ocpiFirstMatch===true;
+    if(!timeZone||minuteOfDay(session.startAt,timeZone)==null)return null;
+    const grid=[],steps=[0,0,0,0],taken=new Set();
+    for(const group of groups){
+      const states=group.rules.map(rule=>ruleThresholdStatus({...rule,minDurationMinutes:null,maxDurationMinutes:null},session,timeZone));
+      let kept=group.rules.filter((_,i)=>states[i]==='match');
+      if(locked){const first=matchingRule({...pricing,rules:kept},session.startAt,timeZone,session);kept=first?[{...first,scope:'allDay',days:null,daysOfWeek:null}]:[];}
+      const rules=kept.map(gridRule);
+      if(states.includes('unknown')||rules.includes(null)||pricing.type==='rules'&&!rules.length)return null;
+      if(!ordered){
+        rules.sort((p,q)=>q.rank-p.rank);
+        // Two prices of the same rank for the same moment: nothing says which one applies.
+        const inside=(x,p)=>p.start<p.end?x>=p.start&&x<p.end:x>=p.start||x<p.end,terms=p=>JSON.stringify([0,1,2,3].map(kind=>gridPrice(p.rule,kind)).concat(p.bands));
+        if(rules.some((p,i)=>rules.some((q,j)=>j>i&&p.rank===q.rank&&terms(p)!==terms(q)&&(inside(p.start,q)||inside(q.start,p))&&p.from<q.until&&q.from<p.until&&
+          (!p.days||!q.days||p.days.some(day=>q.days.includes(day))))))return null;
+      }
+      for(const kind of [0,1,2,3]){
+        // Rules price the whole stay: a moment without a rule must show, even when time is free elsewhere.
+        if(!(pricing.type==='rules'&&kind>1)&&!rules.some(p=>gridPrice(p.rule,kind)>0||p.bands.some(b=>b[0]===kind)||kind===0&&num(p.rule.pricePerKwh)!=null))continue;
+        if(taken.has(kind))return null;taken.add(kind);
+        const clocks=new Set(),rows=[];
+        for(const p of rules){
+          const bands=p.bands.filter(b=>b[0]===kind),step=num([p.rule.energyStepWh,0,p.rule.chargingTimeStepSeconds,p.rule.parkingTimeStepSeconds][kind])||0;
+          if(step>1&&(gridPrice(p.rule,kind)>0||bands.some(b=>b[3]>0))){if(steps[kind]&&steps[kind]!==step)return null;steps[kind]=step;}
+          clocks.add(JSON.stringify([p.start,p.end,p.days]));
+          for(const [,low,high,value] of [...bands,[kind,0,Infinity,gridPrice(p.rule,kind)]]){
+            const from=Math.max(low,p.from),until=Math.min(high,p.until);if(until<=from)continue;
+            rows.push([kind,kind>1?value*60:value,p.start,p.end,from,until===Infinity?null:until,p.days]);
+          }
+        }
+        // A paid rounding step across published hours: where the rounded unit is charged is not published.
+        const single=new Set(rows.map(row=>row[1])).size===1?rows.find(row=>row[2]===0&&row[3]===1440&&!row[4]&&row[5]==null&&!row[6]):null;
+        if(steps[kind]&&clocks.size>1&&!single)return null;
+        grid.push(...(single?[single]:rows));
+      }
+    }
+    return grid.length?{type:'exact_grid',grid,steps,complete:pricing.type==='rules',timeZone,minimumTotalEur:pricing.minimumTotalEur,maximumTotalEur:pricing.maximumTotalEur}:null;
+  }
+
+  // Published price elements in order: [kind, price, start, end, from, until, weekdays]. The first element that applies
+  // gives the price of its kind at each moment. Kinds: 0 energy per kWh, 1 fixed fee, 2 charging per hour, 3 plugged in
+  // after charging, per hour. Start and end are local minutes, from and until seconds since plug-in.
+  function evaluateExactGrid(offer,session,timeZone,pricing=offer.pricing){
+    const grid=pricing.grid,fail=reason=>({complete:false,reason,offerId:offer.id||null,timeZone});
+    const start=Date.parse(session.startAt),energy=num(session.energyKwh),post=Math.max(0,num(session.postChargeMinutes)??0),whole=num(session.durationMinutes);
+    const charging=num(session.chargingMinutes)??(whole==null?null:Math.max(0,whole-post)),duration=Math.max(whole??0,(charging??0)+post);
+    if(!timeZone||!Number.isFinite(start))return fail('exact_grid_local_clock_required');
+    if(energy==null||energy<0||charging==null||charging<0||duration>10080)return fail('exact_grid_invalid_session');
+    if(!Array.isArray(grid)||!grid.length||grid.some(e=>!Array.isArray(e)||![0,1,2,3].includes(e[0])||!(num(e[1])>=0)||!(e[2]>=0&&e[2]<1440&&e[3]>0&&e[3]<=1440&&e[2]!==e[3])||!(e[4]>=0)||e[5]!=null&&!(e[5]>e[4])))
+      return fail('exact_grid_invalid');
+    const rows=(Array.isArray(session.chargeTimeline)?session.chargeTimeline:[]).map(r=>[num(r.offsetMinutes)??0,num(r.durationMinutes)??0,num(r.energyKwh)??0]).filter(r=>r[1]>0&&r[2]>0);
+    const timed=rows.length>0&&Math.abs(rows.reduce((sum,r)=>sum+r[2],0)-energy)<=.01*energy+1e-6&&rows.every(r=>r[0]>=0&&r[0]+r[1]<=charging+.02);
+    const delivered=(a,b)=>timed?rows.reduce((sum,[at,span,kwh])=>sum+kwh*Math.max(0,Math.min(b,at+span)-Math.max(a,at))/span,0):energy*(b-a)/charging;
+    const find=(kind,pos,clock,day)=>grid.find(([k,,a,b,from,until,days])=>k===kind&&(a<b?clock>=a&&clock<b:clock>=a||clock<b)&&
+      pos*60>=from-1e-6&&(until==null||pos*60<until-1e-6)&&(!days||days.includes(day)));
+    const cost=[0,0,0,0],used=new Map(),locked=pricing.priceSelectionBasis==='session_start_local_time';
+    const totals=[0,0,0,0],last=[null,null,null,null],kinds=new Set(grid.map(e=>e[0]));let missing=false;
+    const bill=(element,quantity,kind)=>{if(!element){missing=missing||kinds.has(kind)&&pricing.complete===true;return;}totals[kind]+=quantity;last[kind]=element;const value=element[1]*quantity;cost[element[0]]+=value;if(value>0)used.set(element,(used.get(element)||0)+value);};
+    const known=clockFor(timeZone).minutes;
+    const local=pos=>{
+      const at=start+Math.round(pos*60000),key='grid'+Math.floor(at/60000);let found=known.get(key);
+      if(!found){
+        const minute=new Date(Math.floor(at/60000)*60000);found=[minuteOfDay(minute,timeZone),localDateParts(minute,timeZone)?.weekday];
+        if(known.size>=4096)known.clear();known.set(key,found);
+      }
+      return[found[0]+at%60000/60000,found[1],at];
+    };
+    const limits=[...new Set([charging,...grid.flatMap(e=>[e[4]/60,e[5]==null?0:e[5]/60])])];
+    const clocks=[...new Set([0,...grid.flatMap(e=>[e[2],e[3]%1440])])];
+    const [firstClock,firstDay]=local(0);if(firstClock==null||firstDay==null)return fail('exact_grid_local_clock_required');
+    // The fixed fee is due once: at plug-in, or the higher one of a long stay when it is reached.
+    let fee=find(1,0,firstClock,firstDay);
+    for(const at of new Set(grid.filter(e=>e[0]===1&&e[4]>0&&e[4]<=duration*60+1e-6).map(e=>e[4]/60))){
+      const [clock,day]=local(at),late=find(1,at,clock,day);if(late?.[4]>0&&late[1]>(fee?.[1]??0))fee=late;
+    }
+    bill(fee,1,1);
+    if(charging===0&&energy>0){const first=find(0,0,firstClock,firstDay);if(!first&&grid.some(e=>e[0]===0))return fail('exact_grid_energy_gap');bill(first,energy,0);}
+    for(let pos=0,steps=0;pos<duration-1e-9;){
+      if(++steps>4096)return fail('exact_grid_guard');
+      const [clock,day,at]=local(pos);
+      // Next change of price: a published hour, a published duration, the end of the charge, or a full hour (clock changes).
+      let end=Math.min(duration,pos+60-(at/60000)%60);
+      for(const limit of limits)if(limit>pos+1e-6)end=Math.min(end,limit);
+      for(const c of clocks){const wait=((c-clock)%1440+1440)%1440;if(wait>1e-6)end=Math.min(end,pos+wait);}
+      const middle=(pos+end)/2,inside=(clock+middle-pos)%1440;
+      if(pos<charging-1e-9){
+        const element=locked?find(0,0,firstClock,firstDay):find(0,middle,inside,day);
+        if(!element&&energy>0&&grid.some(e=>e[0]===0))return fail('exact_grid_energy_gap');
+        bill(element,delivered(pos,end),0);bill(find(2,middle,inside,day),(end-pos)/60,2);
+      }else bill(find(3,middle,inside,day),(end-pos)/60,3);
+      pos=end;
+    }
+    if(missing)return fail('no_matching_time_rule');
+    // Started steps, when the price has some: Wh for energy, seconds for time, at the last price.
+    for(const [kind,step] of (pricing.steps||[]).entries())if(step>1&&totals[kind]>0){const unit=step/(kind===0?1000:3600);bill(last[kind],Math.ceil(totals[kind]/unit-1e-6)*unit-totals[kind],kind);}
+    const text=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),currency=offer.currency||'EUR';
+    const segments=[...used].map(([[kind,price,a,b,from,,days],value])=>({totalEur:money(value),components:kind===3?{parkingTime:money(value)}:{},
+      rule:{scope:a===0&&b===1440?'allDay':'timeWindow',start:text(a),end:text(b),currency,days:days||null,
+        ...(kind>1&&from>0?{afterMinutesRate:money(price/60),afterMinutesThreshold:money(from/60),afterMinutesComponent:DIMENSIONS[kind]}
+          :{[['pricePerKwh','connectionFee','chargePerMinute','idlePerMinute'][kind]]:kind>1?money(price/60):price})}}));
+    const components={segmentedPricing:{exactGrid:true,segments,totalEur:money(cost.reduce((a,b)=>a+b,0))}};
+    for(const [index,name] of ['energy','connectionFee','chargingTime','parkingTime'].entries())if(cost[index]>0)components[name]=money(cost[index]);
+    const finalized=applyMinimumTotal(pricing,cost.reduce((a,b)=>a+b,0),components);
+    return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer.id||null,currency,segmented:segments.length>1,timeZone};
+  }
+
   // The E55C CPO checkout has two independent dimensions: charging minutes
   // within local tariff windows, and parking minutes AFTER charging ends.
   // This E55C-only type avoids double-billing the session fee across windows.
@@ -924,6 +1054,8 @@
       const base=evaluateCappedMinutes(pricing,session,timeZone);
       return{...base,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
+    if(pricing.type==='exact_grid')return evaluateExactGrid(offer,session,timeZone);
+    const elapsed=elapsedGrid(offer,session);if(elapsed)return evaluateExactGrid(offer,session,elapsed.timeZone,elapsed);
     if(pricing.type==='connected_kerb_midhope_guest_verified')return evaluateVerifiedMidhope(offer,session);
     if(pricing.type==='izivia_fast_fecamp_exact_20261205')return evaluateIziviaFecamp(offer,session,timeZone);
     const rules=[...(pricing.rules||[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])];
@@ -988,5 +1120,5 @@
     const finalized=applyMinimumTotal(pricing,total,components);
     return{complete:!longConnection,totalEur:finalized.totalEur,components:finalized.components,longConnection,offerId:offer?.id||null,currency:offer?.currency||'EUR',matchedRule:rule,segmented,timeZone};
   }
-  return{congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
+  return{elapsedGrid,evaluateExactGrid,congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
 });
