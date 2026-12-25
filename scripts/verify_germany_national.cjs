@@ -6,10 +6,12 @@ assert.ok(path.isAbsolute(folder));
 const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),engine=require(path.join(folder,'pricing-engine.js'));
 const samples=JSON.parse(fs.readFileSync(0,'utf8')),KWH=20;
 function reading({tariff,factor},total,late){
-  const parts=tariff.elements.flatMap(e=>e.price_components.map(c=>({type:c.type,price:c.price*factor,from:e.restrictions?.min_duration||0,to:e.restrictions?.max_duration??Infinity})));
+  const parts=tariff.elements.flatMap(e=>e.price_components.map(c=>({type:c.type,price:c.price*factor,cap:c.price_cap*factor||Infinity,from:e.restrictions?.min_duration||0,to:e.restrictions?.max_duration??Infinity})));
   const first=type=>parts.find(p=>p.type===type)?.price||0,times=parts.filter(p=>p.type==='TIME');
   let sum=KWH*first('ENERGY')+first('FLAT');
-  if(late)for(let m=0;m<total;m++){const now=times.filter(p=>p.from<=m*60&&m*60<p.to).sort((a,b)=>b.from-a.from)[0];sum+=(now?.price||0)/60;}
+  const paid=new Map();
+  if(late)for(let m=0;m<total;m++){const now=times.filter(p=>p.from<=m*60&&m*60<p.to).sort((a,b)=>b.from-a.from)[0];if(now)paid.set(now,Math.min(now.cap,(paid.get(now)||0)+now.price/60));}
+  for(const fee of paid.values())sum+=fee;
   return sum;
 }
 let checked=0;

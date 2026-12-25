@@ -4,6 +4,8 @@ Each published location is linked to one station of the federal register: by a c
 same operator at the same place, else by the same equipment at the same spot. A location the register does not have becomes
 its own station. Prices go to exact charging points only. The aggregation drops time-of-day windows: when they decide the
 price there is no price, when they decide only the late fee the energy price is served with that fee marked unknown.
+A point without a price in the first feed takes it from the next one, last from the operator's own public page. A point
+without any price that its operator reports out of order is hidden from the map until its state or its price changes.
 """
 import argparse, gzip, hashlib, json, math, re, unicodedata
 from collections import Counter, defaultdict
@@ -14,7 +16,7 @@ from stage_verified_uk_pcpr import encode, verified_file, row
 from build_germany_runtime_tiles import canonical_bytes, tile_id
 from stage_official_cards import newest as tariff_cards
 
-POLICY = "germany_national_afir_v1"
+POLICY = "germany_national_afir_v2"
 SOURCE, ARTIFACT, WORKFLOW = "DE:national_ocpi", "german-national-ocpi-1", ".github/workflows/german-national-ocpi-daily.yml"
 ALL, TILES = "snapshot-inputs/DE/all.json.gz", "snapshot-inputs/DE/tiles"
 INDEX = TILES + "/manifest.json"
@@ -27,15 +29,25 @@ ROUTE = {"id": ROW, "label": "Germany operator ad hoc tariffs (AFIR)", "adapter"
 VAT, ATTEMPTS, CHUNK = 1.19, 3, 40
 BOX = (47.2, 55.1, 5.8, 15.1)
 # The operator's own feed first, aggregators last, when one charging point is published twice.
-FEEDS = ["datex2_enbw", "datex2_ewe", "datex2_wirelane", "datex2_chargecloud", "datex2_smatrics", "datex2_eulektro", "datex2_midorion", "datex2_inergia", "datex2_taubert", "datex2_e_clearing_net", "datex2_ecomovement"]
+FEEDS = ["datex2_enbw", "datex2_ewe", "datex2_wirelane", "mobilithek_eround", "mobilithek_gridco", "mobilithek_qwello", "datex2_chargecloud", "datex2_smatrics", "datex2_eulektro", "datex2_midorion", "datex2_inergia", "datex2_taubert", "datex2_e_clearing_net", "datex2_ecomovement"]
+PAGE = "operator_page"
 # chargecloud leaves the tax basis empty: Stuttgart, TankE and eins energie print the same figures as consumer prices.
 GROSS_WITHOUT_BASIS = {"datex2_chargecloud"}
 PLATFORMS = {"ladenetz"}
 LABELS = {"enbw": "EnBW", "de ewe": "EWE Go"}
 # The feed's figure for these operators contradicts their own page: their price comes from that page (official tariff cards).
 OWN_PAGE = {"aral": "aral_de"}
-# Tax basis left empty and never confirmed on a page of the operator, or a figure too high for a consumer price before tax.
-UNPROVEN_BASIS, HIGH_WITHOUT_BASIS = {"mennekes", "westfalen"}, .75
+# Ad hoc price printed on the operator's page, for the points of its own identifiers that no feed prices.
+# "station": the class of the charging station decides; "kind": AC or DC and power; "flat": one price everywhere.
+OWN_IDS = {"DEEWE": ("ewego_adhoc_de", "flat", {"ewe"}), "DE2GO": ("ewego_adhoc_de", "flat", {"ewe"}), "DEEHT": ("ewego_adhoc_de", "flat", {"ewe"}), "DESAE": ("sachsenenergie_de", "flat", {"sachsenenergie"}),
+           "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"})}
+LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de"}
+CARDS = {*OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values())}
+# Last state published by the operator: the point cannot be used.
+STOPPED = {"INOPERATIVE", "OUTOFORDER", "FAULTED"}
+# chargecloud leaves the tax basis empty. Westfalen was never confirmed on a page of the operator, nor any figure too high
+# for a consumer price before tax. MENNEKES prints its formula: consumer price = host's share / 0.88, exactly the feed's figure.
+UNPROVEN_BASIS, PROVEN_GROSS, HIGH_WITHOUT_BASIS = {"westfalen"}, {"mennekes"}, .75
 # Same company, two names: the brand of the feed and the notifier in the federal register.
 ALIASES = {"aral": "bp", "shell": "shell", "ewe": "ewe", "tanke": "tanke"}
 GENERIC = set("""gmbh ag co kg kgaa se ug mbh ohg eg ev gbr und und the von der die das des fur haftungsbeschrankt deutschland germany holding gruppe group
@@ -103,11 +115,13 @@ def pricing(tariff, feed):
         raise Unsupported("currency")
     if tariff.get("min_price") or tariff.get("max_price"):
         raise Unsupported("minimum or maximum")
-    found, bases = defaultdict(list), set()
+    found, bases, hours = defaultdict(list), set(), False
     for element in tariff["elements"]:
         rest = {k: v for k, v in (element.get("restrictions") or {}).items() if v not in (None, [], {})}
         low, high = rest.pop("min_duration", 0), rest.pop("max_duration", None)
-        if rest:
+        if rest.keys() <= {"start_time", "end_time"} and all(p.get("type") == "TIME" for p in element["price_components"]):
+            hours = hours or bool(rest) and any(p["price"] for p in element["price_components"])
+        elif rest:
             raise Unsupported("restriction " + sorted(rest)[0])
         for part in element["price_components"]:
             kind, price = part.get("type"), part["price"]
@@ -120,8 +134,13 @@ def pricing(tariff, feed):
                 continue
             if kind not in ("ENERGY", "FLAT", "TIME"):
                 raise Unsupported("component " + kind)
+            cap = part.get("price_cap")
             if kind == "TIME":
-                found[kind].append((price, low, high))
+                # A capped fee stops when the cap is reached; two days of parking never reach a larger one.
+                end = low + round(cap / price * 3600) if cap and price else None
+                found[kind].append((price, low, end if end and end <= min(high or 172800, 172800) else high))
+            elif cap and cap < 50:
+                raise Unsupported("capped " + kind)
             elif low > 60 or high is not None:
                 raise Unsupported(kind + " by duration")
             else:
@@ -139,7 +158,7 @@ def pricing(tariff, feed):
     if not .1 <= kwh <= 1.5 or not 0 <= flat <= 15:
         raise Unsupported("implausible price")
     minute = lambda hourly: round(hourly / 60 * VAT, 2) if net else round(hourly / 60, 4)
-    steps = late_fee(found["TIME"], feed)
+    steps = None if hours or tariff.get("late_fee_not_printed") else late_fee(found["TIME"], feed)
     rule = {"scope": "allDay", "pricePerKwh": kwh, **({"sessionFeeEur": flat} if flat else {})}
     if steps is None:
         return {"type": "rules", "rules": [rule], "postChargeFeeUnknown": True}
@@ -194,9 +213,13 @@ def points(doc, now):
                 continue
             for evse in place["evses"]:
                 ident, plug = key(evse["id"]), connector(evse)
-                if len(ident) < 6 or plug is None or ident in found:
+                if len(ident) < 6 or plug is None:
                     continue
-                found[ident] = {"id": evse["id"], "feed": uid, "place": place, "kind": plug[0], "kw": plug[1], "tariffs": sorted(t for t in chosen[evse["id"]] if t in feed["tariffs"])}
+                if ident not in found:
+                    found[ident] = {"id": evse["id"], "feed": uid, "place": place, "kind": plug[0], "kw": plug[1], "any": evse.get("anyKind", False), "state": evse.get("state"), "prices": []}
+                tariffs = sorted(t for t in chosen[evse["id"]] if t in feed["tariffs"])
+                if tariffs:
+                    found[ident]["prices"].append((uid, tariffs))
     return found
 
 
@@ -225,28 +248,89 @@ def own_pages(doc, cards):
     return doc
 
 
-def unproven(point, tariff):
+def page_tariff(card, name, tier):
+    value = card["pricePerKwh"] if tier == "flat" else card[tier]
+    value = value if isinstance(value, dict) else {"pricePerKwh": value}
+    elements = [{"price_components": [{"type": "ENERGY", "price": value["pricePerKwh"]}]}]
+    if value.get("eurPerMinute"):
+        elements.append({"price_components": [{"type": "TIME", "price": round(value["eurPerMinute"] * 60, 4)}], "restrictions": {"min_duration": value["afterMinutes"] * 60}})
+    return {"currency": "EUR", "tax_included": "YES", "elements": elements, **({"late_fee_not_printed": True} if name in LATE_FEE_NOT_PRINTED else {})}
+
+
+def page_feed(doc, sites, cards):
+    """The operators' own pages as a last feed, for every point of their identifiers in the register or in a feed."""
+    read = {key(e["id"]): connector(e) for f in doc["feeds"].values() for p in f["locations"] for e in p["evses"]}
+    fresh = [{"id": p["original_id"], "operator": label(p), "coordinates": dict(zip(("latitude", "longitude"), p["coordinates"])), "evseIds": [e["id"] for e in p["evses"]], "sourceStationIds": [0],
+              "maxConnectionPowerKw": max((c[1] for c in map(connector, p["evses"]) if c), default=None)} for f in doc["feeds"].values() for p in f["locations"]]
+    feed, chosen, seen = {"name": "Preisseiten der Betreiber", "offer": "", "licence": "public page", "updatedAt": doc["retrievedAt"], "locations": [], "tariffs": {}, "links": []}, defaultdict(list), set()
+    for site in (*sites, *fresh):
+        power, evses = site.get("maxConnectionPowerKw"), []
+        for evse in site.get("evseIds") or []:
+            ident = key(evse)
+            name, how, who = OWN_IDS.get(ident[:5], (None, None, set()))
+            if name not in cards or ident in seen or not who & set(words(site["operator"])) or not power:
+                continue
+            known = (site.get("nativeConnectorProfiles") or {}).get(evse)
+            kind, kw = read.get(ident) or ((known["kind"], known["powerKw"]) if known else (None, power))
+            if how == "flat":
+                tier = "flat"
+            elif how == "station":  # Several stations at one place can be of different classes.
+                tier = "upTo22" if power <= 22 else None if len(site.get("sourceStationIds") or []) != 1 else "upTo50" if power <= 50 else "from150" if power >= 150 else None
+            else:
+                kind = kind or ("AC" if power <= 22 else None)
+                tier = kind and ("ac" if kind == "AC" else "dcOver50" if kw > 50 else "dcUpTo50")
+            if not tier:
+                continue
+            seen.add(ident)
+            evses.append({"id": evse, "connectors": [{"type": kind, "power": kw}], **({"anyKind": True} if how != "kind" else {})})
+            chosen[name, tier].append(evse)
+        if evses:
+            feed["locations"].append({"original_id": site["id"], "operator": {"name": site["operator"]}, "coordinates": [site["coordinates"]["latitude"], site["coordinates"]["longitude"]], "evses": evses})
+    for (name, tier), evses in sorted(chosen.items()):
+        feed["tariffs"][f"{name}:{tier}"] = page_tariff(cards[name]["tariff"], name, tier)
+        feed["links"].append({"tariff": f"{name}:{tier}", "audience": "AD_HOC_PAYMENT", "evses": sorted(evses)})
+    doc["feeds"][PAGE] = feed
+    return doc
+
+
+def unproven(point, uid, tariff):
     basis = tariff.get("tax_included") or next((c.get("tax_included") for e in tariff["elements"] for c in e["price_components"]), None)
-    if basis is not None or point["feed"] not in GROSS_WITHOUT_BASIS:
+    if basis is not None or uid not in GROSS_WITHOUT_BASIS:
         return False
+    name = set(words(label(point["place"])))
     top = max((c["price"] for e in tariff["elements"] for c in e["price_components"] if c.get("type") == "ENERGY"), default=0)
-    return top >= HIGH_WITHOUT_BASIS or bool(UNPROVEN_BASIS & set(words(label(point["place"]))))
+    whole = lambda value: abs(value * 100 - round(value * 100)) < .006
+    # A figure that is a whole number of cents only once the tax is taken off already includes it (0.7616 = 0.64 + 19 %).
+    if PROVEN_GROSS & name or whole(top / VAT) and not whole(top):
+        return False
+    return top >= HIGH_WITHOUT_BASIS or bool(UNPROVEN_BASIS & name)
 
 
-def quote(point, tariffs):
-    if any(unproven(point, tariffs[t]) for t in point["tariffs"]):
+def quoted(point, uid, names, tariffs):
+    if any(unproven(point, uid, tariffs[t]) for t in names):
         raise Unsupported("tax basis unproven for this operator")
-    prices = {json.dumps(p, sort_keys=True): p for p in (pricing(tariffs[t], point["feed"]) for t in point["tariffs"])}
-    if not prices:
-        return None
+    prices = {json.dumps(p, sort_keys=True): p for p in (pricing(tariffs[t], uid) for t in names)}
     if len(prices) == 1:
         return next(iter(prices.values()))
     # ladenetz gives every point the operator's AC and DC list prices; Düsseldorf prints them as AC 0.48 and DC 0.60.
-    if point["feed"] == "datex2_e_clearing_net" and len(prices) == 2:
+    if uid == "datex2_e_clearing_net" and len(prices) == 2:
         order = sorted(prices.values(), key=lambda p: p["rules"][0]["pricePerKwh"])
         if order[0]["rules"][0]["pricePerKwh"] < order[1]["rules"][0]["pricePerKwh"]:
             return order[point["kind"] == "DC"]
     raise Unsupported("two ad hoc prices")
+
+
+def quote(point, feeds):
+    """(feed, price) of the first feed whose ad hoc price can be read; the first obstacle when none can."""
+    why = None
+    for uid, names in point["prices"]:
+        try:
+            return uid, quoted(point, uid, names, feeds[uid]["tariffs"])
+        except Unsupported as error:
+            why = why or Unsupported(f"{uid}: {error}")
+    if why:
+        raise why
+    return None
 
 
 def link(sites, found):
@@ -310,10 +394,11 @@ def inventory(sites, found, at):
         profiles = {**(site.get("nativeConnectorProfiles") or {})}
         for i in idents:
             names[i] = served.get(i, found[i]["id"])
-            profiles.setdefault(names[i], {"kind": found[i]["kind"], "powerKw": found[i]["kw"]})
+            if not found[i]["any"]:
+                profiles.setdefault(names[i], {"kind": found[i]["kind"], "powerKw": found[i]["kw"]})
         extra = [names[i] for i in fresh]
-        site = {**site, "evseIds": [*(site.get("evseIds") or []), *sorted(extra)], "nativeConnectorProfiles": profiles}
-        if site.get("maxConnectionPowerKw") is None:
+        site = {**site, "evseIds": [*(site.get("evseIds") or []), *sorted(extra)], **({"nativeConnectorProfiles": profiles} if profiles else {})}
+        if site.get("maxConnectionPowerKw") is None and profiles:
             site["maxConnectionPowerKw"] = max(p["powerKw"] for p in profiles.values())
         out[site["id"]] = site
         home.update({i: site["id"] for i in idents})
@@ -325,24 +410,43 @@ def offers(doc, found, names, at):
     for ident in sorted(names):
         p = found[ident]
         try:
-            price = quote(p, doc["feeds"][p["feed"]]["tariffs"])
+            answer = quote(p, doc["feeds"])
         except Unsupported as why:
-            report[f"no price, {p['feed']}: {why}"] += 1
+            report[f"no price, {why}"] += 1
             continue
-        if price is None:
+        if answer is None:
             report["no ad hoc price published"] += 1
             continue
+        uid, price = answer
         report["priced points"] += 1
         report["late fee unknown"] += price.get("postChargeFeeUnknown", False)
-        groups[label(p["place"]) or "Opérateur", p["feed"], p["kind"], json.dumps(price, sort_keys=True)].append(names[ident])
+        groups[label(p["place"]) or "Opérateur", uid, "" if p["any"] else p["kind"], json.dumps(price, sort_keys=True)].append(names[ident])
     made = []
     for (provider, uid, kind, price), evses in sorted(groups.items()):
         for n in range(0, len(evses), CHUNK):
             part = evses[n:n + CHUNK]
-            made.append({"id": "de:afir:" + hashlib.sha256("|".join((provider, uid, kind, *part)).encode()).hexdigest()[:16], "provider": provider, "connectorKinds": [kind], "countries": ["DE"], "currency": "EUR",
+            made.append({"id": "de:afir:" + hashlib.sha256("|".join((provider, uid, kind, *part)).encode()).hexdigest()[:16], "provider": provider, "connectorKinds": [kind] if kind else [], "countries": ["DE"], "currency": "EUR",
                          "evseIds": part, "verifiedScope": "exact_evse", "priority": 128, "source": uid, "pricing": json.loads(price), "metadata": {"timeZone": "Europe/Berlin"}})
     sources = {uid: {"name": f["name"], "url": f["offer"], "licence": f["licence"], "attribution": f.get("attribution"), "updatedAt": f["updatedAt"]} for uid, f in doc["feeds"].items()}
     return {"schemaVersion": 1, "country": "DE", "generatedAt": at, "mode": POLICY, "policy": {"attribution": "MobiData BW / Mobilithek", "sources": sources}, "directOffers": made, "subscriptionOffers": [], "emspOffers": []}, dict(sorted(report.items()))
+
+
+def usable(sites, found, made):
+    """What the map shows: without the points that have no price and that their operator reports out of order."""
+    priced, report, out = {e for o in made["directOffers"] for e in o["evseIds"]}, Counter(), []
+    stopped = {i for i, p in found.items() if p["state"] in STOPPED}
+    for site in sites:
+        hidden = {e for e in site.get("evseIds") or [] if key(e) in stopped and e not in priced}
+        if hidden:
+            left = [e for e in site["evseIds"] if e not in hidden]
+            declared = max(0, (site.get("declaredChargePoints") or len(site["evseIds"])) - len(hidden))
+            report["points"] += len(hidden)
+            if not left and not declared:
+                report["stations"] += 1
+                continue
+            site = {**site, "evseIds": left, "declaredChargePoints": declared}
+        out.append(site)
+    return out, dict(report)
 
 
 def tiles(sites, index):
@@ -358,8 +462,9 @@ def tiles(sites, index):
     return out
 
 
-def compile_germany(doc, stored, previous=None):
+def compile_germany(doc, stored, previous=None, cards=None):
     at = doc["retrievedAt"]
+    page_feed(doc, stored["sites"], cards or {})
     found = points(doc, utc(at))
     sites, names, links = inventory(stored["sites"], found, at)
     made, report = offers(doc, found, names, at)
@@ -369,7 +474,7 @@ def compile_germany(doc, stored, previous=None):
         raise ValueError("station or charging point published twice")
     priced = lambda d: sum(len(o["evseIds"]) for o in d["directOffers"])
     summary = {"publishedPoints": len(found), "linkedPoints": len(names), "stations": len(sites), "newStations": len(sites) - len(stored["sites"]), "servedPoints": {"before": len(before), "after": len(owned)},
-               "locations": links, "prices": report, "offers": len(made["directOffers"])}
+               "locations": links, "prices": report, "offers": len(made["directOffers"]), "hidden": usable(sites, found, made)[1]}
     if previous and priced(made) < .85 * priced(previous):
         raise ValueError(f"reading too small for the served data: {summary}")
     return sites, made, summary
@@ -418,12 +523,16 @@ def compiled(base, engine, selection=None):
         return None, {"decision": "waiting_first_collection", "publication": False}
     if prior and prior.get("policy") == POLICY and utc(doc["retrievedAt"]) <= utc(prior["retrievedAt"]):
         return None, {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
-    cards = {k: c for k, c in tariff_cards(selection and selection["cards"])[0].items() if k in OWN_PAGE.values()}
+    cards = {k: c for k, c in tariff_cards(selection and selection["cards"])[0].items() if k in CARDS}
     own_pages(doc, cards)
     stored = json.loads(gzip.decompress(read(ALL)))
-    sites, made, summary = compile_germany(doc, stored, json.loads(read(OFFERS)) if OFFERS in manifest["files"] else None)
-    index = json.loads(read(INDEX))
-    files = {ALL: gzip.compress(canonical_bytes({**stored, "sites": sites}), 9, mtime=0), **tiles(sites, index), OFFERS: encode(made), REGISTRY: encode(add_route(json.loads(read(REGISTRY))))}
+    sites, made, summary = compile_germany(doc, stored, json.loads(read(OFFERS)) if OFFERS in manifest["files"] else None, cards)
+    # The full list keeps every point, so that a hidden one comes back by itself; only the map tiles leave it out.
+    found, index = points(doc, utc(doc["retrievedAt"])), json.loads(read(INDEX))
+    shown = usable(sites, found, made)[0]
+    priced = {key(e) for o in made["directOffers"] for e in o["evseIds"]}
+    missing = Counter((label(p["place"]), p["feed"], p["state"]) for i, p in found.items() if i not in priced)
+    files = {ALL: gzip.compress(canonical_bytes({**stored, "sites": sites}), 9, mtime=0), **tiles(shown, index), OFFERS: encode(made), REGISTRY: encode(add_route(json.loads(read(REGISTRY))))}
     state = {"policy": POLICY, "retrievedAt": doc["retrievedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"], "cards": cards, "summary": summary, "files": {p: sha(files[p]) for p in (ALL, INDEX, OFFERS)}}
     footer(renewals, state)
     files[RENEWALS] = encode(renewals)
@@ -431,7 +540,8 @@ def compiled(base, engine, selection=None):
         raise ValueError("file too large to publish")
     files = {p: b for p, b in files.items() if manifest["files"].get(p) != sha(b)}
     manifest["files"].update({p: sha(b) for p, b in files.items()})
-    return (files, manifest, made, doc), {"decision": "accepted", "publication": False, "artifactId": art["id"], "cards": sorted({c["artifactId"] for c in cards.values()}), "stations": len(sites), "summary": summary, "parentRevision": pointer["revision"], "changedPaths": len(files)}
+    return (files, manifest, made, doc), {"decision": "accepted", "publication": False, "artifactId": art["id"], "cards": sorted({c["artifactId"] for c in cards.values()}), "stations": len(sites), "summary": summary, "parentRevision": pointer["revision"], "changedPaths": len(files),
+                                              "statesOfUnpricedPoints": dict(Counter(p["state"] for i, p in found.items() if i not in priced and p["state"])), "unpriced": [[*k, n] for k, n in missing.most_common(90)]}
 
 
 def engine_check(made, doc):
@@ -443,9 +553,9 @@ def engine_check(made, doc):
     samples = []
     for o in seen.values():
         point = found[key(o["evseIds"][0])]
-        known = doc["feeds"][point["feed"]]["tariffs"]
+        known = doc["feeds"][o["source"]]["tariffs"]
         price = json.dumps(o["pricing"], sort_keys=True)
-        tariff = next(known[t] for t in point["tariffs"] if json.dumps(pricing(known[t], point["feed"]), sort_keys=True) == price)
+        tariff = next(known[t] for t in dict(point["prices"])[o["source"]] if json.dumps(pricing(known[t], o["source"]), sort_keys=True) == price)
         basis = {"YES": True, "NO": False}.get(tariff.get("tax_included"), tariff["elements"][0]["price_components"][0].get("tax_included"))
         samples.append({"offer": o, "tariff": tariff, "factor": VAT if basis is False else 1, "kind": point["kind"], "kw": point["kw"]})
     done = subprocess.run(["node", "scripts/verify_germany_national.cjs"], input=json.dumps(samples), text=True, capture_output=True)
@@ -462,7 +572,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, REGISTRY, ALL, TILES)))
+        print("\n".join((DATA, RENEWALS, REGISTRY, ALL, TILES, OFFERS)))
         return
     chosen = None
     if a.mode == "apply":
@@ -475,7 +585,7 @@ def main():
         report["runtimeProof"] = engine_check(made, doc)
         prices = Counter()
         for o in made["directOffers"]:
-            prices[o["provider"], o["connectorKinds"][0], json.dumps(o["pricing"]["rules"][0]["pricePerKwh"]), o["source"]] += len(o["evseIds"])
+            prices[o["provider"], (o["connectorKinds"] or ["AC+DC"])[0], json.dumps(o["pricing"]["rules"][0]["pricePerKwh"]), o["source"]] += len(o["evseIds"])
         report["largest"] = [[*k, n] for k, n in prices.most_common(120)]
         if a.mode == "apply":
             for p, b in files.items():
