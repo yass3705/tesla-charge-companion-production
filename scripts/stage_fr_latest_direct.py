@@ -8,7 +8,7 @@ import argparse, copy, gzip, json, subprocess, urllib.request
 from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
-from fr_latest_direct_sources import COMMITTED, LOADMOTION, SOURCES, Register, Result, loaded
+from fr_latest_direct_sources import COMMITTED, LOADMOTION, REPLACES, SOURCES, Register, Result, codes_in, key, load, loaded
 from stage_v9_collection import CAP, api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
 
@@ -160,8 +160,20 @@ def loadmotion(archives, prior, served):
     return None, refused or [{"reason": "no completed archive"}]
 
 
-def add_route(registry):
-    rows = [r for r in registry["sources"] if r.get("id") != ID]
+def replaced(name, direct, register, read):
+    """Points of the older files the new extraction no longer prices: a few closed terminals, never a network."""
+    old = set().union(*(codes_in(load(read(p)), register) for p in REPLACES[name].values()))
+    lost = old - {key(e) for o in direct for e in o["evseIds"]}
+    if len(lost) > 0.08 * len(old):
+        raise ValueError(f"{name} would lose {len(lost)} of {len(old)} priced points: {sorted(lost)[:12]}")
+    return {"previouslyPriced": len(old), "noLongerPriced": len(lost), "sample": sorted(lost)[:12]}
+
+
+def add_route(registry, served):
+    """The new route, and the older files of the operators it now covers switched off (one price per point)."""
+    retired = {r for name in served for r in REPLACES.get(name, ())}
+    rows = [{**r, "active": False, "disabledReason": "Replaced by the daily extraction of the same operator."} if r.get("id") in retired else r
+            for r in registry["sources"] if r.get("id") != ID]
     if any(r.get("path") == ROUTE["path"] for r in rows):
         raise ValueError("latest direct path already routed")
     return {**registry, "sources": [*rows, ROUTE]}
@@ -211,17 +223,21 @@ def evaluate(base, engine, selection=None, apply=False):
     wanted = SOURCES if selection is None else [n for n in SOURCES if n in selection["receipts"]]
 
     new, state, report = copy.deepcopy(old), copy.deepcopy(prior), {}
-    receipts = {}
+    receipts, gone = {}, {}
     for name in wanted:
         before = prior["sources"].get(name)
         try:
             result, refused = renew(name, archives, register, before, static)
+            if result and name in REPLACES and not before:
+                gone[name] = replaced(name, result[0], register, read)
         except (OSError, ValueError) as error:
             if selection is not None:
                 raise
             result, refused = None, [{"reason": f"{type(error).__name__}: {error}"[:500]}]
         if result:
             direct, plans, receipt = result
+            if name in REPLACES and not before:
+                receipt["replaces"] = gone[name]
             for part, rows in (("directOffers", direct), ("subscriptionOffers", plans)):
                 new[part] = [o for o in new[part] if not mine(name, o)] + rows
             receipts[name] = receipt
@@ -255,7 +271,7 @@ def evaluate(base, engine, selection=None, apply=False):
                              text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])
-    files = {PATH: encode(new), REGISTRY: encode(add_route(json.loads(read(REGISTRY))))}
+    files = {PATH: encode(new), REGISTRY: encode(add_route(json.loads(read(REGISTRY)), state["sources"]))}
     if new_lm:
         files[LM_PATH] = encode(new_lm)
     state.update(policy=POLICY, files={PATH: sha(files[PATH]), **({LM_PATH: sha(files.get(LM_PATH) or read(LM_PATH))} if state.get("loadmotion") else {})})
@@ -281,7 +297,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, LM_PATH)))
+        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, LM_PATH, PATH, *(p for files in REPLACES.values() for p in files.values()))))
         return
     chosen = None
     if a.mode == "apply":

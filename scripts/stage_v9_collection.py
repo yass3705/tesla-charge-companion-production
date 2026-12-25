@@ -23,6 +23,8 @@ from pathlib import Path, PurePosixPath
 
 API = "https://api.github.com/repos/yass3705/tesla-charge-companion-data-lab/actions"
 WORKFLOW = ".github/workflows/v9-scheduled.yml"
+DAILY = ".github/workflows/v9-daily-direct.yml"  # Bump, Ze-Watt, IZIVIA FAST, IONITY, Powerdot: one job per operator
+APPROVED = (WORKFLOW, DAILY)
 CAP = 64 * 1024**2
 MAX_ARCHIVE_ATTEMPTS = 2
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -43,7 +45,7 @@ def utc(value):
     return dt
 
 
-def candidates(records, source, run, *, artifact_name=None, workflow=WORKFLOW):
+def candidates(records, source, run, *, artifact_name=None, workflow=None):
     name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     ordered = sorted(records, key=lambda a: (utc(a["created_at"]), a["id"]), reverse=True)
     for artifact in ordered:
@@ -59,11 +61,21 @@ def candidates(records, source, run, *, artifact_name=None, workflow=WORKFLOW):
         metadata = run(ref["id"])
         # A failed sibling job does not invalidate this source's completed receipt.
         if (metadata.get("id") == ref["id"] and metadata.get("status") == "completed"
-                and metadata.get("path") == workflow and metadata.get("head_branch") == "main"
+                and metadata.get("path") in ((workflow,) if workflow else APPROVED) and metadata.get("head_branch") == "main"
                 and metadata.get("head_sha") == ref["head_sha"]
                 and metadata.get("event") in ("schedule", "workflow_dispatch")
                 and (metadata.get("repository") or {}).get("id") == ref.get("repository_id")):
             yield artifact
+
+
+def daily_job(meta, jobs, name):
+    """The successful job of one operator in the daily workflow, first attempt or not; None elsewhere."""
+    if meta.get("path") != DAILY or meta.get("event") not in ("schedule", "workflow_dispatch"):
+        return None
+    done = [j for j in jobs if j["name"] == name and j["conclusion"] == "success"]
+    if len(done) != 1:
+        raise ValueError("daily operator job not verified")
+    return done[0]
 
 
 def choose(records, source, run):
@@ -186,7 +198,7 @@ def complete_artifact_listing(name):
     raise ValueError("Artifact listing exceeded its safety bound")
 
 
-def latest_candidates(source, *, artifact_name=None, workflow=WORKFLOW):
+def latest_candidates(source, *, artifact_name=None, workflow=None):
     name = artifact_name or "tcc-v9-collection-" + source.replace(":", "_")
     # Restart the entire read-only snapshot, not an individual page. A partial
     # list never participates in newest-first selection. HTTP failures (including
