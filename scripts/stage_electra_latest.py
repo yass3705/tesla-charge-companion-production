@@ -1,0 +1,379 @@
+"""Electra eMSP France: every price served comes from the latest national collection.
+
+A charging point is priced when its exact code is in the current register and Electra locates it within one kilometre of
+that station; links qualified earlier are kept. When a location has several tariffs, a charging point gets one only with
+proof: power limits written in the tariff, or a tariff id that Electra uses elsewhere on AC stations only, or on DC only.
+"""
+import argparse, copy, gzip, io, json, math, os, subprocess, zipfile
+from collections import Counter, defaultdict
+from itertools import islice
+from pathlib import Path
+import stage_electra_scoped as core
+from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
+from verified_time_fees import catalogue, schedule
+
+POLICY = "electra_latest_national_v1"
+MARK = "latestNationalReceipt"
+SOURCE, PARTIAL = "FR:electra_platform", "tcc-v9-electra-partial-review"
+MEMBER = "source-locations.json.gz"
+REGISTRY, RENEWALS = "runtime/data/v9/source-registry.json", "snapshot-inputs/source-renewals.json"
+ID = "france-electra-platform"
+RESIDUALS = core.PREFIX + "residuals.json.gz"
+# Receipts of the earlier partial updates, superseded by a complete one.
+SUPERSEDED = ("nativeHomogeneousScopeReceipts", "nativeScheduledHomogeneousReceipts", "nativeHeldScopeRequalificationReceipt", "nativeLocalHeldScopeRequalificationReceipt")
+NEAR, PROOF_STATIONS, ATTEMPTS = 1000, 2, 3
+SESSION_START = {"priceSelectionBasis": "session_start_local_time", "tariffStartLockEvidence": "electra_official_2026-10-10"}
+CONGESTION = {"requiresSaturation": True, "startsAtSoc": 80, "graceMinutes": 5, "rateEurPerMinute": .4, "capEur": 50, "dcOnly": True}
+key = core.norm
+KIND = lambda connector: "DC" if any(w in connector for w in ("ccs", "chademo", "type4", "combo")) else "AC"
+cpo = lambda place: ((place.get("cpo") or {}).get("name") or "")
+
+
+def metres(a, b, c, d):
+    return 111320 * math.hypot(a - c, (b - d) * math.cos(math.radians(a)))
+
+
+def content(tariff):
+    return json.dumps([tariff.get("currency"), tariff.get("currentPricePerKwh"), sorted(json.dumps(e, sort_keys=True) for e in tariff.get("elements") or [])])
+
+
+def compile_all(places):
+    """Tariff content -> engine pricing, compiled once by the collector's own code."""
+    distinct = {}
+    for p in places:
+        for t in p.get("chargeTariffs") or []:
+            distinct.setdefault(content(t), t)
+    done = subprocess.run(["node", str(Path(__file__).with_name("electra_tariff_compiler.mjs"))], input=json.dumps(list(distinct.values())), text=True, capture_output=True)
+    if done.returncode:
+        raise ValueError("tariff compiler: " + done.stderr[-800:])
+    out = {}
+    for (name, tariff), pricing in zip(distinct.items(), json.loads(done.stdout), strict=True):
+        if pricing is not None:
+            terms = schedule({"chargeTariffs": [tariff]})
+            rules = pricing["rules"]
+            if terms and any(r["afterMinutesRate"] > 0 for r in rules) and all(r["pricePerKwh"] == terms[0] for r in rules):
+                pricing["verifiedTimeBands"] = terms
+                for r in rules:
+                    if r["afterMinutesRate"] > 0:
+                        r["afterMinutesComponent"] = "CONNECTED_TIME"
+        out[name] = pricing
+    return out
+
+
+def register(rows):
+    """Code -> (station row, kind, kW), for codes held by one single station."""
+    found = defaultdict(list)
+    for row in rows:
+        for group in row[8]:
+            for raw in group[6] or []:
+                if key(raw):
+                    found[key(raw)].append((row, group, raw))
+    out = {}
+    for code, hits in found.items():
+        if len({r[0] for r, _, _ in hits}) == 1:
+            profiles = {(g[2], g[3]) for _, g, _ in hits}
+            out[code] = {"row": hits[0][0], "raw": hits[0][2], "profile": next(iter(profiles)) if len(profiles) == 1 else None}
+    return out
+
+
+def learn(places, known):
+    """(network, tariff id) -> the one kind of connector it is used on, seen at several single-kind, single-tariff stations."""
+    seen = defaultdict(lambda: defaultdict(set))
+    for p in places:
+        profiles = [(known.get(key(e.get("evseId"))) or {}).get("profile") for e in p.get("evses") or []]
+        tariffs = p.get("chargeTariffs") or []
+        if len(tariffs) == 1 and profiles and all(profiles) and len({k for k, _ in profiles}) == 1:
+            seen[cpo(p), tariffs[0].get("chargeTariffId")][profiles[0][0]].add(p["id"])
+    return {t: next(iter(k)) if len(k) == 1 else None for t, k in seen.items() if len(k) > 1 or len(next(iter(k.values()))) >= PROOF_STATIONS}
+
+
+def limits(tariff):
+    """The power range written in every element of the tariff, else None."""
+    ranges = []
+    for e in tariff.get("elements") or []:
+        r = e.get("restrictions") or {}
+        if r.get("minPower") is None and r.get("maxPower") is None:
+            return None
+        ranges.append((r.get("minPower") or 0, r.get("maxPower") or math.inf))
+    return (max(a for a, _ in ranges), min(b for _, b in ranges)) if ranges else None
+
+
+def attribute(place, profiles, kinds):
+    """profile -> (tariff, proof) for each kind and power of connector present at the location."""
+    groups = {}
+    for t in place.get("chargeTariffs") or []:
+        groups.setdefault(content(t), []).append(t)
+    if len(groups) == 1:
+        only = next(iter(groups.values()))[0]
+        return {p: (only, "single_tariff") for p in {*profiles, None}}
+    out = {}
+    bounds = {c: limits(g[0]) for c, g in groups.items()}
+    if groups and all(bounds.values()):
+        for p in {p for p in profiles if p}:
+            fits = [c for c, (low, high) in bounds.items() if low <= p[1] <= high]
+            if len(fits) == 1:
+                out[p] = groups[fits[0]][0], "power_limits"
+        return out
+    present = {k for k in (KIND(c) for c in place.get("connectorTypes") or []) if k} | {p[0] for p in profiles if p}
+    proved, open_ = defaultdict(list), []
+    for c, g in groups.items():
+        use = {kinds.get((cpo(place), t.get("chargeTariffId"))) for t in g}
+        if len(use) == 1 and None not in use:
+            proved[use.pop()].append(c)
+        else:
+            open_.append(c)
+    if len(open_) == 1 and len(groups) == 2 and len(present) == 2 and len(proved) == 1:
+        # Every kind present needs a tariff, so the other kind has the remaining one. The first kind could use both when
+        # it has several power levels: it then gets none.
+        [first] = proved
+        if len({p[1] for p in profiles if p and p[0] == first}) > 1:
+            proved[first] = []
+        [other] = present - {first}
+        proved[other], proof = open_, {first: "tariff_used_on_one_kind_only", other: "remaining_tariff_of_the_other_kind"}
+    elif open_:
+        return out
+    else:
+        proof = dict.fromkeys(present, "tariff_used_on_one_kind_only")
+    price = {k: groups[c[0]][0].get("currentPricePerKwh") for k, c in proved.items() if len(c) == 1}
+    if len(price) == 2 and (price["DC"] or 0) < (price["AC"] or 0):
+        return out  # Fast charging cheaper than slow charging: more likely a wrong proof than a real price list.
+    for kind in price:
+        out.update({p: (groups[proved[kind][0]][0], proof[kind]) for p in profiles if p and p[0] == kind})
+    return out
+
+
+def compile_electra(places, dates, rows, served):
+    """(offers by tile, residual locations, summary) from the collected locations, the register and the served offers."""
+    known, compiled = register(rows), compile_all(places)
+    kinds = learn(places, known)
+    earlier = defaultdict(dict)
+    for o in served:
+        if len(o["evseIds"]) == 1:
+            earlier[o["metadata"].get("electraLocationId")][key(o["evseIds"][0])] = o
+    count = Counter(key(e.get("evseId")) for p in places for e in {key(e.get("evseId")): e for e in p.get("evses") or []}.values())
+    tiles, residual, stats = defaultdict(list), [], Counter()
+    changes = Counter()
+    for p in places:
+        geo, old = p.get("coordinates") or {}, earlier.get(p["id"], {})
+        codes = {key(e.get("evseId")): e for e in p.get("evses") or [] if key(e.get("evseId"))}
+        targets, pending = {}, []
+        for code in {**codes, **{c: None for c in old}}:
+            here, before = known.get(code), old.get(code)
+            if here is None:
+                why = "not_in_register"
+            elif before is None and count[code] > 1:
+                why = "code_at_several_locations"
+            elif code not in codes and before["metadata"].get("identityMode") != "curated_irve_location":
+                why = "no_longer_listed"
+            elif before is None and not (all(isinstance(geo.get(k), (int, float)) for k in ("latitude", "longitude")) and metres(geo["latitude"], geo["longitude"], here["row"][3], here["row"][4]) <= NEAR):
+                why = "code_found_far_away"
+            else:
+                targets[code] = here
+                continue
+            pending.append((code, why))
+        profiles = {h["profile"] for h in targets.values()}
+        # An unknown connector at the location makes the attribution of several tariffs unsafe.
+        whole = {(known.get(c) or {}).get("profile") for c in codes} | profiles
+        chosen = attribute(p, whole, kinds)
+        for code, here in targets.items():
+            before = old.get(code)
+            tariff, proof = chosen.get(here["profile"]) or (None, None)
+            pricing = compiled.get(content(tariff)) if tariff else None
+            if pricing is None and before is not None and not tariff:
+                # Several tariffs: the earlier link stays valid while its exact price is still one of them.
+                same = [t for t in p.get("chargeTariffs") or [] if plain(compiled.get(content(t))) == plain(before["pricing"])]
+                if same:
+                    tariff, proof, pricing = same[0], before["metadata"].get("tariffAttributionEvidence") or "earlier_link_same_price", compiled[content(same[0])]
+            if pricing is None:
+                pending.append((code, "no_tariff" if not p.get("chargeTariffs") else "unsupported_tariff" if tariff else "several_tariffs_without_proof"))
+                continue
+            pricing = copy.deepcopy(pricing)
+            if cpo(p) == "Electra":
+                pricing.update(SESSION_START)
+                for r in pricing["rules"]:
+                    r["electraCongestionPolicy"] = CONGESTION
+            curated = before is not None and code not in codes
+            made = {"id": before["id"] if before else f"electra-platform:{p['id']}:{code}", "provider": "Electra", "countries": ["FR"], "currency": pricing["rules"][0]["currency"], "priority": 82, "evseIds": [here["raw"]], "pricing": pricing,
+                    "metadata": {"verified": True, "verifiedScope": "exact_evse", "identityMode": "curated_irve_location" if curated else "exact_national_irve_evse",
+                                 "associationEvidence": before["metadata"].get("associationEvidence") if curated else None, "electraLocationId": p["id"], "nationalEvseId": here["raw"], "cpo": cpo(p) or None,
+                                 "operator": (p.get("operator") or {}).get("name"), "source": "Electra eMSP GraphQL", "tariffId": tariff.get("chargeTariffId"), "tariffAttributionEvidence": proof, "checkedAt": dates[p["id"]]}}
+            tiles[f"t_{math.floor(here['row'][3] * 2)}_{math.floor(here['row'][4] * 2)}"].append(made)
+            stats["proof " + proof] += 1
+            changes["new" if before is None else "same price" if plain(before["pricing"]) == plain(pricing) else "price updated"] += 1
+        if pending:
+            for _, why in pending:
+                stats["held " + why] += 1
+            reason = Counter(w for _, w in pending).most_common(1)[0][0]
+            residual.append({"electraLocationId": p["id"], "name": p.get("name"), "city": p.get("city"), "postalCode": p.get("postalCode"), "coordinates": p.get("coordinates"), "cpo": cpo(p) or None, "reason": reason,
+                             "evses": [{"evseId": (codes.get(c) or {}).get("evseId") or c, "reason": w} for c, w in sorted(pending)]})
+    ids = Counter(o["id"] for t in tiles.values() for o in t)
+    if any(n > 1 for n in ids.values()):
+        raise ValueError("offer id used twice")
+    changes["withdrawn"] = len({o["id"] for o in served} - set(ids))
+    return tiles, residual, {"offers": sum(ids.values()), "changes": dict(sorted(changes.items())), "detail": dict(sorted(stats.items())), "learnedTariffs": Counter(str(k) for k in kinds.values())}
+
+
+def plain(pricing):
+    """What the driver pays, whatever extra evidence the pricing carries."""
+    return pricing and [[r.get(k) or 0 for k in ("scope", "start", "end", "pricePerKwh", "chargePerMinute", "connectionFee", "idlePerMinute", "congestionTimePerMinute", "afterMinutesRate", "afterMinutesThreshold", "ocpiCongestionDurationBands")] + [r.get("days")] for r in pricing["rules"]]
+
+
+def usable(doc):
+    """A partial reading is used only when every page was read and the list moved by a few locations meanwhile."""
+    c = doc.get("coverage") or {}
+    drift = max(2, math.ceil((c.get("initialTotal") or 0) * .001))
+    return (doc.get("country") == "FR" and c.get("pagesExpected", 0) > 0 and c.get("pagesRead") == c.get("pagesExpected") and c.get("duplicates", 99999) <= drift
+            and isinstance(c.get("terminalTotal"), int) and abs(c.get("uniqueLocations", 0) - c["terminalTotal"]) <= drift)
+
+
+def partial(art):
+    raw = download(art["id"])
+    if len(raw) != art["size_in_bytes"] or "sha256:" + sha(raw) != art["digest"]:
+        raise ValueError("Archive size or digest mismatch")
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        [name] = [n for n in z.namelist() if n.endswith("partial-" + MEMBER)]
+        return json.loads(gzip.decompress(z.read(name)))
+
+
+def newest(pinned):
+    """Latest complete collection, plus a later reading of the whole list if one exists: [(document, artifact)], newest first."""
+    def pick(source, ids, **kind):
+        if ids is None:
+            return islice(latest_candidates(source, **kind), ATTEMPTS)
+        return candidates([api(f"/artifacts/{int(i)}") for i in ids], source, lambda run: api(f"/runs/{int(run)}"), **kind)
+    def complete(a):
+        files = verified_files(download(a["id"]), SOURCE, a)[1]
+        [name] = [n for n in files if n.rsplit("/", 1)[-1] == MEMBER]
+        return json.loads(gzip.decompress(files[name]))
+    full, art = next((complete(a), a) for a in pick(SOURCE, pinned and pinned[-1:]))
+    out = [(full, art)]
+    for a in pick(SOURCE, pinned and pinned[:-1], artifact_name=PARTIAL):
+        doc = partial(a)
+        if usable(doc) and utc(doc["generatedAt"]) > utc(full["generatedAt"]):
+            out.insert(0, (doc, a))
+            break
+    return out
+
+
+def merge(readings):
+    """Each location as last read. One missing from the later, not quite complete reading keeps its previous state."""
+    places, dates = {}, {}
+    for doc, _ in readings:
+        ids = Counter(p["id"] for p in doc["locations"])
+        for p in doc["locations"]:
+            if ids[p["id"]] == 1 and p["id"] not in places and p.get("country") == "FR":
+                places[p["id"]], dates[p["id"]] = p, doc["generatedAt"]
+    return list(places.values()), dates
+
+
+def registry_fields(source, archive):
+    zero = [p["id"] for p in archive["locations"] if len(p.get("chargeTariffs") or []) == 1 and any(c.get("type") == "ENERGY" and c.get("price") == 0 for e in p["chargeTariffs"][0].get("elements") or [] for c in e.get("priceComponents") or [])]
+    source.update(tariffCollectedAt=archive["generatedAt"], verifiedZeroEnergyLocations=zero, verifiedTimeFees=catalogue(archive))
+
+
+def compiled(base, engine, selection=None):
+    pointer, raw = json.loads((base / core.POINTER).read_bytes()), (base / core.DATA).read_bytes()
+    manifest = json.loads(raw)
+    if sha(raw) != pointer["manifestSha256"] or manifest["engine"] != engine:
+        raise ValueError("parent manifest or engine")
+    files = manifest["files"]
+    before = dict(files)
+    index, tiles = core.tiles(base, files)
+    readings = newest(selection and selection["artifacts"])
+    stamp, artifacts = readings[0][0]["generatedAt"], [a["id"] for _, a in readings]
+    prior = index.get(MARK)
+    review = core.read(base, files, core.REVIEW)
+    platform = review["platforms"]["electra"]
+    renewed = json.loads((base / RENEWALS).read_bytes())
+    national = next((r.get("served") for r in renewed["sources"] if r["id"] == "france-national"), None)
+    if prior and prior["policy"] == POLICY and utc(stamp) <= utc(prior["retrievedAt"]) and prior["register"] == files[core.STATIC]:
+        return None, {"decision": "unchanged", "publication": False, "artifacts": artifacts}
+    places, dates = merge(readings)
+    served = [o for t in tiles.values() for o in t["emspOffers"]]
+    hidden = {r["offerId"] for r in platform["review"]}
+    made, residual, summary = compile_electra(places, dates, core.read(base, files, core.STATIC), served)
+    shown = sum(o["id"] not in hidden for o in served)
+    summary["shownBefore"], summary["hiddenBefore"], summary["evseShown"] = shown, len(served) - shown, len({key(o["evseIds"][0]) for t in made.values() for o in t})
+    if summary["offers"] < .9 * shown:
+        raise ValueError(f"far fewer prices than served: {summary}")
+    archive = {"schemaVersion": 1, "country": "FR", "generatedAt": stamp, "source": "Electra GraphQL compatible France locations", "locations": places}
+    listed = []
+    for path in [p for p in files if p.startswith(core.PREFIX + "t_")]:
+        if path[len(core.PREFIX):-8] not in made:
+            del files[path]
+            (base / path).unlink()
+    for name, offers in sorted(made.items()):
+        body = core.write(base, files, f"{core.PREFIX}{name}.json.gz", {"schemaVersion": 1, "country": "FR", "emspOffers": sorted(offers, key=lambda o: o["id"])})
+        a, b = map(int, name[2:].split("_"))
+        listed.append({"id": name, "file": name + ".json.gz", "minLat": a / 2, "maxLat": (a + 1) / 2, "minLon": b / 2, "maxLon": (b + 1) / 2, "count": len(offers), "bytes": len(body), "sha256": sha(body)})
+    core.write(base, files, core.PREFIX + MEMBER, archive)
+    core.write(base, files, RESIDUALS, {"schemaVersion": 1, "country": "FR", "generatedAt": stamp, "locations": residual})
+    newest_run = readings[0][1]["workflow_run"]["id"]
+    receipt = {"policy": POLICY, "retrievedAt": stamp, "completeAt": readings[-1][0]["generatedAt"], "artifacts": artifacts, "runId": newest_run, "register": files[core.STATIC], "summary": summary}
+    for name in SUPERSEDED:
+        index.pop(name, None)
+    index.update(generatedAt=stamp, tiles=listed, tileCount=len(listed), rejected={k[5:]: n for k, n in summary["detail"].items() if k.startswith("held ")}, **{MARK: receipt})
+    index["stats"].update(publishedOffers=summary["offers"], publishedEvseIds=summary["evseShown"], publishedLocations=len({o["metadata"]["electraLocationId"] for t in made.values() for o in t}), sourceLocationCount=len(places),
+                          sourceEvseCount=sum(len(p.get("evses") or []) for p in places), retainedUnmatchedLocations=len(residual))
+    core.write(base, files, core.INDEX, index)
+    # Every served offer was just checked against the current register: nothing is left to hide.
+    review["platforms"]["electra"] = {"evaluatedOffers": summary["offers"], "manifestSha256": files[core.INDEX], "rawTariffAdmission": False, "review": [], "state": "verified_on_current_register", "transitions": {}, "verifiedRenumberings": 0}
+    core.write(base, files, core.REVIEW, review)
+    registry = json.loads((base / REGISTRY).read_bytes())
+    registry_fields(core_row(registry), archive)
+    core.write(base, files, REGISTRY, registry)
+    footer(renewed, receipt)
+    core.write(base, files, RENEWALS, renewed)
+    manifest["files"] = dict(sorted(files.items()))
+    (base / core.DATA).write_bytes(core.encode(manifest))
+    changed = sorted(p for p in {*before, *files} if before.get(p) != files.get(p))
+    if any(not p.startswith(core.PREFIX) and p not in (core.REVIEW, REGISTRY, RENEWALS) for p in changed) or any((base / p).stat().st_size > 95_000_000 for p in changed if p in files):
+        raise ValueError("publication scope")
+    return made, {"decision": "accepted", "publication": False, "artifacts": artifacts, "retrievedAt": stamp, "summary": summary, "parentRevision": pointer["revision"], "changedPaths": len(changed), "national": national and national.get("sourceRetrievedAt")}
+
+
+def core_row(registry):
+    [source] = [s for s in registry["sources"] if s["id"] == ID]
+    return source
+
+
+def footer(renewals, receipt):
+    entry = {"id": ID, "countries": ["FR"], "disposition": "accepted", "served": {"source": "Electra eMSP", "sourceRetrievedAt": receipt["retrievedAt"], "runId": receipt["runId"], "artifactId": receipt["artifacts"][0], "state": "accepted"}}
+    renewals["sources"] = [*(r for r in renewals["sources"] if r["id"] != ID), entry]
+
+
+def engine_check(made):
+    """Every distinct price goes through the served engine; plain energy prices are compared to the cent."""
+    seen = {}
+    for offers in made.values():
+        for o in offers:
+            seen.setdefault(json.dumps(o["pricing"], sort_keys=True), o)
+    done = subprocess.run(["node", "scripts/verify_electra_latest.cjs"], input=json.dumps(list(seen.values())), text=True, capture_output=True)
+    if done.returncode:
+        raise ValueError("engine check: " + done.stderr[-1500:])
+    return json.loads(done.stdout)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("select", "apply", "paths"))
+    parser.add_argument("--base", type=Path)
+    parser.add_argument("--engine")
+    parser.add_argument("--selection", type=Path)
+    a = parser.parse_args()
+    if a.mode == "paths":
+        print("\n".join((core.DATA, RENEWALS, REGISTRY, core.REVIEW, core.STATIC, core.PREFIX.rstrip("/"))))
+        return
+    chosen = None
+    if a.mode == "apply":
+        chosen = json.loads(a.selection.read_bytes())
+        if chosen["decision"] != "accepted" or chosen["publication"] is not False:
+            raise ValueError("selection scope")
+    made, report = compiled(a.base, a.engine, chosen)
+    if made:
+        report["runtimeProof"] = engine_check(made)
+    print(json.dumps(report, sort_keys=True, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

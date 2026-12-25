@@ -26,13 +26,13 @@ def linked(code, tariff=1, at="2026-12-24T00:00:00Z"):
     return {"code": code, "ids": [code], "rule": "station-single-price", "price": tariff, "site": "9", "units": ["1"], "observedAt": at, "receipt": "r" * 64}
 
 
-def tree(root, offers, **extra):
+def tree(root, offers, review=None, register=(), **extra):
     inner = {"country": "FR", "tiles": [{"file": "t_90_4.json.gz"}]}
     blob = gzip.compress(encode({"country": "FR", "emspOffers": offers}), mtime=0)
     inner["tiles"][0].update(sha256=sha(blob), count=len(offers), bytes=len(blob))
-    files = {TILE: blob, PREFIX + "manifest.json": encode(inner), STATIC: gzip.compress(b"[]", mtime=0), REGISTRY: encode({"sources": []}),
+    files = {TILE: blob, PREFIX + "manifest.json": encode(inner), STATIC: gzip.compress(encode(list(register)), mtime=0), REGISTRY: encode({"sources": []}),
              RENEWALS: encode({"sources": []}), **extra}
-    files[REVIEW] = gzip.compress(encode({"platforms": {"electroverse": {"manifestSha256": sha(files[PREFIX + "manifest.json"])}}}), mtime=0)
+    files[REVIEW] = gzip.compress(encode({"platforms": {"electroverse": {"manifestSha256": sha(files[PREFIX + "manifest.json"]), "review": review or []}}}), mtime=0)
     for p, b in files.items():
         (root / p).parent.mkdir(parents=True, exist_ok=True)
         (root / p).write_bytes(b)
@@ -61,7 +61,7 @@ class Latest(unittest.TestCase):
         self.candidate.mkdir()
 
     def found(self, units, links, tariffs=(.56, .59, .40)):
-        return {"schema": "tcc/ev-fr-latest-candidates/v1", "publication": False, "generation": "g", "journal": "j", "staticSha256": sha(gzip.compress(b"[]", mtime=0)),
+        return {"schema": "tcc/ev-fr-latest-candidates/v1", "publication": False, "generation": "g", "journal": "j", "staticSha256": sha(gzip.compress(encode([]), mtime=0)),
                 "tariffs": [price(p) for p in tariffs], "units": units, "links": links}
 
     def run_it(self, found, now=NOW, apply=True):
@@ -114,6 +114,28 @@ class Latest(unittest.TestCase):
         report = self.run_it(broken)
         self.assertEqual((report["tiles"]["offers"], report["links"]["chargingPoints"]), ({"new_price_unsettled": 1}, 1))
         self.assertEqual(self.run_it({**broken, "staticSha256": "0" * 64}, apply=False)["decision"], "register_changed")
+
+    def test_a_hidden_offer_is_shown_again_only_where_the_supplier_places_it(self):
+        station = lambda sid, code, lat=48.0, kind="AC": [sid, "", "", lat, 2.0, "", "", "", [["", "", kind, "", "", "", [code]]]]
+        register = [station("S1", "FRA1"), station("S2", "FRA2"), station("S3", "FRA3", kind="DC"), station("S4", "FRA4"), station("S5", "FRA5")]
+        hidden = lambda i, now: {"offerId": f"o-FRA{i}", "evseIds": [f"FRA{i}"], "reason": "relocated_unique", "priorStationIds": ["old"], "currentStationIds": now}
+        review = [hidden(1, ["S1"]), hidden(2, ["S2"]), hidden(3, ["S3"]), hidden(4, []), hidden(5, ["S5"])]
+        offers = [offer(f"FRA{i}", [str(i)], electroverseLocationPk=site) for i, site in ((1, "9"), (2, "8"), (3, "9"), (4, "9"), (5, "7"))]
+        tree(self.root, offers, review, register)
+        found = self.found([unit("1", 0), unit("2", 0, site="8"), unit("3", 0), unit("4", 0), unit("5", 0, site="7")], [linked("FRB1")])
+        found.update(staticSha256=sha((self.root / STATIC).read_bytes()), positions={"9": [48.0001, 2.0], "8": [48.01, 2.0]})
+        # 2 is a kilometre away, 3 is another kind of plug, 4 has no station in the register, 5 has no supplier position.
+        report = self.run_it(found)
+        self.assertEqual((report["tiles"]["hidden"], report["tiles"]["shownAgain"]), (5, 1))
+        left = lambda root: [r["offerId"] for r in json.loads(gzip.decompress((root / REVIEW).read_bytes()))["platforms"]["electroverse"]["review"]]
+        self.assertEqual(left(self.root), ["o-FRA2", "o-FRA3", "o-FRA4", "o-FRA5"])
+        self.assertEqual(self.run_it(found)["decision"], "unchanged")
+        # A global build hides it again: kept visible at the same station, hidden when the register moves it once more.
+        old = json.loads((self.root / DATA).read_bytes())
+        for now, expected in ((["S1"], ["o-FRA2"]), (["S9"], ["o-FRA1", "o-FRA2"])):
+            manifest = tree(self.candidate, offers, [hidden(1, now), hidden(2, ["S2"])], register)
+            latest.retain(self.root, self.candidate, old, manifest)
+            self.assertEqual(left(self.candidate), expected)
 
     def test_global_build_keeps_both(self):
         tree(self.root, [offer("FRA1", ["1"]), offer("FRA2", ["2"])])
