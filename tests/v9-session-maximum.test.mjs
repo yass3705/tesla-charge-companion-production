@@ -65,3 +65,11 @@ test('a ceiling never combines silently with a deferred minute fee',()=>{
     {startAt:'2027-01-12T09:00:00Z',energyKwh:10,durationMinutes:60,chargingMinutes:60});
   assert.equal(q.complete,false);
 });
+
+test('the tariff detail names the ceiling once, and only when there is one',()=>{
+  const {tariffRateLabels}=require('../v9-production-shell/bridge.js');
+  const labels=tariffRateLabels(offer());
+  assert.equal(labels.at(-1),'Plafond 50,00 € par session');
+  assert.equal(labels.filter(x=>x.startsWith('Plafond')).length,1);
+  assert.ok(!tariffRateLabels(offer({maximumTotalEur:undefined})).some(x=>x.startsWith('Plafond')));
+});
