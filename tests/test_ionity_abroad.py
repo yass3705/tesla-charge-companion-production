@@ -38,7 +38,8 @@ def tree(folder):
     files = {s.RAW["DE"]: old["DE"], s.RAW["GB"]: old["GB"], s.GERMANY: s.pack({"sites": [{"id": str(n), "operator": "IONITY GmbH", "coordinates": {"latitude": 45.0 + n, "longitude": 9.0}} for n in range(2)]}),
              s.BRITAIN: s.pack({"sources": [other, british], "summary": {"totalLocations": 10, "totalEvses": 20, "totalConnectors": 20}}),
              s.CODES: encode({"matches": [{"ionityLocationUuid": "IT0", "resolvedEvses": [{"evseId": "IT*IOY*E100001"}, {"evseId": "IT*IOY*E100002"}]}],
-                              "unresolvedPanStations": [{"lat": 46.0001, "lon": 9.0, "evses": ["IT*IOY*E200001"]}]}),
+                              "unresolvedPanStations": []}),
+             s.POINTS: s.pack([["p", "", "", 45.0, 9.0, "IONITY", 2, [], [["IT*IOY*E100001"], ["IT*IOY*E100002"]]], ["q", "", "", 46.0001, 9.0, "IONITY", 1, [], [["IT*IOY*E200001"], ["IT*ENX*E200002"]]]]),
              s.REGISTRY: encode({"sources": [{"id": s.OLD, "adapter": "italy-ionity-exact-v1", "active": True}]}), s.RENEWALS: encode({"sources": [{"id": "x", "countries": ["FR"]}]})}
     write(folder, files)
 

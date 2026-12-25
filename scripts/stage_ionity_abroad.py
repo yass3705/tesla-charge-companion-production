@@ -4,7 +4,7 @@ Germany and the United Kingdom keep their file and adapter: the newest reading r
 the national platform come from the reviewed reconciliation; the price now carries the published blocking fee.
 A country that fails keeps its served prices and never blocks the others.
 """
-import argparse, collections, gzip, json, subprocess
+import argparse, collections, gzip, json, re, subprocess
 from pathlib import Path
 from compile_uk_direct_batch import ionity as british
 from fr_latest_direct_sources import ionity_price, metres
@@ -21,11 +21,12 @@ RAW = {"DE": "snapshot-inputs/DE/direct/ionity_direct_stations_germany.json.gz",
 MEMBERS = {"DE": "ionity_direct_stations_germany.json.gz", "IT": "ionity_direct_stations_italy.json.gz", "GB": "ionity_direct_stations_uk.json.gz"}
 GERMANY, BRITAIN = "snapshot-inputs/DE/all.json.gz", "snapshot-inputs/UK/all.json.gz"
 CODES, ITALY = "snapshot-inputs/IT/direct/ionity_italy_exact_reconciliation_20260923.json", "runtime/data/v9/italy-ionity-offers.json"
+POINTS = "runtime/data/v9/italy-static/all.json.gz"
 ID, OLD = "italy-ionity-latest", "italy-ionity-r8"
 ROUTE = {"id": ID, "label": "IONITY Italy, newest extraction on exact PUN EVSE", "adapter": "direct-offer-json", "path": ITALY.removeprefix("runtime/"),
          "countries": ["IT"], "capabilities": ["tariff"], "operatorIds": ["ionity"], "priority": {"tariff": 135}, "refresh": "daily", "active": True, "optional": True,
          "policy": "Operator's own published price; exact EVSE only; unsettled cases carry no price."}
-INPUTS = (DATA, REGISTRY, RENEWALS, GERMANY, BRITAIN, CODES, ITALY, *RAW.values())
+INPUTS = (DATA, REGISTRY, RENEWALS, GERMANY, BRITAIN, CODES, POINTS, ITALY, *RAW.values())
 
 
 def pack(doc):
@@ -60,20 +61,28 @@ def slim(raw, country):
     return pack(doc)
 
 
-def italian(raw, codes, receipt):
-    """EVSE codes of the national platform: reviewed pairs first, then the only site within 150 m; the last two digits are the terminal number."""
+def italian(raw, codes, points, receipt):
+    """EVSE codes of the national platform, IT*IOY*E + site + two-digit terminal: reviewed site first, then the only one within 150 m."""
     doc, known = unpack(raw), json.loads(codes)
-    sites, held = {}, collections.Counter()
-    for match in known["matches"]:
-        sites.setdefault(match["ionityLocationUuid"], []).extend(r["evseId"] for r in match["resolvedEvses"])
-    for site in known["unresolvedPanStations"]:
-        near = [x["uuid"] for x in doc["locations"] if metres(site["lat"], site["lon"], x["latitude"], x["longitude"]) <= 150]
-        if len(near) == 1 and near[0] not in sites:
-            sites[near[0]] = list(site["evses"])
+    listed, held = collections.defaultdict(lambda: ({}, set())), collections.Counter()
+    for station in unpack(points):
+        for evse in station[8]:
+            match = re.fullmatch(r"IT\*IOY\*E(\d{4})(\d\d)", evse[0])
+            if match:
+                listed[match[1]][0][int(match[2])] = evse[0]
+                listed[match[1]][1].add((station[3], station[4]))
+    reviewed = {m["ionityLocationUuid"]: {r["evseId"][8:12] for r in m["resolvedEvses"]} for m in known["matches"]}
+    where = collections.defaultdict(list)
+    for place in doc["locations"]:
+        near = {n for n, (_, spots) in listed.items() if min(metres(*spot, place["latitude"], place["longitude"]) for spot in spots) <= 150}
+        near = near & reviewed[place["uuid"]] if place["uuid"] in reviewed else near - set().union(*reviewed.values())
+        if len(near) == 1:
+            where[near.pop()].append(place["uuid"])
+    sites = {found[0]: listed[n][0] for n, found in where.items() if len(found) == 1}
     groups, seen = collections.defaultdict(list), set()
     for place in doc["locations"]:
         numbers = collections.Counter(c["number"] for c in place["connectors"])
-        by_number = {int(e[-2:]): e for e in sites.get(place["uuid"], [])}
+        by_number = sites.get(place["uuid"], {})
         for plug in place["connectors"]:
             code = by_number.get(plug["number"])
             if code is None or numbers[plug["number"]] != 1 or code in seen:
@@ -111,7 +120,7 @@ def transform(read, raws, state):
         files[RAW[country]] = raw
         if country == "IT":
             receipt = {k: state["countries"]["IT"][k] for k in ("source", "runId", "artifactId", "dataSha256")}
-            files[ITALY], state["countries"]["IT"]["held"] = italian(raw, read(CODES), receipt)
+            files[ITALY], state["countries"]["IT"]["held"] = italian(raw, read(CODES), read(POINTS), receipt)
             files[REGISTRY] = encode(route(json.loads(read(REGISTRY))))
         if country == "GB":
             whole = unpack(read(BRITAIN))
@@ -153,7 +162,7 @@ def evaluate(base, engine, selection=None, apply=False):
                     raise ValueError("not newer than the served extraction")
                 now = {**receipt, "sourceRetrievedAt": at}
                 if country == "IT":
-                    offers, _ = italian(fresh, read(CODES), {})
+                    offers, _ = italian(fresh, read(CODES), read(POINTS), {})
                     old = priced("IT", read(ITALY)) if ITALY in manifest["files"] else sum(len(m["resolvedEvses"]) for m in json.loads(read(CODES))["matches"])
                     now["priced"] = priced("IT", offers)
                 else:
