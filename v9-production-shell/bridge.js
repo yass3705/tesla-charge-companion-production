@@ -701,9 +701,11 @@ return {buildIndex,keyFor,TAG};
       }
       const week=rule?.daysOfWeek??rule?.days;const days=(Array.isArray(week)?week:[]).map(d=>['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][d]).filter(Boolean);
       const window=(days.length?' '+days.join(', '):'')+(rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')');
-      add(rule?.pricePerKwh,'kWh',currency,(rule?.energyRounding==='started_kwh'?' entamé':'')+(oneEnergyPrice?'':window));
+      const energyStep=num(rule?.energyStepWh);
+      add(rule?.pricePerKwh,'kWh',currency,(rule?.energyRounding==='started_kwh'||energyStep===1000?' entamé':energyStep>1000?' par tranche de '+String(energyStep/1000).replace('.',',')+' kWh entamée':'')+(oneEnergyPrice?'':window));
       if(num(rule?.connectedTimeFreeMinutes)!=null){
-        add(rule.connectedTimePerMinuteAfterFreeEur,'min',currency,
+        const hourly=rule.connectedTimeAfterFreeStepSeconds===3600;
+        add(hourly?rule.connectedTimePerMinuteAfterFreeEur*60:rule.connectedTimePerMinuteAfterFreeEur,hourly?'h entamée':'min',currency,
           (rule.connectedTimeAfterFreeStepSeconds===60?' entamée':'')+' après '+rule.connectedTimeFreeMinutes+' min de connexion');
       }
       add(rule?.pricePerMinute,'min',currency,' connecté'+window);
@@ -735,8 +737,12 @@ return {buildIndex,keyFor,TAG};
         if(kind){
           const price=num(band?.[3]),from=(num(band?.[1])??0)/60,until=num(band?.[2]);
           if(!(price>0)||price===num(kind[2]))continue;
+          // The same price while charging and while parked: one price for the whole connection.
+          const twin=other=>rule.ocpiDurationBands.some(b=>text(b?.[0]).toUpperCase()===other&&num(b?.[1])===num(band[1])&&num(b?.[2])===until&&num(b?.[3])===price);
+          const whole=kind[1]===' de charge'&&twin('PARKING_TIME');
+          if(kind[1]===' de stationnement'&&twin('TIME'))continue;
           const minutes=n=>String(Math.round(n*10)/10).replace('.',',');
-          const label=(kind[0]?formatRate(price,currency,kind[0]):formatCurrencyAmount(price,currency)+' de frais fixes')+kind[1]+(from>0?' après '+minutes(from)+' min de session':'')+(until!=null?" jusqu’à "+minutes(until/60)+' min':'')+window;
+          const label=(kind[0]?formatRate(price,currency,kind[0]):formatCurrencyAmount(price,currency)+' de frais fixes')+(whole?' de connexion':kind[1])+(from>0?' après '+minutes(from)+' min de session':'')+(until!=null?" jusqu’à "+minutes(until/60)+' min':'')+window;
           if(!seen.has(label)){seen.add(label);labels.push(label);}
           continue;
         }
