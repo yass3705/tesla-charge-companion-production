@@ -91,6 +91,22 @@ class Latest(unittest.TestCase):
         self.assertEqual(json.loads(gzip.decompress((self.root / REVIEW).read_bytes()))["platforms"]["electroverse"]["manifestSha256"], files[PREFIX + "manifest.json"])
         self.assertEqual(self.run_it(self.found(units, [linked("FRB1"), linked("FRA1")]))["decision"], "unchanged")
 
+    def test_a_list_served_as_a_whole_replaces_a_mixed_one_even_the_same_day(self):
+        # Free parking minutes by day, 6 euro cents a minute at night: the established compiler charged them all day long.
+        whole = {"type": "exact_grid", "rules": price(.4)["rules"], "grid": [[0, .4, 0, 1440, 0], [2, 3.6, 1200, 480, 0]]}
+        native = {"identityEvidence": "historical-exact-verified", "fetchedAt": "2026-12-24T00:00:00Z"}
+        tree(self.root, [offer("FRA1", ["1"], .4, **native), offer("FRA2", ["2"], .4, fetchedAt="2026-12-24T00:00:00Z"), offer("FRA3", ["3"], .4, **native),
+                         offer("FRA4", ["4"], .4, fetchedAt="2026-12-24T12:00:00Z"), offer("FRA5", [], .4, **native), offer("FRA6", ["6"], .4, fetchedAt="2026-12-24T00:00:00Z")])
+        found = self.found([unit("1", 1), unit("2", 1), unit("3", 0), unit("4", 1), unit("6", 0)], [linked("FRB1"), linked("FRA5")])
+        found["tariffs"][1] = whole
+        report = self.run_it(found)
+        self.assertEqual((report["tiles"]["offers"], report["tiles"]["energyPriceChanged"]), ({"renewed": 2, "native_path": 1, "already_latest": 2, "relinked": 1}, 0))
+        now = tiles(self.root)
+        self.assertEqual([i for i in "123456" if now["o-FRA" + i]["pricing"] == whole], ["1", "2", "5"])
+        # The native proof described the replaced price: it goes with it.
+        self.assertFalse(any(k in now["o-FRA" + i]["metadata"] for i in "15" for k in latest.NATIVE))
+        self.assertEqual(self.run_it(found)["decision"], "unchanged")
+
     def test_an_undated_offer_is_older_than_any_extraction(self):
         undated = offer("FRA1", ["1"])
         del undated["metadata"]["fetchedAt"]

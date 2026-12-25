@@ -4,7 +4,8 @@ Three effects, all from tcc/ev-fr-latest-candidates/v1 (scripts/ev_fr_latest_can
 1. an offer already served keeps its identity, and takes the newer price of its own Electroverse units;
 2. charging points without any visible Electroverse offer get one through the authorised links, in a separate file;
 3. an offer hidden since the register renamed or changed its station is shown again when Electroverse still places it there.
-The native exact path keeps its own offers: they are never rewritten here.
+The native exact path keeps its own offers, except where its compiler mixes the elements of a price list: such a list comes
+here as an ordered list (exact_grid), which takes over even at the same extraction date.
 """
 import argparse, copy, datetime as dt, gzip, json, math, subprocess
 from collections import Counter, defaultdict
@@ -50,17 +51,19 @@ def renewed(offer, units, tariffs, usable, now):
     """The offer with the newest price of its own source units, or the reason why it stays as it is.
     No age limit: whatever its age, a newer extraction is closer to today's price than the served one."""
     m = offer.get("metadata") or {}
-    if any(m.get(k) for k in NATIVE):
-        return None, "native_path"
+    native = any(m.get(k) for k in NATIVE)
     pks = [str(p) for p in m.get("electroverseEvsePks") or [m.get("electroverseEvsePk")] if p is not None]
     found = [units[p] for p in pks if p in units]
     if not pks or not found:
-        return None, "not_extracted_again"
+        return None, "native_path" if native else "not_extracted_again"
+    whole = lambda c: c[2] is not None and tariffs[c[2]]["type"] == "exact_grid"
+    if native and not any(whole(c) for u in found for c in u[4]):
+        return None, "native_path"
     if len(found) != len(pks) or any(u[1] != str(m.get("electroverseLocationPk")) for u in found) or offer.get("subscriptionId"):
         return None, "source_units_changed"
     observed, receipt = found[0][2], found[0][3]
     # An offer without any date comes from the first collections: every dated extraction is newer.
-    if served_at(offer) and utc(observed) <= utc(served_at(offer)):
+    if served_at(offer) and utc(observed) < utc(served_at(offer)):
         return None, "already_latest"
     if utc(observed) > now:
         return None, "extraction_date_invalid"
@@ -72,9 +75,12 @@ def renewed(offer, units, tariffs, usable, now):
     if len(prices) != 1 or prices & {None} or not prices <= usable:
         return None, "new_price_unsettled"
     pricing = tariffs[prices.pop()]
+    same_day = served_at(offer) and utc(observed) == utc(served_at(offer))
+    if pricing["type"] != "exact_grid" and (native or same_day):
+        return None, "native_path" if native else "already_latest"
     if pricing == offer["pricing"]:
         return None, "same_price"
-    meta = {k: v for k, v in m.items() if k != "tariffHash"}
+    meta = {k: v for k, v in m.items() if k not in ("tariffHash", *NATIVE)}
     meta.update(fetchedAt=observed, checkedAt=observed, **{MARK: {"lotReceipt": receipt, "previousObservedAt": served_at(offer)}})
     return {**offer, "pricing": pricing, "metadata": meta}, "renewed"
 
@@ -85,17 +91,18 @@ def relinked(offer, links, tariffs, usable, now):
     exact code."""
     m = offer.get("metadata") or {}
     found = [links.get(normalized(e)) for e in offer["evseIds"]]
-    if not found or not all(found) or any(m.get(k) for k in NATIVE) or offer.get("subscriptionId"):
+    if not found or not all(found) or offer.get("subscriptionId"):
         return None
     if len({l["price"] for l in found}) != 1 or not all(l["rule"] in RULES[:2] or l["rule"] != RULES[4] and l["site"] == str(m.get("electroverseLocationPk")) for l in found):
         return None
     link = min(found, key=lambda l: utc(l["observedAt"]))
-    if link["price"] not in usable or utc(link["observedAt"]) > now or served_at(offer) and utc(link["observedAt"]) <= utc(served_at(offer)):
+    if link["price"] not in usable or utc(link["observedAt"]) > now or served_at(offer) and utc(link["observedAt"]) < utc(served_at(offer)):
         return None
     pricing = tariffs[link["price"]]
-    if pricing == offer["pricing"]:
+    kept = any(m.get(k) for k in NATIVE) or served_at(offer) and utc(link["observedAt"]) == utc(served_at(offer))
+    if pricing == offer["pricing"] or kept and pricing["type"] != "exact_grid":
         return None
-    meta = {k: v for k, v in m.items() if k != "tariffHash"}
+    meta = {k: v for k, v in m.items() if k not in ("tariffHash", *NATIVE)}
     meta.update(fetchedAt=link["observedAt"], checkedAt=link["observedAt"], **{MARK: {"lotReceipt": link["receipt"], "previousObservedAt": served_at(offer), "link": link["rule"]}})
     return {**offer, "pricing": pricing, "metadata": meta}
 
@@ -221,7 +228,7 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
             own = (offer.get("metadata") or {}).get("identityMode") == EXTENDED and all(
                 linked.get(normalized(e), {}).get("rule") in RULES[:2] for e in offer["evseIds"])
             new, why = (None, "own_code_read") if own else renewed(offer, units, tariffs, usable, now)
-            if why in ("own_code_read", "not_extracted_again", "source_units_changed", "new_price_unsettled"):
+            if why in ("own_code_read", "not_extracted_again", "source_units_changed", "new_price_unsettled", "native_path"):
                 new = relinked(offer, linked, tariffs, usable, now)
                 why = "relinked" if new else why
             counts[why] += 1
@@ -229,7 +236,7 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
                 settled.add(offer["id"])
             if new:
                 fresh[name][i] = new
-                energy += {r["pricePerKwh"] for r in new["pricing"]["rules"]} != {r.get("pricePerKwh") for r in offer["pricing"]["rules"]}
+                energy += {r["pricePerKwh"] for r in new["pricing"]["rules"] if "pricePerKwh" in r} != {r["pricePerKwh"] for r in offer["pricing"]["rules"] if "pricePerKwh" in r}
     hidden = json.loads(gzip.decompress(read(REVIEW)))["platforms"]["electroverse"]["review"]
     shown = confirmed(hidden, tiles, found.get("positions") or {}, units, json.loads(gzip.decompress(read(STATIC))), settled)
     waiting = counts["renewed"] + counts["relinked"] + len(shown)

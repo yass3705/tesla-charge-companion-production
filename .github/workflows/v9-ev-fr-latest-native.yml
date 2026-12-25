@@ -8,9 +8,12 @@ on:
       - "scripts/test_ev_fr_linked_rules.mjs"
       - "scripts/stage_ev_fr_latest.py"
       - "scripts/verify_ev_fr_latest.cjs"
+      - "scripts/electroverse_grids.py"
+      - "scripts/verified_time_fees.py"
       - "scripts/ev_fr_preserve_native.py"
       - "scripts/write_v9_public_data.py"
       - "tests/test_ev_fr_latest.py"
+      - "tests/test_electroverse_grids.py"
   schedule:
     - cron: "17 */2 * * *"
   workflow_dispatch:
@@ -36,6 +39,7 @@ jobs:
       - run: |
           node scripts/test_ev_fr_linked_rules.mjs
           python3 -m unittest discover -s tests -p test_ev_fr_latest.py -v
+          python3 -m unittest discover -s tests -p test_electroverse_grids.py -v
           python3 -m unittest discover -s tests -p test_ev_fr_preserve_native.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
   qualify:

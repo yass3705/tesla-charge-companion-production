@@ -4,7 +4,9 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=bd415c8f25b1d2fd8c5a367633056cde79ee9f5c
+national_issuer=8e519e6f3c2a163750c2c5da9b4c610c3c49ef31
+# One reader of whole price lists for the native lots and for stage_ev_fr_latest.py.
+export EV_LIST_READER="$(dirname "$checkpoint")/electroverse_grids.py"
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.
