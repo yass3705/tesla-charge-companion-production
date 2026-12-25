@@ -29,6 +29,7 @@ from retain_evgo_lbb_latest import retain as retain_evgo_lbb
 from retain_plenitude_latest import retain as retain_plenitude
 from retain_zunder_latest import retain as retain_zunder
 from retain_fr_latest_direct import retain as retain_fr_latest
+from retain_ionity_abroad import retain as retain_ionity_abroad
 from retain_swiss_national import retain as retain_swiss_national
 from retain_germany_national import retain as retain_germany_national
 from retain_official_cards import retain as retain_official_cards
@@ -182,6 +183,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in latest_report.items()})
             if latest_report:
                 print(json.dumps({'frLatestDirectRetention':latest_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            ionity_report=retain_ionity_abroad(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in ionity_report.items()})
+            if ionity_report:
+                print(json.dumps({'ionityAbroadRetention':ionity_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
             swiss_report=retain_swiss_national(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in swiss_report.items()})
