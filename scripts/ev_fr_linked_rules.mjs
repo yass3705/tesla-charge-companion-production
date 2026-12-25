@@ -7,11 +7,17 @@
 //                                     confirmed by at least five identical codes within 15 m
 //   code-suffix-same-station          the source reference is the end of one single code of the matched station
 //   station-single-price              every priced unit of that current has one tariff, applied to the same power
+//   operator-single-price             last resort (project owner, 2026-12-25): the supplier shows one single tariff for that
+//                                     current on every unit of the operator in France. It then also applies to a code read
+//                                     on a misplaced card, and to a code missing from the operator's card within 400 m.
+//                                     The national operator must have that single tariff too: IZIVIA, for instance, also
+//                                     declares the car parks of Q-Park and Indigo. A station without any supplier card nearby
+//                                     stays without a price.
 // The state of a charging point comes from the national register only (project owner, 2026-12-25). The supplier is read at
 // night, when a shop car park is closed: its state never holds a price, unless the unit is planned or removed.
 // It only settles two cards of one place with two prices: a card without any working unit is the abandoned one.
-export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price'];
-export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000;
+export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price','operator-single-price'];
+export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000,AROUND=400,NETWORK_UNITS=100,NETWORK_SITES=20;
 export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const words=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
@@ -38,9 +44,9 @@ export function register(rows){
   return {stations,points,grid,names};
 }
 const STEP=.003,cell=(lat,lon)=>Math.floor(lat/STEP)+':'+Math.floor(lon/STEP);
-function near(reg,site,radius){
+function near(reg,site,radius,span=1){
   const i=Math.floor(site.lat/STEP),j=Math.floor(site.lon/STEP),out=[];
-  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const s of reg.grid.get((i+a)+':'+(j+b))??[]){const d=metres(site,s);if(d<=radius)out.push([d,s]);}
+  for(let a=-span;a<=span;a++)for(let b=-span;b<=span;b++)for(const s of reg.grid.get((i+a)+':'+(j+b))??[]){const d=metres(site,s);if(d<=radius)out.push([d,s]);}
   return out.sort((x,y)=>x[0]-y[0]||(x[1].id<y[1].id?-1:1));
 }
 const single=list=>new Set(list.map(s=>s.operator)).size===1;
@@ -57,10 +63,26 @@ export function stationOf(reg,site){
 }
 const family=k=>k.slice(0,5);
 const pairKey=(site,station,k)=>label(site.operator)+'|'+label(station.operator)+'|'+family(k);
+// The register sometimes declares "AC 120 kW" for a fast charger. Its "DC 22 kW" is either a Type 2 socket or a slow fast
+// charger: only a plug read by the supplier tells which one.
+const nature=([current,power])=>current==='AC'&&power>43?'DC':current==='DC'&&!(power>22)?null:current;
 const mainPlug=p=>p.plugs.reduce((a,b)=>b[1]>a[1]?b:a);
 // The town of the supplier, as whole words of the national address or name.
 const town=(site,s)=>{const a=words(site.city).join(' ');return a.length>=3&&(' '+words(s.address+' '+s.name).join(' ')+' ').includes(' '+a+' ');};
 const samePower=(current,a,b)=>Math.abs(a-b)<=Math.max(current==='AC'?2:15,.1*b);
+
+// Operator -> current -> its only tariff, when every plug of the operator has it, on enough units and sites to call it a
+// network price. One plug with another price, or without a calculable one, is enough to have none.
+export function networkPrices(sites){
+  const seen=new Map(),out=new Map();
+  for(const site of sites)for(const u of site.units)for(const p of u.plugs){
+    const current=CURRENT[p.standard];if(!current||!label(site.operator))continue;
+    const k=label(site.operator)+'|'+current,x=seen.get(k)??{units:new Set(),sites:new Set(),prices:new Set()};
+    x.units.add(u.pk);x.sites.add(site.id);x.prices.add(p.price);seen.set(k,x);
+  }
+  for(const [k,x] of seen)if(x.prices.size===1&&!x.prices.has(null)&&x.units.size>=NETWORK_UNITS&&x.sites.size>=NETWORK_SITES)out.set(k,[...x.prices][0]);
+  return out;
+}
 
 // sites: [{id,name,operator,lat,lon,units:[{pk,reference,status,plugs:[{standard,power,price}]}]}]
 // price is a tariff fingerprint, or null when the tariff cannot be calculated.
@@ -123,6 +145,36 @@ export function link({reg,sites,registered=()=>false}){
       if(match.length)propose(k,{rule:3,price:match[0].price,site,units:[...new Set(match.map(x=>x.unit.pk))]});
     }
   }
+  const proven=new Map();
+  for(const [k,list] of out)for(const s of reg.points.get(k)){
+    const current=nature(mainPlug(s.points.get(k)));if(!current)continue;
+    const key=label(s.operator)+'|'+current,x=proven.get(key)??{codes:new Set(),prices:new Set()};
+    x.codes.add(k);for(const y of list)x.prices.add(y.price);proven.set(key,x);
+  }
+  const network=networkPrices(sites),last=(site,s,k,current,units)=>{
+    const price=network.get(label(site.operator)+'|'+current),x=proven.get(label(s.operator)+'|'+current);
+    if(price===undefined||!x||x.codes.size<NETWORK_UNITS||x.prices.size!==1||!x.prices.has(price)||
+      !(label(site.operator)===label(s.operator)||registered(site.operator,s.operator,family(k))||corroborated(site,s,k)))return null;
+    return {rule:4,price,site,units};
+  };
+  const late=new Map();
+  for(const [k,owners] of claims)if(!out.has(k)){
+    // Every reading of the code must agree with the national current: a contradiction gives no price.
+    const rows=reg.points.get(k),declared=new Set(rows.flatMap(s=>s.points.get(k).plugs.map(nature)).filter(Boolean));
+    const read=new Set(owners.flatMap(([,u])=>real(u).map(p=>CURRENT[p.standard])));
+    if(read.size!==1||[...declared].some(c=>!read.has(c))||!owners.every(([,u])=>installed(u.status)&&real(u).length))continue;
+    const found=owners.flatMap(([site,u])=>rows.map(s=>last(site,s,k,[...read][0],[u.pk])));
+    if(found.every(Boolean))late.set(k,found);
+  }
+  for(const site of sites){
+    if(!network.has(label(site.operator)+'|AC')&&!network.has(label(site.operator)+'|DC'))continue;
+    for(const [,s] of near(reg,site,AROUND,2))for(const [k,p] of s.points){
+      const kinds=new Set(p.plugs.map(nature));
+      if(claims.has(k)||out.has(k)||kinds.size!==1)continue;
+      const x=last(site,s,k,[...kinds][0],[]);if(x)push(late,k,x);
+    }
+  }
+  for(const [k,list] of late)out.set(k,list);
   const links=[];
   for(const [k,all] of out){
     const awake=all.filter(x=>working(x.site)),list=awake.length&&new Set(all.map(x=>x.price)).size>1?awake:all;
@@ -132,5 +184,5 @@ export function link({reg,sites,registered=()=>false}){
       site:top[0].site.id,units:top[0].units,observedAt:top[0].site.observedAt,receipt:top[0].site.receipt});
   }
   links.sort((a,b)=>a.code<b.code?-1:1);
-  return {links,held,confirmedPairs:pairs.size};
+  return {links,held,confirmedPairs:pairs.size,network:Object.fromEntries(network)};
 }

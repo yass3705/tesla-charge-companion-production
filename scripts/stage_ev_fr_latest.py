@@ -20,7 +20,7 @@ REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
 DATA, POINTER = "data-manifest.json", "current.json"
 ID, MARK = "france-electroverse-linked", "servedIdentityLatestPrice"
-RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price")
+RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price", "operator-single-price")
 ROUTE = {"id": ID, "label": "France Electroverse tariffs linked to national charging points", "adapter": "direct-offer-json",
          "path": PATH.removeprefix("runtime/"), "countries": ["FR"], "capabilities": ["tariff"], "priority": {"tariff": 80},
          "refresh": "every-collection", "active": True, "optional": True,
@@ -29,6 +29,8 @@ WEEK = dt.timedelta(days=7)
 # Rewriting the served tiles makes the native path review its lots again: small batches wait up to one day.
 BATCH, EVERY = 300, dt.timedelta(hours=20)
 SAME_PLACE = 100
+# These offers extended the price of other units of the station to a code: a reading of the code itself is a better proof.
+EXTENDED = "strict_station_homogeneous_price_broadcast"
 NATIVE = ("identityEvidence", "tariffUpdateEvidence", "operatorAliasEvidence", "groupTariffEvidence")
 
 
@@ -79,12 +81,13 @@ def renewed(offer, units, tariffs, usable, now):
 
 def relinked(offer, links, tariffs, usable, now):
     """The offer with the newest price of its charging points, when the supplier replaced the units it was read from:
-    every point is linked to the same supplier site as before, at one single newer price."""
+    every point is linked at one single newer price, to the same supplier site as before or, on another card, by its own
+    exact code."""
     m = offer.get("metadata") or {}
     found = [links.get(normalized(e)) for e in offer["evseIds"]]
     if not found or not all(found) or any(m.get(k) for k in NATIVE) or offer.get("subscriptionId"):
         return None
-    if {l["site"] for l in found} != {str(m.get("electroverseLocationPk"))} or len({l["price"] for l in found}) != 1:
+    if len({l["price"] for l in found}) != 1 or not all(l["rule"] in RULES[:2] or l["rule"] != RULES[4] and l["site"] == str(m.get("electroverseLocationPk")) for l in found):
         return None
     link = min(found, key=lambda l: utc(l["observedAt"]))
     if link["price"] not in usable or utc(link["observedAt"]) > now or served_at(offer) and utc(link["observedAt"]) <= utc(served_at(offer)):
@@ -215,8 +218,10 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
     counts, fresh, energy, settled = Counter(), defaultdict(dict), 0, set()
     for name, tile in tiles.items():
         for i, offer in enumerate(tile["emspOffers"]):
-            new, why = renewed(offer, units, tariffs, usable, now)
-            if why in ("not_extracted_again", "source_units_changed", "new_price_unsettled"):
+            own = (offer.get("metadata") or {}).get("identityMode") == EXTENDED and all(
+                linked.get(normalized(e), {}).get("rule") in RULES[:2] for e in offer["evseIds"])
+            new, why = (None, "own_code_read") if own else renewed(offer, units, tariffs, usable, now)
+            if why in ("own_code_read", "not_extracted_again", "source_units_changed", "new_price_unsettled"):
                 new = relinked(offer, linked, tariffs, usable, now)
                 why = "relinked" if new else why
             counts[why] += 1

@@ -70,4 +70,27 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   // Two sources with different prices for one point: none.
   assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1)),site('2','Best Hotel Lyon',45,'Electra',dc('09',2))]).by,{});
 }
+{ // One price for the whole operator, proven on both sides: misplaced cards and codes missing from the card of the place.
+  const N=120,dc=(pk,ref,price,kw=120)=>unit(pk,ref,price,'IEC_62196_T2_COMBO',kw),pad=i=>String(1000+i);
+  const net=(national='LIDL',price=()=>5)=>({rows:Array.from({length:N},(_,i)=>row('R'+i,'M'+i,40+i/20,national,group('AC',22,['FRLDLE'+pad(i)]))),
+    sites:Array.from({length:N},(_,i)=>site('s'+i,'',40+i/20,'Lidl',unit('u'+i,'FR*LDL*E'+pad(i),price(i))))});
+  const go=(n,rows,sites,registered)=>run([...n.rows,...rows],[...n.sites,...sites],registered).by,rule='operator-single-price',m=d=>d/111195;
+  const lot=row('X','PARC',50,'LIDL',group('AC',22,['FRLDLE9001','FRLDLE9002']),group('DC',120,['FRLDLE9003']),group('DC',22,['FRLDLE9004'])),card=(d,...u)=>site('x','',50+m(d),'Lidl',...u);
+  const near=[card(300,unit('x1','FRLDLE7777',5))];
+  // No DC price is proven here, and "DC 22 kW" alone does not tell which plug it is.
+  assert.deepEqual(Object.entries(go(net(),[lot],near)).filter(([k])=>k>'FRLDLE9'),[['FRLDLE9001',[rule,5]],['FRLDLE9002',[rule,5]]]);
+  // No card within 400 m: the supplier may not work there at all.
+  assert.ok(!go(net(),[lot],[card(500,unit('x1','FRLDLE7777',5))]).FRLDLE9001);
+  // The code itself, read on a card 600 km away: its own plug settles the current, and a contradiction gives no price.
+  assert.deepEqual(go(net(),[lot],[card(-6e5,unit('x1','FRLDLE9004',5))]).FRLDLE9004,[rule,5]);
+  assert.ok(!go(net(),[lot],[card(-6e5,unit('x1','FRLDLE9003',5))]).FRLDLE9003);
+  assert.ok(!go(net(),[lot],[card(-6e5,unit('x1','FRLDLE9001',5,'IEC_62196_T2',22,'REMOVED'))]).FRLDLE9001);
+  // One other price, one price that cannot be calculated, or a small network: there is no network price.
+  for(const n of [net('LIDL',i=>i===7?6:5),net('LIDL',i=>i===7?null:5),{rows:net().rows.slice(0,90),sites:net().sites.slice(0,90)}])assert.ok(!go(n,[lot],near).FRLDLE9001);
+  // A national operator that gathers several suppliers with several prices: none, even next to a single-price supplier.
+  const many=net('IZIVIA');many.sites.push(site('q','',30,'Autre',unit('q1','FRLDLE8000',9)));many.rows.push(row('Q','Q',30,'IZIVIA',group('AC',22,['FRLDLE8000'])));
+  const izi=[...lot];izi[5]='IZIVIA';assert.ok(!go(many,[izi],near,()=>true).FRLDLE9001);assert.ok(go(net('IZIVIA'),[izi],near,()=>true).FRLDLE9001);
+  // Another operator next door gets nothing.
+  const other=[...lot];other[5]='TOTAL';assert.ok(!go(net(),[other],near).FRLDLE9001);
+}
 console.log('linked rules ok');

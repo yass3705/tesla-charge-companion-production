@@ -40,12 +40,12 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   }
   const reg=register(JSON.parse(gunzipSync(staticBytes)));
   const registered=(source,national,prefix)=>operatorAlias(source,national,[prefix+'E1'])!==null;
-  const {links,held,confirmedPairs}=link({reg,sites,registered});
+  const {links,held,confirmedPairs,network}=link({reg,sites,registered});
   const count={};for(const l of links)count[l.rule]=(count[l.rule]??0)+1;
   return {schema:'tcc/ev-fr-latest-candidates/v1',publication:false,generation:view.generation,journal:view.journalCommit,chain:view.chain,
     lastRun:String(view.lastRun),staticSha256:sha(staticBytes),tariffs,units,links,
     positions:Object.fromEntries(sites.map(x=>[x.id,[x.lat,x.lon]])),
-    report:{sites:sites.length,units:units.length,tariffs:tariffs.length,links:count,held,confirmedPairs,priceHeld:reasons}};
+    report:{sites:sites.length,units:units.length,tariffs:tariffs.length,links:count,held,confirmedPairs,network:Object.fromEntries(Object.entries(network).map(([k,i])=>[k,tariffs[i].rules.map(r=>r.pricePerKwh)])),priceHeld:reasons}};
 }
 
 const api=path=>JSON.parse(execFileSync('gh',['api',path],{encoding:'utf8',maxBuffer:2**28}));
