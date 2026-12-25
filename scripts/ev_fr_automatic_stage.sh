@@ -30,9 +30,9 @@ git clone -q --depth=2 --no-checkout --no-tags --filter=blob:none -b v9-public-d
 git -C production fetch --quiet --depth=2 origin "$TCC_TIP"
 git -C production sparse-checkout set --no-cone /current.json /data-manifest.json /snapshot-inputs/FR/irve-renewal.json /snapshot-inputs/FR/irve-source-review.json.gz /runtime/data/v9/france-static/all.json.gz /runtime/data/v9/france-static/manifest.json /runtime/data/v9/france-irve-dynamic-status.json.gz /snapshot-inputs/FR/platforms/electroverse/
 git -C production checkout -q --detach FETCH_HEAD
-curl -fsSL --retry 2 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
-curl -fsSL --retry 2 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
-curl -fsSL --retry 2 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
+curl -fsSL --retry 8 --retry-all-errors --retry-max-time 240 --max-time 100 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/617bb577af4e666ea8978b813db8f550e7b92e6a/data/electroverse/irve_location_mapping.json -o old-map.json
+curl -fsSL --retry 8 --retry-all-errors --retry-max-time 240 --max-time 30 https://yass3705.github.io/tesla-charge-companion-production/runtime/assets/v9/pricing-engine.js -o pricing-engine.js
+curl -fsSL --retry 8 --retry-all-errors --retry-max-time 240 --max-time 30 https://raw.githubusercontent.com/yass3705/tesla-charge-companion-data-lab/2dc88ec69c4feb0f78d6b228ed028ec78043d400/scripts/build_electroverse_france_evse_overlay.mjs -o price-compiler-source.mjs
 export EV_PUBLICATION=false PRICE_QUAL=1 TCC_BROWSER_REVIEW=1 TCC_TIP
 mkdir -p "$work/state"
 if [[ -z "${REQUESTED_GENERATION:-}" || "$REQUESTED_GENERATION" == fr-live-national-* ]]; then

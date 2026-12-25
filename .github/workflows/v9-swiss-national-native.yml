@@ -1,0 +1,118 @@
+name: Native Switzerland stations and prices from the national register
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/v9-swiss-national-native.yml"
+      - "scripts/check_live_offer_engine.sh"
+      - "scripts/stage_swiss_national.py"
+      - "scripts/stage_v9_collection.py"
+      - "scripts/stage_official_cards.py"
+      - "scripts/verify_swiss_national.cjs"
+      - "scripts/retain_swiss_national.py"
+      - "scripts/write_v9_public_data.py"
+      - "tests/test_swiss_national.py"
+  schedule:
+    - cron: "22 6-23/6 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the newest verified Swiss register reading
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: native-swiss-national-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s tests -p test_swiss_national.py -v
+          python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+  qualify:
+    needs: guard
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      decision: ${{ steps.select.outputs.decision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
+          mkdir base output
+          git fetch -q --depth=2 origin refs/heads/v9-public-data
+          commit=$(git rev-parse FETCH_HEAD)
+          git show "$commit:current.json" > base/current.json
+          revision=$(jq -er .revision base/current.json)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          mapfile -t paths < <(python3 scripts/stage_swiss_national.py paths)
+          git archive "$revision" "${paths[@]}" | tar -xf - -C base
+          python3 scripts/stage_swiss_national.py select --base base --engine "$engine" | tee output/selection.json
+          jq -e '.publication==false' output/selection.json
+          echo "decision=$(jq -er .decision output/selection.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-swiss-national-${{ github.run_attempt }}
+          path: output/selection.json
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: qualify
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && needs.qualify.outputs.decision == 'accepted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: v9-public-data-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-swiss-national-${{ github.run_attempt }}
+          path: verified
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export TCC_DEPLOYED_ENGINE_DIR="$RUNNER_TEMP/live-engine"
+          engine=$(bash scripts/check_live_offer_engine.sh "$TCC_DEPLOYED_ENGINE_DIR")
+          gh auth setup-git
+          git fetch -q --depth=1 origin refs/heads/v9-public-data
+          work="$RUNNER_TEMP/native-swiss-national"
+          git worktree add -q --detach "$work" FETCH_HEAD
+          # Requalify the same archives on the current parent; the plain push refuses any concurrent change.
+          python3 scripts/stage_swiss_national.py apply --base "$work" --engine "$engine" --selection verified/selection.json | tee report.json
+          jq -e '.decision=="accepted"' report.json >/dev/null || exit 0
+          git -C "$work" config user.name 'github-actions[bot]'
+          git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$work" add -A
+          git -C "$work" commit -qm "Refresh Swiss stations and prices from the national register $GITHUB_RUN_ID"
+          revision=$(git -C "$work" rev-parse HEAD)
+          digest=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
+          jq -cn --arg revision "$revision" --arg digest "$digest" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
+          git -C "$work" add current.json
+          git -C "$work" commit -qm "Select verified Swiss register data $GITHUB_RUN_ID"
+          git -C "$work" push origin HEAD:refs/heads/v9-public-data
