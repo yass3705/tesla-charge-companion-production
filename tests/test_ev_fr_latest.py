@@ -114,6 +114,24 @@ class Latest(unittest.TestCase):
         self.assertEqual(now["o-FRA1"]["metadata"][MARK]["link"], "station-single-price")
         self.assertEqual(self.run_it(found)["decision"], "unchanged")
 
+    def test_a_replacement_card_renews_an_old_price_only_with_the_exact_code(self):
+        # Four points of supplier site 9, now read on site 10: only the point's own code proves the newer price.
+        tree(self.root, [offer(f"FRA{i}", ["old"]) for i in range(1, 5)])
+        rules = ["exact-code-same-operator", "exact-code-corroborated-operator", "station-single-price", "operator-single-price"]
+        found = self.found([], [linked("FRB1")] + [{**linked(f"FRA{i}"), "rule": r, "site": "10"} for i, r in enumerate(rules, 1)])
+        self.assertEqual(self.run_it(found)["tiles"]["offers"], {"relinked": 2, "not_extracted_again": 2})
+        self.assertEqual([tiles(self.root)[f"o-FRA{i}"]["pricing"] for i in range(1, 5)], [price(.59)] * 2 + [price(.56)] * 2)
+
+    def test_a_price_extended_from_other_units_yields_to_the_reading_of_the_code(self):
+        extended = {"identityMode": latest.EXTENDED}
+        tree(self.root, [offer("FRA1", ["1"], **extended), offer("FRA2", ["1"], **extended), offer("FRA3", ["1"])])
+        exact = [{**linked(f"FRA{i}"), "rule": "exact-code-same-operator", "site": "10"} for i in (1, 3)]
+        # The units it was extended from still have the old price, read later: they say nothing about the code itself.
+        found = self.found([unit("1", 0, at="2026-12-24T12:00:00Z")], [linked("FRB1")] + exact)
+        self.assertEqual(self.run_it(found)["tiles"]["offers"], {"relinked": 1, "same_price": 2})
+        self.assertEqual([tiles(self.root)[f"o-FRA{i}"]["pricing"] for i in (1, 2, 3)], [price(.59), price(.56), price(.56)])
+        self.assertEqual(self.run_it(found)["decision"], "unchanged")
+
     def test_a_hidden_offer_does_not_keep_a_link_away(self):
         hidden = [{"offerId": "o-FRA1", "evseIds": ["FRA1"], "reason": "relocated_unique", "priorStationIds": ["old"], "currentStationIds": ["S1"]}]
         tree(self.root, [offer("FRA1", ["9"]), offer("FRA2", ["2"])], hidden)
