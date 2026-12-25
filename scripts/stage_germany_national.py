@@ -572,7 +572,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, REGISTRY, ALL, TILES)))
+        print("\n".join((DATA, RENEWALS, REGISTRY, ALL, TILES, OFFERS)))
         return
     chosen = None
     if a.mode == "apply":
