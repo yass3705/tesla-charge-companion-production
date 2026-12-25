@@ -28,6 +28,7 @@ from retain_evgo_lbb_latest import retain as retain_evgo_lbb
 from retain_plenitude_latest import retain as retain_plenitude
 from retain_zunder_latest import retain as retain_zunder
 from retain_fr_latest_direct import retain as retain_fr_latest
+from retain_swiss_national import retain as retain_swiss_national
 from retain_official_cards import retain as retain_official_cards
 from retain_electra_direct_energy import retain as retain_electra_direct
 from reve_source_receipt import FOOTER, row_for as reve_row, matched as reve_matched, replace_row as replace_reve_row, validate as validate_reve_footer, encode as encode_reve_footer
@@ -179,6 +180,11 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in latest_report.items()})
             if latest_report:
                 print(json.dumps({'frLatestDirectRetention':latest_report},separators=(',',':')))
+        if old and old['engine'] == manifest['engine']:
+            swiss_report=retain_swiss_national(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            files.update({p:row['sha256'] for p,row in swiss_report.items()})
+            if swiss_report:
+                print(json.dumps({'swissNationalRetention':swiss_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
             cards_report=retain_official_cards(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in cards_report.items()})
