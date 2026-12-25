@@ -585,7 +585,7 @@ def main():
         report["runtimeProof"] = engine_check(made, doc)
         prices = Counter()
         for o in made["directOffers"]:
-            prices[o["provider"], o["connectorKinds"][0], json.dumps(o["pricing"]["rules"][0]["pricePerKwh"]), o["source"]] += len(o["evseIds"])
+            prices[o["provider"], (o["connectorKinds"] or ["AC+DC"])[0], json.dumps(o["pricing"]["rules"][0]["pricePerKwh"]), o["source"]] += len(o["evseIds"])
         report["largest"] = [[*k, n] for k, n in prices.most_common(120)]
         if a.mode == "apply":
             for p, b in files.items():
