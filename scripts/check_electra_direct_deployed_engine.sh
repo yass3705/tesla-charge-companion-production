@@ -31,7 +31,7 @@ done
 # #281's exact Plenitude validated modules must survive this shell-only change.
 # Pricing: served since the full build, or the same file with the session ceiling (its own reviewed release).
 pricing=$(sha256sum "$dest/pricing-engine.js" | cut -d' ' -f1)
-[[ "$pricing" == fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c || "$pricing" == a19d383e3338752cb9e5e7ec37edd699407a48622c4542519319450fa21e0b51 ]]
+[[ "$pricing" == fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c || "$pricing" == 4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58 ]]
 printf '%s  %s\n' \
  71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8 "$dest/session-engine.js" \
  e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29 "$dest/offer-engine.js" | sha256sum -c

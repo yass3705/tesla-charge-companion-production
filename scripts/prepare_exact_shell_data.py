@@ -37,7 +37,7 @@ REVIEWED_ENGINE_RELEASES=({
   "9fa5e0d6d4e47f140b827275b9069d138c1ddbd87ec222109101c69f569dff54","9ef36f609998060f0d656f80ac9cd67c4fe0be65e8d50492cf4fa3d327bdeb2b"),
 },{
  "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
-  "fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c","a19d383e3338752cb9e5e7ec37edd699407a48622c4542519319450fa21e0b51"),
+  "fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c","4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]

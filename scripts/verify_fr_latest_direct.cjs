@@ -16,7 +16,8 @@ const seen={};
 rules.forEach((rule,i)=>{
   const raw=raws[i],own=raw.evseIds[0],bands=raw.pricing.rules,maximum=raw.pricing.maximumTotalEur;
   // One all-day rule, or one price per plug-in hour with the same other terms, covering the whole day.
-  const terms=({start,end,pricePerKwh,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
+  // The fee after the first connected hour may depend on the plug-in hour (IONITY).
+  const terms=({start,end,pricePerKwh,connectedTimeFreeMinutes,connectedTimePerMinuteAfterFreeEur,connectedTimeAfterFreeMaximumEur,connectedTimeAfterFreeStepSeconds,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
   assert.ok(own&&raw.verifiedScope==='exact_evse'&&(bands.length===1||raw.pricing.priceSelectionBasis==='session_start_local_time'&&bands[0].start==='00:00'&&
     bands.at(-1).end==='24:00'&&bands.every((b,n)=>terms(b)===terms(bands[0])&&(!n||b.start===bands[n-1].end))),raw.id);
   const bandAt=hour=>bands.find(b=>hours(b.start)<=hour&&hour<hours(b.end)),band=bandAt(12);

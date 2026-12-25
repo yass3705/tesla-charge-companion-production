@@ -39,6 +39,14 @@ test('over the ceiling the session costs exactly the ceiling, with the reduction
   near(run('2027-01-12T09:00:00Z',160,60),48);near(run('2027-01-12T10:00:00Z',160,60),50); // energy alone
   const exact=run('2027-01-12T09:00:00Z',100,60+200/3);near(exact,50);
 });
+test('IONITY blocking fee: only for a charge started between 6 am and 10 pm, with its own ceiling',()=>{
+  const fee={connectedTimeFreeMinutes:60,connectedTimePerMinuteAfterFreeEur:.10,connectedTimeAfterFreeMaximumEur:49.98};
+  const o=offer({maximumTotalEur:undefined,rules:[['00:00','06:00',{}],['06:00','22:00',fee],['22:00','24:00',{}]].map(([start,end,x])=>({scope:'timeWindow',start,end,billing:'kwh',currency:'EUR',pricePerKwh:.39,...x}))});
+  near(run('2027-01-12T11:00:00Z',50,60,o),19.5);near(run('2027-01-12T11:00:00Z',50,90,o),22.5);
+  near(run('2027-01-12T20:59:00Z',50,180,o),31.5); // started at 21:59, the fee goes on after 10 pm
+  near(run('2027-01-12T21:00:00Z',50,180,o),19.5);near(run('2027-01-12T04:59:00Z',50,180,o),19.5);
+  const long=run('2027-01-12T11:00:00Z',50,900,o);near(long,69.48);assert.equal(long.components.connectedTimeAfterFree.maximumEur,49.98);
+});
 test('floor and ceiling together',()=>{
   const both=offer({minimumTotalEur:5});
   near(run('2027-01-12T09:00:00Z',1,10,both),5);near(run('2027-01-12T09:00:00Z',30,10,both),9);near(run('2027-01-12T09:00:00Z',60,240,both),50);
