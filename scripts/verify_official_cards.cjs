@@ -8,14 +8,42 @@ const close=(a,b,m)=>assert.ok(Math.abs(a-b)<0.011,`${m}: ${a} != ${b}`);
 // Tuesday 12 January 2027, winter: Rome and Zurich are UTC+1.
 const at=(hour,day=12)=>new Date(Date.UTC(2027,0,day,hour-1)).toISOString();
 const KWH=20,out={};
+// French offers: price of 20 kWh at three moments, then the same session left plugged for five hours.
+function french(card,part,offer,rule,zone){
+  const t=cards[card].tariff,id=offer.id,power={'bp-pulse-standard-0-44':22,'bp-pulse-rapid-45-149':50}[id]||150;
+  const quote=(hour,total)=>{const start=at(hour);const r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:30,durationMinutes:total,postChargeMinutes:total-30,
+    postChargeStartAt:new Date(Date.parse(start)+1800000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
+  const station=(evse,operator)=>({id:'x',countryCode:'FR',physicalOperator:operator,networkBrand:operator,evses:[{id:evse,connectors:[{kind:'DC',powerKw:power}]}]});
+  if(offer.evseIds){assert.ok(dataEngine.ruleMatchesStation(rule,{...station(offer.evseIds[0],(offer.operatorIds||offer.operatorAliases||[])[0]||'X'),networkBrand:(offer.networkAliases||[])[0]||'X'}),'EVSE scope '+id);
+    assert.ok(!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1','X')),'exact EVSE scope '+id);}
+  else assert.ok(dataEngine.ruleMatchesStation(rule,station('FRXXXE1',offer.operatorAliases[0]))&&!dataEngine.ruleMatchesStation(rule,station('FRXXXE1','Someone else')),'operator scope '+id);
+  let day,noon,night,session=0,late=null;
+  if(card==='fastned_fr')day=t.FR[{'fastned-standard':'direct','fastned-app':'app','fastned-gold':'gold'}[id]];
+  else if(card==='bppulse_fr')day=t[{'bp-pulse-standard-0-44':'upTo44','bp-pulse-rapid-45-149':'from45To149','bp-pulse-ultra-150-400':'from150To400'}[id]];
+  else if(card==='iecharge_fr')day=t.pricePerKwh;
+  else if(card==='pluginn_fr'){day=t[{'pluginn-direct':'direct','pluginn-chargepass-basic':'basic','pluginn-chargepass-intense':'intense'}[id]];late=t;}
+  else if(card==='izivia_mamp_fr')day=t[offer.metadata.officialTariffClass==='22kW AC'?'ac22':'dc24'];
+  else if(card==='shell_fr'){const own=id.includes('-shell-card-'),options=own?[t.dcOver50,t.ac]:[t.bankDcOver50,t.bankAc];day=offer.pricing.rules[0].pricePerKwh;assert.ok(options.includes(day),id);session=own?t.cardSessionFeeEur:0;}
+  else if(card==='totalenergies_fr'){const promo=cards.totalenergies_promo_fr.tariff,zen=cards.totalenergies_zen_fr.tariff,share=part==='directOffers'?1:(100-zen.discountPercent)/100,rules=offer.pricing.rules;
+    const cut=v=>Math.round(v*share*1e4)/1e4,first=rules[0].pricePerKwh;late=t;
+    if(rules.length===1){assert.ok([t.upTo50,t.over50,t.keptAt,promo.always].map(cut).includes(first),id);day=first;}
+    else{day=cut(promo.usual);if(rules[0].start===promo.night.start)night=cut(promo.night.pricePerKwh);else noon=cut(promo.afternoon.pricePerKwh);assert.ok([noon,night].includes(first),id);}
+    if(share<1)assert.equal(offer.monthlyFeeEur,zen.monthlyEur,id);}
+  else assert.fail('unknown card '+card);
+  noon??=day;night??=day;
+  close(quote(9,30),KWH*day+session,id+' 09:00');close(quote(15,30),KWH*noon+session,id+' 15:00');close(quote(23,30),KWH*night+session,id+' 23:00');
+  for(const [hour,price] of [[9,day],[15,noon],[23,night]])close(quote(hour,300),KWH*price+session+(late?(300-late.afterMinutes)*late.eurPerMinute:0),`${id} plugged five hours from ${hour}:00`);
+}
 for(const {card,part,offer} of samples){
-  const country=card.endsWith('_ch')?'CH':'IT',t=cards[card].tariff,cls=offer.metadata.tariffClass;
+  const country=card.slice(-2).toUpperCase(),t=cards[card].tariff,cls=offer.metadata?.tariffClass;
   const lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
   const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);
   const kind=(offer.connectorKinds||['DC'])[0],kw=offer.maxPowerKw?offer.maxPowerKw-0.01:50;
+  const zone={CH:'Europe/Zurich',FR:'Europe/Paris',IT:'Europe/Rome'}[country];
+  if(country==='FR'){french(card,part,offer,rule,zone);out[card]=(out[card]||0)+1;continue;}
   const station=evse=>({id:'x',countryCode:country,physicalOperator:(offer.operatorIds||['X'])[0],networkBrand:'X',evses:[{id:evse,connectors:[{kind,powerKw:kw}]}]});
   assert.ok(dataEngine.ruleMatchesStation(rule,station(offer.evseIds[0]))&&!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1')),'exact EVSE scope '+offer.id);
-  const quote=(hour,charging,total,day)=>{const start=at(hour,day);const r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:country==='CH'?'Europe/Zurich':'Europe/Rome',energyKwh:KWH,
+  const quote=(hour,charging,total,day)=>{const start=at(hour,day);const r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,
     chargingMinutes:charging,durationMinutes:total,postChargeMinutes:total-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});
     assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);assert.equal(r.currency,country==='CH'?'CHF':'EUR',offer.id);return r.totalEur??r.total;};
   let day,night,parked=null;
@@ -38,5 +66,6 @@ for(const {card,part,offer} of samples){
   close(quote(13,30,30),KWH*day,offer.id+' 13:00');close(quote(2,30,30),KWH*night,offer.id+' 02:00');
   out[card]=(out[card]||0)+1;
 }
-assert.deepEqual(Object.keys(out).sort(),Object.keys(cards).sort());
+// The TotalEnergies grid, station lists and subscription are proven together.
+assert.deepEqual(Object.keys(out).sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)).sort());
 console.log(JSON.stringify(out));

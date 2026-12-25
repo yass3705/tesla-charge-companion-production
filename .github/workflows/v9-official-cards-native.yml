@@ -1,10 +1,12 @@
-name: Native Italy and Switzerland prices from official tariff cards
+name: Native Italy, Switzerland and France prices from official tariff cards
 on:
   pull_request:
     paths:
       - ".github/workflows/v9-official-cards-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_official_cards.py"
+      - "scripts/french_official_cards.py"
+      - "scripts/fr_latest_direct_sources.py"
       - "scripts/offer_groups.py"
       - "tests/test_offer_groups.py"
       - "scripts/stage_v9_collection.py"
@@ -12,6 +14,7 @@ on:
       - "scripts/retain_official_cards.py"
       - "scripts/write_v9_public_data.py"
       - "tests/test_official_cards.py"
+      - "tests/test_french_official_cards.py"
   schedule:
     - cron: "52 5-23/6 * * *"
   workflow_dispatch:
@@ -36,6 +39,7 @@ jobs:
           persist-credentials: false
       - run: |
           python3 -m unittest discover -s tests -p test_official_cards.py -v
+          python3 -m unittest discover -s tests -p test_french_official_cards.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
           python3 -m unittest discover -s tests -p test_offer_groups.py -v
   qualify:
