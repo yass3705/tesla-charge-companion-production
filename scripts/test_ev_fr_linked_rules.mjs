@@ -46,6 +46,7 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   const rows=[row('A','Super U Imphy',45,'EVZEN',group('AC',22,['FREVZEAFSA1']),group('DC',50,['FREVZEAGOP1','FREVZEAGOP2']))];
   const r=run(rows,[site('1','Super U Imphy',45,'EVzen',unit('a','AFSA-1',1),unit('b','AGOP-1',2,'IEC_62196_T2_COMBO',50),unit('c','AGOP-2',3,'IEC_62196_T2_COMBO',50))]).by;
   assert.deepEqual(r,{FREVZEAFSA1:['code-suffix-same-station',1],FREVZEAGOP1:['code-suffix-same-station',2],FREVZEAGOP2:['code-suffix-same-station',3]});
+  assert.equal(run(rows,[site('1','Super U Imphy',45,'EVzen',unit('a','AFSA-1',1,'IEC_62196_T2',22,'OUTOFORDER'))]).by.FREVZEAFSA1[1],1);
   // Identified but without a usable price: the station price never fills it in.
   const held=run(rows,[site('1','Super U Imphy',45,'EVzen',unit('a','AFSA-1',null),unit('b','ZZZ',5))]).by;assert.ok(!held.FREVZEAFSA1);
   const digits=[row('B','Mairie de Dole',46,'X',group('AC',22,['FRXXXE5123','FRXXXE6124']))];
@@ -55,13 +56,17 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   const rows=[row('A','Best Hotel Lyon',45,'ELECTRA',group('DC',150,['FRELCENY5R','FRELCEENRN']),group('AC',22,['FRELCEAAAA']))];
   const dc=(pk,price,kw=150,st)=>unit(pk,pk,price,'IEC_62196_T2_COMBO',kw,st);
   assert.deepEqual(Object.keys(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1),dc('02',1))]).by),['FRELCEENRN','FRELCENY5R']);
-  for(const units of [[dc('01',1),dc('02',2)],[dc('01',1),dc('02',null)],[dc('01',1,400)],[dc('01',1,150,'INOPERATIVE')]])
+  for(const units of [[dc('01',1),dc('02',2)],[dc('01',1),dc('02',null)],[dc('01',1,400)],[dc('01',1,150,'REMOVED')]])
     assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',...units)]).by,{});
+  // The supplier's state never holds a price: a shop car park is closed when it is read at night.
+  assert.equal(Object.keys(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1,150,'INOPERATIVE'))]).by).length,2);
   // Position alone also needs a confirmed operator, and a single operator around.
   assert.deepEqual(run(rows,[site('1','Tout autre nom',45,'Izivia',dc('01',1))]).by,{});
   assert.equal(Object.keys(run(rows,[site('1','Tout autre nom',45,'Electra',dc('01',1))]).by).length,2);
   const two=register([...rows,row('B','Voisin',45.0001,'IZIVIA',group('DC',150,['FRIZIE1']))]);
   assert.equal(stationOf(two,site('1','Tout autre nom',45,'Electra')),null);
+  // An abandoned card with an older price yields to the working one.
+  assert.equal(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1)),site('2','Best Hotel Lyon',45,'Electra',dc('09',2,150,'UNKNOWN'))]).by.FRELCENY5R[1],1);
   // Two sources with different prices for one point: none.
   assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1)),site('2','Best Hotel Lyon',45,'Electra',dc('09',2))]).by,{});
 }
