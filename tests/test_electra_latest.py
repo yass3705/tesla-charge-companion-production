@@ -104,6 +104,32 @@ class Electra(unittest.TestCase):
         # Two locations claiming one point at two prices: no price.
         self.assertNotIn("FRREVE12345", {e for t in build([], [*places, place("rival", 47.0, ["FR*REV*E12345*1"], FAST)])[0].values() for o in t for e in o["evseIds"]})
 
+    def test_two_tariffs_told_by_the_local_network_or_by_electroverse(self):
+        x, y = tariff("x", .3), tariff("y", .6)
+        rows = [station(f"L{i}", 45 + i / 10, (*AC, [f"FRBE3E1{i}"])) for i in range(4)] + [station("LM", 45.5, (*AC, ["FRBE3E2001"]), (*DC, ["FRBE3E2002"])), station("Z", 45.6, (*DC, ["FRZZZE1"]), (*AC, ["FRZZZE2"]))]
+        # The brand charges the same price on fast charging elsewhere.
+        rows += [station(f"F{i}", 46 + i / 10, (*DC, [f"FRXXXE1{i}"])) for i in range(4)]
+        places = [*(place(f"l{i}", 45 + i / 10, [f"FR*BE3*E1{i}*1"], x, cpo="Alize") for i in range(4)),
+                  place("two", 45.5, ["FR*BE3*E2001*1", "FR*BE3*E2002*1", "FR*BE3*E2002*2"], x, y, plugs=BOTH, cpo="Alize"), place("z", 45.6, ["FR*ZZZ*E1", "FR*ZZZ*E2"], x, y, plugs=BOTH, cpo="Other")]
+        elsewhere = [place(f"f{i}", 46 + i / 10, [f"FR*XXX*E1{i}"], x, plugs=BOTH[:1], cpo="Alize") for i in range(4)]
+        def prices(reference=None, there=places):
+            made, _, summary = s.compile_electra(there, {p["id"]: AT for p in there}, rows, [], reference)
+            return {o["evseIds"][0]: (o["pricing"]["rules"][0]["pricePerKwh"], o["metadata"]["tariffAttributionEvidence"]) for t in made.values() for o in t}
+        by = prices()
+        self.assertEqual({c: by[c][0] for c in ("FRBE3E2001", "FRBE3E2002")}, {"FRBE3E2001": .3, "FRBE3E2002": .6})
+        self.assertNotIn("FRZZZE1", by)
+        self.assertNotIn("FRBE3E2001", prices(there=[*places, *elsewhere]))
+        order = "same_price_order_as_electroverse_here"
+        # The dearer tariff goes where Electroverse is dearer, on slow charging too.
+        for ac, dc, slow, fast in ((.4, .7, .3, .6), (.7, .4, .6, .3)):
+            by = prices({"FRZZZE1": dc, "FRZZZE2": ac})
+            self.assertEqual((by["FRZZZE1"], by["FRZZZE2"]), ((fast, order), (slow, order)))
+        # Same price there, or one kind only: nothing is told.
+        for reference in ({"FRZZZE1": .5, "FRZZZE2": .5}, {"FRZZZE1": .5}):
+            self.assertNotIn("FRZZZE1", prices(reference))
+        # Two proofs that contradict each other: no price.
+        self.assertNotIn("FRBE3E2001", prices({"FRBE3E2001": .9, "FRBE3E2002": .5}))
+
     def tree(self, root, tiles):
         listed = [{"id": n, "file": n + ".json.gz", "count": len(o), "sha256": sha(gzip.compress(encode({"schemaVersion": 1, "country": "FR", "emspOffers": o}), mtime=0))} for n, o in tiles.items()]
         gz = lambda x: gzip.compress(encode(x), mtime=0)

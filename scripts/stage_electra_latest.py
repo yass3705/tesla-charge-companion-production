@@ -10,11 +10,11 @@ from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
 import stage_electra_scoped as core
-from electra_links import RULES, Links, by_use, fingerprint, price_use
+from electra_links import RULES, Links, by_order, by_use, energy, explained, family, fingerprint, price_use
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from verified_time_fees import catalogue, schedule
 
-POLICY = "electra_latest_national_v2"
+POLICY = "electra_latest_national_v3"
 LINKED = "linked_irve_station"
 MARK = "latestNationalReceipt"
 SOURCE, PARTIAL = "FR:electra_platform", "tcc-v9-electra-partial-review"
@@ -22,6 +22,7 @@ MEMBER = "source-locations.json.gz"
 REGISTRY, RENEWALS = "runtime/data/v9/source-registry.json", "snapshot-inputs/source-renewals.json"
 ID = "france-electra-platform"
 RESIDUALS = core.PREFIX + "residuals.json.gz"
+EV, EV_LINKED = "snapshot-inputs/FR/platforms/electroverse/", "runtime/data/v9/france-electroverse-linked-offers.json"
 # Receipts of the earlier partial updates, superseded by a complete one.
 SUPERSEDED = ("nativeHomogeneousScopeReceipts", "nativeScheduledHomogeneousReceipts", "nativeHeldScopeRequalificationReceipt", "nativeLocalHeldScopeRequalificationReceipt")
 NEAR, PROOF_STATIONS, ATTEMPTS = 1000, 2, 3
@@ -177,11 +178,18 @@ def duplicates(places, known, count, earlier, compiled):
     return out
 
 
-def compile_electra(places, dates, rows, served):
+def compile_electra(places, dates, rows, served, reference=None):
     """(offers by tile, residual locations, summary) from the collected locations, the register and the served offers."""
     known, compiled = register(rows), compile_all(places)
+    there = {}
+    for row in rows if reference else ():
+        for group in row[8]:
+            for raw in group[6] or []:
+                if key(raw) in reference:
+                    there.setdefault(row[0], defaultdict(set))[group[2]].add(reference[key(raw)])
     kinds = learn(places, known)
-    use = price_use(places, known, compiled, content, plain, key, cpo)
+    linked = Links(places, rows, known, key, KIND, cpo).all()
+    use = price_use(places, known, compiled, content, plain, key, cpo, linked)
     earlier = defaultdict(dict)
     for o in served:
         if len(o["evseIds"]) == 1 and o["metadata"].get("identityMode") != LINKED:
@@ -190,7 +198,6 @@ def compile_electra(places, dates, rows, served):
     tiles, residual, stats = defaultdict(list), [], Counter()
     changes, before_ids = Counter(), {o["id"]: o for o in served}
     keeper = duplicates(places, known, count, earlier, compiled)
-    linked = Links(places, rows, known, key, KIND, cpo).all()
     proposals = defaultdict(list)
     for p in places:
         geo, old = p.get("coordinates") or {}, earlier.get(p["id"], {})
@@ -219,12 +226,22 @@ def compile_electra(places, dates, rows, served):
         if p["id"] in linked:
             pending = [(c, "code_unknown_but_station_linked" if why == "not_in_register" else why) for c, why in pending]
         profiles = {h["profile"] for h in targets.values()}
-        # An unknown connector at the location makes the attribution of several tariffs unsafe.
-        whole = {(known.get(c) or {}).get("profile") for c in codes} | profiles
+        # An unknown connector at the location makes the attribution of several tariffs unsafe, unless its link tells it.
         links = {c: known[c] for c in linked.get(p["id"], {})}
+        clear = explained({c for c in codes if c not in known}, linked.get(p["id"], {}), known)
+        whole = {known[c]["profile"] if c in known else clear.get(c) for c in codes if c in known or clear.get(c) or c not in clear} | profiles
         whole |= {h["profile"] for h in links.values()}
         present = {KIND(c) for c in p.get("connectorTypes") or []} | {x[0] for x in whole if x}
-        chosen = {**by_use(p, whole, present, use, compiled, content, plain, cpo), **attribute(p, whole, kinds)}
+        here_too = {c for c in {*targets, *links}}
+        stations, seen = {known[c]["row"][0] for c in here_too}, defaultdict(set)
+        for station in stations:
+            for kind, prices in there.get(station, {}).items():
+                seen[kind] |= prices
+        ordered, used = by_order(p, whole, present, seen, compiled, content, plain), by_use(p, whole, present, use, compiled, content, plain, cpo, family(here_too))
+        if any(plain(compiled[content(used[x][0])]) != plain(compiled[content(ordered[x][0])]) for x in {*used} & {*ordered}):
+            stats["two proofs disagree"] += 1
+            ordered = used = {}
+        chosen = {**ordered, **used, **attribute(p, whole, kinds)}
         for code, here in links.items():
             tariff, proof = chosen.get(here["profile"]) or (None, None)
             rule, distance = linked[p["id"]][code]
@@ -329,6 +346,17 @@ def merge(readings):
     return list(places.values()), dates
 
 
+def electroverse(base, files):
+    """Code -> energy price served through Electroverse, only used to order the two tariffs of a station."""
+    hidden = {r["offerId"] for r in core.read(base, files, core.REVIEW)["platforms"]["electroverse"]["review"] if isinstance(r, dict)}
+    out = {}
+    for path in [p for p in files if p == EV_LINKED or p.startswith(EV + "t_")]:
+        for o in core.read(base, files, path)["emspOffers"]:
+            if o["id"] not in hidden and (price := energy(o["pricing"])) > 0:
+                out.update({key(e): price for e in o["evseIds"]})
+    return out
+
+
 def registry_fields(source, archive):
     zero = [p["id"] for p in archive["locations"] if len(p.get("chargeTariffs") or []) == 1 and any(c.get("type") == "ENERGY" and c.get("price") == 0 for e in p["chargeTariffs"][0].get("elements") or [] for c in e.get("priceComponents") or [])]
     source.update(tariffCollectedAt=archive["generatedAt"], verifiedZeroEnergyLocations=zero, verifiedTimeFees=catalogue(archive))
@@ -354,7 +382,7 @@ def compiled(base, engine, selection=None):
     places, dates = merge(readings)
     served = [o for t in tiles.values() for o in t["emspOffers"]]
     hidden = {r["offerId"] for r in platform["review"]}
-    made, residual, summary = compile_electra(places, dates, core.read(base, files, core.STATIC), served)
+    made, residual, summary = compile_electra(places, dates, core.read(base, files, core.STATIC), served, electroverse(base, files))
     shown = sum(o["id"] not in hidden for o in served)
     summary["shownBefore"], summary["hiddenBefore"], summary["evseShown"] = shown, len(served) - shown, len({key(o["evseIds"][0]) for t in made.values() for o in t})
     if summary["offers"] < .9 * shown:
@@ -425,7 +453,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((core.DATA, RENEWALS, REGISTRY, core.REVIEW, core.STATIC, core.PREFIX.rstrip("/"))))
+        print("\n".join((core.DATA, RENEWALS, REGISTRY, core.REVIEW, core.STATIC, core.PREFIX.rstrip("/"), EV.rstrip("/"), EV_LINKED)))
         return
     chosen = None
     if a.mode == "apply":

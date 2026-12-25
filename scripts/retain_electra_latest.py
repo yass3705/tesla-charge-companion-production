@@ -13,7 +13,7 @@ def retain(target, source, old, manifest):
         return None
     served, built = core.read(target, before, core.INDEX), core.read(source, files, core.INDEX)
     receipt, other = served.get(MARK), built.get(MARK)
-    if not receipt or receipt["policy"] != POLICY or other and utc(other["retrievedAt"]) >= utc(receipt["retrievedAt"]):
+    if not receipt or not receipt["policy"].startswith(POLICY[:-1]) or other and utc(other["retrievedAt"]) >= utc(receipt["retrievedAt"]):
         return None
     if any(not p.startswith(core.PREFIX) or ".." in p for p in before if p.startswith("snapshot-inputs/FR/platforms/electra")):
         raise ValueError("unsafe Electra path")
