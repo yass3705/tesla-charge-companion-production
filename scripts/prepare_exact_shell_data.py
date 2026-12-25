@@ -43,6 +43,9 @@ REVIEWED_ENGINE_RELEASES=({
   "4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58","b9d4a4fb8486d892392697cc48b3f35868bf46e176edf3c8f2a060b4aaaa9662"),
  "runtime/assets/v9/session-engine.js":("runtime-overrides/assets/v9/session-engine.js",
   "71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8","90500b6a1329223be6f0dd6e35baa13ac4e3f7ec377bc7fbc0936548005c3c4f"),
+},{
+ "runtime/assets/v9/production-loader-extension.js":("runtime-overrides/assets/v9/production-loader-extension.js",
+  "d5ee0598d7443224821ba953f1d7dfab8ca0fd83ec4e4d0c3e7652681f8ca736","fb5ec159239a7bbe81cc7ad64b3bb1ff0960f7879959c87dffd3f2020f305176"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]
