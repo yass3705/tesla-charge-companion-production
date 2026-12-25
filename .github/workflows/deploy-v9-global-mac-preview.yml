@@ -371,6 +371,10 @@ jobs:
             printf '%s  %s\n' "$sha" "$RUNNER_TEMP/exact-engine-module.js" | sha256sum -c
             cp "$RUNNER_TEMP/exact-engine-module.js" "production/$source"
           done < <(jq -r '.[]|[.commit,.source,.sha256]|@tsv' <<<"$ENGINE_ASSETS")
+          # The engine is checked by the tests reviewed with it, not by those of the older full build.
+          for t in electroverse-rich-pricing v9-exact-grid v9-session-maximum; do
+            cp "deployed-engine-resolver/tests/$t.test.mjs" production/tests/
+          done
       - name: Check out the current data-only REVE compiler
         if: steps.deployed.outputs.sha != ''
         uses: actions/checkout@v4

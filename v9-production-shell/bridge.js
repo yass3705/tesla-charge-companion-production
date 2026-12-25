@@ -682,6 +682,9 @@ return {buildIndex,keyFor,TAG};
       const label=formatRate(value,currency,unit);if(!label)return;
       const full=label+qualifier;if(!seen.has(full)){seen.add(full);labels.push(full);}
     };
+    // One energy price at every hour: said once, without its hours.
+    const oneEnergyPrice=new Set(rules.map(rule=>num(rule?.pricePerKwh)).filter(value=>value>0)).size===1&&
+      rules.some(rule=>rule?.scope==='allDay'&&num(rule.pricePerKwh)>0&&!(rule.daysOfWeek??rule.days)?.length);
     for(const rule of rules){
       if(hasPricedWindow&&rule?.scope==='allDay'&&zeroPlaceholder(rule))continue;
       const currency=rule?.currency||pricing.currency||offer?.currency;
@@ -698,7 +701,7 @@ return {buildIndex,keyFor,TAG};
       }
       const week=rule?.daysOfWeek??rule?.days;const days=(Array.isArray(week)?week:[]).map(d=>['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][d]).filter(Boolean);
       const window=(days.length?' '+days.join(', '):'')+(rule?.scope==='allDay'?'':' ('+text(rule?.start||'')+'–'+text(rule?.end||'')+')');
-      add(rule?.pricePerKwh,'kWh',currency,(rule?.energyRounding==='started_kwh'?' entamé':'')+window);
+      add(rule?.pricePerKwh,'kWh',currency,(rule?.energyRounding==='started_kwh'?' entamé':'')+(oneEnergyPrice?'':window));
       if(num(rule?.connectedTimeFreeMinutes)!=null){
         add(rule.connectedTimePerMinuteAfterFreeEur,'min',currency,
           (rule.connectedTimeAfterFreeStepSeconds===60?' entamée':'')+' après '+rule.connectedTimeFreeMinutes+' min de connexion');
@@ -727,6 +730,16 @@ return {buildIndex,keyFor,TAG};
       }
       if(num(rule?.minimumSessionEur)>0){const label='Minimum '+formatCurrencyAmount(rule.minimumSessionEur,currency)+window;if(!seen.has(label)){seen.add(label);labels.push(label);}}
       if(Array.isArray(rule?.ocpiDurationBands))for(const band of rule.ocpiDurationBands){
+        // [kind, from, until, price], in seconds since plug-in.
+        const kind={ENERGY:['kWh','',rule?.pricePerKwh],TIME:['min',' de charge',rule?.chargePerMinute??rule?.chargingTimePerMinuteEur],PARKING_TIME:['min',' de stationnement',rule?.idlePerMinute],FLAT:['','',rule?.connectionFee]}[text(band?.[0]).toUpperCase()];
+        if(kind){
+          const price=num(band?.[3]),from=(num(band?.[1])??0)/60,until=num(band?.[2]);
+          if(!(price>0)||price===num(kind[2]))continue;
+          const minutes=n=>String(Math.round(n*10)/10).replace('.',',');
+          const label=(kind[0]?formatRate(price,currency,kind[0]):formatCurrencyAmount(price,currency)+' de frais fixes')+kind[1]+(from>0?' après '+minutes(from)+' min de session':'')+(until!=null?" jusqu’à "+minutes(until/60)+' min':'')+window;
+          if(!seen.has(label)){seen.add(label);labels.push(label);}
+          continue;
+        }
         const rate=formatRate(band?.[3],currency,'min');if(!rate)continue;
         const label=rate+' ('+text(band?.[0])+'–'+text(band?.[1])+' min)';if(!seen.has(label)){seen.add(label);labels.push(label);}
       }
