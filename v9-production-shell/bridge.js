@@ -739,6 +739,7 @@ return {buildIndex,keyFor,TAG};
       const label=formatRate(longFee.eurPerHourAfterThreshold,pricing.currency||offer?.currency,'h')+' après '+longFee.thresholdMinutes+' min';
       if(!seen.has(label)){seen.add(label);labels.push(label);}
     }
+    if(labels.length&&num(pricing.maximumTotalEur)>0)labels.push('Plafond '+formatCurrencyAmount(pricing.maximumTotalEur,pricing.currency||offer?.currency)+' par session');
     if(!labels.length&&rules.some(rule=>num(rule?.pricePerKwh)===0))labels.push(formatRate(0,pricing.currency||offer?.currency,'kWh'));
     return labels;
   }
