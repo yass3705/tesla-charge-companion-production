@@ -5,19 +5,19 @@
 //                                     and the power must agree too. Several cards of one unit are one unit.
 //   exact-code-corroborated-operator  same full code within 150 m; the two operator names differ, but the pair is
 //                                     confirmed by at least five identical codes within 15 m
-//                                     For these two, the price is kept when the unit was stopped, busy or of unknown state
-//                                     at the reading (project owner, 2026-12-25). It says nothing about the state itself.
 //   code-suffix-same-station          the source reference is the end of one single code of the matched station
 //   station-single-price              every priced unit of that current has one tariff, applied to the same power
+// The state of a charging point comes from the national register only (project owner, 2026-12-25). The supplier is read at
+// night, when a shop car park is closed: its state never holds a price, unless the unit is planned or removed.
+// It only settles two cards of one place with two prices: a card without any working unit is the abandoned one.
 export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price'];
 export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000;
 export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const words=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
-const active=x=>['AVAILABLE','CHARGING'].includes(x);
-// A unit that is planned or removed, or any state never seen here, still gives no price.
-const installed=x=>active(x)||['OUTOFORDER','INOPERATIVE','BLOCKED','RESERVED','UNKNOWN'].includes(x);
+const installed=x=>['AVAILABLE','CHARGING','OUTOFORDER','INOPERATIVE','BLOCKED','RESERVED','UNKNOWN'].includes(x);
 const CURRENT={IEC_62196_T2:'AC',IEC_62196_T3A:'AC',IEC_62196_T3C:'AC',IEC_62196_T2_COMBO:'DC',CHADEMO:'DC'};
+const working=site=>site.units.some(u=>['AVAILABLE','CHARGING'].includes(u.status));
 const push=(m,k,v)=>{const a=m.get(k);if(a)a.push(v);else m.set(k,[v]);};
 export function metres(a,b){
   const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;
@@ -111,7 +111,7 @@ export function link({reg,sites,registered=()=>false}){
       if(hits.length!==1)continue;
       const [k]=hits;taken.add(k); // identified: never priced by the weaker rule, whatever its own state
       const kinds=new Set(codes.get(k).plugs.map(p=>p[0])),price=priceOf(u);
-      if(claims.has(k)||!active(u.status)||price===null||real(u).some(p=>!kinds.has(CURRENT[p.standard]))){inc('suffix_unsettled');continue;}
+      if(claims.has(k)||!installed(u.status)||price===null||real(u).some(p=>!kinds.has(CURRENT[p.standard]))){inc('suffix_unsettled');continue;}
       propose(k,{rule:2,price,site,units:[u.pk]});
     }
     const plugs=site.units.flatMap(u=>real(u).map(p=>({...p,current:CURRENT[p.standard],unit:u})));
@@ -119,12 +119,13 @@ export function link({reg,sites,registered=()=>false}){
       if(taken.has(k)||claims.has(k))continue;
       const [current,power]=mainPlug(p),same=plugs.filter(x=>x.current===current),prices=new Set(same.map(x=>x.price));
       if(!(power>0)||prices.size!==1||prices.has(null))continue;
-      const match=same.filter(x=>active(x.unit.status)&&samePower(current,x.power,power));
+      const match=same.filter(x=>installed(x.unit.status)&&samePower(current,x.power,power));
       if(match.length)propose(k,{rule:3,price:match[0].price,site,units:[...new Set(match.map(x=>x.unit.pk))]});
     }
   }
   const links=[];
-  for(const [k,list] of out){
+  for(const [k,all] of out){
+    const awake=all.filter(x=>working(x.site)),list=awake.length&&new Set(all.map(x=>x.price)).size>1?awake:all;
     const best=Math.min(...list.map(x=>x.rule)),top=list.filter(x=>x.rule===best);
     if(new Set(list.map(x=>x.price)).size!==1){inc('different_prices_for_one_code');continue;}
     links.push({code:k,ids:[...new Set(reg.points.get(k).flatMap(s=>[...s.points.get(k).raw]))].sort(),rule:RULES[best],price:top[0].price,
