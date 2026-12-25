@@ -1,13 +1,15 @@
-"""Bring the served Italian and Swiss operator prices to the operators' own current tariff cards.
+"""Bring the served Italian, Swiss and French operator prices to the operators' own current tariff cards.
 
 The Data Lab reads each public card once a day. A card only updates offers that are already served for the
 operator's exact charging points and tariff class; a card that could not be read keeps its last reading.
 Free To X points of 300 kW and more, published by the national register, get the card's HPC price.
 """
 import argparse, gzip, json, subprocess
+import french_official_cards as french
 from collections import Counter
 from itertools import islice
 from pathlib import Path
+from fr_latest_direct_sources import Register
 from offer_groups import grouped, single
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
@@ -17,9 +19,11 @@ SOURCE, ARTIFACT, WORKFLOW = "EU:official_tariff_cards", "official-tariff-cards-
 IT, CH = "runtime/data/v9/italy-offers.json", "runtime/data/v9/switzerland-offers.json"
 STATIC = "runtime/data/v9/italy-static/all.json.gz"
 RENEWALS, DATA, POINTER = "snapshot-inputs/source-renewals.json", "data-manifest.json", "current.json"
-IT_ROW, CH_ROW = "italy-verified-offers", "switzerland-verified-offers"
+IT_ROW, CH_ROW, FR_ROW = "italy-verified-offers", "switzerland-verified-offers", "france-official-tariff-cards"
+FR, IZIVIA, FR_STATIC = french.MAIN, french.IZIVIA, french.STATIC
 FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duferco", "freetox_it": "Free To X", "neogy_it": "Neogy"},
-         CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"}}
+         CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"},
+         **french.CARDS}
 MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
 ATTEMPTS = 3
 
@@ -201,7 +205,27 @@ def merged(prior, fresh):
     for key, card in fresh.items():
         if key in known and (key not in out or utc(card["fetchedAt"]) > utc(out[key]["fetchedAt"])):
             out[key] = card
-    return out
+    return out if all(k in out for k in french.TOTAL) else {k: c for k, c in out.items() if k not in french.TOTAL}
+
+
+def settle(read, cards, hpc):
+    """Every served file at the price of its cards: (bytes to publish, documents one offer per point, counts, held)."""
+    files, docs, counts, held = {}, {}, {}, {}
+    for path in (IT, CH):
+        docs[path] = single(json.loads(read(path)))
+        counts.update(update(path, docs[path], cards, hpc))
+        files[path] = encode(grouped(docs[path]))
+    if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
+        register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
+        for path in (FR, IZIVIA):
+            docs[path] = json.loads(read(path))
+            done, held[path] = french.update(path, docs[path], cards, register)
+            missing = {k for k in cards if k in FEEDS[path]} - set(done)
+            if missing:
+                raise ValueError(f"no served offer for {sorted(missing)}")
+            counts.update(done)
+            files[path] = encode(docs[path])
+    return files, docs, counts, {k: v for k, v in held.items() if v}
 
 
 def footer(renewals, state):
@@ -212,11 +236,17 @@ def footer(renewals, state):
             oldest = min(rows.values(), key=lambda c: utc(c["fetchedAt"]))
             row(renewals, name).update(disposition="accepted", served={"source": "Grilles officielles " + ", ".join(FEEDS[path][k] for k in FEEDS[path] if k in rows),
                                        "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"})
+    rows = [c for k, c in state["cards"].items() if any(k in FEEDS[path] for path in (FR, IZIVIA))]
+    if rows:
+        oldest = min(rows, key=lambda c: utc(c["fetchedAt"]))
+        renewals["sources"] = [r for r in renewals["sources"] if r["id"] != FR_ROW] + [{"id": FR_ROW, "countries": ["FR"], "disposition": "accepted", "served": {
+            "source": "Grilles officielles France", "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
     row(renewals, IT_ROW).setdefault("operatorReceipts", {})[ID] = state
 
 
 def engine_check(docs, cards):
-    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": cards, "samples": samples(docs, cards)}), text=True, capture_output=True)
+    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS[p] for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
+        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)]}), text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])
     return json.loads(checked.stdout)
@@ -235,20 +265,14 @@ def evaluate(base, engine, selection=None, apply=False):
     if selection is not None and archives != selection["archives"]:
         raise ValueError("source archives changed since qualification")
     hpc = ftx_hpc(json.loads(gzip.decompress(read(STATIC))))
-    files, docs, counts = {}, {}, {}
-    for path in (IT, CH):
-        served = read(path)
-        docs[path] = single(json.loads(served))
-        counts.update(update(path, docs[path], cards, hpc))
-        written = encode(grouped(docs[path]))
-        if written != served:
-            files[path] = written
-            if len(files[path]) > 95_000_000:
-                raise ValueError("offer file too large to publish")
+    written, docs, counts, held = settle(read, cards, hpc)
+    files = {p: b for p, b in written.items() if sha(b) != manifest["files"][p]}
+    if any(len(b) > 95_000_000 for b in files.values()):
+        raise ValueError("offer file too large to publish")
     if not files and cards == prior["cards"]:
         return {"decision": "unchanged", "publication": False, "archives": archives}
     proof = engine_check(docs, cards)
-    state = {"policy": POLICY, "cards": cards, "offers": counts, "files": {p: sha(files[p]) if p in files else manifest["files"][p] for p in (IT, CH)}}
+    state = {"policy": POLICY, "cards": cards, "offers": counts, "held": held, "files": {p: sha(b) for p, b in written.items()}}
     footer(renewals, state)
     files[RENEWALS] = encode(renewals)
     manifest["files"].update({p: sha(b) for p, b in files.items()})
@@ -256,7 +280,7 @@ def evaluate(base, engine, selection=None, apply=False):
         for p, b in files.items():
             (base / p).write_bytes(b)
         (base / DATA).write_bytes(encode(manifest))
-    return {"decision": "accepted", "publication": False, "archives": archives, "cards": cards, "offers": counts, "runtimeProof": proof,
+    return {"decision": "accepted", "publication": False, "archives": archives, "cards": cards, "offers": counts, "held": held, "runtimeProof": proof,
             "parentRevision": pointer["revision"], "changedPaths": sorted(files)}
 
 
@@ -268,7 +292,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, STATIC, IT, CH)))
+        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC)))
         return
     chosen = None
     if a.mode == "apply":
