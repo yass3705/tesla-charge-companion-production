@@ -5,6 +5,8 @@
 //                                     and the power must agree too. Several cards of one unit are one unit.
 //   exact-code-corroborated-operator  same full code within 150 m; the two operator names differ, but the pair is
 //                                     confirmed by at least five identical codes within 15 m
+//                                     For these two, the price is kept when the unit was stopped, busy or of unknown state
+//                                     at the reading (project owner, 2026-12-25). It says nothing about the state itself.
 //   code-suffix-same-station          the source reference is the end of one single code of the matched station
 //   station-single-price              every priced unit of that current has one tariff, applied to the same power
 export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price'];
@@ -13,6 +15,8 @@ export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const words=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
 const active=x=>['AVAILABLE','CHARGING'].includes(x);
+// A unit that is planned or removed, or any state never seen here, still gives no price.
+const installed=x=>active(x)||['OUTOFORDER','INOPERATIVE','BLOCKED','RESERVED','UNKNOWN'].includes(x);
 const CURRENT={IEC_62196_T2:'AC',IEC_62196_T3A:'AC',IEC_62196_T3C:'AC',IEC_62196_T2_COMBO:'DC',CHADEMO:'DC'};
 const push=(m,k,v)=>{const a=m.get(k);if(a)a.push(v);else m.set(k,[v]);};
 export function metres(a,b){
@@ -84,7 +88,7 @@ export function link({reg,sites,registered=()=>false}){
     // The supplier often shows one unit on two cards of the same car park: it is still one unit, read last on one of them.
     if(new Set(owners.map(([,u])=>u.pk)).size!==1){inc('code_claimed_by_several_units');continue;}
     const [site,u]=owners.reduce((a,b)=>b[0].observedAt>a[0].observedAt?b:a),distance=Math.min(...owners.map(far));
-    if(!active(u.status)){inc('source_not_operational');continue;}
+    if(!installed(u.status)){inc('source_not_installed');continue;}
     const same=rows.every(s=>label(site.operator)===label(s.operator)||registered(site.operator,s.operator,family(k)));
     if(!same&&!rows.every(s=>corroborated(site,s,k))){inc('operator_pair_not_confirmed');continue;}
     const plugs=rows.flatMap(s=>s.points.get(k).plugs),kinds=new Set(plugs.map(p=>p[0])),price=priceOf(u);

@@ -17,19 +17,20 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   const near=a.sites.map(s=>({...s,units:[...s.units]}));near.push(site('x','X',46+.0009,'ALDI Nord',unit('ux','FR*ALN*E900',1)),site('y','Y',47+.0027,'ALDI Nord',unit('uy','FR*ALN*E901',1)));
   const rows=[...a.rows,row('SX','X1',46,'ALDI SARL',group('AC',22,['FRALNE900'])),row('SY','Y1',47,'ALDI SARL',group('AC',22,['FRALNE901']))];
   const r=run(rows,near).by;assert.ok(r.FRALNE900);assert.ok(!r.FRALNE901);
-  // One code on two units, a stopped unit or a DC plug on an AC code: no price.
+  // One code on two units, a removed unit or a DC plug on an AC code: no price. A stopped or unknown unit keeps its own.
   assert.ok(!run(a.rows,[...a.sites,site('z','Z',45,'ALDI Nord',unit('uz','FRALNE100',1))]).by.FRALNE100);
-  const off=five(6);off.sites[0].units[0].status='OUTOFORDER';off.sites[1].units[0].plugs[0].standard='CHADEMO';
-  const o=run(off.rows,off.sites).by;assert.ok(!o.FRALNE100&&!o.FRALNE101&&o.FRALNE102);
+  const off=five(6);off.sites[0].units[0].status='REMOVED';off.sites[3].units[0].status='OUTOFORDER';off.sites[4].units[0].status='UNKNOWN';off.sites[1].units[0].plugs[0].standard='CHADEMO';
+  const o=run(off.rows,off.sites).by;assert.ok(!o.FRALNE100&&!o.FRALNE101&&o.FRALNE102&&o.FRALNE103&&o.FRALNE104);
 }
 { // Same code, same operator: the case of a Lidl car park shown on two supplier cards, 130 m from the national position.
   const rows=[row('L','CHENNEVIERES',48,'LIDL',group('AC',22,['FRLDLE499','FRLDLE500']),group('DC',180,['FRLDLE7170']))];
   const at=(d,at,...units)=>({...site('s'+d+at,'',48+d/111195,'Lidl',...units),city:'Chennevières-sur-Marne',observedAt:at}),ac=(price,st)=>unit('1','FR*LDL*E499',price,'IEC_62196_T2',22,st);
   const dc=unit('3','FR*LDL*E7170',9,'IEC_62196_T2_COMBO',180);
   assert.deepEqual(run(rows,[at(99,'2026-12-22T00:40:00Z',ac(5)),at(130,'2026-12-22T00:03:00Z',ac(5),dc)]).by,{FRLDLE499:['exact-code-same-operator',5],FRLDLE7170:['exact-code-same-operator',9]});
-  // Two readings of the same unit: the newest one counts, its price and its state.
+  // Two readings of the same unit: the newest one counts, whatever its state, unless the unit was removed.
   assert.equal(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(6))]).by.FRLDLE499[1],6);
-  assert.deepEqual(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(5,'OUTOFORDER'))]).by,{});
+  assert.deepEqual(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(7,'OUTOFORDER'))]).by,{FRLDLE499:['exact-code-same-operator',7]});
+  assert.deepEqual(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(5,'REMOVED'))]).by,{});
   // Two different units under one code stay held.
   assert.ok(!run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5),unit('2','FRLDLE499',5))]).by.FRLDLE499);
   // Further away: town, power and five kilometres at most.
