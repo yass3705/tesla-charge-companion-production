@@ -12,6 +12,7 @@ from pathlib import Path
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, verified_file, row
 from build_germany_runtime_tiles import canonical_bytes, tile_id
+from stage_official_cards import newest as tariff_cards
 
 POLICY = "germany_national_afir_v1"
 SOURCE, ARTIFACT, WORKFLOW = "DE:national_ocpi", "german-national-ocpi-1", ".github/workflows/german-national-ocpi-daily.yml"
@@ -31,6 +32,10 @@ FEEDS = ["datex2_enbw", "datex2_ewe", "datex2_wirelane", "datex2_chargecloud", "
 GROSS_WITHOUT_BASIS = {"datex2_chargecloud"}
 PLATFORMS = {"ladenetz"}
 LABELS = {"enbw": "EnBW", "de ewe": "EWE Go"}
+# The feed's figure for these operators contradicts their own page: their price comes from that page (official tariff cards).
+OWN_PAGE = {"aral": "aral_de"}
+# Tax basis left empty and never confirmed on a page of the operator, or a figure too high for a consumer price before tax.
+UNPROVEN_BASIS, HIGH_WITHOUT_BASIS = {"mennekes", "westfalen"}, .75
 # Same company, two names: the brand of the feed and the notifier in the federal register.
 ALIASES = {"aral": "bp", "shell": "shell", "ewe": "ewe", "tanke": "tanke"}
 GENERIC = set("""gmbh ag co kg kgaa se ug mbh ohg eg ev gbr und und the von der die das des fur haftungsbeschrankt deutschland germany holding gruppe group
@@ -195,7 +200,42 @@ def points(doc, now):
     return found
 
 
+def own_pages(doc, cards):
+    """Replaces the feed's tariffs of an operator by its own page, dated change included; without the page, no price."""
+    day = doc["retrievedAt"][:10]
+    for feed in doc["feeds"].values():
+        mine = {}
+        for place in feed["locations"]:
+            card = next((OWN_PAGE[w] for w in words(label(place)) if w in OWN_PAGE), None)
+            for evse in place["evses"] if card else ():
+                mine[evse["id"]] = (card, connector(evse))
+        if not mine:
+            continue
+        feed["links"] = [{**l, "evses": [e for e in l["evses"] if e not in mine]} for l in feed["links"]]
+        chosen = defaultdict(list)
+        for evse, (name, plug) in mine.items():
+            if name in cards and plug:
+                chosen[name, "ac" if plug[0] == "AC" else "dcOver50" if plug[1] > 50 else "dcUpTo50"].append(evse)
+        for (name, tier), evses in chosen.items():
+            card = cards[name]["tariff"]
+            prices = card["next"] if card.get("next") and card["next"]["from"] <= day else card
+            ident = f"{name}:{tier}"
+            feed["tariffs"][ident] = {"currency": "EUR", "tax_included": "YES", "elements": [{"price_components": [{"type": "ENERGY", "price": prices[tier]}]}]}
+            feed["links"].append({"tariff": ident, "audience": "AD_HOC_PAYMENT", "evses": sorted(evses)})
+    return doc
+
+
+def unproven(point, tariff):
+    basis = tariff.get("tax_included") or next((c.get("tax_included") for e in tariff["elements"] for c in e["price_components"]), None)
+    if basis is not None or point["feed"] not in GROSS_WITHOUT_BASIS:
+        return False
+    top = max((c["price"] for e in tariff["elements"] for c in e["price_components"] if c.get("type") == "ENERGY"), default=0)
+    return top >= HIGH_WITHOUT_BASIS or bool(UNPROVEN_BASIS & set(words(label(point["place"]))))
+
+
 def quote(point, tariffs):
+    if any(unproven(point, tariffs[t]) for t in point["tariffs"]):
+        raise Unsupported("tax basis unproven for this operator")
     prices = {json.dumps(p, sort_keys=True): p for p in (pricing(tariffs[t], point["feed"]) for t in point["tariffs"])}
     if not prices:
         return None
@@ -335,7 +375,7 @@ def compile_germany(doc, stored, previous=None):
     return sites, made, summary
 
 
-def newest(pinned):
+def newest(pinned, served):
     find = dict(artifact_name=ARTIFACT, workflow=WORKFLOW)
     if pinned is None:
         found = islice(latest_candidates(SOURCE, **find), ATTEMPTS)
@@ -347,7 +387,9 @@ def newest(pinned):
         if utc(doc["retrievedAt"]) > utc(manifest["created_at"]):
             raise ValueError("feeds read after their archive")
         return doc, art
-    raise ValueError("no German archive")
+    if served or pinned:
+        raise ValueError("no German archive")
+    return None, None  # Before the very first collection.
 
 
 def add_route(registry):
@@ -371,21 +413,25 @@ def compiled(base, engine, selection=None):
     read = lambda p: verified_file(base, manifest, p)
     renewals = json.loads(read(RENEWALS))
     prior = next((r for r in renewals["sources"] if r["id"] == ROW), {}).get("operatorReceipts", {}).get(ROW)
-    doc, art = newest(selection and selection["artifactId"])
+    doc, art = newest(selection and selection["artifactId"], prior)
+    if doc is None:
+        return None, {"decision": "waiting_first_collection", "publication": False}
     if prior and prior.get("policy") == POLICY and utc(doc["retrievedAt"]) <= utc(prior["retrievedAt"]):
         return None, {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
+    cards = {k: c for k, c in tariff_cards(selection and selection["cards"])[0].items() if k in OWN_PAGE.values()}
+    own_pages(doc, cards)
     stored = json.loads(gzip.decompress(read(ALL)))
     sites, made, summary = compile_germany(doc, stored, json.loads(read(OFFERS)) if OFFERS in manifest["files"] else None)
     index = json.loads(read(INDEX))
     files = {ALL: gzip.compress(canonical_bytes({**stored, "sites": sites}), 9, mtime=0), **tiles(sites, index), OFFERS: encode(made), REGISTRY: encode(add_route(json.loads(read(REGISTRY))))}
-    state = {"policy": POLICY, "retrievedAt": doc["retrievedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"], "summary": summary, "files": {p: sha(files[p]) for p in (ALL, INDEX, OFFERS)}}
+    state = {"policy": POLICY, "retrievedAt": doc["retrievedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"], "cards": cards, "summary": summary, "files": {p: sha(files[p]) for p in (ALL, INDEX, OFFERS)}}
     footer(renewals, state)
     files[RENEWALS] = encode(renewals)
     if any(len(b) > 95_000_000 for b in files.values()):
         raise ValueError("file too large to publish")
     files = {p: b for p, b in files.items() if manifest["files"].get(p) != sha(b)}
     manifest["files"].update({p: sha(b) for p, b in files.items()})
-    return (files, manifest, made, doc), {"decision": "accepted", "publication": False, "artifactId": art["id"], "stations": len(sites), "summary": summary, "parentRevision": pointer["revision"], "changedPaths": len(files)}
+    return (files, manifest, made, doc), {"decision": "accepted", "publication": False, "artifactId": art["id"], "cards": sorted({c["artifactId"] for c in cards.values()}), "stations": len(sites), "summary": summary, "parentRevision": pointer["revision"], "changedPaths": len(files)}
 
 
 def engine_check(made, doc):

@@ -96,6 +96,22 @@ class Germany(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "too small"):
             g.compile_germany(small, STORED, made)
 
+    def test_own_page_replaces_a_feed_that_contradicts_it(self):
+        MID = ("IEC_62196_T2_COMBO", "DC", 50000)
+        def doc(at):
+            names = ["DE*ARA*E1", "DE*ARA*E2", "DE*ARA*E3"]
+            return {"retrievedAt": at, "feeds": {"datex2_ecomovement": feed({"feed": tariff(("ENERGY", .81))}, [place("9", 48.7, "Aral pulse", *zip(names, (DC, MID, AC)))], feed=names),
+                                                 "datex2_chargecloud": feed({"high": tariff(("ENERGY", .82), tax=None), "plain": tariff(("ENERGY", .5), tax=None)},
+                                                                            [place("10", 48.8, "MENNEKES", ("DE*MEN*E1", AC)), place("11", 48.9, "mblty", ("DE*MBL*E1", AC))], plain=["DE*MEN*E1"], high=["DE*MBL*E1"])}}
+        card = {"aral_de": {"tariff": {"dcOver50": .79, "dcUpTo50": .69, "ac": .59, "next": {"from": "2027-01-01", "dcOver50": .76, "dcUpTo50": .66, "ac": .56}}}}
+        for at, expected in ((AT, [.79, .69, .59]), ("2027-01-01T04:00:00Z", [.76, .66, .56])):
+            _, made, summary = g.compile_germany(g.own_pages(doc(at), card), STORED)
+            self.assertEqual({e: o["pricing"]["rules"] for o in made["directOffers"] for e in o["evseIds"]},
+                             {f"DE*ARA*E{i + 1}": [{"scope": "allDay", "pricePerKwh": p}] for i, p in enumerate(expected)})
+            self.assertEqual(summary["prices"]["no price, datex2_chargecloud: tax basis unproven for this operator"], 2)
+            self.assertEqual(g.engine_check(made, g.own_pages(doc(at), card)), {"prices": 3})
+        self.assertEqual(g.compile_germany(g.own_pages(doc(AT), {}), STORED)[1]["directOffers"], [])
+
     def tree(self, root):
         files = {g.ALL: gzip.compress(canonical_bytes(STORED)), **g.tiles(STORED["sites"], {"schemaVersion": 1, "tileSizeDegrees": .5}), g.RENEWALS: encode({"sources": [{"id": "x", "countries": ["DE"]}]}), g.REGISTRY: encode({"sources": [{"id": "x"}]})}
         for p, b in files.items():
@@ -107,7 +123,8 @@ class Germany(unittest.TestCase):
         return files
 
     def test_publication_then_global_rebuild(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(g, "newest", return_value=(document(), {"id": 9, "workflow_run": {"id": 7}})):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(g, "tariff_cards", return_value=({}, [])), \
+                mock.patch.object(g, "newest", return_value=(document(), {"id": 9, "workflow_run": {"id": 7}})):
             root = Path(folder)
             old = self.tree(root)
             (files, manifest, _, _), report = g.compiled(root, "e" * 64)

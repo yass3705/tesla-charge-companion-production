@@ -43,6 +43,7 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   const count={};for(const l of links)count[l.rule]=(count[l.rule]??0)+1;
   return {schema:'tcc/ev-fr-latest-candidates/v1',publication:false,generation:view.generation,journal:view.journalCommit,chain:view.chain,
     lastRun:String(view.lastRun),staticSha256:sha(staticBytes),tariffs,units,links,
+    positions:Object.fromEntries(sites.map(x=>[x.id,[x.lat,x.lon]])),
     report:{sites:sites.length,units:units.length,tariffs:tariffs.length,links:count,held,confirmedPairs,priceHeld:reasons}};
 }
 
