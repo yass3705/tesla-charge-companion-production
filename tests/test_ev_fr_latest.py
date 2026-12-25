@@ -91,6 +91,43 @@ class Latest(unittest.TestCase):
         self.assertEqual(json.loads(gzip.decompress((self.root / REVIEW).read_bytes()))["platforms"]["electroverse"]["manifestSha256"], files[PREFIX + "manifest.json"])
         self.assertEqual(self.run_it(self.found(units, [linked("FRB1"), linked("FRA1")]))["decision"], "unchanged")
 
+    def test_an_undated_offer_is_older_than_any_extraction(self):
+        undated = offer("FRA1", ["1"])
+        del undated["metadata"]["fetchedAt"]
+        tree(self.root, [undated])
+        report = self.run_it(self.found([unit("1", 1)], [linked("FRB1")]))
+        self.assertEqual((report["tiles"]["offers"], tiles(self.root)["o-FRA1"]["pricing"]), ({"renewed": 1}, price(.59)))
+        # A global build brings the undated price back: the newer one stays.
+        manifest = tree(self.candidate, [undated])
+        latest.retain(self.root, self.candidate, json.loads((self.root / DATA).read_bytes()), manifest)
+        self.assertEqual(tiles(self.candidate)["o-FRA1"]["pricing"], price(.59))
+
+    def test_replaced_units_take_the_linked_price_of_the_same_site(self):
+        recent = {"fetchedAt": "2026-12-24T12:00:00Z"}
+        tree(self.root, [offer("FRA1", ["old"]), offer("FRA2", ["old"], electroverseLocationPk="8"), offer("FRA3", ["old"], **recent), offer("FRA4", ["old"]),
+                         offer("FRA5", ["old"], identityEvidence="historical-exact-verified")])
+        found = self.found([], [linked("FRB1"), linked("FRA1"), linked("FRA2"), linked("FRA3"), linked("FRA5")])
+        # 2 was read on another site, 3 is newer than the link, 4 has no link, 5 belongs to the native path.
+        self.assertEqual(self.run_it(found)["tiles"]["offers"], {"relinked": 1, "not_extracted_again": 3, "native_path": 1})
+        now = tiles(self.root)
+        self.assertEqual([now[f"o-FRA{i}"]["pricing"] for i in range(1, 6)], [price(.59)] + [price(.56)] * 4)
+        self.assertEqual(now["o-FRA1"]["metadata"][MARK]["link"], "station-single-price")
+        self.assertEqual(self.run_it(found)["decision"], "unchanged")
+
+    def test_a_hidden_offer_does_not_keep_a_link_away(self):
+        hidden = [{"offerId": "o-FRA1", "evseIds": ["FRA1"], "reason": "relocated_unique", "priorStationIds": ["old"], "currentStationIds": ["S1"]}]
+        tree(self.root, [offer("FRA1", ["9"]), offer("FRA2", ["2"])], hidden)
+        self.run_it(self.found([], [linked("FRA1"), linked("FRA2")]))
+        served = lambda root: [e for o in json.loads((root / PATH).read_bytes())["emspOffers"] for e in o["evseIds"]]
+        self.assertEqual(served(self.root), ["FRA1"])
+        # A global build keeps it while the offer stays hidden, and drops it as soon as the offer is visible again.
+        old = json.loads((self.root / DATA).read_bytes())
+        manifest = tree(self.candidate, [offer("FRA1", ["9"]), offer("FRA2", ["2"])], hidden)
+        self.assertEqual(latest.retain(self.root, self.candidate, old, manifest)["links"], 1)
+        self.assertEqual(served(self.candidate), ["FRA1"])
+        manifest = tree(self.candidate, [offer("FRA1", ["9"]), offer("FRA2", ["2"])])
+        self.assertEqual(latest.retain(self.root, self.candidate, old, manifest)["links"], 0)
+
     def test_small_tile_batches_wait_but_not_more_than_a_day(self):
         tree(self.root, [offer("FRA1", ["1"]), offer("FRA2", ["2"])])
         self.run_it(self.found([unit("1", 1)], [linked("FRB1")]))

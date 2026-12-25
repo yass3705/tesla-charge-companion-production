@@ -1,11 +1,14 @@
 // Links between verified Electroverse units and national IRVE codes that the exact native path cannot make.
-// Three rules, authorised by the project owner on 2026-12-25. Pure functions: no network, no file, no publication.
+// Three rules, authorised by the project owner on 2026-12-25, and the plain case that both paths left out until then:
+// the native path needs 15 m and one supplier card per unit. Pure functions: no network, no file, no publication.
+//   exact-code-same-operator          same full code, same operator, within 150 m; further away (5 km at most) the town
+//                                     and the power must agree too. Several cards of one unit are one unit.
 //   exact-code-corroborated-operator  same full code within 150 m; the two operator names differ, but the pair is
 //                                     confirmed by at least five identical codes within 15 m
 //   code-suffix-same-station          the source reference is the end of one single code of the matched station
 //   station-single-price              every priced unit of that current has one tariff, applied to the same power
-export const RULES=['exact-code-corroborated-operator','code-suffix-same-station','station-single-price'];
-export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150;
+export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price'];
+export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000;
 export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const words=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
@@ -20,7 +23,7 @@ export function register(rows){
   const stations=[],points=new Map(),grid=new Map(),names=new Map();
   for(const [id,name,address,lat,lon,operator,,,groups] of rows){
     if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
-    const s={id:String(id),name,lat,lon,operator:operator??'',points:new Map()};
+    const s={id:String(id),name,address,lat,lon,operator:operator??'',points:new Map()};
     for(const [,,current,power,,,ids] of groups)for(const raw of ids){
       const k=code(raw);if(!k)continue;
       const p=s.points.get(k)??{raw:new Set(),plugs:[]};p.raw.add(raw);p.plugs.push([current,Number(power)]);s.points.set(k,p);
@@ -51,6 +54,8 @@ export function stationOf(reg,site){
 const family=k=>k.slice(0,5);
 const pairKey=(site,station,k)=>label(site.operator)+'|'+label(station.operator)+'|'+family(k);
 const mainPlug=p=>p.plugs.reduce((a,b)=>b[1]>a[1]?b:a);
+// The town of the supplier, as whole words of the national address or name.
+const town=(site,s)=>{const a=words(site.city).join(' ');return a.length>=3&&(' '+words(s.address+' '+s.name).join(' ')+' ').includes(' '+a+' ');};
 const samePower=(current,a,b)=>Math.abs(a-b)<=Math.max(current==='AC'?2:15,.1*b);
 
 // sites: [{id,name,operator,lat,lon,units:[{pk,reference,status,plugs:[{standard,power,price}]}]}]
@@ -75,16 +80,18 @@ export function link({reg,sites,registered=()=>false}){
   const propose=(k,x)=>{const list=out.get(k)??[];list.push(x);out.set(k,list);};
 
   for(const [k,owners] of claims){
-    const rows=reg.points.get(k);
-    if(owners.length!==1){inc('code_claimed_by_several_units');continue;}
-    const [site,u]=owners[0];
+    const rows=reg.points.get(k),far=([site])=>Math.max(...rows.map(s=>metres(site,s)));
+    // The supplier often shows one unit on two cards of the same car park: it is still one unit, read last on one of them.
+    if(new Set(owners.map(([,u])=>u.pk)).size!==1){inc('code_claimed_by_several_units');continue;}
+    const [site,u]=owners.reduce((a,b)=>b[0].observedAt>a[0].observedAt?b:a),distance=Math.min(...owners.map(far));
     if(!active(u.status)){inc('source_not_operational');continue;}
-    if(rows.some(s=>metres(site,s)>SAME_PLACE)){inc('exact_code_elsewhere');continue;}
-    if(rows.some(s=>label(site.operator)===label(s.operator)||registered(site.operator,s.operator,family(k)))){inc('left_to_native_path');continue;}
-    if(!rows.every(s=>corroborated(site,s,k))){inc('operator_pair_not_confirmed');continue;}
-    const kinds=new Set(rows.flatMap(s=>s.points.get(k).plugs.map(p=>p[0]))),price=priceOf(u);
+    const same=rows.every(s=>label(site.operator)===label(s.operator)||registered(site.operator,s.operator,family(k)));
+    if(!same&&!rows.every(s=>corroborated(site,s,k))){inc('operator_pair_not_confirmed');continue;}
+    const plugs=rows.flatMap(s=>s.points.get(k).plugs),kinds=new Set(plugs.map(p=>p[0])),price=priceOf(u);
+    if(distance>SAME_PLACE&&!(distance<=SAME_TOWN&&rows.every(s=>town(site,s))&&
+      real(u).every(p=>plugs.some(([current,power])=>current===CURRENT[p.standard]&&samePower(current,p.power,power))))){inc('exact_code_elsewhere');continue;}
     if(price===null||real(u).some(p=>!kinds.has(CURRENT[p.standard]))){inc('exact_price_or_plug_unsettled');continue;}
-    propose(k,{rule:0,price,site,units:[u.pk]});
+    propose(k,{rule:same?0:1,price,site,units:[u.pk]});
   }
   for(const site of sites){
     const found=stationOf(reg,site);
@@ -101,7 +108,7 @@ export function link({reg,sites,registered=()=>false}){
       const [k]=hits;taken.add(k); // identified: never priced by the weaker rule, whatever its own state
       const kinds=new Set(codes.get(k).plugs.map(p=>p[0])),price=priceOf(u);
       if(claims.has(k)||!active(u.status)||price===null||real(u).some(p=>!kinds.has(CURRENT[p.standard]))){inc('suffix_unsettled');continue;}
-      propose(k,{rule:1,price,site,units:[u.pk]});
+      propose(k,{rule:2,price,site,units:[u.pk]});
     }
     const plugs=site.units.flatMap(u=>real(u).map(p=>({...p,current:CURRENT[p.standard],unit:u})));
     for(const [k,p] of codes){
@@ -109,7 +116,7 @@ export function link({reg,sites,registered=()=>false}){
       const [current,power]=mainPlug(p),same=plugs.filter(x=>x.current===current),prices=new Set(same.map(x=>x.price));
       if(!(power>0)||prices.size!==1||prices.has(null))continue;
       const match=same.filter(x=>active(x.unit.status)&&samePower(current,x.power,power));
-      if(match.length)propose(k,{rule:2,price:match[0].price,site,units:[...new Set(match.map(x=>x.unit.pk))]});
+      if(match.length)propose(k,{rule:3,price:match[0].price,site,units:[...new Set(match.map(x=>x.unit.pk))]});
     }
   }
   const links=[];
