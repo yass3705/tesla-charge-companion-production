@@ -398,13 +398,15 @@ def indigo(files, out):
 def stations_e(files, out):
     doc = load(files["stations_e_tariff_rules_france.json"])
     checked, offers, fee = official(doc, "STATIONS-E", "operator"), doc["offers"], doc["postChargeParking"]
+    # "Tout kWh entamé est dû": published on the price page, read since December 2026.
+    started = {"energyRounding": "started_kwh"} if doc.get("energyRounding") == "started_kwh" else {}
 
     def price(kind, power, rows):
         name = ("ac22OrDc24EurPerKwh" if (kind, power) == ("AC", 22) or kind == "DC" and 24 <= power <= 25 else
                 "dc50EurPerKwh" if kind == "DC" and 47 <= power <= 50 else hold("power_outside_grid"))
         exempt = span(fee["ac22ExemptWindowLocal"]) if kind == "AC" else None
         prices = {"direct": doc["directPayment"], "badge": offers["badgeUniversal"], "express": offers["expressE"], "access": offers["accessE"]}
-        return {channel: parked(energy(p[name]), fee["graceMinutes"], fee["eurPerMinuteAfterGrace"], exempt) for channel, p in prices.items()}
+        return {channel: parked(energy(p[name], **started), fee["graceMinutes"], fee["eurPerMinuteAfterGrace"], exempt) for channel, p in prices.items()}
     out.grid(out.register.scope(lambda r, c: r[5] == "STATIONS-E" and r[10] == "STATIONS-E" and c.startswith("FRSE1")), price, checked)
     return {"badge": offers["badgeUniversal"]["monthlyFeeEur"], "express": offers["expressE"]["monthlyFeeEur"], "access": offers["accessE"]["monthlyFeeEur"]}
 
