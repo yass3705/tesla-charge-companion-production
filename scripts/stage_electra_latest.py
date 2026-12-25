@@ -12,7 +12,7 @@ from pathlib import Path
 import stage_electra_scoped as core
 from electra_links import RULES, Links, by_order, by_use, energy, explained, family, fingerprint, price_use
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
-from verified_time_fees import catalogue, schedule
+from verified_time_fees import catalogue, exact_pricing, schedule
 
 POLICY = "electra_latest_national_v3"
 LINKED = "linked_irve_station"
@@ -41,8 +41,8 @@ def content(tariff):
     return json.dumps([tariff.get("currency"), tariff.get("currentPricePerKwh"), sorted(json.dumps(e, sort_keys=True) for e in tariff.get("elements") or [])])
 
 
-def compile_all(places):
-    """Tariff content -> engine pricing, compiled once by the collector's own code."""
+def compile_all(places, former=None):
+    """Tariff content -> engine pricing, compiled once by the collector's own code. former: the form served before a rewrite."""
     distinct = {}
     for p in places:
         for t in p.get("chargeTariffs") or []:
@@ -60,6 +60,12 @@ def compile_all(places):
                 for r in rules:
                     if r["afterMinutesRate"] > 0:
                         r["afterMinutesComponent"] = "CONNECTED_TIME"
+            elif any(r["afterMinutesRate"] > 0 and (len(rules) > 1 or not r["afterMinutesComponent"] or r["chargePerMinute"] or r["idlePerMinute"]) for r in rules):
+                # The collector's form cannot be computed by the engine: use the exact one when there is one.
+                exact = exact_pricing(tariff)
+                if exact and former is not None:
+                    former[name] = plain(pricing)
+                pricing = exact or pricing
         out[name] = pricing
     return out
 
@@ -180,7 +186,8 @@ def duplicates(places, known, count, earlier, compiled):
 
 def compile_electra(places, dates, rows, served, reference=None):
     """(offers by tile, residual locations, summary) from the collected locations, the register and the served offers."""
-    known, compiled = register(rows), compile_all(places)
+    former = {}
+    known, compiled = register(rows), compile_all(places, former)
     there = {}
     for row in rows if reference else ():
         for group in row[8]:
@@ -252,7 +259,7 @@ def compile_electra(places, dates, rows, served, reference=None):
             pricing = compiled.get(content(tariff)) if tariff else None
             if pricing is None and before is not None and not tariff:
                 # Several tariffs: the earlier link stays valid while its exact price is still one of them.
-                same = [t for t in p.get("chargeTariffs") or [] if plain(compiled.get(content(t))) == plain(before["pricing"])]
+                same = [t for t in p.get("chargeTariffs") or [] if plain(before["pricing"]) in (plain(compiled.get(content(t))), former.get(content(t)))]
                 if same:
                     tariff, proof, pricing = same[0], before["metadata"].get("tariffAttributionEvidence") or "earlier_link_same_price", compiled[content(same[0])]
             if pricing is None:
@@ -295,7 +302,7 @@ def compile_electra(places, dates, rows, served, reference=None):
 
 def plain(pricing):
     """What the driver pays, whatever extra evidence the pricing carries."""
-    return pricing and [[r.get(k) or 0 for k in ("scope", "start", "end", "pricePerKwh", "chargePerMinute", "connectionFee", "idlePerMinute", "congestionTimePerMinute", "afterMinutesRate", "afterMinutesThreshold", "ocpiCongestionDurationBands")] + [r.get("days")] for r in pricing["rules"]]
+    return pricing and [[r.get(k) or 0 for k in ("scope", "start", "end", "pricePerKwh", "chargePerMinute", "connectionFee", "idlePerMinute", "congestionTimePerMinute", "afterMinutesRate", "afterMinutesThreshold", "ocpiCongestionDurationBands", "minDurationMinutes", "maxDurationMinutes", "connectedTimeFreeMinutes", "connectedTimePerMinuteAfterFreeEur")] + [r.get("days"), pricing.get("verifiedTimeBands")] for r in pricing["rules"]]
 
 
 def usable(doc):

@@ -1,4 +1,4 @@
-import gzip, json, sys, tempfile, unittest
+import gzip, json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +129,24 @@ class Electra(unittest.TestCase):
             self.assertNotIn("FRZZZE1", prices(reference))
         # Two proofs that contradict each other: no price.
         self.assertNotIn("FRBE3E2001", prices({"FRBE3E2001": .9, "FRBE3E2002": .5}))
+
+    def test_fees_that_depend_on_the_connection_time(self):
+        both = lambda price, **limits: [("TIME", price, limits), ("PARKING_TIME", price, limits)]
+        def grid(*parts):
+            return {"currency": "EUR", "currentPricePerKwh": None, "elements": [{"restrictions": {**FREE, **r}, "priceComponents": [{"type": k, "price": v}]} for k, v, r in parts]}
+        day, night = {"startTime": "08:00", "endTime": "22:00"}, {"startTime": "22:00", "endTime": "08:00"}
+        two_prices = grid(("ENERGY", .6, day), ("ENERGY", .4, night), *both(15, **day, minDuration=5400))
+        steps = grid(*both(5, minDuration=28800), ("ENERGY", .4, {}), *both(1.5))
+        parking = grid(("PARKING_TIME", 0, {"minDuration": 0, "maxDuration": 2700}), ("PARKING_TIME", 15, {"minDuration": 2700}), ("ENERGY", .6, {}))
+        sessions = [(two_prices, "12:00", 30, 0), (two_prices, "12:00", 120, 60), (two_prices, "20:50", 20, 0), (two_prices, "20:50", 600, 0), (steps, "12:00", 60, 0), (steps, "12:00", 480, 60), (parking, "12:00", 30, 10), (parking, "12:00", 30, 60)]
+        code = """const e=require('./runtime-overrides/assets/v9/pricing-engine.js');console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(([pricing,at,charge,post])=>{
+          const start=new Date('2027-01-12T'+at+':00Z'),r=e.evaluateOffer({id:'x',currency:'EUR',pricing},{startAt:start.toISOString(),stationTimeZone:'Europe/Paris',energyKwh:20,chargingMinutes:charge,durationMinutes:charge+post,postChargeMinutes:post});return r.complete?r.totalEur:null})))"""
+        done = subprocess.run(["node", "-e", code], input=json.dumps([[s.exact_pricing(g), *rest] for g, *rest in sessions]), text=True, capture_output=True, cwd=ROOT, check=True)
+        # 21:50 in Paris: ten minutes at each price. A long session across 22:00, or parked after 45 minutes: no total rather than a wrong one.
+        self.assertEqual(json.loads(done.stdout), [12, 34.5, 10, None, 9.5, 25, 12, None])
+        # A free moment without energy price, or an element that could never apply: the grid is not understood.
+        self.assertIsNone(s.exact_pricing(grid(*both(8, minDuration=3600))))
+        self.assertIsNone(s.exact_pricing(grid(("ENERGY", .4, {}), *both(1), *both(5, minDuration=3600))))
 
     def tree(self, root, tiles):
         listed = [{"id": n, "file": n + ".json.gz", "count": len(o), "sha256": sha(gzip.compress(encode({"schemaVersion": 1, "country": "FR", "emspOffers": o}), mtime=0))} for n, o in tiles.items()]
