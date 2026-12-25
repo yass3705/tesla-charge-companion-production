@@ -3,7 +3,7 @@ name: Electroverse France automatic verified lot integration
 on:
   push:
     branches: [main, review/ev-fr-native-auto, review/ev-fr-native-national-auto, review/ev-fr-native-resilience, fix/ev-fr-publication-guard-diagnostics]
-    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_native_control_guard.sh, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
+    paths: [.github/workflows/ev-fr-native-auto.yml, scripts/ev_fr_automatic_stage.sh, scripts/ev_fr_national_auto_stage.sh, scripts/electroverse_grids.py, scripts/verified_time_fees.py, scripts/ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_national_checkpoint.mjs, scripts/test_ev_fr_native_control_guard.sh, .github/workflows/ev-fr-native-auto-relay.yml, scripts/ev_fr_native_relay.sh, scripts/ev_fr_native_relay_policy.mjs, scripts/ev_fr_native_control_guard.sh]
   schedule:
     - cron: '12,32,52 * * * *'
   workflow_dispatch:
@@ -46,6 +46,8 @@ jobs:
             scripts/ev_fr_automatic_stage.sh
             scripts/ev_fr_national_auto_stage.sh
             scripts/ev_fr_national_checkpoint.mjs
+            scripts/electroverse_grids.py
+            scripts/verified_time_fees.py
             scripts/ev_fr_native_relay_policy.mjs
             scripts/ev_fr_native_control_guard.sh
       - name: Verify native same-repository relay origin for bot dispatch

@@ -129,6 +129,8 @@ on:
       - "docs/tesla-mac-suc-comparison-2026-10-07.json"
   schedule:
     - cron: '23 2 * * *'
+    # GitHub starts these hours late: the second one follows the collections of the day.
+    - cron: '23 11 * * *'
   workflow_dispatch:
     inputs:
       publish:

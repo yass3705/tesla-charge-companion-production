@@ -156,7 +156,11 @@ def admitted(offer):
     # Legacy native admissions were already reviewed and published; the row held identityEvidence, not inline receipt.
     # This preservation-only gate NEVER admits a new source row from outside the last verified public manifest.
     # A group update takes precedence over an old exact identity marker: current price provenance must be valid.
-    provenance=admitted_group(offer,key) if group_marker(offer) else admitted_alias(offer,key) if alias_marker(offer) else (legacy or native)
+    # A row first published here keeps its identity once its price list is served as a whole by stage_ev_fr_latest.py.
+    mark=m.get("servedIdentityLatestPrice") or {}
+    whole=(offer.get("id")=="local-preview:"+key and (offer.get("pricing") or {}).get("type")=="exact_grid"
+           and isinstance(mark.get("lotReceipt"),str) and HEX.fullmatch(mark["lotReceipt"]))
+    provenance=admitted_group(offer,key) if group_marker(offer) else admitted_alias(offer,key) if alias_marker(offer) else (legacy or native or whole)
     return (provenance
         and offer.get("provider")=="Electroverse" and offer.get("countries")==["FR"] and offer.get("currency")=="EUR"
         and offer.get("verifiedScope")=="exact_evse" and not offer.get("subscriptionId")

@@ -4,6 +4,8 @@ on:
     paths:
       - ".github/workflows/live-site-prices.yml"
       - "tests/live-site-prices.mjs"
+      - "scripts/check_served_extractions.py"
+      - "tests/test_served_extractions.py"
   schedule:
     - cron: "52 5 * * *"
   workflow_dispatch:
@@ -22,3 +24,20 @@ jobs:
           persist-credentials: false
       - run: npm install --no-save --no-package-lock playwright@1.55.1
       - run: node tests/live-site-prices.mjs
+  last-extraction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_served_extractions.py -v
+      - name: Compare every served source with the newest extraction of the same collection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch -q --depth=2 origin refs/heads/v9-public-data
+          revision=$(git show FETCH_HEAD:current.json | jq -er .revision)
+          git show "$revision:snapshot-inputs/source-renewals.json" > renewals.json
+          python3 scripts/check_served_extractions.py renewals.json

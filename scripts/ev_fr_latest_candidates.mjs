@@ -7,28 +7,66 @@ import {join,resolve} from 'node:path';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {pathToFileURL} from 'node:url';
+import {createRequire} from 'node:module';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {link,register} from './ev_fr_linked_rules.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex'),WEEK=7*864e5;
 const LAB='repos/yass3705/tesla-charge-companion-data-lab';
 const COMPILER_BLOB='8fe74fa21e109faa69db98392bfeab8cb2ef8ef1';
 
-export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,now}){
-  const tariffs=[],index=new Map(),units=[],reasons={};
+// Every price list is also read by electroverse_grids.py: the established compiler refuses some (per minute, dated, weekdays,
+// long stays) and mixes the elements of others. Where both give the same totals its form is kept, else the full list counts.
+const READ_IN_FULL=['positive_energy_required','restriction_or_fee_semantics_unproved'];
+const listOf=c=>JSON.stringify({components:c.priceComponents,restrictions:c.complexPricingDetail?.restrictions??[]});
+function readLists(texts,now){
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+  const out=execFileSync('python3',[fileURLToPath(new URL('electroverse_grids.py',import.meta.url))],{input:`{"today":"${today}","lists":[${texts.join(',')}]}`,encoding:'utf8',maxBuffer:2**28});
+  const found=JSON.parse(out);assert.equal(found.length,texts.length);
+  return new Map(texts.map((text,i)=>[text,found[i]]));
+}
+
+const sessions=['2027-01-12T09:00:00Z','2027-01-12T12:00:00Z','2027-01-12T18:30:00Z','2027-01-12T21:30:00Z','2027-01-13T02:00:00Z','2027-01-16T10:00:00Z']
+  .flatMap(startAt=>[[30,0],[60,0],[150,0],[240,60],[600,0]].map(([chargingMinutes,postChargeMinutes])=>({startAt,energyKwh:20,chargingMinutes,durationMinutes:chargingMinutes+postChargeMinutes,postChargeMinutes,stationTimeZone:'Europe/Paris'})));
+export function sameTotals(engine,a,b){
+  const quote=(pricing,s)=>engine.evaluateOffer({id:'x',currency:'EUR',pricing},s);
+  return sessions.every(s=>{const x=quote(a,s),y=quote(b,s);return x.complete===true&&y.complete===true&&Math.abs(x.totalEur-y.totalEur)<.005;});
+}
+
+export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,engine,now}){
+  const tariffs=[],index=new Map(),units=[],reasons={},memo=new Map(),chosen=new Map();
+  const qualify=(connector,at,observedAt)=>{
+    const key=observedAt+JSON.stringify([connector.isChargingFree,connector.priceComponents,connector.complexPricingDetail]);
+    if(!memo.has(key))memo.set(key,qualifyGrid({id:'X',point:{id:'X'},connector,source:{observedAt,status:'AVAILABLE'}},{compiler,now:at}));
+    return memo.get(key);
+  };
+  const usable=v=>['native-v2','prior-v2','inherited-v1'].includes(v.origin)&&Date.parse(v.observedAt)<=now&&(!v.detail.countryCode||v.detail.countryCode==='FR');
+  const waiting=new Set();let corrected=0;
+  for(const v of view.verified)if(usable(v))for(const {node:u} of v.detail.evses.edges)for(const {node:c} of u.connectors.edges){
+    const q=qualify(c,Math.min(now,Date.parse(v.observedAt)+WEEK),v.observedAt);
+    if((q.ok||READ_IN_FULL.includes(q.reason))&&c.isChargingFree===false&&c.complexPricingDetail?.currency==='EUR')waiting.add(listOf(c));
+  }
+  const lists=waiting.size?readLists([...waiting],now):new Map();
   const priced=(connector,observedAt)=>{
     // A record older than a week is still compiled, but the publisher only keeps it when it was already served.
     const at=Math.min(now,Date.parse(observedAt)+WEEK);
-    const q=qualifyGrid({id:'X',point:{id:'X'},connector,source:{observedAt,status:'AVAILABLE'}},{compiler,now:at});
-    if(!q.ok){reasons[q.reason]=(reasons[q.reason]??0)+1;return null;}
-    const text=JSON.stringify(q.offer.pricing);
-    if(!index.has(text)){index.set(text,tariffs.length);tariffs.push(q.offer.pricing);}
+    const q=qualify(connector,at,observedAt),list=connector.isChargingFree===false&&connector.complexPricingDetail?.currency==='EUR'?listOf(connector):null,full=lists.get(list);
+    let pricing=q.ok?q.offer.pricing:typeof full==='object'?full:null;
+    if(q.ok&&typeof full==='object'){
+      const pair=JSON.stringify(pricing)+list;
+      if(!chosen.has(pair))chosen.set(pair,sameTotals(engine,pricing,full)?pricing:full);
+      if(chosen.get(pair)===full)corrected++;
+      pricing=chosen.get(pair);
+    }
+    if(!pricing){const why=typeof full==='string'?'list '+full:q.reason;reasons[why]=(reasons[why]??0)+1;return null;}
+    const text=JSON.stringify(pricing);
+    if(!index.has(text)){index.set(text,tariffs.length);tariffs.push(pricing);}
     return index.get(text);
   };
   const sites=[];
   for(const v of view.verified){
     // inherited-v1: the first verified lots of 22 December. They are never a lot of the native path, only the latest known price.
-    if(!['native-v2','prior-v2','inherited-v1'].includes(v.origin)||!(Date.parse(v.observedAt)<=now))continue;
-    const d=v.detail;if(d.countryCode&&d.countryCode!=='FR')continue;
+    if(!usable(v))continue;
+    const d=v.detail;
     const site={id:String(v.id),name:d.name,operator:d.operator?.name??'',city:d.city??'',lat:d.coordinates?.latitude,lon:d.coordinates?.longitude,
       observedAt:v.observedAt,receipt:v.nativeReceipt,units:[]};
     for(const {node:u} of d.evses.edges){
@@ -45,7 +83,7 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   return {schema:'tcc/ev-fr-latest-candidates/v1',publication:false,generation:view.generation,journal:view.journalCommit,chain:view.chain,
     lastRun:String(view.lastRun),staticSha256:sha(staticBytes),tariffs,units,links,
     positions:Object.fromEntries(sites.map(x=>[x.id,[x.lat,x.lon]])),
-    report:{sites:sites.length,units:units.length,tariffs:tariffs.length,links:count,held,confirmedPairs,network:Object.fromEntries(Object.entries(network).map(([k,i])=>[k,tariffs[i].rules.map(r=>r.pricePerKwh)])),priceHeld:reasons}};
+    report:{sites:sites.length,units:units.length,tariffs:tariffs.length,links:count,held,confirmedPairs,network:Object.fromEntries(Object.entries(network).map(([k,i])=>[k,tariffs[i].rules.map(r=>r.pricePerKwh??0)])),priceHeld:reasons,readAsAWholeList:corrected}};
 }
 
 const api=path=>JSON.parse(execFileSync('gh',['api',path],{encoding:'utf8',maxBuffer:2**28}));
@@ -93,7 +131,9 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const compiler=await publishedCompiler(text,sha(text),new Date(now).toISOString().slice(0,10));
   const view=cached?(await import('node:v8')).deserialize(fs.readFileSync(cached)).view:await nationalView(resolve(root),code);
   assert(view.admittedSource===true&&view.fixture===false&&view.publication===false);
-  const result=candidates(view,{staticBytes:fs.readFileSync(staticFile),qualifyGrid,compiler,operatorAlias,now});
+  // The engine the site really serves, copied by check_live_offer_engine.sh.
+  const engine=createRequire(import.meta.url)(join(resolve(process.env.TCC_DEPLOYED_ENGINE_DIR),'pricing-engine.js'));
+  const result=candidates(view,{staticBytes:fs.readFileSync(staticFile),qualifyGrid,compiler,operatorAlias,engine,now});
   fs.writeFileSync(out,gzipSync(JSON.stringify(result)));
   console.log(JSON.stringify({generation:result.generation,journal:result.journal,...result.report}));
 }

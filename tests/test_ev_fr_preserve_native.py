@@ -34,6 +34,18 @@ class Preservation(unittest.TestCase):
             self.assertEqual(new["files"][STATIC],baseline[STATIC])
             self.assertEqual(new["files"]["data/exchange_rates.json"],baseline["data/exchange_rates.json"])
             self.assertEqual(preserve(prior,now,old,new)["counts"]["newer_or_same_verified"],2)
+    def test_an_added_row_served_as_a_whole_list_is_kept(self):
+        with tempfile.TemporaryDirectory() as work:
+            prior,now=Path(work)/"old",Path(work)/"new"
+            rows=[make_offer(i,.4,False) for i in "ABC"]
+            for row in rows:
+                row["id"]="local-preview:"+row["evseIds"][0];row["pricing"].update(type="exact_grid",grid=[[0,.4,0,1440,0]])
+                row["metadata"]["servedIdentityLatestPrice"]={"lotReceipt":"a"*64}
+            rows[1]["metadata"].pop("servedIdentityLatestPrice");rows[2]["pricing"]["type"]="rules"
+            old=data(prior,rows,"ABC");new=data(now,[],"ABC")
+            self.assertEqual(preserve(prior,now,old,new)["counts"],{"restored_missing":1})
+            tile=json.loads(gzip.decompress((now/(PREFIX+"t_97_3.json.gz")).read_bytes()))
+            self.assertEqual([x["id"] for x in tile["emspOffers"]],["local-preview:FRA"])
     def test_new_native_not_overwritten(self):
         with tempfile.TemporaryDirectory() as work:
             prior,now=Path(work)/"old",Path(work)/"new"

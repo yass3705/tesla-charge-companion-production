@@ -5,16 +5,16 @@ that station; links qualified earlier are kept. When a location has several tari
 proof: power limits written in the tariff, or a tariff id or price used elsewhere in the network on one kind only.
 A point whose code differs between the two sources gets its price through the links of electra_links.py.
 """
-import argparse, copy, gzip, io, json, math, os, subprocess, zipfile
+import argparse, copy, datetime, gzip, io, json, math, os, subprocess, zipfile
 from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
 import stage_electra_scoped as core
 from electra_links import RULES, Links, by_order, by_use, energy, explained, family, fingerprint, price_use
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
-from verified_time_fees import catalogue, exact_pricing, schedule
+from verified_time_fees import KINDS, catalogue, exact_grid, exact_pricing, schedule
 
-POLICY = "electra_latest_national_v3"
+POLICY = "electra_latest_national_v4"
 LINKED = "linked_irve_station"
 MARK = "latestNationalReceipt"
 SOURCE, PARTIAL = "FR:electra_platform", "tcc-v9-electra-partial-review"
@@ -41,12 +41,21 @@ def content(tariff):
     return json.dumps([tariff.get("currency"), tariff.get("currentPricePerKwh"), sorted(json.dumps(e, sort_keys=True) for e in tariff.get("elements") or [])])
 
 
+def current(tariff, today):
+    """The tariff without the periods that are over or still to come."""
+    if not any((e.get("restrictions") or {}).get(k) for e in tariff.get("elements") or [] for k in ("startDate", "endDate")):
+        return tariff
+    dates = lambda e: ((e.get("restrictions") or {}).get("startDate") or "", (e.get("restrictions") or {}).get("endDate") or "9999")
+    return {**tariff, "elements": [{**e, "restrictions": {k: v for k, v in (e.get("restrictions") or {}).items() if k not in ("startDate", "endDate")}}
+                                   for e in tariff["elements"] if dates(e)[0] <= today < dates(e)[1]]}
+
+
 def compile_all(places, former=None):
     """Tariff content -> engine pricing, compiled once by the collector's own code. former: the form served before a rewrite."""
-    distinct = {}
+    distinct, today = {}, datetime.date.today().isoformat()
     for p in places:
         for t in p.get("chargeTariffs") or []:
-            distinct.setdefault(content(t), t)
+            distinct.setdefault(content(t), current(t, today))
     done = subprocess.run(["node", str(Path(__file__).with_name("electra_tariff_compiler.mjs"))], input=json.dumps(list(distinct.values())), text=True, capture_output=True)
     if done.returncode:
         raise ValueError("tariff compiler: " + done.stderr[-800:])
@@ -60,12 +69,20 @@ def compile_all(places, former=None):
                 for r in rules:
                     if r["afterMinutesRate"] > 0:
                         r["afterMinutesComponent"] = "CONNECTED_TIME"
-            elif any(r["afterMinutesRate"] > 0 and (len(rules) > 1 or not r["afterMinutesComponent"] or r["chargePerMinute"] or r["idlePerMinute"]) for r in rules):
-                # The collector's form cannot be computed by the engine: use the exact one when there is one.
-                exact = exact_pricing(tariff)
+            else:
+                hard = any(r["afterMinutesRate"] > 0 and (len(rules) > 1 or not r["afterMinutesComponent"] or r["chargePerMinute"] or r["idlePerMinute"]) for r in rules)
+                limits = [e.get("restrictions") or {} for e in tariff.get("elements") or []]
+                fees = any(c["type"] != "ENERGY" and c["price"] for e in tariff.get("elements") or [] for c in e.get("priceComponents") or [])
+                earlier = exact_pricing(tariff) if hard else None
+                exact = earlier if earlier and "verifiedTimeBands" in earlier else None
+                # The collector's form does not say everything: read the published elements in order.
+                if not exact and (hard or any(x.get("minDuration") or x.get("maxDuration") or fees and (x.get("startTime") or x.get("endTime") or x.get("dayOfWeek")) for x in limits)):
+                    exact = exact_grid(tariff)
                 if exact and former is not None:
-                    former[name] = plain(pricing)
-                pricing = exact or pricing
+                    former[name] = [plain(x) for x in (pricing, earlier) if x]
+                kinds = [c["type"] for e in tariff.get("elements") or [] for c in e.get("priceComponents") or []]
+                # Several energy prices whose order contradicts itself: no price rather than a wrong one.
+                pricing = exact or (None if kinds.count("ENERGY") > 1 and not {*kinds} - {*KINDS} and not exact_grid(tariff) else pricing)
         out[name] = pricing
     return out
 
@@ -259,7 +276,7 @@ def compile_electra(places, dates, rows, served, reference=None):
             pricing = compiled.get(content(tariff)) if tariff else None
             if pricing is None and before is not None and not tariff:
                 # Several tariffs: the earlier link stays valid while its exact price is still one of them.
-                same = [t for t in p.get("chargeTariffs") or [] if plain(before["pricing"]) in (plain(compiled.get(content(t))), former.get(content(t)))]
+                same = [t for t in p.get("chargeTariffs") or [] if plain(before["pricing"]) in (plain(compiled.get(content(t))), *former.get(content(t), ()))]
                 if same:
                     tariff, proof, pricing = same[0], before["metadata"].get("tariffAttributionEvidence") or "earlier_link_same_price", compiled[content(same[0])]
             if pricing is None:
@@ -302,7 +319,7 @@ def compile_electra(places, dates, rows, served, reference=None):
 
 def plain(pricing):
     """What the driver pays, whatever extra evidence the pricing carries."""
-    return pricing and [[r.get(k) or 0 for k in ("scope", "start", "end", "pricePerKwh", "chargePerMinute", "connectionFee", "idlePerMinute", "congestionTimePerMinute", "afterMinutesRate", "afterMinutesThreshold", "ocpiCongestionDurationBands", "minDurationMinutes", "maxDurationMinutes", "connectedTimeFreeMinutes", "connectedTimePerMinuteAfterFreeEur")] + [r.get("days"), pricing.get("verifiedTimeBands")] for r in pricing["rules"]]
+    return pricing and [[r.get(k) or 0 for k in ("scope", "start", "end", "pricePerKwh", "chargePerMinute", "connectionFee", "idlePerMinute", "congestionTimePerMinute", "afterMinutesRate", "afterMinutesThreshold", "ocpiCongestionDurationBands", "minDurationMinutes", "maxDurationMinutes", "connectedTimeFreeMinutes", "connectedTimePerMinuteAfterFreeEur")] + [r.get("days"), pricing.get("verifiedTimeBands") or pricing.get("grid")] for r in pricing["rules"]]
 
 
 def usable(doc):

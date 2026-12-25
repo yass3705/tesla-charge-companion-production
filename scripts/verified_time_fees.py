@@ -1,4 +1,5 @@
 """Recover a single connected clock only from identical TIME and PARKING_TIME."""
+import json
 import math
 import re
 
@@ -206,3 +207,92 @@ def spans(clock, same):
     if not starts:
         return [(clock[0], 0, 1440)]
     return [(a, a, (starts + starts)[i + 1] or 1440) for i, a in enumerate(starts)]
+
+
+KINDS = ("ENERGY", "FLAT", "TIME", "PARKING_TIME")
+WEEK = ("SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY")
+
+
+def ordered_rules(rows):
+    """Engine pricing of an ordered price list, or None. rows: (kind, price, start, end, from, until, days), kinds as in
+    KINDS, fees per hour, minutes of the day, seconds since plug-in. The first row that applies gives the price of its kind."""
+    clock = sorted({0, *(x % 1440 for r in rows for x in r[2:4])})
+    tiers = sorted({0, *(x for r in rows for x in r[4:6] if x is not None)})
+    table, used = {}, set()
+    for d in range(7):
+        for a in clock:
+            for t in tiers:
+                for kind in range(4):
+                    for n, (k, price, start, end, low, high, days) in enumerate(rows):
+                        if k == kind and (start <= a < end if start < end else a >= start or a < end) and low <= t and (high is None or t < high) and (days is None or d in days):
+                            table[kind, d, a, t] = price
+                            used.add(n)
+                            break
+    if len(used) < len(rows):
+        return  # a row that never applies: the order is not the one read here
+    price = lambda kind, d, a, t: table.get((kind, d, a, t), 0)
+    energies = {table.get((0, d, a, t)) for d in range(7) for a in clock for t in tiers}
+    if len(energies) > 1 and None in energies:
+        return
+    if energies <= {None, 0} and any(not price(1, d, a, 0) and not price(2, d, a, 0) for d in range(7) for a in clock):
+        return  # no energy price and nothing to pay at plug-in: the list is incomplete, not free
+    priced = {r[0] for r in rows if r[1]}
+    grid = [[*r[:5]] + ([] if r[5] is None and r[6] is None else [r[5]] if r[6] is None else [r[5], sorted(r[6])]) for r in rows if r[0] in priced]
+    # What the driver reads: one line per price, its hours and the time after which it starts.
+    text, rules, groups = lambda n: f"{n // 60:02}:{n % 60:02}", [], {}
+    for d in range(7):
+        groups.setdefault(json.dumps([price(k, d, a, t) for k in range(4) for a in clock for t in tiers]), []).append(d)
+    for days in groups.values():
+        d = days[0]
+        def rule(start, end, **more):
+            rules.append({"scope": "allDay" if (start, end) == (0, 1440) else "timeWindow", "start": text(start), "end": text(end), "currency": "EUR", "days": days if len(groups) > 1 else None, **more})
+        for a, start, end in spans(clock, lambda a: (price(0, d, a, 0), price(1, d, a, 0))):
+            rule(start, end, billing="kwh" if price(0, d, a, 0) else "minute", pricePerKwh=price(0, d, a, 0), connectionFee=price(1, d, a, 0))
+        for i, t in enumerate(tiers):
+            fee = lambda a, t: (price(2, d, a, t), price(3, d, a, t))
+            for a, start, end in spans(clock, lambda a: None if i and fee(a, t) == fee(a, tiers[i - 1]) else fee(a, t)):
+                if i and fee(a, t) == fee(a, tiers[i - 1]) or not any(fee(a, t)):
+                    continue
+                charge, idle = (round(x / 60, 6) for x in fee(a, t))
+                parts = [("CONNECTED_TIME", "connectedTimePerMinuteEur", charge)] if charge == idle else [("TIME", "chargePerMinute", charge), ("PARKING_TIME", "idlePerMinute", idle)]
+                for component, field, value in parts:
+                    if value:
+                        rule(start, end, billing="minute", **({"afterMinutesRate": value, "afterMinutesThreshold": round(t / 60, 2), "afterMinutesComponent": component} if t else {field: value}))
+        for kind in (0, 1):
+            for a, start, end in spans(clock, lambda a: tuple(price(kind, d, a, t) for t in tiers)):
+                for t, before in zip(tiers[1:], tiers):
+                    # The fixed fee is due once: only a higher one, reached later, is worth a line.
+                    if price(kind, d, a, t) != price(kind, d, a, before) and (kind == 0 or price(1, d, a, t) > price(1, d, a, 0)):
+                        rule(start, end, billing="kwh", ocpiDurationBands=[[KINDS[kind], t, None, price(kind, d, a, t)]])
+    return {"type": "exact_grid", "rules": rules, "grid": grid}
+
+
+def exact_grid(tariff):
+    """The tariff as an ordered price list that the engine reads at each moment, or None when a term is not understood."""
+    rows = []
+    try:
+        if tariff.get("currency") != "EUR":
+            return
+        for element in tariff.get("elements") or []:
+            limits = {k: v for k, v in (element.get("restrictions") or {}).items() if v not in (None, [], "")}
+            if set(limits) - {"startTime", "endTime", "minDuration", "maxDuration", "dayOfWeek"}:
+                return
+            start, end = minute(limits.get("startTime", "00:00")) % 1440, minute(limits.get("endTime", "24:00")) or 1440
+            end += end % 60 == 59  # "21:59" then "22:00": the last minute is included
+            low, high = limits.get("minDuration") or 0, limits.get("maxDuration")
+            days = [WEEK.index(d) for d in limits.get("dayOfWeek") or WEEK]
+            if start == end or type(low) is not int or low < 0 or high is not None and (type(high) is not int or high <= low) or len(set(days)) != len(days):
+                return
+            kinds = []
+            for part in element.get("priceComponents") or []:
+                price = part["price"]
+                if set(part) - {"type", "price"} or part["type"] in kinds or type(price) not in (int, float) or not math.isfinite(price) or price < 0:
+                    return
+                kinds.append(part["type"])
+                # A fixed fee waived for the first two minutes only spares failed starts.
+                rows.append((KINDS.index(part["type"]), price, start, end, 0 if part["type"] == "FLAT" and low <= 120 else low, high, None if len(days) == 7 else tuple(days)))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return
+    pricing = ordered_rules(rows) if rows else None
+    if pricing and tariff.get("currentPricePerKwh") in (None, *(r.get("pricePerKwh") for r in pricing["rules"])):
+        return pricing

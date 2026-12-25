@@ -147,6 +147,24 @@ class Electra(unittest.TestCase):
         # A free moment without energy price, or an element that could never apply: the grid is not understood.
         self.assertIsNone(s.exact_pricing(grid(*both(8, minDuration=3600))))
         self.assertIsNone(s.exact_pricing(grid(("ENERGY", .4, {}), *both(1), *both(5, minDuration=3600))))
+        # Read element by element, the same lists and these ones have a total whatever the hours crossed.
+        allego = grid(("PARKING_TIME", 0, {"maxDuration": 2700}), ("PARKING_TIME", 15, {"minDuration": 2700, "maxDuration": 20700}), ("PARKING_TIME", 0, {"minDuration": 20700}), ("ENERGY", .59, {}))
+        nice = grid(*both(3.5, **{**day, "maxDuration": 3600}), *both(4, **{**day, "minDuration": 3600}), *both(2, **{**night, "maxDuration": 21600}))
+        minute_gap = grid(("ENERGY", .59, {"startTime": "06:00", "endTime": "21:59"}), ("ENERGY", .39, {"startTime": "00:00", "endTime": "05:59"}), ("ENERGY", .39, {"startTime": "22:00", "endTime": "23:59"}), ("PARKING_TIME", 18, {"minDuration": 900}))
+        week = grid(("PARKING_TIME", 6, {"dayOfWeek": ["MONDAY", "TUESDAY"], "minDuration": 3600}), ("ENERGY", .5, {}), ("FLAT", 1, {"minDuration": 120}))
+        more = sessions + [(allego, "12:00", 30, 60), (allego, "12:00", 60, 600), (nice, "12:00", 120, 0), (nice, "20:00", 600, 0), (minute_gap, "20:30", 60, 60), (week, "12:00", 30, 90)]
+        done = subprocess.run(["node", "-e", code], input=json.dumps([[s.exact_grid(g), *rest] for g, *rest in more]), text=True, capture_output=True, cwd=ROOT, check=True)
+        for got, want in zip(json.loads(done.stdout), [12, 34.5, 10, 8.066667, 9.5, 25, 12, 23.25, 23.05, 83.05, 7.5, 13.5, 27.8, 17], strict=True):
+            self.assertAlmostEqual(got, want, 4)
+        shown = s.exact_grid(two_prices)["rules"]
+        self.assertEqual([(r["start"], r["end"], r.get("pricePerKwh"), r.get("afterMinutesRate"), r.get("afterMinutesThreshold"), r.get("afterMinutesComponent")) for r in shown],
+                         [("08:00", "22:00", .6, None, None, None), ("22:00", "08:00", .4, None, None, None), ("08:00", "22:00", None, .25, 90, "CONNECTED_TIME")])
+        self.assertEqual([r["days"] for r in s.exact_grid(week)["rules"] if r.get("afterMinutesRate")], [[1, 2]])
+        for unclear in (grid(*both(8, minDuration=3600)), grid(("ENERGY", .4, {}), *both(1), *both(5, minDuration=3600)), grid(("ENERGY", .4, day)), grid(("ENERGY", 0, {})), grid(("ENERGY", .4, {}), ("CONGESTION_TIME", 30, {}))):
+            self.assertIsNone(s.exact_grid(unclear))
+        # Only the period in force is read.
+        dated = {"elements": [{"restrictions": {"startDate": a, "endDate": b}, "priceComponents": [{"type": "ENERGY", "price": p}]} for a, b, p in (("2026-01-01", "2026-06-01", .3), ("2026-06-01", None, .4))]}
+        self.assertEqual([e["priceComponents"][0]["price"] for e in s.current(dated, "2026-12-25")["elements"]], [.4])
 
     def tree(self, root, tiles):
         listed = [{"id": n, "file": n + ".json.gz", "count": len(o), "sha256": sha(gzip.compress(encode({"schemaVersion": 1, "country": "FR", "emspOffers": o}), mtime=0))} for n, o in tiles.items()]
