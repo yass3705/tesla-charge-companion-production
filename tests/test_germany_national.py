@@ -102,7 +102,7 @@ class Germany(unittest.TestCase):
             names = ["DE*ARA*E1", "DE*ARA*E2", "DE*ARA*E3"]
             return {"retrievedAt": at, "feeds": {"datex2_ecomovement": feed({"feed": tariff(("ENERGY", .81))}, [place("9", 48.7, "Aral pulse", *zip(names, (DC, MID, AC)))], feed=names),
                                                  "datex2_chargecloud": feed({"high": tariff(("ENERGY", .82), tax=None), "plain": tariff(("ENERGY", .5), tax=None)},
-                                                                            [place("10", 48.8, "MENNEKES", ("DE*MEN*E1", AC)), place("11", 48.9, "mblty", ("DE*MBL*E1", AC))], plain=["DE*MEN*E1"], high=["DE*MBL*E1"])}}
+                                                                            [place("10", 48.8, "Westfalen AG", ("DE*WES*E1", AC)), place("11", 48.9, "mblty", ("DE*MBL*E1", AC))], plain=["DE*WES*E1"], high=["DE*MBL*E1"])}}
         card = {"aral_de": {"tariff": {"dcOver50": .79, "dcUpTo50": .69, "ac": .59, "next": {"from": "2027-01-01", "dcOver50": .76, "dcUpTo50": .66, "ac": .56}}}}
         for at, expected in ((AT, [.79, .69, .59]), ("2027-01-01T04:00:00Z", [.76, .66, .56])):
             _, made, summary = g.compile_germany(g.own_pages(doc(at), card), STORED)
@@ -111,6 +111,67 @@ class Germany(unittest.TestCase):
             self.assertEqual(summary["prices"]["no price, datex2_chargecloud: tax basis unproven for this operator"], 2)
             self.assertEqual(g.engine_check(made, g.own_pages(doc(at), card)), {"prices": 3})
         self.assertEqual(g.compile_germany(g.own_pages(doc(AT), {}), STORED)[1]["directOffers"], [])
+
+    def test_prices_that_already_include_the_tax(self):
+        doc = {"retrievedAt": AT, "feeds": {"datex2_chargecloud": feed({"net": tariff(("ENERGY", .7616), tax=None), "share": tariff(("ENERGY", .3977), tax=None), "high": tariff(("ENERGY", .81), tax=None)},
+               [place("1", 48.7, "Mainova", ("DE*MAI*E1", DC), ("DE*MAI*E2", DC)), place("2", 48.8, "MENNEKES", ("DE*MEN*E1", AC))], net=["DE*MAI*E1"], high=["DE*MAI*E2"], share=["DE*MEN*E1"])}}
+        _, made, _ = g.compile_germany(doc, STORED)
+        self.assertEqual({e: o["pricing"]["rules"][0]["pricePerKwh"] for o in made["directOffers"] for e in o["evseIds"]}, {"DE*MAI*E1": .7616, "DE*MEN*E1": .3977})
+
+    def test_caps_hours_and_the_next_feed(self):
+        capped = tariff(("ENERGY", .48), ("TIME", 30, 5400), tax="YES")
+        capped["elements"][1]["price_components"][0]["price_cap"] = 10
+        windowed = tariff(("ENERGY", .5), ("TIME", 0, 0, 14400), ("TIME", 6, 14400), tax="YES")
+        windowed["elements"][2]["restrictions"].update(start_time="08:00", end_time="22:00")
+        endless = tariff(("ENERGY", .52), ("TIME", 6, 14400), tax="YES")
+        endless["elements"][1]["price_components"][0]["price_cap"] = 120000
+        doc = {"retrievedAt": AT, "feeds": {
+            "datex2_ewe": feed({"no": tariff(("ENERGY", .5), tax=None)}, [place("1", 48.7, "Werk Eins", ("DE*WEE*E1", DC), ("DE*WEE*E2", DC))], no=["DE*WEE*E2"]),
+            "mobilithek_eround": feed({"c": capped, "w": windowed, "e": endless}, [place("2", 48.7, "Werk Eins", ("DE*WEE*E1", DC), ("DE*WEE*E2", DC)), place("3", 48.9, "Werk Zwei", ("DE*WZW*E1", AC))], c=["DE*WEE*E1"], w=["DE*WEE*E2"], e=["DE*WZW*E1"])}}
+        _, made, summary = g.compile_germany(doc, STORED)
+        by = {e: o for o in made["directOffers"] for e in o["evseIds"]}
+        self.assertEqual(by["DE*WEE*E1"]["pricing"]["verifiedTimeBands"], [.48, [[0, 1440, 5400, 30, 6600]], 0])
+        self.assertEqual((by["DE*WEE*E2"]["pricing"]["postChargeFeeUnknown"], by["DE*WEE*E2"]["source"]), (True, "mobilithek_eround"))
+        self.assertEqual(by["DE*WZW*E1"]["pricing"]["rules"][0]["connectedTimeFreeMinutes"], 240)
+        self.assertEqual((summary["newStations"], g.engine_check(made, doc)), (2, {"prices": 3}))
+        low = tariff(("ENERGY", .5), tax="YES")
+        low["elements"][0]["price_components"][0]["price_cap"] = 15
+        with self.assertRaisesRegex(g.Unsupported, "capped"):
+            g.pricing(low, "mobilithek_eround")
+
+    def test_operator_pages_fill_what_no_feed_prices(self):
+        cards = {"aldisued_de": {"tariff": {"upTo22": .29, "upTo50": .44, "from150": .47}}, "ewego_adhoc_de": {"tariff": {"pricePerKwh": .84}},
+                 "newenergie_de": {"tariff": {t: {"pricePerKwh": p, "afterMinutes": m, "eurPerMinute": .15} for t, p, m in (("ac", .65, 240), ("dcUpTo50", .65, 90), ("dcOver50", .79, 60))}}}
+        two = {**site("two", 49.2, "ALDI SÜD Immobilienverwaltungs-GmbH", ["DEALDE3"]), "sourceStationIds": ["bnetza:1", "bnetza:2"]}
+        stored = {**STORED, "sites": [site("s", 49.0, "ALDI SÜD Immobilienverwaltungs-GmbH", ["DEALDE1"]), site("t", 49.1, "ALDI SÜD Immobilienverwaltungs-GmbH", ["DEALDE2"], kw=22.0), two,
+                                      site("n", 49.3, "NEW Niederrhein GmbH", ["DENEWE1"], kw=22.0), site("m", 49.4, "NEW Niederrhein GmbH", ["DENEWE2"]), site("x", 49.5, "Allego GmbH", ["DEALDE9"])]}
+        doc = {"retrievedAt": AT, "feeds": {"datex2_ewe": feed({"t": tariff(("ENERGY", .7), tax="YES")}, [place("1", 49.6, "DE*EWE", ("DE*EWE*E1", DC), ("DE*EWE*E2", DC))], t=["DE*EWE*E2"])}}
+        sites, made, _ = g.compile_germany(doc, stored, None, cards)
+        by = {e: (o["pricing"]["rules"][0]["pricePerKwh"], o["connectorKinds"], o["source"]) for o in made["directOffers"] for e in o["evseIds"]}
+        self.assertEqual(by, {"DEALDE1": (.47, [], g.PAGE), "DEALDE2": (.29, [], g.PAGE), "DENEWE1": (.65, ["AC"], g.PAGE), "DE*EWE*E1": (.84, ["DC"], g.PAGE), "DE*EWE*E2": (.7, ["DC"], "datex2_ewe")})
+        kept = {s["id"]: s for s in sites}
+        self.assertEqual((kept["s"], len(sites)), (stored["sites"][0], 7))
+        self.assertEqual(g.engine_check(made, doc), {"prices": 5})
+
+    def test_points_out_of_order_without_a_price_are_hidden_and_come_back(self):
+        def doc(*states):
+            spot = place("1", 49.0, "Werk", *((f"DE*WRK*E{n}", AC) for n in range(len(states))))
+            for evse, state in zip(spot["evses"], states):
+                evse["state"] = state
+            return {"retrievedAt": AT, "feeds": {"datex2_ewe": feed({"t": tariff(("ENERGY", .5), tax="YES")}, [spot], t=["DE*WRK*E0"])}}
+        stored = {**STORED, "sites": [site("w", 49.0, "Werk GmbH", ["DEWRKE1"], 3)]}
+        def shown(reading, kept):
+            sites, made, summary = g.compile_germany(reading, kept)
+            return sites, g.usable(sites, g.points(reading, g.utc(AT)), made)[0], summary["hidden"]
+        sites, seen, hidden = shown(doc("OUTOFORDER", "INOPERATIVE", "AVAILABLE"), stored)
+        self.assertEqual((seen[0]["evseIds"], seen[0]["declaredChargePoints"], hidden), (["DE*WRK*E0", "DE*WRK*E2"], 2, {"points": 1}))
+        self.assertEqual(len(sites[0]["evseIds"]), 3)
+        _, back, hidden = shown(doc("AVAILABLE", "AVAILABLE", "AVAILABLE"), {**STORED, "sites": sites})
+        self.assertEqual((back, hidden), (sites, {}))
+        alone = {**STORED, "sites": [site("w", 49.0, "Werk GmbH", ["DEWRKE1"], 1)]}
+        reading = doc("AVAILABLE", "OUTOFORDER")
+        reading["feeds"]["datex2_ewe"]["locations"][0]["evses"].pop(0)
+        self.assertEqual(shown(reading, alone)[1:], ([], {"points": 1, "stations": 1}))
 
     def tree(self, root):
         files = {g.ALL: gzip.compress(canonical_bytes(STORED)), **g.tiles(STORED["sites"], {"schemaVersion": 1, "tileSizeDegrees": .5}), g.RENEWALS: encode({"sources": [{"id": "x", "countries": ["DE"]}]}), g.REGISTRY: encode({"sources": [{"id": "x"}]})}
