@@ -1,0 +1,281 @@
+"""Bring the served Italian and Swiss operator prices to the operators' own current tariff cards.
+
+The Data Lab reads each public card once a day. A card only updates offers that are already served for the
+operator's exact charging points and tariff class; a card that could not be read keeps its last reading.
+Free To X points of 300 kW and more, published by the national register, get the card's HPC price.
+"""
+import argparse, copy, gzip, json, subprocess
+from collections import Counter
+from itertools import islice
+from pathlib import Path
+from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
+from stage_verified_uk_pcpr import encode, row, verified_file
+
+POLICY, ID = "official_tariff_cards_v1", "official-tariff-cards"
+SOURCE, ARTIFACT, WORKFLOW = "EU:official_tariff_cards", "official-tariff-cards-1", ".github/workflows/official-tariff-cards-daily.yml"
+IT, CH = "runtime/data/v9/italy-offers.json", "runtime/data/v9/switzerland-offers.json"
+STATIC = "runtime/data/v9/italy-static/all.json.gz"
+RENEWALS, DATA, POINTER = "snapshot-inputs/source-renewals.json", "data-manifest.json", "current.json"
+IT_ROW, CH_ROW = "italy-verified-offers", "switzerland-verified-offers"
+FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duferco", "freetox_it": "Free To X", "neogy_it": "Neogy"},
+         CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"}}
+MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
+ATTEMPTS = 3
+
+
+def ftx_hpc(static):
+    """Exact register EVSE of the operator, DC, 300 kW or more: far above the unsettled DC/HPC limit."""
+    return sorted({e for site in static if site[5] in ("Free To X S.p.A.", "F2X") for g in site[8] if g[2] == "DC" and g[3] >= 300 for e in (g[6] or [g[0]])})
+
+
+def enel(offer, plan, card):
+    band = plan[offer["metadata"]["tariffClass"]]
+    price = offer["pricing"]
+    if price.get("priceSelectionBasis") != "session_start_local_time":
+        raise ValueError("Enel offer shape changed")
+    if band["day"] == band["night"]:
+        price["rules"] = [{"scope": "allDay", "pricePerKwh": band["day"]}]
+    else:
+        price["rules"] = [{"scope": "timeWindow", "start": a, "end": b, "pricePerKwh": p} for a, b, p in
+                          ((card["dayStart"], card["nightStart"], band["day"]), (card["nightStart"], card["dayStart"], band["night"]))]
+
+
+def apply_it(doc, cards, hpc):
+    """Pure and repeatable. Returns the number of offers settled by each card."""
+    done = Counter()
+    tariff = {k: c["tariff"] for k, c in cards.items()}
+    if "freetox_it" in cards:
+        doc["directOffers"] = [o for o in doc["directOffers"] if not (o["provider"] == "Free To X" and o["metadata"].get("tariffClass") == "HPC")]
+        priced = {e for o in doc["directOffers"] for e in o["evseIds"]}
+        doc["directOffers"] += [{"id": f"it:direct:freetox-card:{e}", "provider": "Free To X", "evseIds": [e], "verifiedScope": "exact_evse", "countries": ["IT"],
+                                 "currency": "EUR", "priority": 130, "source": cards["freetox_it"]["url"], "sourceId": "freetox-italy-card-direct", "directOperatorOnly": True,
+                                 "pricing": {"type": "kwh", "pricePerKwh": 0, "postChargeFeeUnknown": True},
+                                 "metadata": {"channel": "operator_direct_card", "operator": "Free To X S.p.A.", "paymentMethod": "credit_or_debit_card", "tariffClass": "HPC",
+                                              "timeZone": "Europe/Rome", "unknownPostChargeSurchargeFailClosed": True}} for e in hpc if e not in priced]
+    for offer in (o for part in ("directOffers", "subscriptionOffers", "emspOffers") for o in doc[part]):
+        provider, meta, price = offer["provider"], offer["metadata"], offer["pricing"]
+        key = None
+        if provider == "Plenitude On The Road" and "plenitude_it" in tariff:
+            key, t = "plenitude_it", tariff["plenitude_it"][meta["tariffClass"]]
+            late = {"graceMinutes": t["graceMinutes"], "eurPerMinute": t["eurPerMinute"], "trigger": "once_vehicle_is_charged"}
+            if t.get("exemptLocalWindows"):
+                late["exemptLocalWindows"] = t["exemptLocalWindows"]
+            offer["pricing"] = {"type": "kwh", "pricePerKwh": t["pricePerKwh"], "postChargeFee": late}
+            meta.pop("feePolicy", None)  # Now part of the price itself.
+            meta["timeZone"] = "Europe/Rome"
+        elif provider in ("Enel X Way", "Enel On Your Way") and "enel_it" in tariff:
+            key, plan = "enel_it", {None: "basic", "enel_plug_and_go_super": "super", "enel_plug_and_go_explorer": "explorer"}[offer.get("selectionId")]
+            enel(offer, tariff["enel_it"][plan], tariff["enel_it"])
+            if plan != "basic":
+                offer["monthlyFeeEur"] = tariff["enel_it"][plan]["monthlyFeeEur"]
+        elif provider == "Duferco Mobility" and "duferco_it" in tariff:
+            key, t = "duferco_it", tariff["duferco_it"][meta["tariffClass"]]
+            if [(r.get("start"), r.get("end")) for r in price["rules"]] != [(None, None)] * 2 + [("08:00", "12:00"), ("12:00", "15:00"), ("15:00", "22:00"), ("22:00", "08:00")]:
+                raise ValueError("Duferco offer shape changed")
+            for r in price["rules"]:
+                r["pricePerKwh"] = t["peak" if r.get("start") in ("08:00", "15:00") else "offPeak"]
+        elif provider == "Free To X" and "freetox_it" in tariff:
+            key = "freetox_it"
+            if meta["tariffClass"] == "DC_PROMO_LE64":  # The dated promotion is over: the card's DC price applies.
+                meta["tariffClass"] = "DC"
+                meta.pop("promotion", None)
+                for k in ("validFrom", "validThrough", "validityBasis"):
+                    offer.pop(k, None)
+            price["pricePerKwh"] = tariff["freetox_it"][meta["tariffClass"]]
+        elif provider == "Neogy" and "neogy_it" in tariff:
+            key = "neogy_it"
+            price["pricePerKwh"] = tariff["neogy_it"][meta["tariffClass"]]
+        if key:
+            offer["source"] = cards[key]["url"]
+            for field in [k for k, v in meta.items() if v is None]:
+                del meta[field]  # Empty fields only add weight to the largest published file.
+            done[key] += 1
+    return done
+
+
+def apply_ch(doc, cards):
+    done = Counter()
+    tariff = {k: c["tariff"] for k, c in cards.items()}
+
+    def money(rule, field, chf, fx):
+        # Stored in euro at the file's own rate; the runtime shows the original francs.
+        if abs(rule.get(field, 0) * fx - chf) > 1e-6:
+            rule[field] = round(chf / fx, 8)
+
+    def tier(tiers, kw):
+        return next(t for t in tiers if kw <= t["maxKw"])
+
+    for part in ("directOffers", "subscriptionOffers"):
+        for offer in doc[part]:
+            provider, direct = offer["provider"], part == "directOffers"
+            meta, rules, [kind], kw = offer["metadata"], offer["pricing"].get("rules"), offer.get("connectorKinds") or [None], offer.get("maxPowerKw")
+            key = {"Migrol / M-Charge": "migrol_ch", "Shell Recharge / evpass": "evpass_ch", "evpass legacy CHEVP": "evpass_ch", "Fastned": "fastned_ch", "Lidl": "lidl_ch"}.get(
+                provider, ("move_ch" if direct else "move_comfort_ch") if provider in MOVE else None)
+            if key not in tariff:
+                continue
+            [rule], t, fx, kw = rules, tariff[key], meta["fxChfPerEur"], kw - 0.01
+            if key in ("migrol_ch", "evpass_ch"):
+                if not direct:
+                    raise ValueError("unexpected Swiss subscription")
+                t = tier(t["tiers"], round(kw, 2))
+                chf = t["pricePerKwh"]
+                if key == "evpass_ch":
+                    money(rule, "sessionFeeEur", t.get("sessionFee", 0), fx)
+            elif key == "fastned_ch":
+                chf = t["direct" if direct else "gold"]
+            elif key == "lidl_ch":  # A 43 kW socket belongs to a rapid charger and follows its price.
+                chf = t["direct" if direct else "plus"]["AC" if kind == "AC" and kw <= 22.1 else "DC"]
+            else:
+                # The page only prints "from" prices, so the per-point price stays; its time supplement is DC only.
+                if "perMinute" in t["AC"] or "perMinute" not in t["DC"]:
+                    raise ValueError("MOVE supplement scope changed")
+                if kind == "AC":
+                    rule.pop("connectedTimeFreeMinutes", None)
+                    rule.pop("connectedTimePerMinuteAfterFreeEur", None)
+                elif "connectedTimePerMinuteAfterFreeEur" in rule:
+                    money(rule, "connectedTimePerMinuteAfterFreeEur", t["DC"]["perMinute"], fx)
+                    rule["connectedTimeFreeMinutes"] = float(t["DC"]["afterMinutes"])
+                done[key] += 1
+                continue
+            money(rule, "pricePerKwh", chf, fx)
+            if "originalPricePerKwh" in meta:
+                meta["originalPricePerKwh"] = chf
+            done[key] += 1
+    return done
+
+
+def update(path, doc, cards, hpc):
+    """Every card of the country must still find its offers, and nothing else may appear or vanish."""
+    mine = {k: c for k, c in cards.items() if k in FEEDS[path]}
+    ids = lambda: Counter((part, o["id"]) for part in ("directOffers", "subscriptionOffers", "emspOffers") for o in doc.get(part) or [])
+    before = ids()
+    done = apply_it(doc, mine, hpc) if path == IT else apply_ch(doc, mine)
+    after = ids()
+    if set(done) != set(mine):
+        raise ValueError(f"no served offer for {sorted(set(mine) - set(done))}")
+    added = after - before
+    if before - after or any("freetox-card" not in name or after[part, name] > 1 for part, name in added):
+        raise ValueError("offers appeared or vanished")
+    return dict(done)
+
+
+def samples(docs, cards):
+    """One offer per distinct price of each card, for the engine check."""
+    seen = {}
+    owners = {"Plenitude On The Road": "plenitude_it", "Enel X Way": "enel_it", "Enel On Your Way": "enel_it", "Duferco Mobility": "duferco_it", "Free To X": "freetox_it",
+              "Neogy": "neogy_it", "Migrol / M-Charge": "migrol_ch", "Shell Recharge / evpass": "evpass_ch", "evpass legacy CHEVP": "evpass_ch", "Fastned": "fastned_ch", "Lidl": "lidl_ch"}
+    for path, doc in docs.items():
+        for part in ("directOffers", "subscriptionOffers", "emspOffers"):
+            for o in doc.get(part) or []:
+                key = owners.get(o["provider"]) or (("move_ch" if part == "directOffers" else "move_comfort_ch") if o["provider"] in MOVE else None)
+                if key in cards and key in FEEDS[path]:
+                    mark = (key, part, o.get("selectionId"), o["metadata"].get("tariffClass"), o.get("maxPowerKw"), str(o.get("connectorKinds")), json.dumps(o["pricing"]))
+                    seen.setdefault(mark, {"card": key, "part": part, "offer": o})
+    return list(seen.values())
+
+
+def newest(pinned):
+    """Latest reading of each card over the newest archives, with the archive that holds it."""
+    find = dict(artifact_name=ARTIFACT, workflow=WORKFLOW)
+    if pinned is None:
+        found = list(islice(latest_candidates(SOURCE, **find), ATTEMPTS))
+    else:
+        found = list(candidates([api(f"/artifacts/{int(i)}") for i in pinned], SOURCE, lambda run: api(f"/runs/{int(run)}"), **find))
+    cards, used = {}, []
+    for art in found:
+        manifest, files = verified_files(download(art["id"]), SOURCE, art)
+        doc = json.loads(files["cards.json"])
+        used.append(art["id"])
+        for key, card in doc["cards"].items():
+            if utc(card["fetchedAt"]) > utc(manifest["created_at"]):
+                raise ValueError("card read after its archive")
+            if key not in cards or utc(card["fetchedAt"]) > utc(cards[key]["fetchedAt"]):
+                cards[key] = {**card, "runId": art["workflow_run"]["id"], "artifactId": art["id"]}
+    return cards, used
+
+
+def merged(prior, fresh):
+    known = {k for feeds in FEEDS.values() for k in feeds}
+    out = dict(prior)
+    for key, card in fresh.items():
+        if key in known and (key not in out or utc(card["fetchedAt"]) > utc(out[key]["fetchedAt"])):
+            out[key] = card
+    return out
+
+
+def footer(renewals, state):
+    """Public footer: the date shown is the oldest card in use; offers without a card keep their own dates."""
+    for path, name in ((IT, IT_ROW), (CH, CH_ROW)):
+        rows = {k: c for k, c in state["cards"].items() if k in FEEDS[path]}
+        if rows:
+            oldest = min(rows.values(), key=lambda c: utc(c["fetchedAt"]))
+            row(renewals, name).update(disposition="accepted", served={"source": "Grilles officielles " + ", ".join(FEEDS[path][k] for k in FEEDS[path] if k in rows),
+                                       "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"})
+    row(renewals, IT_ROW).setdefault("operatorReceipts", {})[ID] = state
+
+
+def engine_check(docs, cards):
+    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": cards, "samples": samples(docs, cards)}), text=True, capture_output=True)
+    if checked.returncode:
+        raise ValueError("engine check: " + checked.stderr[-1500:])
+    return json.loads(checked.stdout)
+
+
+def evaluate(base, engine, selection=None, apply=False):
+    pointer, raw = json.loads((base / POINTER).read_bytes()), (base / DATA).read_bytes()
+    manifest = json.loads(raw)
+    if sha(raw) != pointer["manifestSha256"] or manifest["engine"] != engine:
+        raise ValueError("parent manifest or engine")
+    read = lambda p: verified_file(base, manifest, p)
+    renewals = json.loads(read(RENEWALS))
+    prior = row(renewals, IT_ROW).get("operatorReceipts", {}).get(ID) or {"cards": {}}
+    fresh, archives = newest(selection and selection["archives"])
+    cards = merged(prior["cards"], fresh)
+    if selection is not None and archives != selection["archives"]:
+        raise ValueError("source archives changed since qualification")
+    hpc = ftx_hpc(json.loads(gzip.decompress(read(STATIC))))
+    files, docs, counts = {}, {}, {}
+    for path in (IT, CH):
+        served = read(path)
+        docs[path] = json.loads(served)
+        same = copy.deepcopy(docs[path])
+        counts.update(update(path, docs[path], cards, hpc))
+        if same != docs[path]:
+            files[path] = encode(docs[path])
+            if len(files[path]) > 95_000_000:
+                raise ValueError("offer file too large to publish")
+    if not files and cards == prior["cards"]:
+        return {"decision": "unchanged", "publication": False, "archives": archives}
+    proof = engine_check(docs, cards)
+    state = {"policy": POLICY, "cards": cards, "offers": counts, "files": {p: sha(files[p]) if p in files else manifest["files"][p] for p in (IT, CH)}}
+    footer(renewals, state)
+    files[RENEWALS] = encode(renewals)
+    manifest["files"].update({p: sha(b) for p, b in files.items()})
+    if apply:
+        for p, b in files.items():
+            (base / p).write_bytes(b)
+        (base / DATA).write_bytes(encode(manifest))
+    return {"decision": "accepted", "publication": False, "archives": archives, "cards": cards, "offers": counts, "runtimeProof": proof,
+            "parentRevision": pointer["revision"], "changedPaths": sorted(files)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("select", "apply", "paths"))
+    parser.add_argument("--base", type=Path)
+    parser.add_argument("--engine")
+    parser.add_argument("--selection", type=Path)
+    a = parser.parse_args()
+    if a.mode == "paths":
+        print("\n".join((DATA, RENEWALS, STATIC, IT, CH)))
+        return
+    chosen = None
+    if a.mode == "apply":
+        chosen = json.loads(a.selection.read_bytes())
+        if chosen["decision"] != "accepted" or chosen["publication"] is not False:
+            raise ValueError("selection scope")
+    print(json.dumps(evaluate(a.base, a.engine, chosen, a.mode == "apply"), sort_keys=True, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
