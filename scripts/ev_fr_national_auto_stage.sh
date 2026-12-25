@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=3d90d35671d8de8ea5c939e4d7285fc3fa5e326a
+national_issuer=9770ac0d4b4496e320c1e143ddc414b5db7d7744
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
 export NATIONAL_ADMISSION_ROOT="$work/national-issuer"
 # Only immutable completed official public Actions metadata is cached within this job.

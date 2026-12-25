@@ -30,7 +30,7 @@ def main():
   if c not in proof['countries']:continue
   b=(a.proof/(c+'.json')).read_bytes()
   if digest(b)!=proof['countries'][c]['proofSha']:raise ValueError('proof bytes '+c)
-  j=json.loads(b);obs=j['observations'];seen=set()
+  j=json.loads(b);obs=j['observations'];seen=set();full={}
   for k in ('sourceId','run','artifactId','sourceSha','checkedAt'):
    if j[k]!=proof['countries'][c][k]:raise ValueError('proof origin '+c)
   if j['parentRevision']!=parent['revision'] or j['removed'] or j['tariffUpdates']:raise ValueError('proof scope '+c)
@@ -58,7 +58,15 @@ def main():
     else:
      key=s['id']
      if key not in obs:continue
-     if (s.get('nationalObservation') and s['nationalObservation'].get('origin',{}).get('sourceId')!=source['sourceId']) or ['bnetza:'+x for x in obs[key]['equipmentIds']]!=s['sourceStationIds'] or obs[key]['declaredPoints']!=s['declaredChargePoints']:
+     # The map tiles leave out the points without a price that their operator reports out of order (stage_germany_national.usable).
+     # The full list, checked first, still holds them: a tile may only differ by exactly those absent points.
+     declared,listed=s['declaredChargePoints'],set(s.get('evseIds') or [])
+     if aggregate:full[key]=(declared,listed)
+     elif listed!=full[key][1]:
+      hidden=full[key][1]-listed
+      if listed-full[key][1] or declared!=max(0,(full[key][0] or len(full[key][1]))-len(hidden)):raise ValueError('uncertain DE tile')
+      declared=full[key][0]
+     if (s.get('nationalObservation') and s['nationalObservation'].get('origin',{}).get('sourceId')!=source['sourceId']) or ['bnetza:'+x for x in obs[key]['equipmentIds']]!=s['sourceStationIds'] or obs[key]['declaredPoints']!=declared:
       raise ValueError('uncertain DE binding')
      s['nationalObservation']={'origin':source,**obs[key]};modified+=1
      if aggregate:

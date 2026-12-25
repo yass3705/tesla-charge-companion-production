@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import sys
 import unittest
@@ -99,6 +100,34 @@ class NativeReceiptCases(unittest.TestCase):
         self.assertIn('group: v9-public-data-publication',wf)
         self.assertIn('git -C "$work" push origin HEAD:refs/heads/v9-public-data',wf)
         self.assertNotIn('--force',wf)
+
+class HiddenPoints(unittest.TestCase):
+    """The map tile of a German station may leave out exactly the points hidden by stage_germany_national."""
+    def build(self, tile_evse, tile_declared):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);base,proof,out=(root/n for n in ("base","proof","out"))
+            site={"id":"one","sourceStationIds":["bnetza:1"],"declaredChargePoints":3,"evseIds":["A","B"],"coordinates":{"latitude":50.1,"longitude":8.1}}
+            tiles="snapshot-inputs/DE/tiles/"
+            pack=lambda v:gzip.compress(canonical(v),mtime=0)
+            files={ALL:write(base,ALL,pack({"sites":[site],"stats":{}})),
+                   tiles+"t_1_1.json.gz":write(base,tiles+"t_1_1.json.gz",pack([{**site,"evseIds":tile_evse,"declaredChargePoints":tile_declared}])),
+                   tiles+"manifest.json":obj(base,tiles+"manifest.json",{"tileSizeDegrees":1,"stationCount":1,"tiledStationCount":1,"tiles":[{"file":"t_1_1.json.gz","count":1}]})}
+            pointer={"schemaVersion":1,"revision":REV,"manifestSha256":obj(base,"data-manifest.json",{"files":files})}
+            obj(base,"current.json",pointer)
+            origin=receipt(3,"2026-12-25T12:00:00Z")
+            country={**origin,"parentRevision":REV,"removed":[],"tariffUpdates":[],"observations":{"one":{"equipmentIds":["1"],"declaredPoints":3}},
+                     "additions":{"newStations":[],"newObservations":{},"held":{}}}
+            obj(proof,"receipt.json",{"publication":False,"parent":pointer,"countries":{"DE":{**origin,"proofSha":obj(proof,"DE.json",country)}}})
+            script=Path(__file__).resolve().parents[1]/"scripts/build_it_de_daily_candidate.py"
+            done=subprocess.run([sys.executable,script,base,proof,out],capture_output=True,text=True)
+            return done, json.loads(gzip.decompress((out/tiles/"t_1_1.json.gz").read_bytes()))[0] if done.returncode==0 else None
+    def test_hidden_point_stays_hidden_and_only_that(self):
+        done,row=self.build(["A"],2)
+        self.assertEqual(done.returncode,0,done.stderr)
+        self.assertEqual((row["evseIds"],row["declaredChargePoints"],row["nationalObservation"]["declaredPoints"]),(["A"],2,3))
+        self.assertEqual(self.build(["A","B"],3)[0].returncode,0)
+        for evse,declared in ((["A"],3),(["A","B"],2),(["A","C"],3),(["A"],1)):
+            self.assertIn("uncertain DE",self.build(evse,declared)[0].stderr)
 
 if __name__=="__main__":
     unittest.main()
