@@ -2,17 +2,20 @@
 
 A charging point is priced when its exact code is in the current register and Electra locates it within one kilometre of
 that station; links qualified earlier are kept. When a location has several tariffs, a charging point gets one only with
-proof: power limits written in the tariff, or a tariff id that Electra uses elsewhere on AC stations only, or on DC only.
+proof: power limits written in the tariff, or a tariff id or price used elsewhere in the network on one kind only.
+A point whose code differs between the two sources gets its price through the links of electra_links.py.
 """
 import argparse, copy, gzip, io, json, math, os, subprocess, zipfile
 from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
 import stage_electra_scoped as core
+from electra_links import RULES, Links, by_use, fingerprint, price_use
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from verified_time_fees import catalogue, schedule
 
-POLICY = "electra_latest_national_v1"
+POLICY = "electra_latest_national_v2"
+LINKED = "linked_irve_station"
 MARK = "latestNationalReceipt"
 SOURCE, PARTIAL = "FR:electra_platform", "tcc-v9-electra-partial-review"
 MEMBER = "source-locations.json.gz"
@@ -142,17 +145,53 @@ def attribute(place, profiles, kinds):
     return out
 
 
+def offer(p, here, tariff, pricing, proof, dates, mode, evidence, ident=None):
+    pricing = copy.deepcopy(pricing)
+    if cpo(p) == "Electra":
+        pricing.update(SESSION_START)
+        for r in pricing["rules"]:
+            r["electraCongestionPolicy"] = CONGESTION
+    return {"id": ident or f"electra-platform:{p['id']}:{key(here['raw'])}", "provider": "Electra", "countries": ["FR"], "currency": pricing["rules"][0]["currency"], "priority": 82, "evseIds": [here["raw"]], "pricing": pricing,
+            "metadata": {"verified": True, "verifiedScope": "station" if mode == LINKED else "exact_evse", "identityMode": mode, "associationEvidence": evidence, "electraLocationId": p["id"], "nationalEvseId": here["raw"], "cpo": cpo(p) or None,
+                         "operator": (p.get("operator") or {}).get("name"), "source": "Electra eMSP GraphQL", "tariffId": tariff.get("chargeTariffId"), "tariffAttributionEvidence": proof, "checkedAt": dates[p["id"]]}}
+
+
+def add(tiles, made, here):
+    tiles[f"t_{math.floor(here['row'][3] * 2)}_{math.floor(here['row'][4] * 2)}"].append(made)
+
+
+def duplicates(places, known, count, earlier, compiled):
+    """code -> the one location that prices it, when several locations list the code and all of them ask the same prices."""
+    listed = defaultdict(list)
+    for p in places:
+        for code in {key(e.get("evseId")) for e in p.get("evses") or []}:
+            if count[code] > 1 and code in known:
+                listed[code].append(p)
+    out = {}
+    for code, found in listed.items():
+        prices = {tuple(sorted({str(fingerprint(t, compiled, content, plain)) for t in p.get("chargeTariffs") or []})) for p in found}
+        row = known[code]["row"]
+        near = [(code not in earlier.get(p["id"], {}), metres(g["latitude"], g["longitude"], row[3], row[4]), p["id"]) for p in found if isinstance((g := p.get("coordinates") or {}).get("latitude"), (int, float)) and isinstance(g.get("longitude"), (int, float))]
+        if len(prices) == 1 and near and min(near)[1] <= NEAR:
+            out[code] = min(near)[2]
+    return out
+
+
 def compile_electra(places, dates, rows, served):
     """(offers by tile, residual locations, summary) from the collected locations, the register and the served offers."""
     known, compiled = register(rows), compile_all(places)
     kinds = learn(places, known)
+    use = price_use(places, known, compiled, content, plain, key, cpo)
     earlier = defaultdict(dict)
     for o in served:
-        if len(o["evseIds"]) == 1:
+        if len(o["evseIds"]) == 1 and o["metadata"].get("identityMode") != LINKED:
             earlier[o["metadata"].get("electraLocationId")][key(o["evseIds"][0])] = o
     count = Counter(key(e.get("evseId")) for p in places for e in {key(e.get("evseId")): e for e in p.get("evses") or []}.values())
     tiles, residual, stats = defaultdict(list), [], Counter()
-    changes = Counter()
+    changes, before_ids = Counter(), {o["id"]: o for o in served}
+    keeper = duplicates(places, known, count, earlier, compiled)
+    linked = Links(places, rows, known, key, KIND, cpo).all()
+    proposals = defaultdict(list)
     for p in places:
         geo, old = p.get("coordinates") or {}, earlier.get(p["id"], {})
         codes = {key(e.get("evseId")): e for e in p.get("evses") or [] if key(e.get("evseId"))}
@@ -161,6 +200,12 @@ def compile_electra(places, dates, rows, served):
             here, before = known.get(code), old.get(code)
             if here is None:
                 why = "not_in_register"
+            elif before is None and count[code] > 1 and code in keeper:
+                if keeper[code] != p["id"]:
+                    stats["same code and price at a neighbouring location"] += 1
+                    continue
+                targets[code] = here
+                continue
             elif before is None and count[code] > 1:
                 why = "code_at_several_locations"
             elif code not in codes and before["metadata"].get("identityMode") != "curated_irve_location":
@@ -171,10 +216,19 @@ def compile_electra(places, dates, rows, served):
                 targets[code] = here
                 continue
             pending.append((code, why))
+        if p["id"] in linked:
+            pending = [(c, "code_unknown_but_station_linked" if why == "not_in_register" else why) for c, why in pending]
         profiles = {h["profile"] for h in targets.values()}
         # An unknown connector at the location makes the attribution of several tariffs unsafe.
         whole = {(known.get(c) or {}).get("profile") for c in codes} | profiles
-        chosen = attribute(p, whole, kinds)
+        links = {c: known[c] for c in linked.get(p["id"], {})}
+        whole |= {h["profile"] for h in links.values()}
+        present = {KIND(c) for c in p.get("connectorTypes") or []} | {x[0] for x in whole if x}
+        chosen = {**by_use(p, whole, present, use, compiled, content, plain, cpo), **attribute(p, whole, kinds)}
+        for code, here in links.items():
+            tariff, proof = chosen.get(here["profile"]) or (None, None)
+            rule, distance = linked[p["id"]][code]
+            proposals[code].append((rule, distance, p["id"], p, tariff if tariff and compiled.get(content(tariff)) else None, proof))
         for code, here in targets.items():
             before = old.get(code)
             tariff, proof = chosen.get(here["profile"]) or (None, None)
@@ -187,17 +241,9 @@ def compile_electra(places, dates, rows, served):
             if pricing is None:
                 pending.append((code, "no_tariff" if not p.get("chargeTariffs") else "unsupported_tariff" if tariff else "several_tariffs_without_proof"))
                 continue
-            pricing = copy.deepcopy(pricing)
-            if cpo(p) == "Electra":
-                pricing.update(SESSION_START)
-                for r in pricing["rules"]:
-                    r["electraCongestionPolicy"] = CONGESTION
             curated = before is not None and code not in codes
-            made = {"id": before["id"] if before else f"electra-platform:{p['id']}:{code}", "provider": "Electra", "countries": ["FR"], "currency": pricing["rules"][0]["currency"], "priority": 82, "evseIds": [here["raw"]], "pricing": pricing,
-                    "metadata": {"verified": True, "verifiedScope": "exact_evse", "identityMode": "curated_irve_location" if curated else "exact_national_irve_evse",
-                                 "associationEvidence": before["metadata"].get("associationEvidence") if curated else None, "electraLocationId": p["id"], "nationalEvseId": here["raw"], "cpo": cpo(p) or None,
-                                 "operator": (p.get("operator") or {}).get("name"), "source": "Electra eMSP GraphQL", "tariffId": tariff.get("chargeTariffId"), "tariffAttributionEvidence": proof, "checkedAt": dates[p["id"]]}}
-            tiles[f"t_{math.floor(here['row'][3] * 2)}_{math.floor(here['row'][4] * 2)}"].append(made)
+            mode = ("curated_irve_location", before["metadata"].get("associationEvidence")) if curated else ("exact_national_irve_evse", None)
+            add(tiles, offer(p, here, tariff, pricing, proof, dates, *mode, ident=before and before["id"]), here)
             stats["proof " + proof] += 1
             changes["new" if before is None else "same price" if plain(before["pricing"]) == plain(pricing) else "price updated"] += 1
         if pending:
@@ -206,6 +252,23 @@ def compile_electra(places, dates, rows, served):
             reason = Counter(w for _, w in pending).most_common(1)[0][0]
             residual.append({"electraLocationId": p["id"], "name": p.get("name"), "city": p.get("city"), "postalCode": p.get("postalCode"), "coordinates": p.get("coordinates"), "cpo": cpo(p) or None, "reason": reason,
                              "evses": [{"evseId": (codes.get(c) or {}).get("evseId") or c, "reason": w} for c, w in sorted(pending)]})
+    priced = {key(o["evseIds"][0]) for t in tiles.values() for o in t}
+    for code, found in sorted(proposals.items()):
+        if code in priced:
+            continue
+        found = sorted((f for f in found if f[4]), key=lambda f: f[:3])
+        best = [f for f in found if f[0] == found[0][0]]
+        if not found:
+            stats["linked, tariff not proved"] += 1
+        elif len({fingerprint(f[4], compiled, content, plain) for f in best}) > 1:
+            stats["linked, locations disagree on the price"] += 1
+        else:
+            rule, distance, _, p, tariff, proof = best[0]
+            made = offer(p, known[code], tariff, compiled[content(tariff)], proof, dates, LINKED, {"method": RULES[rule], "distanceMeters": round(distance)})
+            add(tiles, made, known[code])
+            stats["link " + RULES[rule]] += 1
+            old = before_ids.get(made["id"])
+            changes["new" if old is None else "same price" if plain(old["pricing"]) == plain(made["pricing"]) else "price updated"] += 1
     ids = Counter(o["id"] for t in tiles.values() for o in t)
     if any(n > 1 for n in ids.values()):
         raise ValueError("offer id used twice")
