@@ -42,7 +42,7 @@ def retain(root, previous, candidate, fetch):
         raise ValueError("French prior file proof unbound")
     row(renewals, RECEIPT).setdefault("operatorReceipts", {})[ID] = prior
     footer(renewals, prior)
-    files.update({RENEWALS: encode(renewals), REGISTRY: encode(add_route(json.loads(read(REGISTRY, False))))})
+    files.update({RENEWALS: encode(renewals), REGISTRY: encode(add_route(json.loads(read(REGISTRY, False)), prior["sources"]))})
     files = {p: b for p, b in files.items() if candidate.get(p) != sha(b)}
     for p, b in files.items():
         target(p).parent.mkdir(parents=True, exist_ok=True)

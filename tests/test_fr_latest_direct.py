@@ -147,6 +147,94 @@ class Latest(unittest.TestCase):
         served = json.loads((self.base / f.LM_PATH).read_bytes())["directOffers"]
         self.assertEqual({o["metadata"]["tenant"]: o["pricing"]["rules"][0]["pricePerKwh"] for o in served}, {"loadstations": .4, "mobisdec": .5, "reveo": .5, "yes55": .5})
 
+    def compiled(self, name, files, rows):
+        out = s.Result(s.Register(rows))
+        fees = s.SOURCES[name][2]({k: json.dumps(v).encode() for k, v in files.items()}, out)
+        out.close()
+        return {c: {k: json.loads(v[0]) for k, v in codes.items()} for c, codes in out.prices.items()}, dict(out.held), fees
+
+    def test_ionity_terminals_follow_their_site_and_number(self):
+        plug = lambda n, price, code="", fee=None: {"number": n, "sourceEvseId": code, "pricePerKwhEur": price, "directTariffObservation": {"observedFields": {"blockingFee": fee}}}
+        site = lambda name, lat, lon, *plugs: {"uuid": name, "name": "IONITY " + name, "latitude": lat, "longitude": lon, "connectors": list(plugs)}
+        doc = {"dataset": "ionity-direct-operated-stations-fr", "country": "FR", "operator": "IONITY", "generatedAt": AT, "locations": [
+            site("Est", 47.0, 4.0, plug(1, .39), plug(51, .35), plug(2, .39, "FR*IOY*E400103"), plug(3, .39, fee=1)), site("Ouest", 47.0, 4.002, plug(1, .55)),
+            site("Loin", 45.0, 4.0, plug(1, .39))]}
+        rows = [place("Y1", "IONITY", "i", ("DC", 350, ["FR*IOY*E400101", "FRIOYE400102", "FRIOYE400103"]), ("AC", 43, ["FRIOYE400151"])),
+                place("Y2", "IONITY", "i", ("DC", 350, ["FRIOYE400201"]), lon=4.002)]
+        prices, held, _ = self.compiled("ionity", {"ionity_direct_stations_france.json.gz": doc}, rows)
+        self.assertEqual({k: v["rules"][0]["pricePerKwh"] for k, v in prices["direct"].items()}, {"FRIOYE400101": .39, "FRIOYE400151": .35, "FRIOYE400201": .55})
+        self.assertEqual(held, {"declared_code_differs": 1, "blocking_fee": 1, "site_not_unique_in_register": 1})
+
+    def test_powerdot_connector_number_is_the_last_digit(self):
+        def plug(number, *elements, **other):
+            return {"connectorNumber": number, "tariff": {"currencyCode": "EUR", "isVatIncluded": True, "subscriptionActive": None,
+                    "elements": [{"priceComponents": [{"type": k, "pricePerUnit": v}], "restrictions": r} for k, v, r in elements], **other}}
+        kwh = ("ENERGY", .62, None)
+        doc = {"dataset": "powerdot-direct-france", "generatedAt": AT, "source": {"sourceType": "direct_cpo_public_adhoc_api", "roaming": False}, "chargers": [
+            {"evseIds": [f"FRPD1EAAABBBC{n}" for n in range(1, 8)], "connectors": [
+                plug(1, kwh), plug(2, kwh, ("TIME", .05, {"minDurationSec": 1800})), plug(3, kwh, isVatIncluded=False), plug(4, kwh, ("TIME", .05, {"maxPowerKw": 50})),
+                plug(5, kwh), plug(5, ("ENERGY", .7, None)), plug(6, ("TIME", .1, None))]}]}
+        prices, held, _ = self.compiled("powerdot", {"powerdot-france.json.gz": doc}, [place("P", "POWERDOT", "p", ("DC", 150, [f"FRPD1EAAABBBC{n}" for n in range(1, 8)]))])
+        got = {k: v["rules"][0] for k, v in prices["direct"].items()}
+        self.assertEqual(set(got), {"FRPD1EAAABBBC1", "FRPD1EAAABBBC2"})
+        self.assertEqual((got["FRPD1EAAABBBC2"]["afterMinutesRate"], got["FRPD1EAAABBBC2"]["afterMinutesThreshold"], got["FRPD1EAAABBBC2"]["afterMinutesComponent"]), (.05, 30, "TIME"))
+        self.assertEqual(held, {"not_a_public_price": 1, "price_not_settled": 2, "connector_not_identified": 2})
+
+    IZIVIA = ("L'heure de début de charge sera utilisé pour connaitre la tarification tout le long de la session de recharge.<br><br>Prix maximum facturé : 50€.<br><br>Sur tous les jours de la semaine :<br>"
+              "• 0,30€/kWh (entre 9h - 11h) ;<br>• 0,35€/kWh (entre 11h - 15h) ;<br>• 0,30€/kWh (entre 15h - 17h) ;<br>• 0,35€/kWh (entre 17h - 9h) ;<br>"
+              "• + 0€/min sur 60 min, puis 0,30€/min jusqu'à la fin du créneau (entre 0h - 23h59) ;<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due.")
+
+    def test_izivia_fast_hours_and_ceiling(self):
+        station = lambda n, text: {"status": "direct_price_published", "directRawPricing": [text], "pdcIds": [f"FRIZFEFAST{n}1", f"FRIZFEFAST{n}2"]}
+        doc = {"dataset": "izivia-fast-direct-france", "country": "FR", "generatedAt": AT, "summary": {"network": "IZIVIA FAST"}, "stations": [
+            station(1, self.IZIVIA), station(2, self.IZIVIA.replace("Prix maximum", "Prix minimum")), station(3, self.IZIVIA.replace("11h - 15h", "12h - 15h"))]}
+        codes = [f"FRIZFEFAST{n}{k}" for n in (1, 2, 3) for k in (1, 2)]
+        prices, held, _ = self.compiled("izivia-fast", {"izivia-fast-france.json.gz": doc}, [place("Z", "IZIVIA", "z", ("DC", 150, codes))])
+        self.assertEqual((set(prices["direct"]), held), ({"FRIZFEFAST11", "FRIZFEFAST12"}, {"wording_not_recognised": 2, "hours_not_covered": 2}))
+        got = prices["direct"]["FRIZFEFAST11"]
+        self.assertEqual([(r["start"], r["end"], r["pricePerKwh"]) for r in got["rules"]],
+                         [("00:00", "09:00", .35), ("09:00", "11:00", .3), ("11:00", "15:00", .35), ("15:00", "17:00", .3), ("17:00", "24:00", .35)])
+        self.assertEqual((got["maximumTotalEur"], got["priceSelectionBasis"], got["rules"][0]["connectedTimeFreeMinutes"], got["rules"][0]["connectedTimePerMinuteAfterFreeEur"]),
+                         (50, "session_start_local_time", 60, .3))
+        offer = {"id": "latest-izivia-fast-direct-x", "provider": "IZIVIA FAST direct", "currency": "EUR", "countries": ["FR"], "verifiedScope": "exact_evse",
+                 "directOperatorOnly": True, "evseIds": ["FRIZFEFAST11"], "pricing": got, "metadata": {"timeZone": "Europe/Paris"}}
+        lm = loadmotion(AT, .5)
+        ran = f.subprocess.run(["node", "scripts/verify_fr_latest_direct.cjs"], cwd=ROOT, text=True, capture_output=True,
+                               input=json.dumps({"latest": {"country": "FR", "directOffers": [offer], "subscriptionOffers": []}, "loadmotion": lm, "previousLoadmotion": lm}))
+        self.assertEqual(ran.returncode, 0, ran.stderr[-1500:])
+
+    def test_interparking_free_card_is_a_separate_plan(self):
+        doc = {"operator": "Interparking France", "country": "FR", "retrievedAt": AT, "directTariff": {"activationFeeEur": 0, "connectionFeeEur": 0, "eurPerKwh": .5},
+               "pcardTariff": {"eurPerKwh": .45, "monthlyFeeEur": 0, "activationFeeEur": 0, "connectionFeeEur": 0}}
+        prices, _, fees = self.compiled("interparking", {"interparking_tariff_rules_france.json": doc}, [place("K", "INTERPARKING FRANCE", "k", ("AC", 22, ["FRITPE1"]))])
+        self.assertEqual(({c: v["FRITPE1"]["rules"][0]["pricePerKwh"] for c, v in prices.items()}, fees), ({"direct": .5, "pcard": .45}, {"pcard": 0}))
+
+    def test_older_file_of_the_same_operator_is_switched_off_only_when_covered(self):
+        register = s.Register([place("O", "OZECAR", "o", ("AC", 22, [f"FROZEE{n}" for n in range(100, 130)]))])
+        older = {"directOffers": [{"evseIds": [f"FR*OZE*E{n}" for n in range(100, 130)] + ["FRGONE12345"]}]}
+        offers = lambda last: [{"evseIds": [f"FROZEE{n}" for n in range(100, last)]}]
+        with mock.patch.dict(f.REPLACES, {"ozecar": {"old-ozecar": "old.json"}}):
+            read = lambda p: json.dumps(older).encode()
+            self.assertEqual(f.replaced("ozecar", offers(129), register, read), {"previouslyPriced": 30, "noLongerPriced": 1, "sample": ["FROZEE129"]})
+            with self.assertRaisesRegex(ValueError, "would lose 10 of 30"):
+                f.replaced("ozecar", offers(120), register, read)
+            registry = {"sources": [{"id": "old-ozecar", "active": True}, {"id": "other", "active": True}]}
+            self.assertEqual([r["active"] for r in f.add_route(registry, {"ozecar": {}})["sources"]], [False, True, True])
+            self.assertEqual([r["active"] for r in f.add_route(registry, {})["sources"]], [True, True, True])
+
+    def test_daily_workflow_is_approved_and_bound_to_the_operator_job(self):
+        import stage_v9_collection as c
+        art = {"id": 1, "name": "tcc-v9-collection-FR_x", "expired": False, "created_at": AT, "digest": "sha256:" + "0" * 64, "size_in_bytes": 1,
+               "workflow_run": {"id": 5, "head_branch": "main", "repository_id": 1, "head_repository_id": 1, "head_sha": "a" * 40}}
+        meta = {"id": 5, "status": "completed", "head_branch": "main", "head_sha": "a" * 40, "event": "workflow_dispatch", "repository": {"id": 1}}
+        found = lambda path, **k: len(list(c.candidates([art], "FR:x", lambda _: {**meta, "path": path}, **k)))
+        self.assertEqual([found(c.WORKFLOW), found(c.DAILY), found(".github/workflows/other.yml"), found(c.DAILY, workflow=c.WORKFLOW)], [1, 1, 0, 0])
+        jobs = [{"name": "bump", "conclusion": "success"}, {"name": "zewatt", "conclusion": "failure"}]
+        self.assertEqual(c.daily_job({"path": c.DAILY, "event": "schedule"}, jobs, "bump"), jobs[0])
+        self.assertIsNone(c.daily_job({"path": c.WORKFLOW, "event": "schedule"}, jobs, "bump"))
+        with self.assertRaises(ValueError):
+            c.daily_job({"path": c.DAILY, "event": "schedule"}, jobs, "zewatt")
+
     def test_wrong_prices_are_refused(self):
         for bad in (0, 3, "0.4", True):
             with self.assertRaises(ValueError):

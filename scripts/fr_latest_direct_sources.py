@@ -366,7 +366,14 @@ def interparking(files, out):
     checked, tariff = official(doc, "Interparking France", "operator"), doc["directTariff"]
     if tariff["activationFeeEur"] != 0 or tariff["connectionFeeEur"] != 0:
         raise ValueError("Interparking fees changed")
-    out.grid(out.register.scope(lambda r, c: r[5] == "INTERPARKING FRANCE" and c.startswith("FRITP")), lambda *_: {"direct": energy(tariff["eurPerKwh"])}, checked)
+    # Pcard: free account, no subscription, its own published price since the page redesign of December 2026.
+    prices, card = {"direct": energy(tariff["eurPerKwh"])}, doc.get("pcardTariff")
+    if card:
+        if card["monthlyFeeEur"] != 0 or card["activationFeeEur"] != 0 or card["connectionFeeEur"] != 0:
+            raise ValueError("Interparking Pcard terms changed")
+        prices["pcard"] = energy(card["eurPerKwh"])
+    out.grid(out.register.scope(lambda r, c: r[5] == "INTERPARKING FRANCE" and c.startswith("FRITP")), lambda *_: prices, checked)
+    return {"pcard": 0} if card else {}
 
 
 EXCEPTION_CITIES = {"Biarritz": (43.4832, -1.5586), "Nevers": (46.9896, 3.1590), "Saint-Germain-en-Laye": (48.8989, 2.0938), "Tours": (47.3941, 0.6848)}
@@ -451,6 +458,131 @@ def alize(files, out):
     out.grid(out.register.scope(lambda r, c: c.startswith("FRM31") and r[10] == "Toulouse Métropole"), price, checked)
 
 
+def metres(a, b, c, d):
+    return math.hypot(a - c, (b - d) * math.cos(math.radians(a))) * 111195
+
+
+# Two sites share one register entry; the operator's own codes (September 2026 reading) tell them apart.
+IONITY_SITES = {"41e9a6c9-32fa-41b6-9e97-5a83e933d639": "4087", "d346adf6-617e-4b30-a8b9-c7e4fdaab6e6": "4334"}
+
+
+def ionity(files, out):
+    """IONITY publishes its terminals by site and number; the register code is FRIOYE + site + two-digit number."""
+    doc = load(files["ionity_direct_stations_france.json.gz"])
+    if doc["dataset"] != "ionity-direct-operated-stations-fr" or doc["country"] != "FR" or doc["operator"] != "IONITY":
+        raise ValueError("IONITY source contract changed")
+    sites = defaultdict(dict)
+    for code, point in out.register.points.items():
+        match = re.fullmatch(r"FRIOYE(\d+)\d\d", code)
+        if match:
+            sites[match[1]].update(point["rows"])
+    where = {}
+    for place in doc["locations"]:
+        near = sorted((min(metres(place["latitude"], place["longitude"], r[3], r[4]) for r in rows.values()), site) for site, rows in sites.items())
+        near = [(gap, site) for gap, site in near if gap < 400]
+        name = plain(place["name"]).removeprefix("IONITY ")
+        same = [site for _, site in near if any(plain(r[1]).endswith(name) for r in sites[site].values())]
+        found = [site for gap, site in near if gap < 15]
+        found = found if len(found) == 1 else same if len(same) == 1 else [near[0][1]] if len(near) == 1 else []
+        found = [IONITY_SITES.get(place["uuid"])] if IONITY_SITES.get(place["uuid"]) in {site for _, site in near} else found
+        if found:
+            where.setdefault(found[0], []).append(place)
+        else:
+            out.held["site_not_unique_in_register"] += len(place["connectors"])
+    for site, places in where.items():
+        if len(places) != 1:
+            out.held["site_not_unique_in_register"] += sum(len(p["connectors"]) for p in places)
+            continue
+        for plug in places[0]["connectors"]:
+            code = f"FRIOYE{site}{plug['number']:02d}"
+            declared = key(plug["sourceEvseId"] or "")
+            if declared and declared != code:
+                out.held["declared_code_differs"] += 1
+            elif plug.get("blockingFee") is not None or plug["directTariffObservation"]["observedFields"].get("blockingFee") is not None:
+                out.held["blocking_fee"] += 1
+            else:
+                out.exact(code, energy(plug["pricePerKwhEur"]), doc["generatedAt"])
+
+
+def powerdot(files, out):
+    """The last digit of a Powerdot register code is the connector number of its charger."""
+    doc = load(files["powerdot-france.json.gz"])
+    if doc["dataset"] != "powerdot-direct-france" or doc["source"]["sourceType"] != "direct_cpo_public_adhoc_api" or doc["source"]["roaming"] is not False:
+        raise ValueError("Powerdot source contract changed")
+
+    def price(tariff):
+        if not tariff or tariff["currencyCode"] != "EUR" or tariff["isVatIncluded"] is not True or tariff["subscriptionActive"]:
+            hold("not_a_public_price")
+        parts = [(p["type"], p["pricePerUnit"], e["restrictions"] or {}) for e in tariff["elements"] for p in e["priceComponents"] if p["pricePerUnit"]]
+        plain_parts = {kind: value for kind, value, limits in parts if not limits}
+        limited = [(kind, value, limits) for kind, value, limits in parts if limits]
+        if len(plain_parts) + len(limited) != len(parts) or not plain_parts.get("ENERGY") or set(plain_parts) - {"ENERGY", "FLAT", "TIME", "PARKING_TIME"} or len(limited) > 1:
+            hold("price_not_settled")
+        pricing = energy(plain_parts["ENERGY"], **({"sessionFeeEur": money(plain_parts["FLAT"])} if "FLAT" in plain_parts else {}))
+        if "TIME" in plain_parts:
+            pricing["rules"][0]["chargingTimePerMinuteEur"] = money(plain_parts["TIME"])
+        if "PARKING_TIME" in plain_parts:
+            parked(pricing, 0, plain_parts["PARKING_TIME"])
+        if limited:
+            [(kind, value, limits)] = limited
+            if set(limits) != {"minDurationSec"} or kind not in ("TIME", "PARKING_TIME") or set(plain_parts) != {"ENERGY"}:
+                hold("price_not_settled")
+            pricing["rules"][0].update(afterMinutesRate=money(value), afterMinutesThreshold=limits["minDurationSec"] / 60, afterMinutesComponent=kind)
+        return pricing
+    for charger in doc["chargers"]:
+        for code in charger["evseIds"]:
+            tariffs = {json.dumps(c["tariff"], sort_keys=True) for c in charger["connectors"] if c["connectorNumber"] == int(code[-1])}
+            if len(tariffs) != 1:
+                out.held["connector_not_identified"] += 1
+                continue
+            try:
+                out.exact(code, price(json.loads(tariffs.pop())), doc["generatedAt"])
+            except Held as reason:
+                out.held[str(reason)] += 1
+
+
+def izivia_grid(text):
+    """IZIVIA FAST wording of December 2026: price fixed by the plug-in hour, connected minutes after a free period, session ceiling."""
+    text = re.sub(r"\s+", " ", re.sub(r"<br\s*/?>", " ", text)).strip()
+    number = r"(\d+(?:,\d+)?)€"
+    match = re.fullmatch(r"L'heure de début de charge sera utilisé pour connaitre la tarification tout le long de la session de recharge\. "
+                         rf"Prix maximum facturé : {number}\. Sur tous les jours de la semaine : ((?:• {number}/kWh \(entre \d+h - \d+h\) ; )+)"
+                         rf"• \+ 0€/min sur (\d+) min, puis {number}/min jusqu'à la fin du créneau \(entre 0h - 23h59\) ; "
+                         r"Toute tranche d'énergie entamée est due\. Toute tranche de temps entamée est due\.", text)
+    if not match:
+        hold("wording_not_recognised")
+    value = lambda v: float(v.replace(",", "."))
+    windows = []
+    for price, start, end in re.findall(rf"• {number}/kWh \(entre (\d+)h - (\d+)h\)", match[2]):
+        start, end = int(start), int(end)
+        windows += [(start, end, value(price))] if start < end else [(start, 24, value(price)), (0, end, value(price))]
+    windows = sorted(w for w in windows if w[0] < w[1])
+    if windows[0][0] != 0 or windows[-1][1] != 24 or any(a[1] != b[0] for a, b in zip(windows, windows[1:])):
+        hold("hours_not_covered")
+    return {"type": "rules", "timeZone": "Europe/Paris", "priceSelectionBasis": "session_start_local_time", "maximumTotalEur": money(value(match[1]), 200),
+            "rules": [{"scope": "timeWindow", "start": f"{a:02d}:00", "end": f"{b:02d}:00", "billing": "kwh", "currency": "EUR", "pricePerKwh": kwh(price),
+                       "energyRounding": "started_kwh", "connectedTimeFreeMinutes": int(match[4]), "connectedTimePerMinuteAfterFreeEur": money(value(match[5])),
+                       "connectedTimeAfterFreeStepSeconds": 60} for a, b, price in windows]}
+
+
+def izivia_fast(files, out):
+    doc = load(files["izivia-fast-france.json.gz"])
+    if doc["dataset"] != "izivia-fast-direct-france" or doc["country"] != "FR" or doc["summary"]["network"] != "IZIVIA FAST":
+        raise ValueError("IZIVIA FAST source contract changed")
+    for station in doc["stations"]:
+        texts = station.get("directRawPricing") or []
+        if station["status"] != "direct_price_published" or len(texts) != 1:
+            out.held["station_price_not_unique"] += len(station["pdcIds"])
+            continue
+        try:
+            pricing = izivia_grid(texts[0])
+        except Held as reason:
+            out.held[str(reason)] += len(station["pdcIds"])
+            continue
+        for code in station["pdcIds"]:
+            out.exact(code, pricing, doc["generatedAt"])
+
+
 # key: (Data Lab collection, archive members by file name, compiler, provider label, plan labels)
 SOURCES = {
     "allego": ("FR:allego_stations", ("allego_direct_stations_france.json.gz",), allego, "Allego direct", {}),
@@ -464,15 +596,36 @@ SOURCES = {
     "syded": ("FR:syded_doubs", ("syded_doubs_official.json",), syded, "SYDED direct", {}),
     "tde90": ("FR:tde90_belfort", ("tde90_belfort_official.json",), tde90, "Territoire d'Énergie 90 direct", {}),
     "eborn": ("FR:eborn_official", ("eborn_official_france.json",), eborn, "eborn direct", {"alacarte": "eborn À la carte"}),
-    "interparking": ("FR:fixed_tariff_secondary", ("interparking_tariff_rules_france.json",), interparking, "Interparking direct", {}),
+    "interparking": ("FR:fixed_tariff_secondary", ("interparking_tariff_rules_france.json",), interparking, "Interparking direct", {"pcard": "Interparking Pcard"}),
     "indigo": ("FR:fixed_tariff_secondary", ("indigo_recharge_official_france.json",), indigo, "Indigo direct", {}),
     "seolis": ("FR:fixed_tariff_secondary", ("seolis_alterbase_tariff_rules_france_2026.json",), seolis, "AlterBase Séolis direct", {"abonnement": "AlterBase Abonné"}),
     "stations-e": ("FR:fixed_tariff_core", ("stations_e_tariff_rules_france.json",), stations_e, "Stations-e direct",
                    {"badge": "Stations-e Badge Universel", "express": "Stations-e Express-E", "access": "Stations-e Access-E"}),
     "ouest-charge": ("FR:ouestcharge", ("ouestcharge_official_france.json",), ouest_charge, "Ouest Charge direct", {}),
     "alize-toulouse": ("FR:alize_toulouse", ("alize_toulouse_official.json",), alize, "Alizé Toulouse direct", {}),
+    "ionity": ("FR:ionity_direct_family", ("ionity_direct_stations_france.json.gz",), ionity, "IONITY Direct", {}),
+    "izivia-fast": ("FR:izivia_fast_direct", ("izivia-fast-france.json.gz",), izivia_fast, "IZIVIA FAST direct", {}),
+    "powerdot": ("FR:powerdot_direct", ("powerdot-france.json.gz",), powerdot, "Powerdot direct", {}),
     "ubitricity": (None, ("france-ubitricity-offers.json",), ubitricity, "Ubitricity direct", {}),
 }
+# Older files of the same operators, switched off once the daily extraction is served in their place.
+REPLACES = {"ionity": {"france-ionity-offers": "runtime/data/v9/france-ionity-offers.json", "france-ionity-r8": "snapshot-inputs/FR/direct/ionity_exact_france.json"},
+            "powerdot": {"powerdot-direct-france": "runtime/data/powerdot_direct_france.json.gz"},
+            "izivia-fast": {"france-izivia-fast-direct-exact": "snapshot-inputs/FR/direct/izivia_fast_direct_offers.json"}}
+
+
+def codes_in(document, register):
+    """Every register EVSE named anywhere in an older file."""
+    found, stack = set(), [document]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, (dict, list)):
+            stack += value.values() if isinstance(value, dict) else value
+        elif isinstance(value, str) and 8 < len(value) < 60 and value[:2].upper() == "FR" and key(value) in register.points:
+            found.add(key(value))
+    return found
+
+
 # Extracted once and committed in the Data Lab, never collected again: pinned by commit and content.
 COMMITTED = {"ubitricity": ("7f9eeff76898ba8f24b6838b977c39c5ed973d97", "v9-production-runtime/data/v9/france-ubitricity-offers.json",
                             "b10cba885f79e6e025d3aa3fcb64ee9024471aec5934a20ba2d99d7a664ed4cf")}

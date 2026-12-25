@@ -3,7 +3,7 @@ validating station-ID migrations from unique PDC, physical operator and
 same source site. No provider collection or station replacement."""
 import argparse,copy,gzip,json,math,re,tempfile,subprocess,unicodedata
 from pathlib import Path
-from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc
+from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc,daily_job
 from stage_verified_uk_pcpr import encode,row,verified_file
 SOURCE="FR:bump_tariffs"; RID="france-bump-offers"; PATH="runtime/data/v9/france-bump-offers.json"
 NAT="runtime/data/v9/france-static/all.json.gz"; REGISTRY="runtime/data/v9/source-registry.json"; RENEWALS="snapshot-inputs/source-renewals.json"; DATA="data-manifest.json"; POINTER="current.json"; POLICY="bump_exact_native_retained_v1"
@@ -38,10 +38,11 @@ def raw_points(raw):
  return out
 def source_archive(art):
  meta=api("/runs/"+str(art["workflow_run"]["id"]))
- if meta.get("event")!="schedule" or meta.get("run_attempt")!=1:raise ValueError("not first native source")
  jobs=api("/runs/"+str(meta["id"])+"/jobs?per_page=100")["jobs"]
- match=[j for j in jobs if j["name"]=="bump-tariff-renewal" and j["conclusion"]=="success"]
- if len(match)!=1 or not any(s["name"]=="Verify state and complete collection" and s["conclusion"]=="success" for s in match[0]["steps"]):raise ValueError("native source job not verified")
+ daily=daily_job(meta,jobs,"bump")
+ match=[daily] if daily else [j for j in jobs if j["name"]=="bump-tariff-renewal" and j["conclusion"]=="success"]
+ if not daily and (meta.get("event")!="schedule" or meta.get("run_attempt")!=1):raise ValueError("not first native source")
+ if not daily and (len(match)!=1 or not any(s["name"]=="Verify state and complete collection" and s["conclusion"]=="success" for s in match[0]["steps"])):raise ValueError("native source job not verified")
  manifest,files=verified_files(download(art["id"]),SOURCE,art)
  if set(files)!={SRC,GRAPH,SUMMARY,REPORT,"reports/bump/tcc_ready_france_latest.md","reports/bump_direct_tariffs_graphql_france.md"}:raise ValueError("unexpected native tariff members")
  raw=json.loads(gzip.decompress(files[SRC])); graph=json.loads(gzip.decompress(files[GRAPH])); summary=json.loads(files[SUMMARY]); report=json.loads(files[REPORT]); counts=raw["counts"];gc=graph["counts"]

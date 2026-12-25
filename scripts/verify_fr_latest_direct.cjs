@@ -8,20 +8,25 @@ const close=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-4,`${m}: ${a} != ${b}`);
 const normalize=doc=>adapter.normalizePayload(doc).offerRules;
 const station=evse=>({id:'x',countryCode:'FR',physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:'AC',powerKw:22}]}]});
 const at=hour=>new Date(Date.UTC(2027,0,12,hour-1)).toISOString(); // winter: Paris is UTC+1
-const out={offers:0,evses:{},loadmotion:{}};
+const ceiling=engine.applyMinimumTotal({maximumTotalEur:1},2,{}).totalEur===1;
+const out={sessionCeiling:ceiling,offers:0,evses:{},loadmotion:{}};
 const raws=[...latest.directOffers,...latest.subscriptionOffers],rules=normalize(latest);
 assert.equal(rules.length,raws.length);assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
 const seen={};
 rules.forEach((rule,i)=>{
-  const raw=raws[i],own=raw.evseIds[0],[band]=raw.pricing.rules;
-  assert.ok(own&&raw.verifiedScope==='exact_evse'&&raw.pricing.rules.length===1,raw.id);
+  const raw=raws[i],own=raw.evseIds[0],bands=raw.pricing.rules,maximum=raw.pricing.maximumTotalEur;
+  // One all-day rule, or one price per plug-in hour with the same other terms, covering the whole day.
+  const terms=({start,end,pricePerKwh,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
+  assert.ok(own&&raw.verifiedScope==='exact_evse'&&(bands.length===1||raw.pricing.priceSelectionBasis==='session_start_local_time'&&bands[0].start==='00:00'&&
+    bands.at(-1).end==='24:00'&&bands.every((b,n)=>terms(b)===terms(bands[0])&&(!n||b.start===bands[n-1].end))),raw.id);
+  const bandAt=hour=>bands.find(b=>hours(b.start)<=hour&&hour<hours(b.end)),band=bandAt(12);
   assert.ok(dataEngine.ruleMatchesStation(rule,station(own))&&!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1')),'exact EVSE scope '+raw.id);
   const channel=rule.subscriptionId||'direct';seen[channel]=seen[channel]||new Set();
   for(const e of raw.evseIds){assert.ok(!seen[channel].has(e),'one price per EVSE and plan '+e);seen[channel].add(e);}
   const quote=(hour,charging,total)=>{const r=engine.evaluateOffer(rule,{startAt:at(hour),energyKwh:20,chargingMinutes:charging,durationMinutes:total,
     postChargeMinutes:total-charging,postChargeStartAt:new Date(Date.parse(at(hour))+charging*60000).toISOString()});
     assert.equal(r.complete,true,`${raw.id}: ${r.reason}`);return r.totalEur;};
-  const base=20*band.pricePerKwh+(band.sessionFeeEur||0)+(band.connectionFee||0);
+  const baseAt=hour=>20*bandAt(hour).pricePerKwh+(band.sessionFeeEur||0)+(band.connectionFee||0),base=baseAt(12);
   close(quote(12,0,0),base,raw.id);
   // Two hours of charging then two hours parked at noon, computed apart from the engine.
   const p=raw.pricing.postChargeFee,window=raw.pricing.verifiedTimeBands?.[1][0];let expected=base;
@@ -30,12 +35,16 @@ rules.forEach((rule,i)=>{
   expected+=240*(band.pricePerMinute||0)+120*(band.chargingTimePerMinuteEur||0);
   if(band.connectedTimePerMinuteAfterFreeEur)expected+=Math.max(0,240-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur;
   if(window)expected+=Math.max(0,inside(720,960,window[0],window[1])-Math.max(0,window[2]/60-Math.max(0,window[0]-720)))*window[3]/60;
-  else if(band.afterMinutesRate)expected+=Math.max(0,240-Math.max(120,band.afterMinutesThreshold))*band.afterMinutesRate;
+  else if(band.afterMinutesRate)expected+=(band.afterMinutesComponent==='TIME'?Math.max(0,120-band.afterMinutesThreshold):Math.max(0,240-Math.max(120,band.afterMinutesThreshold)))*band.afterMinutesRate;
   if(p){const from=720+120+p.graceMinutes,minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));let paid=Math.max(0,960-from);
     for(const w of p.exemptLocalWindows||[]){const a=minute(w.start),b=minute(w.end);paid-=a<b?inside(from,960,a,b):inside(from,960,a,1440)+inside(from,960,0,b);}
     expected+=paid*p.eurPerMinute;}
-  close(quote(12,120,240),expected,raw.id+' parked');
-  assert.ok(quote(18,60,840)>=base-1e-6,raw.id+' overnight');
+  // Until the site runs the engine that knows the session ceiling, it shows the uncapped total.
+  const capped=v=>maximum&&ceiling?Math.min(maximum,v):v;
+  close(quote(12,120,240),capped(expected),raw.id+' parked');
+  for(const b of bands)close(quote(hours(b.start),0,0),baseAt(hours(b.start)),raw.id+' at '+b.start);
+  assert.ok(quote(18,60,840)>=Math.min(maximum||Infinity,baseAt(18))-1e-6,raw.id+' overnight');
+  if(maximum&&ceiling)close(quote(18,60,840),Math.min(maximum,baseAt(18)+(840-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur),raw.id+' ceiling');
   out.offers++;
 });
 out.evses=Object.fromEntries(Object.entries(seen).map(([k,v])=>[k,v.size]));
