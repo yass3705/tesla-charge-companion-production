@@ -26,9 +26,10 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   };
   const sites=[];
   for(const v of view.verified){
-    if(!['native-v2','prior-v2'].includes(v.origin)||!(Date.parse(v.observedAt)<=now))continue;
+    // inherited-v1: the first verified lots of 22 December. They are never a lot of the native path, only the latest known price.
+    if(!['native-v2','prior-v2','inherited-v1'].includes(v.origin)||!(Date.parse(v.observedAt)<=now))continue;
     const d=v.detail;if(d.countryCode&&d.countryCode!=='FR')continue;
-    const site={id:String(v.id),name:d.name,operator:d.operator?.name??'',lat:d.coordinates?.latitude,lon:d.coordinates?.longitude,
+    const site={id:String(v.id),name:d.name,operator:d.operator?.name??'',city:d.city??'',lat:d.coordinates?.latitude,lon:d.coordinates?.longitude,
       observedAt:v.observedAt,receipt:v.nativeReceipt,units:[]};
     for(const {node:u} of d.evses.edges){
       const plugs=u.connectors.edges.map(({node:c})=>({pk:String(c.pk),standard:c.standard?.name,power:c.kilowatts,price:priced(c,v.observedAt)}));

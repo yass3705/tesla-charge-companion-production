@@ -2,7 +2,7 @@
 
 Three effects, all from tcc/ev-fr-latest-candidates/v1 (scripts/ev_fr_latest_candidates.mjs):
 1. an offer already served keeps its identity, and takes the newer price of its own Electroverse units;
-2. charging points without any Electroverse offer get one through the three authorised links, in a separate file;
+2. charging points without any visible Electroverse offer get one through the authorised links, in a separate file;
 3. an offer hidden since the register renamed or changed its station is shown again when Electroverse still places it there.
 The native exact path keeps its own offers: they are never rewritten here.
 """
@@ -20,11 +20,11 @@ REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
 DATA, POINTER = "data-manifest.json", "current.json"
 ID, MARK = "france-electroverse-linked", "servedIdentityLatestPrice"
-RULES = ("exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price")
+RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price")
 ROUTE = {"id": ID, "label": "France Electroverse tariffs linked to national charging points", "adapter": "direct-offer-json",
          "path": PATH.removeprefix("runtime/"), "countries": ["FR"], "capabilities": ["tariff"], "priority": {"tariff": 80},
          "refresh": "every-collection", "active": True, "optional": True,
-         "policy": "Only charging points without an Electroverse offer; three links authorised by the project owner; one unambiguous price."}
+         "policy": "Only charging points without a visible Electroverse offer; links authorised by the project owner; one unambiguous price."}
 WEEK = dt.timedelta(days=7)
 # Rewriting the served tiles makes the native path review its lots again: small batches wait up to one day.
 BATCH, EVERY = 300, dt.timedelta(hours=20)
@@ -57,7 +57,8 @@ def renewed(offer, units, tariffs, usable, now):
     if len(found) != len(pks) or any(u[1] != str(m.get("electroverseLocationPk")) for u in found) or offer.get("subscriptionId"):
         return None, "source_units_changed"
     observed, receipt = found[0][2], found[0][3]
-    if not served_at(offer) or utc(observed) <= utc(served_at(offer)):
+    # An offer without any date comes from the first collections: every dated extraction is newer.
+    if served_at(offer) and utc(observed) <= utc(served_at(offer)):
         return None, "already_latest"
     if utc(observed) > now:
         return None, "extraction_date_invalid"
@@ -74,6 +75,26 @@ def renewed(offer, units, tariffs, usable, now):
     meta = {k: v for k, v in m.items() if k != "tariffHash"}
     meta.update(fetchedAt=observed, checkedAt=observed, **{MARK: {"lotReceipt": receipt, "previousObservedAt": served_at(offer)}})
     return {**offer, "pricing": pricing, "metadata": meta}, "renewed"
+
+
+def relinked(offer, links, tariffs, usable, now):
+    """The offer with the newest price of its charging points, when the supplier replaced the units it was read from:
+    every point is linked to the same supplier site as before, at one single newer price."""
+    m = offer.get("metadata") or {}
+    found = [links.get(normalized(e)) for e in offer["evseIds"]]
+    if not found or not all(found) or any(m.get(k) for k in NATIVE) or offer.get("subscriptionId"):
+        return None
+    if {l["site"] for l in found} != {str(m.get("electroverseLocationPk"))} or len({l["price"] for l in found}) != 1:
+        return None
+    link = min(found, key=lambda l: utc(l["observedAt"]))
+    if link["price"] not in usable or utc(link["observedAt"]) > now or served_at(offer) and utc(link["observedAt"]) <= utc(served_at(offer)):
+        return None
+    pricing = tariffs[link["price"]]
+    if pricing == offer["pricing"]:
+        return None
+    meta = {k: v for k, v in m.items() if k != "tariffHash"}
+    meta.update(fetchedAt=link["observedAt"], checkedAt=link["observedAt"], **{MARK: {"lotReceipt": link["receipt"], "previousObservedAt": served_at(offer), "link": link["rule"]}})
+    return {**offer, "pricing": pricing, "metadata": meta}
 
 
 def metres(a, b, c, d):
@@ -164,8 +185,13 @@ def footer(renewals, evidence):
     return {**renewals, "sources": rows}
 
 
-def codes(tiles):
-    return {normalized(e) for t in tiles.values() for o in t["emspOffers"] for e in o.get("evseIds") or []}
+def codes(tiles, hidden=()):
+    """Charging points with an offer that the application shows: a hidden offer never keeps a proven link away."""
+    return {normalized(e) for t in tiles.values() for o in t["emspOffers"] if o.get("id") not in hidden for e in o.get("evseIds") or []}
+
+
+def hidden_offers(review):
+    return {r["offerId"] for r in json.loads(gzip.decompress(review))["platforms"]["electroverse"]["review"]}
 
 
 def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
@@ -185,11 +211,14 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
     usable = set(check("tariffs", tariffs=tariffs)["usable"])
 
     inner, tiles = offer_tiles(base, files)
-    units = {u[0]: u for u in found["units"]}
+    units, linked = {u[0]: u for u in found["units"]}, {l["code"]: l for l in found["links"]}
     counts, fresh, energy, settled = Counter(), defaultdict(dict), 0, set()
     for name, tile in tiles.items():
         for i, offer in enumerate(tile["emspOffers"]):
             new, why = renewed(offer, units, tariffs, usable, now)
+            if why in ("not_extracted_again", "source_units_changed", "new_price_unsettled"):
+                new = relinked(offer, linked, tariffs, usable, now)
+                why = "relinked" if new else why
             counts[why] += 1
             if why in ("renewed", "same_price", "already_latest", "native_path"):
                 settled.add(offer["id"])
@@ -198,7 +227,7 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
                 energy += {r["pricePerKwh"] for r in new["pricing"]["rules"]} != {r.get("pricePerKwh") for r in offer["pricing"]["rules"]}
     hidden = json.loads(gzip.decompress(read(REVIEW)))["platforms"]["electroverse"]["review"]
     shown = confirmed(hidden, tiles, found.get("positions") or {}, units, json.loads(gzip.decompress(read(STATIC))), settled)
-    waiting = counts["renewed"] + len(shown)
+    waiting = counts["renewed"] + counts["relinked"] + len(shown)
     last = previous.get("tilesRenewedAt")
     due = waiting >= BATCH or (waiting and (not last or now - utc(last) >= EVERY))
     out = {}
@@ -209,7 +238,7 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
         out.update(write_tiles(base, files, inner, tiles, set(fresh), shown))
         last = now.isoformat(timespec="seconds").replace("+00:00", "Z")
 
-    offers, links, held = overlay(found["links"], tariffs, usable, codes(tiles), previous["links"], now)
+    offers, links, held = overlay(found["links"], tariffs, usable, codes(tiles, {r["offerId"] for r in hidden} - (set(shown) if due else set())), previous["links"], now)
     if not offers or (previous["links"] and len(links) < .5 * len(previous["links"])):
         raise ValueError(f"linked coverage dropped: {len(links)}, {len(previous['links'])} before")
     document = {"schemaVersion": 1, "country": "FR", "generatedAt": max(v[3] for v in links.values()), "emspOffers": offers}
@@ -249,14 +278,14 @@ def retain(target, source, old, manifest):
     for name, tile in tiles.items():
         for i, offer in enumerate(tile["emspOffers"]):
             mine = prior.get(offer.get("id"))
-            if (mine and mine["evseIds"] == offer["evseIds"] and served_at(offer) and utc(served_at(offer)) < utc(served_at(mine))
+            if (mine and mine["evseIds"] == offer["evseIds"] and (not served_at(offer) or utc(served_at(offer)) < utc(served_at(mine)))
                     and not any((offer.get("metadata") or {}).get(k) for k in NATIVE)):
                 tile["emspOffers"][i] = mine
                 changed.add(name)
     # An offer confirmed at a station stays visible as long as the rebuilt register keeps it at that station.
     shown = evidence.get("shown", {})
     out = write_tiles(source, after, inner, tiles, changed, shown) if changed or shown else {}
-    taken = codes(tiles)
+    taken = codes(tiles, hidden_offers(out.get(REVIEW) or verified_file(source, manifest, REVIEW)))
     for offer in document["emspOffers"]:
         offer["evseIds"] = [e for e in offer["evseIds"] if normalized(e) not in taken]
     document["emspOffers"] = [o for o in document["emspOffers"] if o["evseIds"]]

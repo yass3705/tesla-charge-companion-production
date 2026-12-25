@@ -8,11 +8,11 @@ const run=(rows,sites,registered)=>{const r=link({reg:register(rows),sites,regis
 const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'ALDI SARL',group('AC',22,['FR*ALN*E'+(100+i)]))),
   sites:Array.from({length:n},(_,i)=>site('e'+i,'Other '+i,45+i/10,'ALDI Nord',unit('u'+i,'FR*ALN*E'+(100+i),1)))});
 
-{ // Operator names: five identical codes within 15 m confirm a pair, four do not; a registered pair stays native.
+{ // Operator names: five identical codes within 15 m confirm a pair, four do not; a registered pair is the same operator.
   const a=five(5),b=five(4);
   assert.equal(run(a.rows,a.sites).by.FRALNE100[0],'exact-code-corroborated-operator');
   assert.deepEqual(run(b.rows,b.sites).by,{});
-  assert.deepEqual(run(a.rows,a.sites,()=>true).by,{});
+  assert.equal(run(b.rows,b.sites,()=>true).by.FRALNE100[0],'exact-code-same-operator');
   // 100 m away is the same place, 300 m is not.
   const near=a.sites.map(s=>({...s,units:[...s.units]}));near.push(site('x','X',46+.0009,'ALDI Nord',unit('ux','FR*ALN*E900',1)),site('y','Y',47+.0027,'ALDI Nord',unit('uy','FR*ALN*E901',1)));
   const rows=[...a.rows,row('SX','X1',46,'ALDI SARL',group('AC',22,['FRALNE900'])),row('SY','Y1',47,'ALDI SARL',group('AC',22,['FRALNE901']))];
@@ -21,6 +21,25 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   assert.ok(!run(a.rows,[...a.sites,site('z','Z',45,'ALDI Nord',unit('uz','FRALNE100',1))]).by.FRALNE100);
   const off=five(6);off.sites[0].units[0].status='OUTOFORDER';off.sites[1].units[0].plugs[0].standard='CHADEMO';
   const o=run(off.rows,off.sites).by;assert.ok(!o.FRALNE100&&!o.FRALNE101&&o.FRALNE102);
+}
+{ // Same code, same operator: the case of a Lidl car park shown on two supplier cards, 130 m from the national position.
+  const rows=[row('L','CHENNEVIERES',48,'LIDL',group('AC',22,['FRLDLE499','FRLDLE500']),group('DC',180,['FRLDLE7170']))];
+  const at=(d,at,...units)=>({...site('s'+d+at,'',48+d/111195,'Lidl',...units),city:'Chennevières-sur-Marne',observedAt:at}),ac=(price,st)=>unit('1','FR*LDL*E499',price,'IEC_62196_T2',22,st);
+  const dc=unit('3','FR*LDL*E7170',9,'IEC_62196_T2_COMBO',180);
+  assert.deepEqual(run(rows,[at(99,'2026-12-22T00:40:00Z',ac(5)),at(130,'2026-12-22T00:03:00Z',ac(5),dc)]).by,{FRLDLE499:['exact-code-same-operator',5],FRLDLE7170:['exact-code-same-operator',9]});
+  // Two readings of the same unit: the newest one counts, its price and its state.
+  assert.equal(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(6))]).by.FRLDLE499[1],6);
+  assert.deepEqual(run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5)),at(130,'2026-12-23T00:00:00Z',ac(5,'OUTOFORDER'))]).by,{});
+  // Two different units under one code stay held.
+  assert.ok(!run(rows,[at(99,'2026-12-22T00:00:00Z',ac(5),unit('2','FRLDLE499',5))]).by.FRLDLE499);
+  // Further away: town, power and five kilometres at most.
+  const town=[row('L','LIDL',48,'LIDL',group('AC',22,['FRLDLE499']))];town[0][2]='Avenue de Pince Vent, 94430 CHENNEVIERES SUR MARNE';
+  assert.ok(run(town,[at(900,'2026-12-22T00:00:00Z',ac(5))]).by.FRLDLE499);
+  assert.deepEqual(run(rows,[at(900,'2026-12-22T00:00:00Z',ac(5))]).by,{});
+  assert.deepEqual(run(town,[at(6000,'2026-12-22T00:00:00Z',ac(5))]).by,{});
+  assert.deepEqual(run(town,[at(900,'2026-12-22T00:00:00Z',unit('1','FRLDLE499',5,'IEC_62196_T2',7))]).by,{});
+  // Another operator name that nothing confirms: none.
+  assert.deepEqual(run(rows,[{...at(10,'2026-12-22T00:00:00Z',ac(5)),operator:'Izivia'}]).by,{});
 }
 { // End of code: unique in the station, never after another digit, right current.
   const rows=[row('A','Super U Imphy',45,'EVZEN',group('AC',22,['FREVZEAFSA1']),group('DC',50,['FREVZEAGOP1','FREVZEAGOP2']))];
