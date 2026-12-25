@@ -5,6 +5,8 @@ on:
       - ".github/workflows/v9-official-cards-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_official_cards.py"
+      - "scripts/offer_groups.py"
+      - "tests/test_offer_groups.py"
       - "scripts/stage_v9_collection.py"
       - "scripts/verify_official_cards.cjs"
       - "scripts/retain_official_cards.py"
@@ -35,6 +37,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_official_cards.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+          python3 -m unittest discover -s tests -p test_offer_groups.py -v
   qualify:
     needs: guard
     if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))

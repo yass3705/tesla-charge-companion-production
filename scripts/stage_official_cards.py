@@ -4,10 +4,11 @@ The Data Lab reads each public card once a day. A card only updates offers that 
 operator's exact charging points and tariff class; a card that could not be read keeps its last reading.
 Free To X points of 300 kW and more, published by the national register, get the card's HPC price.
 """
-import argparse, copy, gzip, json, subprocess
+import argparse, gzip, json, subprocess
 from collections import Counter
 from itertools import islice
 from pathlib import Path
+from offer_groups import grouped, single
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
 
@@ -237,11 +238,11 @@ def evaluate(base, engine, selection=None, apply=False):
     files, docs, counts = {}, {}, {}
     for path in (IT, CH):
         served = read(path)
-        docs[path] = json.loads(served)
-        same = copy.deepcopy(docs[path])
+        docs[path] = single(json.loads(served))
         counts.update(update(path, docs[path], cards, hpc))
-        if same != docs[path]:
-            files[path] = encode(docs[path])
+        written = encode(grouped(docs[path]))
+        if written != served:
+            files[path] = written
             if len(files[path]) > 95_000_000:
                 raise ValueError("offer file too large to publish")
     if not files and cards == prior["cards"]:

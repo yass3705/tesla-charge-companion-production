@@ -7,6 +7,8 @@ on:
       - "scripts/stage_swiss_national.py"
       - "scripts/stage_v9_collection.py"
       - "scripts/stage_official_cards.py"
+      - "scripts/offer_groups.py"
+      - "tests/test_offer_groups.py"
       - "scripts/verify_swiss_national.cjs"
       - "scripts/retain_swiss_national.py"
       - "scripts/write_v9_public_data.py"
@@ -36,6 +38,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_swiss_national.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
+          python3 -m unittest discover -s tests -p test_offer_groups.py -v
   qualify:
     needs: guard
     if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))

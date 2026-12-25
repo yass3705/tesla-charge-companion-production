@@ -1,5 +1,6 @@
 """Apply the last official tariff cards again when a global build replaces the Italian or Swiss offers."""
 import json
+from offer_groups import grouped, single
 from stage_official_cards import CH, ID, IT, IT_ROW, POLICY, RENEWALS, footer, update
 from stage_verified_uk_pcpr import encode, row, sha
 
@@ -28,13 +29,11 @@ def retain(root, previous, candidate, fetch):
     hpc = sorted(e for o in served["directOffers"] if o["provider"] == "Free To X" and o["metadata"].get("tariffClass") == "HPC" for e in o["evseIds"])
     files, counts = {}, {}
     for path in (IT, CH):
-        raw = read(path, False)
-        doc = json.loads(raw)
+        doc = single(json.loads(read(path, False)))
         counts.update(update(path, doc, prior["cards"], hpc))
-        if json.loads(raw) != doc:
-            files[path] = encode(doc)
+        files[path] = encode(grouped(doc))
     renewals = json.loads(read(RENEWALS, False))
-    footer(renewals, {**prior, "offers": counts, "files": {p: sha(files[p]) if p in files else candidate[p] for p in (IT, CH)}})
+    footer(renewals, {**prior, "offers": counts, "files": {p: sha(files[p]) for p in (IT, CH)}})
     files[RENEWALS] = encode(renewals)
     files = {p: b for p, b in files.items() if candidate.get(p) != sha(b)}
     for p, b in files.items():

@@ -11,6 +11,7 @@ from itertools import islice
 from pathlib import Path
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
+from offer_groups import grouped, single
 from stage_official_cards import CH as OFFERS, FEEDS, ID as CARDS, IT_ROW, apply_ch
 
 POLICY = "swiss_national_ocpi_v1"
@@ -432,10 +433,10 @@ def evaluate(base, engine, check, selection=None, apply=False):
         return {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
     old = [r for t in json.loads(read(STATIC_INDEX))["tiles"] for r in json.loads(gzip.decompress(read(f"{STATIC}/{t['file']}")))]
     cards = (row(renewals, IT_ROW).get("operatorReceipts", {}).get(CARDS) or {"cards": {}})["cards"]
-    rows, prices, guest, summary = compile_swiss(doc, old, json.loads(read(OFFERS)), json.loads(read(AVIA)), cards)
+    rows, prices, guest, summary = compile_swiss(doc, old, single(json.loads(read(OFFERS))), json.loads(read(AVIA)), cards)
     files, index = tiles(rows, doc["retrievedAt"])
     proof = check([o for o in prices["directOffers"] if o["source"] == REGISTER and o["currency"] == "CHF"], doc, prices)
-    files.update({OFFERS: encode(prices), AVIA: encode(guest)})
+    files.update({OFFERS: encode(grouped(prices)), AVIA: encode(guest)})
     state = {"policy": POLICY, "retrievedAt": doc["retrievedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"], "summary": summary,
              "files": {p: sha(b) for p, b in files.items()}}
     footer(renewals, state)

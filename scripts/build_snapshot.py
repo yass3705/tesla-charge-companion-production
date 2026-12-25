@@ -623,6 +623,7 @@ def main():
     # the complete first-pass inventory and the runtime adapter normalizes each
     # page on demand; unresolved operator tariffs stay fail-closed.
     from refresh_v9_sources import collection_root
+    from belgium_zones import by_zone
     from qualify_v9_belgium_collection import ENERGYVISION, ENERGYVISION_DATA, NAP, NAP_MANIFEST, nap_evse_ids
     belgium_receipts = {}
     be_staged=collection_root(a.collections_root, NAP)
@@ -632,9 +633,7 @@ def main():
     if any(d.get("id")=="BE" for d in cfg.get("datasets",[])):
         if not be_manifest_src.exists():
             raise SystemExit("Current Belgium NAP baseline missing")
-        copy_file(be_manifest_src,be/"manifest.json")
-        for page in sorted((be_root/"data/belgium/pages").glob("nap-belgium-*.json.gz")):
-            copy_file(page,be/"pages"/page.name)
+        by_zone(be_manifest_src,be_root/"data/belgium/pages",be)
         if be_staged:
             belgium_receipts["belgium-nap-national"] = {"state":"accepted", **load_json(be_staged/"source-receipt.json")}
         be_progress=dl/"docs/belgium-cpo-progress-2026-09.json"

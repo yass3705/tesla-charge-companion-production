@@ -152,7 +152,9 @@
           if(!be?.normalizeLocation)throw new Error('Belgium NAP adapter missing');
           loaders[source.id]=async query=>{
             const manifest=await memoizedJson(join(basePath,source.manifest),opts.fetchImpl,dataCache);
-            const b=queryBounds(query),pages=manifest.pages||[];
+            const b=queryBounds(query);
+            // Pages cut by zone say where they are; older ones, in the order of the source, are all read.
+            const pages=(manifest.pages||[]).filter(p=>p.minLat==null||tileIntersects(p,b));
             const parts=await Promise.all(pages.map(p=>fetchJsonMaybeGzip(join(basePath,source.pageRoot+p.canonicalPath.split('/').pop()),opts.fetchImpl)));
             const rows=parts.flatMap(x=>x?.locations||[]).filter(row=>!b||pointInBounds(row?.latitude,row?.longitude,b));
             return rows.map(row=>be.normalizeLocation(row,{sourceId:source.id})).filter(Boolean);
