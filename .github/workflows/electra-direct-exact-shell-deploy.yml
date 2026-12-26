@@ -84,9 +84,11 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "Exact tested Pages site already live; continue only the verified data engine rebind."
           else
-            [[ "$(sha256sum live/manifest.json | cut -d' ' -f1)" == "$(jq -er .oldSiteManifestSHA "$receipt")" ]]
+            # The site before this release, or the interrupted release that this one resumes.
+            jq 'if .resumed then {manifest:.resumed.siteManifestSHA,shell:.resumed.shellHashes} else {manifest:.oldSiteManifestSHA,shell:.oldShellHashes} end' "$receipt" > expected-live.json
+            [[ "$(sha256sum live/manifest.json | cut -d' ' -f1)" == "$(jq -er .manifest expected-live.json)" ]]
             for p in v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
-              [[ "$(sha256sum "live/$p" | cut -d' ' -f1)" == "$(jq -er --arg p "$p" '.oldShellHashes[$p]' "$receipt")" ]]
+              [[ "$(sha256sum "live/$p" | cut -d' ' -f1)" == "$(jq -er --arg p "$p" '.shell[$p]' expected-live.json)" ]]
             done
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
@@ -122,7 +124,8 @@ jobs:
           site=https://yass3705.github.io/tesla-charge-companion-production
           dir=handoff/v9-global-preview
           ok=0
-          for i in {1..6}; do
+          # The Pages servers may take a few minutes to all serve the new files.
+          for i in {1..24}; do
             matched=1
             for p in manifest.json v9-production-shell/shell-config.json v9-production-shell/index.html v9-production-shell/bridge.js; do
               if ! curl -fsS --max-time 25 "$site/$p?exact-shell=$GITHUB_RUN_ID-$i" | cmp - "$dir/$p"; then matched=0; break; fi
