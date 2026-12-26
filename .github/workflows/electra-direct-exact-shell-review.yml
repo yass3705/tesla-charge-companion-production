@@ -74,7 +74,7 @@ jobs:
             original-run.json
           retention-days: 30
           if-no-files-found: error
-      - run: python3 -m unittest discover -s tests -p test_prepare_exact_shell_data.py -v && python3 -m unittest discover -s tests -p test_live_page_retry.py -v
+      - run: python3 -m unittest discover -s tests -p test_prepare_exact_shell_data.py -v
       - run: node --test tests/v9-session-maximum.test.mjs tests/v9-exact-grid.test.mjs tests/v9-belgium-zones.test.mjs tests/v9-duration-labels.test.mjs tests/v9-incalculable-prices.test.mjs tests/v9-physical-site-grouping.test.mjs
       - name: Prepare candidate with every actual signed current public data file
         env:

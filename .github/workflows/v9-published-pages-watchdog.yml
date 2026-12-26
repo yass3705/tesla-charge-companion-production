@@ -10,6 +10,8 @@ on:
       - 'scripts/check_published_pages.py'
       - 'tests/test_check_published_pages.py'
       - 'scripts/tcc_shell_only_release.py'
+      - 'scripts/verify_tcc_exact_pages_readonly.py'
+      - 'tests/test_live_page_retry.py'
       - 'config/shell-only-native-release.json'
       - '.github/workflows/v9-published-pages-watchdog.yml'
   push:
@@ -33,6 +35,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_check_published_pages.py'
+      - run: python -m unittest discover -s tests -p 'test_live_page_retry.py'
       - run: python -m py_compile scripts/check_published_pages.py
       - run: bash -n scripts/pages_snapshot_run.sh
       - name: Replay exact deployed Pages and signed successor on the official site (read only)
