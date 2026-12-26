@@ -358,7 +358,10 @@ def offers(doc, avia, found, gone, now, cards):
             if simple:
                 continue
         fresh[ident] = made
-    doc["directOffers"] = [o for o in doc["directOffers"] if not (o.get("evseIds") and all(key(e) in fresh for e in o["evseIds"]))] + [fresh[i] for i in sorted(fresh)]
+    # A price that came from the register goes with it: the newest reading has no usable price for this point any more.
+    ended = lambda o: o.get("source") == REGISTER and o["currency"] == "CHF" and not any(key(e) in fresh for e in o["evseIds"])
+    report["former register prices withdrawn"] = sum(map(ended, doc["directOffers"]))
+    doc["directOffers"] = [o for o in doc["directOffers"] if not ended(o) and not (o.get("evseIds") and all(key(e) in fresh for e in o["evseIds"]))] + [fresh[i] for i in sorted(fresh)]
     mine = {k: c for k, c in cards.items() if k in FEEDS[OFFERS]}
     apply_ch(doc, mine)  # Migrol, evpass, Fastned and Lidl: their own card settles the new points too.
     report.update({"register prices": len(fresh), "newly priced points": len(set(fresh) - served - {i for i in guest if i in fresh})})

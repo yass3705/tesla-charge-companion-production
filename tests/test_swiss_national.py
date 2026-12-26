@@ -91,6 +91,14 @@ class Swiss(unittest.TestCase):
         self.assertEqual(of(prices, "CH*ECUE2"), [])  # A tariff of zero is not announced as free.
         self.assertEqual(summary["prices"]["unsupported ECU: no positive price"], 1)
 
+    def test_a_register_price_ends_with_the_register(self):
+        _, before, _, _ = compiled()
+        places = [{**l, "evses": [{**e, "connectors": [{**e["connectors"][0], "tariff_ids": []}]} for e in l["evses"]]} if l["id"] == "2" else l for l in DOC["locations"]]
+        later = {**DOC, "locations": places}
+        _, prices, _, summary = s.compile_swiss(later, OLD, before, GUEST, CARDS)
+        self.assertEqual((len(of(before, "CH*GFS*E*Jost")), of(prices, "CH*GFS*E*Jost"), len(of(prices, "CH*REP*E1")), summary["prices"]["former register prices withdrawn"]), (1, [], 1, 1))
+        s.engine_check([o for o in prices["directOffers"] if o["source"] == s.REGISTER and o["currency"] == "CHF"], later, prices)
+
     def test_inventory(self):
         rows, prices, _, summary = compiled()
         points = {s.key(e): r for r in rows for g in r[8] for e in g[6]}
