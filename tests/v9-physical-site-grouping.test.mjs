@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
-const { physicalSiteGroups, inPhysicalSite, stationCards, stationDisplayName, renderStationCard } =
+const { physicalSiteGroups, sharedSiteRoutes, inPhysicalSite, stationCards, stationDisplayName, renderStationCard } =
   createRequire(import.meta.url)('../v9-production-shell/bridge.js');
 
 const always = { kind: 'weekly', days: { 0: [['00:00', '24:00']] }, siteAccess: 'open' };
@@ -108,4 +108,20 @@ test('the card keeps every charge point and each record keeps its own offers', (
   assert.match(html, /4 fiches source regroupées/u);
   assert.match(html, /Borne : Lobau B/u);
   assert.equal(stationDisplayName(result[0].station), 'Op · 4 Rue de Lobau');
+});
+
+test('one card has one road route, so equal tariffs give equal prices', () => {
+  // Two records of one car park in Levallois, 40 m apart: two routes, two prices.
+  const address = "37 Rue d'Alsace 92300 Levallois-Perret, 92044";
+  const a = st('LEVAPARC - Parking So Ouest - Canton 31', address, 48.89301, 2.29724, 'IZIVIA');
+  const b = st('LEVAPARC - Parking So Ouest - Canton 33', address, 48.89275, 2.29755, 'IZIVIA');
+  const unrouted = st('LEVAPARC - Parking So Ouest - Canton 34', address, 48.8931, 2.29743, 'IZIVIA');
+  const other = st('Autre parking', '2 Rue Baudin 92300 Levallois-Perret', 48.8931, 2.2976, 'IZIVIA');
+  const far = { distanceKm: 6.4, driveMinutes: 17.3, approachEnergyKwh: 0.96 }, near = { distanceKm: 5.5, driveMinutes: 14, approachEnergyKwh: 0.825 };
+  const own = { distanceKm: 7, driveMinutes: 20, approachEnergyKwh: 1.05 };
+  const routes = { [a.id]: far, [b.id]: near, [other.id]: own };
+  const shared = sharedSiteRoutes([a, b, unrouted, other], routes, x => x.id);
+  assert.deepEqual([a, b, unrouted, other].map(x => shared[x.id]), [near, near, near, own]);
+  assert.equal(routes[a.id], far, 'the search result itself is not modified');
+  assert.deepEqual(sharedSiteRoutes([a, b], {}, x => x.id), {});
 });
