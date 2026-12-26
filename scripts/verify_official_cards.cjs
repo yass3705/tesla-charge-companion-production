@@ -10,22 +10,26 @@ const at=(hour,day=12)=>new Date(Date.UTC(2027,0,day,hour-1)).toISOString();
 const KWH=20,out={};
 // Public networks: the published terms counted minute by minute, apart from the engine.
 const within=(clock,from,to)=>from<to?clock>=from&&clock<to:clock>=from||clock<to;
-function published(t,hour,charging,total){
+function published(t,hour,charging,total,date=12){
+  const weekday=m=>new Date(Date.UTC(2027,0,date,hour)+m*60000).getUTCDay();
+  if(t.afterUnknown)total=charging; // The published fee after charging is not settled: only the charge itself is counted.
   const clock=m=>{const x=(hour*60+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');};
   const step=t.startedKwh?1:(t.unitWh||0)/1000,kwh=step?Math.ceil(KWH/step-1e-9)*step:KWH;
+  if(t.startedBetween&&!within(clock(0),...t.startedBetween))t={...t,late:[]};
   let sum=(t.sessionFee||0)+(t.perMinute||0)*total+(t.kwh||0)*kwh;
-  if(t.hours)for(let m=0;m<charging;m++)sum+=KWH/charging*t.hours.find(h=>within(clock(m),h.from,h.to)).kwh;
+  if(t.hours)for(let m=0;m<total;m++){const h=t.hours.find(h=>within(clock(m),h.from,h.to)&&(!h.days||h.days.includes(weekday(m))));if(m<charging)sum+=KWH/charging*h.kwh;sum+=h.perMinute||0;}
   for(const f of t.late||[]){
     if(f.stepMinutes){sum+=Math.ceil(Math.max(0,total-f.afterMinutes)/f.stepMinutes)*f.stepMinutes*f.eurPerMinute;continue;}
     let fee=0;const nights={};
-    for(let m=f.afterMinutes;m<total;m++){if(f.from&&!within(clock(m),f.from,f.to))continue;
+    for(let m=f.phase==='idle'?Math.max(charging,f.afterMinutes):f.afterMinutes;m<total;m++){if(f.from&&!within(clock(m),f.from,f.to))continue;
       if(f.nightCap&&within(clock(m),f.nightCap.from,f.nightCap.to)){const n=Math.floor((hour*60+m-Number(f.nightCap.from.slice(0,2))*60)/1440);nights[n]=(nights[n]||0)+f.eurPerMinute;}else fee+=f.eurPerMinute;}
     sum+=Math.min(fee,f.maximumEur||Infinity)+Object.values(nights).reduce((a,b)=>a+Math.min(b,f.nightCap.eur),0);}
-  if(t.idle){let minutes=0;for(let m=charging+t.idle.graceMinutes;m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
+  if(t.idle?.hours)for(let m=charging;m<total;m++)sum+=t.idle.hours.find(h=>within(clock(m),h.from,h.to)).eurPerMinute;
+  else if(t.idle){let minutes=0;for(let m=charging+t.idle.graceMinutes;m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
     sum+=t.idle.blockEur?Math.ceil(minutes/t.idle.blockMinutes)*t.idle.blockEur:minutes*t.idle.eurPerMinute;}
   return Math.min(sum,t.maximum||Infinity);
 }
-const STAYS=[[9,30,30],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400]];
+const STAYS=[[9,30,30],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400],[7,120,300,16]]; // Hour, minutes charging, minutes plugged, day (a Tuesday unless said).
 // French offers: price of 20 kWh at three moments, then the same session left plugged for five hours.
 function french(card,part,offer,rule,zone){
   const t=cards[card].tariff,id=offer.id,power={'bp-pulse-standard-0-44':22,'bp-pulse-rapid-45-149':50}[id]||150;
@@ -37,7 +41,7 @@ function french(card,part,offer,rule,zone){
   else assert.ok(dataEngine.ruleMatchesStation(rule,station('FRXXXE1',offer.operatorAliases[0]))&&!dataEngine.ruleMatchesStation(rule,station('FRXXXE1','Someone else')),'operator scope '+id);
   if(t.zones||t.points){
     const who=id.replace('official-card-fr-','').split('-')[1],prices=(t.points||Object.values(t.zones).flat()).map(x=>x.prices[who]).filter(Boolean);
-    const total=(hour,charging,all)=>{const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
+    const total=(hour,charging,all,date)=>{const start=at(hour,date),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
       postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
     const found=STAYS.map(stay=>total(...stay));
     assert.ok(prices.some(p=>STAYS.every((stay,i)=>Math.abs(published(p,...stay)-found[i])<0.02)),`${id}: ${JSON.stringify(offer.pricing)} gives ${found} and equals no published price`);
@@ -76,10 +80,13 @@ function british(card,part,offer,rule){
 }
 for(const {card,part,offer,terms} of samples){
   if(terms){ // The published terms counted minute by minute, apart from the engine.
-    const [rule]=adapter.normalizePayload({schemaVersion:1,country:'IT',directOffers:[offer],subscriptionOffers:[],emspOffers:[]}).offerRules;
-    for(const [hour,charging,all] of STAYS){const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:'Europe/Rome',energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
+    const [country]=offer.countries,zone=offer.pricing.timeZone||'Europe/Rome',lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
+    const [rule]=adapter.normalizePayload(lists).offerRules;
+    const place=(station,evse)=>({id:station,countryCode:country,physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:(offer.connectorKinds||['AC'])[0],powerKw:20}]}]});
+    assert.ok(dataEngine.ruleMatchesStation(rule,place((offer.stationIds||['x'])[0],(offer.evseIds||['y'])[0]))&&!dataEngine.ruleMatchesStation(rule,place('elsewhere','ZZ*OTHER*E1')),'exact scope '+offer.id);
+    for(const [hour,charging,all,date] of STAYS){const start=new Date(Date.parse(at(hour,date))+(zone==='Europe/London')*3600000).toISOString(),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
       postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});
-      assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);const wanted=published(terms,hour,charging,all),got=r.totalEur??r.total;
+      assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);const wanted=published(terms,hour,charging,all,date),got=r.totalOriginal??r.total??r.totalEur;
       assert.ok(Math.abs(wanted-got)<0.02,`${offer.id} ${JSON.stringify(terms)} at ${hour}:00 for ${all} minutes: ${got} != ${wanted}`);}
     out[card]=(out[card]||0)+1;continue;
   }
@@ -126,5 +133,5 @@ for(const {card,part,offer,terms} of samples){
   out[card]=(out[card]||0)+1;
 }
 // The TotalEnergies grid, station lists and subscription are proven together.
-assert.deepEqual(Object.keys(out).filter(k=>k!=='goelectric_it').sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
+assert.deepEqual(Object.keys(out).filter(k=>k!=='goelectric_it'&&k!=='register_be').sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
 console.log(JSON.stringify(out));

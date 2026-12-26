@@ -9,6 +9,7 @@ function reading({tariff,factor},total,late,hour){
   const parts=tariff.elements.flatMap(e=>e.price_components.map(c=>({type:c.type,price:c.price*factor,cap:c.price_cap*factor||Infinity,from:e.restrictions?.min_duration||0,to:e.restrictions?.max_duration??Infinity,open:e.restrictions?.start_time,shut:e.restrictions?.end_time})));
   const first=type=>parts.find(p=>p.type===type)?.price||0,times=parts.filter(p=>p.type==='TIME');
   let sum=KWH*first('ENERGY')+first('FLAT');
+  if(tariff.start_hours){const chosen=tariff.start_hours.filter(h=>within({open:h.start,shut:h.end},hour*60));assert.equal(chosen.length,1);return sum+total*chosen[0].eurPerMinute;}
   const paid=new Map();
   // Every connected minute counts, those of one night under the published ceiling.
   if(tariff.night_cap){const cap=tariff.night_cap,edge=t=>Number(t.slice(0,2))*60+Number(t.slice(3)),nights=new Map(),[time]=times;assert.equal(times.length,1);

@@ -12,7 +12,8 @@ DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
 
 def clocks(terms):
     """The day cut at every published hour: [(start, end)], or None when nothing depends on the hour."""
-    edges = {x[k] for x in (terms.get("late") or []) + (terms.get("hours") or []) if x.get("from") for k in ("from", "to")}
+    timed = (terms.get("late") or []) + (terms.get("hours") or []) + ((terms.get("idle") or {}).get("hours") or [])
+    edges = {x[k] for x in timed if x.get("from") for k in ("from", "to")}
     if not edges:
         return None
     edges = sorted(edges)
@@ -24,13 +25,14 @@ def inside(clock, span):
     return a <= clock < b if a < b else clock >= a or clock < b
 
 
-def pricing(terms):
+def pricing(terms, zone="Europe/Paris", currency="EUR"):
     """One published price in the words of the pricing engine."""
-    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum"}
+    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum", "afterUnknown"}
     stay_only = {"late"} <= set(terms) <= {"late", "maximum"}  # Billed by connected time alone.
     if set(terms) - known or not stay_only and sum(k in terms for k in ("kwh", "hours")) + ("perMinute" in terms and "kwh" not in terms) != 1:
         raise ValueError(f"tariff terms not understood: {sorted(terms)}")
-    out, fees, spans = {"type": "rules", "timeZone": "Europe/Paris"}, terms.get("late") or [], clocks(terms)
+    whole = {**DAY, "currency": currency}
+    out, fees, spans, idle = {"type": "rules", "timeZone": zone}, terms.get("late") or [], clocks(terms), terms.get("idle") or {}
     step = 1000 if terms.get("startedKwh") else terms.get("unitWh")
     own = {"energyStepWh": step} if step else {}
     if "sessionFee" in terms:
@@ -38,11 +40,15 @@ def pricing(terms):
     if "perMinute" in terms:
         own["pricePerMinute"] = money(terms["perMinute"])
     price = {"pricePerKwh": kwh(terms["kwh"])} if "kwh" in terms else {}
-    special = [f for f in fees if set(f) - {"afterMinutes", "eurPerMinute", "from", "to"}]
-    for fee in fees:
+    special = [f for f in fees if set(f) - {"afterMinutes", "eurPerMinute", "from", "to", "phase"}]
+    # Fees that only count the minutes after charging, by the length of the stay or by the hour.
+    parked = [f for f in fees if "phase" in f] + [{**h, "afterMinutes": 0, "phase": "idle"} for h in idle.get("hours") or []]
+    if any(f["phase"] != "idle" for f in parked) or idle.get("hours") and (idle["graceMinutes"] or set(idle) != {"graceMinutes", "hours"}):
+        raise ValueError("fee after charging not understood")
+    for fee in fees + parked:
         money(fee["eurPerMinute"])
-    if spans is None and len(fees) <= 1:
-        rule = {**DAY, **price, **own}
+    if spans is None and len(fees) <= 1 and not parked:
+        rule = {**whole, **price, **own}
         for fee in fees:
             if "nightCap" in fee:
                 cap = fee["nightCap"]
@@ -60,25 +66,32 @@ def pricing(terms):
         out["verifiedTimeBands"] = [price["pricePerKwh"], [[minute(fee["from"]), minute(fee["to"]), fee["afterMinutes"] * 60, round(fee["eurPerMinute"] * 60, 6), None]],
                                     own.get("sessionFeeEur", 0), money(fee["maximumEur"], 100)]
         rules = [{"scope": "allDay", **price, "afterMinutesRate": fee["eurPerMinute"], "afterMinutesThreshold": fee["afterMinutes"]}]
-    elif special or "perMinute" in terms:
+    elif step and (parked or terms.get("hours")):
+        hold("started_kwh_within_hours")  # The engine cannot round a charge that crosses two prices.
+    elif special or "perMinute" in terms and spans:
         hold("capped_fee_within_hours")
     else:
         rules = []
         for start, end in spans or [("00:00", "24:00")]:
-            bands = [f for f in fees if not f.get("from") or inside(start, f)]
+            bands = [f for f in [x for x in fees if "phase" not in x] + parked if not f.get("from") or inside(start, f)]
             if len(bands) > 1:
                 raise ValueError("two late fees at the same hour")
-            energy = {} if stay_only else price or {"pricePerKwh": kwh(next(h["kwh"] for h in terms["hours"] if inside(start, h)))}
-            rule = {**(DAY if spans is None else {"scope": "timeWindow", "start": start, "end": end, "currency": "EUR"}), **energy, **own}
-            for fee in bands:
-                rule["ocpiDurationBands"] = [[kind, fee["afterMinutes"] * 60, None, fee["eurPerMinute"]] for kind in ("TIME", "PARKING_TIME")]
-            rules.append(rule)
+            for hour in [h for h in terms.get("hours") or [{}] if not h or inside(start, h)]:
+                energy = {} if stay_only else price or {"pricePerKwh": kwh(hour["kwh"])}
+                rule = {**(whole if spans is None else {"scope": "timeWindow", "start": start, "end": end, "currency": currency}), **energy, **own}
+                if "perMinute" in hour:
+                    rule["pricePerMinute"] = money(hour["perMinute"])
+                if "days" in hour:
+                    rule["days"] = hour["days"]
+                for fee in bands:
+                    rule["ocpiDurationBands"] = [[kind, fee["afterMinutes"] * 60, None, fee["eurPerMinute"]] for kind in (("PARKING_TIME",) if "phase" in fee else ("TIME", "PARKING_TIME"))]
+                rules.append(rule)
         if price and spans:
             # Hours without a late fee follow the all-day rule, which also carries the rounding.
-            rules = [{**DAY, **price, **own}] + [r for r in rules if "ocpiDurationBands" in r]
+            rules = [{**whole, **price, **own}] + [r for r in rules if "ocpiDurationBands" in r]
     out["rules"] = rules
-    if "idle" in terms:
-        idle, fee = terms["idle"], {"graceMinutes": terms["idle"]["graceMinutes"]}
+    if idle and not idle.get("hours"):
+        fee = {"graceMinutes": idle["graceMinutes"]}
         if fees:
             hold("late_fee_and_idle_fee")
         if "blockEur" in idle:
@@ -88,6 +101,10 @@ def pricing(terms):
         if "exempt" in idle:
             fee["exemptLocalWindows"] = [{"start": idle["exempt"][0], "end": idle["exempt"][1]}]
         out["postChargeFee"] = fee
+    if terms.get("afterUnknown"):  # The page says that a fee exists without settling it: shown as such.
+        if fees or idle:
+            raise ValueError("a fee both known and unknown")
+        out["postChargeFeeUnknown"] = True
     if "maximum" in terms:
         out["maximumTotalEur"] = money(terms["maximum"], 200)
     return out
@@ -130,9 +147,33 @@ def evadea(rows, zones):
     return "motorway" if motorway.pop() else "elsewhere"
 
 
+def own_hours(row):
+    """The two towns of the Vosges with their own hours."""
+    return bool(re.search(r"\b(?:EPINAL|GERARDMER)\b|\b(?:88000|88400|88160|88196)\b", plain(f"{row[1]} {row[2]}")))
+
+
 def modulo(rows, zones):
-    """Two towns of the Vosges have a night price that the page does not give."""
-    return hold("night_price_not_on_the_page") if any(re.search(r"\b(?:EPINAL|GERARDMER)\b|\b(?:88000|88400|88160|88196)\b", plain(f"{r[1]} {r[2]}")) for r in rows) else "all"
+    return hold("town_with_its_own_card") if any(map(own_hours, rows)) else "all"
+
+
+def easycharge(rows, zones):
+    """Its own page for Saône-et-Loire and for Gap; a fast charger makes the whole station a fast one."""
+    codes = {code for r in rows for code in re.findall(r"\b\d{5}\b", str(r[2]))}
+    here = departments(rows)
+    if here == "05" and not codes & {"05000", "05061"} or codes & {"71003"}:
+        hold("commune_with_its_own_tariff")
+    return f"{here if here in ('05', '71') else 'usual'}, {'fast' if strongest(rows, 'DC') > 42 or strongest(rows, 'AC') > 42 else 'normal'} station"
+
+
+def metropolis(rows, zones):
+    neuilly, express = any(re.search(r"\b(?:92200|92051)\b", str(r[2])) for r in rows), strongest(rows, "DC") > 99
+    return hold("express_station_in_neuilly") if neuilly and express else "Neuilly" if neuilly else "Express" if express else "all"
+
+
+def developer(*names):
+    """The authority that owns the point, as the register spells it."""
+    wanted = tuple(plain(name) for name in names)
+    return lambda row: plain(row[10]).startswith(wanted)
 
 
 SOREGIES = {"SOREGIES", "SOREGIES MOBILITES"}
@@ -159,16 +200,36 @@ NETWORKS = {
     "aqui_fr": ("AQUÍ", r"FRAQI", everywhere, None, {"abonnement": ("AQUÍ Abonné", "aqui-abonne")}),
     "te53_fr": ("Territoire d'Énergie Mayenne", r"FRS53", everywhere, None, {}),
     "regard_fr": ("reGARD", r"FRS30", everywhere, None, {"abonnement": ("reGARD Abonné", "regard-abonne")}),
-    # The Marne (FRS51) has its own hours: not on this page.
     "modulo_fr": ("Modulo (inscription gratuite)", r"FRS(?:37|41|18|28|88|55|08)|FRN54", modulo, lambda r: plain(r[5]).startswith("MODULO"), {}),
+    "moduloepinal_fr": ("Modulo (inscription gratuite)", r"FRS88", everywhere, lambda r: plain(r[5]).startswith("MODULO") and own_hours(r), {}),
+    "modulomarne_fr": ("Modulo (inscription gratuite)", r"FRS51", everywhere, developer("SIEM51"), {}),
     "alterbase_fr": ("AlterBase", r"FRSEO", everywhere, None, {"abonnement": ("AlterBase Abonné", "alterbase-abonne")}),
     "te61_fr": ("61mobility", r"FRS61", everywhere, lambda r: plain(r[5]).startswith("TEVGO"), {}),
     "larecharge_fr": ("larecharge", r"FRM13", everywhere, None, {"abonnement": ("larecharge Abonné", "larecharge-abonne")}),
     "qwello_fr": ("Qwello", r"FRQWC", None, None, {}),
     "grandlyon_fr": ("IZIVIA Grand Lyon", r"FRGLY", everywhere, None, {"standard": ("Pass IZIVIA Grand Lyon Standard", "izivia-grand-lyon-standard"), "frequence": ("Pass IZIVIA Grand Lyon Fréquence", "izivia-grand-lyon-frequence")}),
     "sigeif_fr": ("SIGEIF", r"FRSIG", everywhere, None, {}),
+    "lidl_fr": ("Lidl", r"FRLDL", everywhere, None, {"direct": ("Lidl sans l'application (carte bancaire)", None)}),
+    "ilewatt_fr": ("île-watt", r"FRMEL", everywhere, lambda r: not re.search(r"\bTEST\b", plain(r[1])), {"abonnement": ("île-watt Abonné", "ile-watt-abonne")}),
+    "saemes_fr": ("SAEMES", r"FRSAE", everywhere, None, {}),
+    "easycharge_fr": ("Easy Charge", r"FRECH", easycharge, None, {}),
+    "sydev_fr": ("SyDEV", r"FRS85", everywhere, None, {}),
+    "metropolis_fr": ("Métropolis Recharge", r"FRMGP", metropolis, None, {"direct": ("Métropolis Recharge", None), "abonnement": ("Métropolis Recharge Abonné", "metropolis-abonne")}),
+    "labornebleue_fr": ("La Borne Bleue", r"FRSIP", everywhere, None, {}),
+    "simone_fr": ("Simone", r"FRS13", everywhere, developer("Territoire d'Énergie Bouches-du-Rhône"), {"abonnement": ("Simone Abonné", "simone-abonne")}),
+    "ccvba_fr": ("Vallée des Baux-Alpilles", r"FRABA", everywhere, None, {"abonnement": ("Vallée des Baux-Alpilles Abonné", "ccvba-abonne")}),
+    "wiiiz_fr": ("WiiiZ", r"FRWIZ", everywhere, None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
+    "sowatt_fr": ("SOWATT", r"FRSWS", everywhere, None, {}),
+    "leplein_fr": ("Le Plein", r"FRUSC", everywhere, None, {}),
+    "dream_fr": ("DREAM Energy", r"FRDRE", everywhere, None, {}),
+    "adp_fr": ("ADP", r"FRADP", everywhere, developer("ADP Public"), {}),
+    "eranovum_fr": ("Eranovum", r"FRERA", everywhere, None, {"app": ("Eranovum (application)", None)}),
+    **{f"cag{place}_fr": ("connect&go", r"FRCAG", everywhere, developer(*names), {"abonnement": ("connect&go Abonné", "connect-and-go-abonne")}) for place, names in {
+        "metz": ("Ville de Metz", "Couronne urbaine", "Noyau urbain", "AIP privé", "Scy-Chazelles", "Woippy", "Montigny-les-Metz", "Lorry-les-Metz", "AIP Metz"),
+        "pompey": ("AIP Pompey",), "mad": ("AIP Mad et Moselle",), "madon": ("Moselle et Madon",), "vermois": ("Sel et Vermois",), "saintois": ("AIP Saintois",),
+        "maizieres": ("Maizières-Lès-Metz", "AIP Maizières-Lès-Metz")}.items()},
 }
-CHANNELS = {f"{key}:{who}": label if who != "direct" else (f"{name} direct", None)
+CHANNELS = {f"{key}:{who}": label or (f"{name} direct", None)
             for key, (name, _, _, _, plans) in NETWORKS.items() for who, label in {"direct": None, **plans}.items()}
 
 

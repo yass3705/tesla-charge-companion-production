@@ -14,12 +14,13 @@ STATIC = "runtime/data/v9/france-static/all.json.gz"
 CARDS = {MAIN: {"shell_fr": "Shell Recharge", "fastned_fr": "Fastned", "bppulse_fr": "bp pulse", "iecharge_fr": "IECharge", "pluginn_fr": "Plug Inn",
                 "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen", **{k: n[0] for k, n in networks.NETWORKS.items()}},
          IZIVIA: {"izivia_mamp_fr": "IZIVIA Marseille"}}
-MINE = "official-card-fr-"
+MINE, NOTHING = "official-card-fr-", ": no_point_priced"
 TOTAL = ("totalenergies_fr", "totalenergies_promo_fr", "totalenergies_zen_fr")
 # Offers written once by hand for a whole brand, replaced by the exact points.
 OLDER = {"shell_fr": {"shell-recharge-card-fast"}, "totalenergies_fr": {"totalenergies-charge-plus-zen"}, "sigeif_fr": {"sigeif-7-22", "sigeif-24", "sigeif-50-100"}}
 # Files where the operator's own price may already stand for some of these points.
-ELSEWHERE = ("runtime/data/v9/france-latest-direct-offers.json", "runtime/data/v9/france-freshmile-offers.json")
+ELSEWHERE = ("runtime/data/v9/france-latest-direct-offers.json", "runtime/data/v9/france-freshmile-offers.json",
+             "snapshot-inputs/FR/direct/metropolis_spie_direct_offers.json", "snapshot-inputs/FR/direct/labornebleue-direct.json")
 # Station lists published as documents: read by a person, recognised by their digest. Another digest holds every reduced price.
 LISTS = {
     "017522216e06d4a7888a20b2ea22e8d6a46c9a7a75b809d5ea30e4afb3df0675": ("always", (
@@ -169,7 +170,10 @@ def exact(doc, cards, register, taken):
     for key in wanted:
         # Every charging price goes with the older offer it replaces, or the older one stays.
         if not any(channel.startswith(key + ":") and codes for channel, codes in out.prices.items()):
-            raise ValueError(f"no register point for {key}")
+            # A new network may still be held as a whole; one already served never disappears silently.
+            if key not in networks.NETWORKS or any(o["id"].startswith(MINE + key.split("_")[0] + "-") for part in ("directOffers", "subscriptionOffers") for o in doc[part]):
+                raise ValueError(f"no register point for {key}")
+            out.held[key + NOTHING] = 1
         for part in ("directOffers", "subscriptionOffers"):
             doc[part] = [o for o in doc[part] if o["id"] not in OLDER.get(key, ()) and not o["id"].startswith(MINE + key.split("_")[0] + "-")]
     for channel, codes in sorted(out.prices.items()):

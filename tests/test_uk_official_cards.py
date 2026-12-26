@@ -25,16 +25,16 @@ class British(unittest.TestCase):
             batch.fastned({"locations": [{**FASTNED["locations"][0], "chargingPoints": 0}]}, "f", b"y")
 
     def test_contactless_price_only_where_the_speed_is_clear(self):
-        doc, done = uk.build(cards(), SNAPSHOT)
+        doc, done, _ = uk.build(cards(), SNAPSHOT)
         self.assertEqual(done, {"osprey_gb": 4, "fastned_fr:GB": 1})
         self.assertEqual({o["id"][17:]: o["stationIds"] for o in doc["directOffers"] + doc["subscriptionOffers"]}, {
             "osprey-app": ["between", "fast", "mixed", "slow"], "osprey-contactless-ultrarapid": ["fast"], "osprey-contactless-rapid": ["slow"],
             "fastned-standard": ["fastned:angel"], "fastned-app": ["fastned:angel"], "fastned-gold": ["fastned:angel"]})
-        ran = subprocess.run(["node", str(ROOT / "scripts/verify_official_cards.cjs")], input=json.dumps({"cards": cards(), "samples": uk.samples(doc)}), text=True, capture_output=True)
+        ran = subprocess.run(["node", str(ROOT / "scripts/verify_official_cards.cjs")], input=json.dumps({"cards": cards(), "samples": uk.samples(doc, cards())}), text=True, capture_output=True)
         self.assertEqual((ran.returncode, ran.stdout.strip()), (0, '{"osprey_gb":3,"fastned_fr":3}'), ran.stderr[-600:])
 
     def test_stations_without_points_get_nothing(self):
-        doc, _ = uk.build(cards(), {"sources": [{"name": "Osprey Charging", "locations": [{"id": "a", "evses": []}]}]})
+        doc, _, _ = uk.build(cards(), {"sources": [{"name": "Osprey Charging", "locations": [{"id": "a", "evses": []}]}]})
         self.assertEqual(doc["directOffers"], [])
 
 

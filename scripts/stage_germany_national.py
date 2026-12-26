@@ -40,8 +40,9 @@ OWN_PAGE = {"aral": "aral_de"}
 # Ad hoc price printed on the operator's page, for the points of its own identifiers that no feed prices.
 # "station": the class of the charging station decides; "kind": AC or DC and power; "flat": one price everywhere.
 OWN_IDS = {"DEEWE": ("ewego_adhoc_de", "flat", {"ewe"}), "DE2GO": ("ewego_adhoc_de", "flat", {"ewe"}), "DEEHT": ("ewego_adhoc_de", "flat", {"ewe"}), "DESAE": ("sachsenenergie_de", "flat", {"sachsenenergie"}),
-           "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"})}
-LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de"}
+           "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"}),
+           "DEALN": ("aldinord_de", "station", {"aldi"}), "DEEZE": ("eze_de", "flat", {"eze"}), "DE961": ("leipzig_de", "kind", {"leipzig"}), "NLLMS": ("entega_de", "kind", {"entega"}), "DEALL": ("allego_de", "kind", {"allego"})}
+LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de", "aldinord_de", "leipzig_de", "allego_de"}
 POINTS = "qwello_de"  # One published price per exact charging point.
 # The feed repeats these operators' blocking fee without its hours: they are printed on their own page.
 FEE_HOURS = [({"berliner", "stadtwerke"}, "berlinerstadtwerke_de"), ({"bonn", "wasserversorgung"}, "swbbonn_de"), ({"n", "ergie"}, "nergie_de"), ({"regensburger", "wasserversorgung"}, "rewag_de")]
@@ -156,6 +157,11 @@ def pricing(tariff, feed):
         raise Unsupported("tax basis")
     net = basis is False
     kwh, flat = (once(found[k], k + " depends on the hour") for k in ("ENERGY", "FLAT"))
+    if "start_hours" in tariff:
+        spans = sorted((h["start"], h["end"], h["eurPerMinute"]) for h in tariff["start_hours"])
+        if net or flat or found["TIME"] or not .1 <= kwh <= 1.5 or any(not 0 < rate <= 1 for _, _, rate in spans) or [a for a, _, _ in spans] != sorted(b for _, b, _ in spans):
+            raise Unsupported("prices by the hour of plugging in")
+        return {"type": "rules", "priceSelectionBasis": "session_start_local_time", "rules": [{"scope": "timeWindow", "start": a, "end": b, "pricePerKwh": kwh, "pricePerMinute": rate} for a, b, rate in spans]}
     kwh, flat = (round(v * VAT, 2) if net else round(v, 4) for v in (kwh, flat))
     if not kwh:
         raise Unsupported("no energy price")  # Never announce a free session from an empty tariff.
@@ -259,7 +265,7 @@ def own_pages(doc, cards):
                 chosen[name, "ac" if plug[0] == "AC" else "dcOver50" if plug[1] > 50 else "dcUpTo50"].append(evse)
         for (name, tier), evses in chosen.items():
             card = cards[name]["tariff"]
-            prices = card["next"] if card.get("next") and card["next"]["from"] <= day else card
+            prices = in_force(card, day)
             ident = f"{name}:{tier}"
             feed["tariffs"][ident] = {"currency": "EUR", "tax_included": "YES", "elements": [{"price_components": [{"type": "ENERGY", "price": prices[tier]}]}]}
             feed["links"].append({"tariff": ident, "audience": "AD_HOC_PAYMENT", "evses": sorted(evses)})
@@ -304,9 +310,32 @@ def fee_hours(doc, cards):
     return doc
 
 
+def in_force(card, day):
+    """The page's prices on that day: a printed change of price or a first day is respected."""
+    if card.get("next") and card["next"]["from"] <= day:
+        return card["next"]
+    return card if card.get("from", "") <= day else {}
+
+
+def tier_price(card, tier):
+    """One tier of a page, or None when the page does not print it. A page by zones gives its price without account."""
+    if "zones" in card:
+        kind, low, high = {"ac": ("AC", 0, 22), "dcUpTo50": ("DC", 20, 50), "dcOver50": ("DC", 50, 400)}[tier]
+        found = [t["prices"]["direct"] for t in card["zones"]["all"] if t["kind"] == kind and t["over"] <= low and t["upTo"] >= high]
+        if not found:
+            return None
+        [terms] = found
+        if set(terms) != {"kwh", "afterUnknown"}:
+            raise ValueError(f"page tariff not understood: {terms}")
+        return terms["kwh"]
+    return card.get("flat", card.get("pricePerKwh")) if tier == "flat" else card.get(tier)
+
+
 def page_tariff(card, name, tier):
-    value = card["pricePerKwh"] if tier == "flat" else card[tier]
+    value = tier_price(card, tier)
     value = value if isinstance(value, dict) else {"pricePerKwh": value}
+    if "startHours" in value:  # The hour of plugging in decides the price of every connected minute.
+        return {"currency": "EUR", "tax_included": "YES", "elements": [{"price_components": [{"type": "ENERGY", "price": value["pricePerKwh"]}]}], "start_hours": value["startHours"]}
     elements = [{"price_components": [{"type": "ENERGY", "price": value["pricePerKwh"]}]}]
     if value.get("eurPerMinute"):
         elements.append({"price_components": [{"type": "TIME", "price": round(value["eurPerMinute"] * 60, 4)}], "restrictions": {"min_duration": value["afterMinutes"] * 60}})
@@ -328,6 +357,7 @@ def page_feed(doc, sites, cards):
     fresh = [{"id": p["original_id"], "operator": label(p), "coordinates": dict(zip(("latitude", "longitude"), p["coordinates"])), "evseIds": [e["id"] for e in p["evses"]], "sourceStationIds": [0],
               "maxConnectionPowerKw": max((c[1] for c in map(connector, p["evses"]) if c), default=None)} for f in doc["feeds"].values() for p in f["locations"]]
     feed, chosen, seen = {"name": "Preisseiten der Betreiber", "offer": "", "licence": "public page", "updatedAt": doc["retrievedAt"], "locations": [], "tariffs": {}, "links": []}, defaultdict(list), set()
+    cards = {name: {**card, "tariff": in_force(card["tariff"], doc["retrievedAt"][:10])} for name, card in cards.items()}
     points = {key(code): n for n, p in enumerate(cards[POINTS]["tariff"]["points"]) for code in p["evses"]} if POINTS in cards else {}
     for site in (*sites, *fresh):
         power, evses = site.get("maxConnectionPowerKw"), []
@@ -351,7 +381,7 @@ def page_feed(doc, sites, cards):
             else:
                 kind = kind or ("AC" if power <= 22 else None)
                 tier = kind and ("ac" if kind == "AC" else "dcOver50" if kw > 50 else "dcUpTo50")
-            if not tier:
+            if not tier or tier_price(cards[name]["tariff"], tier) is None:
                 continue
             seen.add(ident)
             evses.append({"id": evse, "connectors": [{"type": kind, "power": kw}], **({"anyKind": True} if how != "kind" else {})})

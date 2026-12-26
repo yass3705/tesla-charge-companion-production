@@ -1,0 +1,102 @@
+import json, subprocess, sys, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import abroad_official_cards as abroad
+import uk_official_cards as uk
+
+grid = lambda *tiers, **more: {"zones": {"all": [{"kind": kind, "over": over, "upTo": to, "prices": prices} for kind, over, to, prices in tiers]}, "plans": {}, "currency": "EUR", **more}
+area = lambda price: [{"kind": "AC", "over": 0, "upTo": 44, "prices": {"direct": {"kwh": price}}}]
+TARIFFS = {
+    "totalenergies_nl": {"zones": {"Zuidwest": area(.38), "Zuidwest: Westland": area(.37), "Friesland": area(.41), "Rotterdam": area(.39), "Amsterdam": area(.45), "Den Haag": [{**area(.71)[0], "kind": "DC", "upTo": 400}]}, "plans": {}, "currency": "EUR"},
+    "interparking_be": {**grid(("AC", 0, 22.2, {"direct": {"kwh": .6, "sessionFee": .4, "perMinute": .01}, "pcard": {"kwh": .55}})), "plans": {}},
+    "allego_be": grid(("DC", 20, 400, {"direct": {"kwh": .75, "afterUnknown": True}, "plus": {"kwh": .49, "afterUnknown": True}}), plans={"plus": {"monthlyEur": 9.99}}),
+    "electrip_it": grid(("AC", 0, 44, {"direct": {"kwh": .75}, "app": {"kwh": .6}}), ("DC", 20, 75, {"direct": {"kwh": .8}, "app": {"kwh": .65}})),
+    "eranovum_es": grid(("DC", 25, 30, {"app": {"hours": [{"from": "09:00", "to": "16:00", "kwh": .4}, {"from": "16:00", "to": "09:00", "kwh": .42}], "idle": {"graceMinutes": 30, "eurPerMinute": .25}}})),
+    "pogo_gb": {**grid(("AC", 0, 44, {"direct": {"kwh": .56}}), ("DC", 20, 400, {"direct": {"kwh": .65}})), "currency": "GBP"},
+}
+CARDS = {k: {"url": f"https://example.org/{k}", "fetchedAt": "2026-12-26T14:00:00Z", "tariff": t} for k, t in TARIFFS.items()}
+rate = lambda *prices, **odd: [{"rateId": "r", "ratePolicy": "adHoc", "currency": "EUR", "taxIncluded": False, "taxRate": 21, "priceType": {"kwh": "pricePerKWh", "flat": "flatRate", "min": "pricePerMinute"}[k], "value": v, **odd} for k, v in prices]
+
+
+def belgian(operator, code, kind, kw, prices, city="Gent"):
+    return {"id": "L" + code, "operator": operator, "brand": operator, "postcode": "9000", "city": city, "stations": [{"operator": operator, "evses": [
+        {"id": code, "currentType": kind.lower(), "connectors": [{"maxPowerW": kw * 1000}], "prices": prices}]}]}
+
+
+BELGIUM = [
+    belgian("Interparking", "BE-IPK-E1", "AC", 11, rate(("flat", .3305), ("min", .0082), ("kwh", .4959))),
+    belgian("Interparking", "BE-IPK-E2", "AC", 11, rate(("flat", .3306), ("min", .0083), ("kwh", .2397))),  # Cheaper than the free card.
+    belgian("Interparking", "BE-IPK-E3", "AC", 11, []),
+    belgian("Allego", "BEALLEGO1", "DC", 150, rate(("min", 0), ("min", .2066), ("kwh", .62))),
+    belgian("IONITY", "BEIOYE1", "DC", 350, rate(("kwh", .6198), ("min", .0826))),
+    belgian("CenEnergy", "BE-CEN-E1", "AC", 22, rate(("flat", .5), ("kwh", .65))),
+    belgian("Shell Recharge", "BE-SHE-E1", "AC", 22, rate(("kwh", .4628), ("min", 0))),
+    belgian("Plain", "BE-PLA-E1", "AC", 22, rate(("kwh", .4))),  # Already served by the adapter of the register.
+    belgian("MobilityPlus", "BE-MOB-E1", "AC", 22, rate(("kwh", .5), ("min", .01))),
+    belgian("Eneco", "BE-ENE-E1", "AC", 22, rate(("flat", 0))),
+    belgian("Eneco", "BE-ENE-E2", "AC", 22, rate(("kwh", .3), ("kwh", .5))),
+    belgian("Foreign", "BE-FOR-E1", "AC", 22, rate(("kwh", .3), ("flat", 1), taxRate=6)),
+]
+dutch = lambda n, address, kind="AC", kw=11, rules=(), operator="TotalEnergies": [f"NL:{n}", "x", address, 1, 2, operator, 1, "unknown", [["p", "l", kind, kw, 1, list(rules)]], "d", ""]
+FILES = {
+    "snapshot-inputs/BE/manifest.json": {"pages": [{"canonicalPath": "data/belgium/pages/nap-belgium-000000.json.gz"}]},
+    "snapshot-inputs/BE/pages/nap-belgium-000000.json.gz": {"locations": BELGIUM},
+    "snapshot-inputs/NL/runtime/all.json.gz": [dutch(1, "1 A, 2611 AB, Delft"), dutch(2, "1 A, 2671 AB, Naaldwijk"), dutch(3, "1 A, 8911 AB, Leeuwarden"), dutch(4, "1 A, 3011 AB, Rotterdam"), dutch(5, "1 A, 3511 AB, Utrecht"),
+                                               dutch(6, "1 A, 2611 AB, Delft", rules=[1]), dutch(7, "1 A, 2511 AB, Den Haag"), dutch(8, "somewhere"), dutch(9, "1 A, 1011 AB, Amsterdam", operator="Other"), dutch(10, "1 A, 1012 AB, Amsterdam")],
+    abroad.DATA + "italy-static/all.json.gz": [["i", "n", "a", 1, 2, "Electrip Italy S.r.l.", 1, [], [["g", "l", "AC", 22, 2, [], ["IT*ELE*E1", "IT*ELE*E2"]], ["h", "l", "DC", 100, 1, [], ["IT*ELE*E3"]]]]],
+    abroad.DATA + "spain-static/all.json.gz": [["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [["ES*ERA*E1", "l", "DC", 30, 1, [["priced"]], []], ["ES*ERA*E2", "l", "DC", 40, 1, [], []]]]],
+}
+build = lambda country, taken=frozenset(): abroad.build(country, CARDS, FILES.__getitem__, taken)
+short = lambda doc: {(o["provider"], tuple(o.get("evseIds") or o["stationIds"])): o["pricing"]["rules"][0]["pricePerKwh"] for part in ("directOffers", "subscriptionOffers") for o in doc[part]}
+
+
+class Abroad(unittest.TestCase):
+    def test_belgian_register_is_read_whole_or_not_at_all(self):
+        doc, done, held, _ = build("BE")
+        self.assertEqual(short(doc), {
+            ("Interparking", ("BE-IPK-E1",)): .6, ("Interparking", ("BE-IPK-E2",)): .29, ("Interparking direct", ("BE-IPK-E3",)): .6, ("Interparking Pcard+ (gratuite)", ("BE-IPK-E1", "BE-IPK-E3")): .55,
+            ("Allego", ("BEALLEGO1",)): .75, ("Allego Plus", ("BEALLEGO1",)): .49, ("IONITY", ("BEIOYE1",)): .75, ("CenEnergy", ("BE-CEN-E1",)): .7865, ("Shell Recharge", ("BE-SHE-E1",)): .56})
+        self.assertEqual(done, {"register_be": 6, "interparking_be": 2, "allego_be": 1})
+        self.assertEqual({k: v for k, v in held.items() if k.startswith("register")}, {"register MobilityPlus: minute_fee_without_its_rule": 1, "register Eneco: register_without_energy_price": 1,
+                                                                                         "register Eneco: several_prices_without_their_hours": 1, "register Foreign: register_price_not_understood": 1})
+        rule = {o["provider"]: o["pricing"] for o in doc["directOffers"]}
+        self.assertEqual((rule["CenEnergy"]["rules"][0]["sessionFeeEur"], rule["Interparking direct"]["rules"][0]["pricePerMinute"], rule["Allego"]["rules"][0].get("pricePerMinute")), (.605, .01, None))
+        self.assertTrue(rule["Allego"]["postChargeFeeUnknown"])
+        self.assertEqual([r.get("connectedTimeFreeMinutes") for r in rule["IONITY"]["rules"]], [None, 60, None])
+        self.assertEqual([o["monthlyFeeEur"] for o in doc["subscriptionOffers"]], [9.99])
+
+    def test_dutch_areas_come_from_the_address(self):
+        doc, done, held, _ = build("NL")
+        self.assertEqual(short(doc), {("TotalEnergies direct", ("NL:national:NL:1",)): .38, ("TotalEnergies direct", ("NL:national:NL:2",)): .37, ("TotalEnergies direct", ("NL:national:NL:3",)): .41,
+                                      ("TotalEnergies direct", ("NL:national:NL:4",)): .39, ("TotalEnergies direct", ("NL:national:NL:10",)): .45})
+        self.assertEqual({k.split(": ")[1]: v for k, v in held.items()}, {"area_without_published_tariff": 1, "already_priced_by_the_operator": 1, "power_outside_grid": 1, "town_not_settled": 1})
+        self.assertTrue(all(o["connectorKinds"] == ["AC"] for o in doc["directOffers"]))
+
+    def test_exact_points_of_italy_and_spain(self):
+        doc, _, held, _ = build("IT", {"ITELEE2"})
+        self.assertEqual(short(doc), {("Electrip direct", ("IT*ELE*E1",)): .75, ("Electrip (inscription gratuite)", ("IT*ELE*E1", "IT*ELE*E2")): .6})
+        self.assertEqual(held, {"electrip_it: already_priced_by_the_operator": 1, "electrip_it: power_outside_grid": 1})
+        self.assertEqual(short(build("ES")[0]), {("Eranovum (application)", ("ES*ERA*E1",)): .4})  # The application stands beside the price of the register.
+
+    def test_every_price_in_the_real_engine(self):
+        proofs = [p for c in abroad.COUNTRIES for p in build(c)[3]]
+        evse = lambda code, kind, kw: {"evse_id": code, "connectors": [{"power_type": kind, "max_electric_power": kw * 1000}]}
+        doc, done, held = uk.build(CARDS, {"sources": [{"name": "PoGo Charge", "locations": [{"id": 1, "evses": [evse("GB*POG*E1", "DC", 50), evse("GB*POG*E2", "AC_3_PHASE", 22), evse("GB*POG*E3", "AC", 200)]}]}]})
+        self.assertEqual((done, held, short(doc)), ({"pogo_gb": 2}, {"pogo_gb: power_outside_grid": 1}, {("PoGo", ("GB*POG*E1",)): .65, ("PoGo", ("GB*POG*E2",)): .56}))
+        proofs += uk.samples(doc, CARDS)
+        run = lambda: subprocess.run(["node", str(ROOT / "scripts/verify_official_cards.cjs")], input=json.dumps({"cards": CARDS, "samples": proofs}), text=True, capture_output=True)
+        ran = run()
+        self.assertEqual(ran.returncode, 0, ran.stderr[-900:])
+        self.assertEqual(sum(json.loads(ran.stdout).values()), len(proofs))
+        next(p for p in proofs if p["offer"]["provider"] == "IONITY")["terms"].pop("startedBetween")
+        self.assertNotEqual(run().returncode, 0)
+
+    def test_routes_replace_themselves(self):
+        once = abroad.add_routes({"sources": [{"id": "other"}]}, ["BE", "NL"])
+        self.assertEqual(abroad.add_routes(once, ["BE", "NL"]), once)
+        self.assertEqual([(s["id"], s.get("path")) for s in once["sources"]], [("other", None), ("be-official-tariff-cards", "data/v9/belgium-official-offers.json"), ("nl-official-tariff-cards", "data/v9/netherlands-official-offers.json")])
+
+
+if __name__ == "__main__":
+    unittest.main()
