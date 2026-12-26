@@ -336,7 +336,7 @@ def footer(renewals, state):
 
 
 def engine_check(docs, cards):
-    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS[p] for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
+    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS.get(p, ()) for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
         s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)] + uk.samples(docs.get(uk.MAIN)) + docs.get(spain.INDEX, []) + docs.get(go.ID, [])}), text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])

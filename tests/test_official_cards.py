@@ -234,6 +234,27 @@ class Cards(unittest.TestCase):
             self.assertEqual(json.loads((root / c.RENEWALS).read_bytes()), renewals)
             self.tree(root)
             self.assertEqual(retain(root, digests(before), digests(before), before.__getitem__), {})
+
+    def test_go_electric_is_published_with_the_cards_and_survives_a_rebuild(self):
+        price = lambda root: [o["pricing"]["rules"][0]["pricePerKwh"] for o in c.single(json.loads((root / c.IT).read_bytes()))["directOffers"] if o["provider"] == go.PROVIDER]
+        read = lambda kwh, at: ({HPC[0]: {"currency": "EUR", "charge": {"paymentRequired": True, "prices": {"energy": kwh}}}}, {"retrievedAt": at, "runId": 5, "artifactId": 6})
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(c, "newest", return_value=(cards(), [9])):
+            root = Path(folder)
+            before = self.tree(root)
+            with mock.patch.object(go, "newest", return_value=read(.65, AT)) as newest:
+                chosen = c.evaluate(root, "e" * 64)
+                self.assertEqual((chosen["goElectric"], chosen["runtimeProof"][go.ID], chosen["offers"][go.ID]["read"]), (6, 1, 1))
+                c.evaluate(root, "e" * 64, chosen, True)
+                newest.assert_called_with(6)
+            self.assertEqual(price(root), [.65])
+            served = {p: (root / p).read_bytes() for p in before}
+            (root / c.POINTER).write_bytes(encode({"revision": "b" * 40, "manifestSha256": sha((root / c.DATA).read_bytes())}))
+            with mock.patch.object(go, "newest", return_value=read(.70, "2020-01-01T00:00:00Z")):  # Older than the served one.
+                self.assertEqual(c.evaluate(root, "e" * 64)["decision"], "unchanged")
+            self.tree(root)
+            digests = lambda files: {p: sha(b) for p, b in files.items()}
+            retain(root, digests(served), digests(before), served.__getitem__)
+            self.assertEqual(price(root), [.65])
             with self.assertRaisesRegex(ValueError, "digest"):
                 retain(root, digests(served), digests(before), {**served, c.IT: b"{}"}.__getitem__)
 
