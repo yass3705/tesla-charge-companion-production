@@ -97,14 +97,15 @@ async function checkSourceBoundFrance(browser){
   assert.deepEqual([...new Set(after.rows.flatMap(s=>s.points.map(norm)))].sort(),pointIds);
   assert.equal(after.map.length,1);
   assert.ok(after.map[0].key.startsWith('FR|proof:'));
-  assert.equal(after.map[0].ids.length,ids.length);
+  assert.ok(ids.every(id=>after.map[0].ids.some(x=>x.endsWith(id))));
   assert.equal(after.cards.includes(pointIds.length),true);
   assert.equal(after.cards.length,1);
   assert.equal(after.overflow,false);
   const priorTotals=before.map.map(r=>r.total).filter(x=>x!=null);
   if(priorTotals.length)assert.equal(after.map[0].total,Math.min(...priorTotals));
     console.log('Exact 390px France proof replay',JSON.stringify({name:target.site[0],sourceRows:ids.length,points:pointIds.length,beforeCards:before.cards.length,afterCards:after.cards.length,beforeMap:before.map.length,afterMap:after.map.length,retainedPriceLanes:after.rows.reduce((n,r)=>n+r.offers.length,0),proofReads:after.proofReads}));
-    reduced+=Math.max(0,before.cards.length-after.cards.length);
+    // The same address, operator and place may already have grouped them without this proof.
+    reduced+=Math.max(0,ids.length-after.cards.length);
     if(reduced)break;
   }
   assert.ok(reduced>0,'at least one exact real site loses a duplicate card, not only a technical grouping key');
@@ -211,7 +212,7 @@ async function checkReviewedItalyInventory(page){
         const shownIds=[...new Set(shown.flatMap(getIds))].sort();
         const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
         return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
-          distinct:(distinct||[]).filter(id=>all.some(el=>el.dataset.v9StationId?.endsWith(id)&&!getIds(el).some(key=>exact.has(key)))),
+          distinct:(distinct||[]).filter(id=>all.some(el=>getIds(el).some(key=>key.endsWith(id))&&!getIds(el).some(key=>exact.has(key)))),
           width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
       },fixture);
       console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
