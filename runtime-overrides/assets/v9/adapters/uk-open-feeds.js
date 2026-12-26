@@ -8,7 +8,8 @@
   const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
   const uniq=a=>[...new Set((a||[]).map(text).filter(Boolean))];
   function status(v){const s=text(v).toUpperCase();if(s==='AVAILABLE')return'available';if(['OUTOFORDER','INOPERATIVE','REMOVED'].includes(s))return'out_of_service';return'unknown';}
-  function powerKw(c){const w=num(c?.max_electric_power);if(w!=null&&w>0)return w/1000;const v=num(c?.max_voltage),a=num(c?.max_amperage);if(v==null||a==null)return null;return text(c?.power_type).toUpperCase()==='AC_3_PHASE'?(v>=380?Math.sqrt(3)*v*a:3*v*a)/1000:v*a/1000;}
+  // OCPI asks for watts; some operators write kilowatts. No connector delivers less than one kilowatt.
+  function powerKw(c){const w=num(c?.max_electric_power);if(w!=null&&w>0)return w<1000?w:w/1000;const v=num(c?.max_voltage),a=num(c?.max_amperage);if(v==null||a==null)return null;return text(c?.power_type).toUpperCase()==='AC_3_PHASE'?(v>=380?Math.sqrt(3)*v*a:3*v*a)/1000:v*a/1000;}
   function connectorKind(c){const p=text(c?.power_type).toUpperCase();if(p.startsWith('DC'))return'DC';if(p.startsWith('AC'))return'AC';return text(c?.standard).toUpperCase()||'UNKNOWN';}
   function tariffPricing(t,{applyOcpiVat=false}={}){
     if(!t||!Array.isArray(t.elements)||!t.elements.length)return null;
@@ -150,6 +151,32 @@
     const {validThrough:_seasonOnlyExpiry,...verified}=offer;
     return verified;
   }
+  // One operator can split a tariff by hours ("peak", "off-peak") into two tariffs of one connector. Each one alone has
+  // no energy price for the rest of the day: read them as one tariff when everything else is equal and the hours add up.
+  function joinHourTariffs(offers){
+    if(offers.length<2)return offers;
+    const minute=value=>{const m=/^(\d{2}):(\d{2})$/u.exec(text(value));return m?+m[1]*60+ +m[2]:null;};
+    const rest=new Set(),rules=[];
+    for(const offer of offers){
+      const groups=offer.pricing?.type==='component_groups'?offer.pricing.componentGroups:null;
+      if(!groups||offer.pricing.ocpiFirstMatch||groups.some(group=>group.rules.length!==1))return offers;
+      const timed=groups.map(group=>group.rules[0]).filter(rule=>rule.scope==='timeWindow'),always=groups.map(group=>group.rules[0]).filter(rule=>rule.scope!=='timeWindow');
+      if(timed.length!==1||!(timed[0].pricePerKwh>0)||always.some(rule=>rule.pricePerKwh!=null))return offers;
+      rest.add(JSON.stringify([offer.currency,always]));rules.push(timed[0]);
+    }
+    const plain=rule=>JSON.stringify([rule.days||null,rule.minDurationMinutes,rule.maxDurationMinutes,rule.minPowerKw,rule.maxPowerKw,rule.validFromDate,rule.validThroughDate]);
+    if(rest.size!==1||new Set(rules.map(plain)).size!==1)return offers;
+    const covered=new Uint8Array(1440);
+    for(const rule of rules){
+      const start=minute(rule.start),end=minute(rule.end);if(start==null||end==null||start===end)return offers;
+      for(let i=start;i!==end%1440;i=(i+1)%1440)covered[i]++;
+    }
+    if(covered.some(count=>count!==1))return offers;
+    const always=JSON.parse([...rest][0])[1];
+    return[{...offers[0],id:offers.map((offer,i)=>i?offer.metadata.tariffId:offer.id).join('+'),
+      pricing:{...offers[0].pricing,componentGroups:[...always.map((rule,i)=>({kind:'ocpi-element:'+i,rules:[rule]})),{kind:'ENERGY',rules}]},
+      metadata:{...offers[0].metadata,tariffId:offers.map(offer=>offer.metadata.tariffId).join('+')}}];
+  }
   function normalizeLocation(loc,source,tariffMap,{sourceId='uk-open-feeds-snapshot'}={}){
     if(!loc||!text(loc.id))return null;
     const lat=num(loc?.coordinates?.latitude),lon=num(loc?.coordinates?.longitude);if(lat==null||lon==null)return null;
@@ -164,14 +191,18 @@
         connectors.push(connectorOut);
         const verified=validatedUbitricityOffer(c.validatedV9Offer,loc,eid,cid,source)||validatedMidhopeOffer(c.validatedV9Offer,loc,eid,cid,source)||validatedConnectedKerbOffer(c.validatedV9Offer,loc,eid,cid,source);
         if(verified)offers.push(verified);
+        const published=[];
+        const connectorExact=sourceId==='uk-production-open-feeds'||['gridserve-pcpr-direct','blink-uk-pcpr-direct','eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id);
         for(const tid of uniq(c.tariff_ids||[])){
           if(source?.id==='connected-kerb-guest')continue;
           const tariff=tariffMap.get(tid),pricing=['eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id)?pcprDirectPricing(tariff):tariffPricing(tariff,{
             applyOcpiVat:source?.id==='gridserve-pcpr-direct'&&tariff?.tccPriceBasis!=='GBP_including_public_UK_VAT'
           });if(!pricing)continue;
-          const connectorExact=sourceId==='uk-production-open-feeds'||['gridserve-pcpr-direct','blink-uk-pcpr-direct','eco-movement-pcpr-cpo-direct','source-ev-uk-pcpr-direct'].includes(source?.id);
           const nextOffer={id:sourceId+':'+stationKey+':'+eid+':'+cid+':'+tid,provider:text(loc?.operator?.name||source?.name||party),kind:'direct',subscriptionId:null,countries:['GB'],currency:text(tariff.currency||'GBP').toUpperCase(),evseIds:[eid],
             ...(connectorExact?{connectorIds:[cid],stationIds:[text(loc.id)]}:{}),pricing,metadata:{tariffId:tid,partyId:party,sourceName:source?.name||null,connectorId:cid,priceBasis:tariff?.tccPriceBasis||null,pricingScope:source?.pricingScope||null,timeZone:'Europe/London',incompletePricingReason:pricing.incompletePricingReason||null}};
+          published.push(nextOffer);
+        }
+        for(const nextOffer of joinHourTariffs(published)){
           offers.push(nextOffer);
           if(connectorExact){connectorOut.offers=connectorOut.offers||[];connectorOut.offers.push(nextOffer);}
         }

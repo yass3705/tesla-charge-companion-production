@@ -1,126 +1,166 @@
 import copy
+import gzip
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
-import pathlib,sys,gzip,json,io,zipfile,tempfile,hashlib
-sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'scripts'))
-from stage_electra_direct_energy import tariff_grid,select_scopes,compile_overlay,historical_city_matches,native_archive,apply_candidate,OFFERS,RENEWALS,REGISTRY,SOURCE_ID,SCOPE_MARKER,sha,dump
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import stage_electra_direct_energy as d
 from retain_electra_direct_energy import retain
 
-def grid():
-    return {"currency":"EUR","chargeTariffId":"t","currentPricePerKwh":.54,"elements":[
-       {"restrictions":{"startTime":"00:00","endTime":"20:00"},"priceComponents":[{"type":"ENERGY","price":.64}]},
-       {"restrictions":{"startTime":"20:00","endTime":"00:00"},"priceComponents":[{"type":"ENERGY","price":.54}]},
-       {"restrictions":{"minDuration":0,"maxDuration":300},"priceComponents":[{"type":"CONGESTION_TIME","price":0}]},
-       {"restrictions":{"minDuration":300,"maxDuration":12300},"priceComponents":[{"type":"CONGESTION_TIME","price":30}]}]}
+READ = "2026-12-25T10:49:01.679Z"
 
-def fixtures():
-    loc={"id":"own","country":"FR","name":"Electra test","address":"11 avenue Jean Jaurès","postalCode":"78390","city":"Bois-d'Arcy",
-         "coordinates":{"latitude":48.799557,"longitude":2.039009},"connectorTypes":["combo-ccs-eu","type4"],
-         "cpo":{"name":"Electra"},"operator":{"name":"Electra"},"evses":[
-         {"evseId":"FR*ELC*E99GL","status":"AVAILABLE"},{"evseId":"FR*ELC*E5MTY","status":"INOPERATIVE"}],"chargeTariffs":[grid()]}
-    raw={"country":"FR","locations":[loc]}
-    s={"id":"own","country":"FR","lat":48.799557,"lon":2.039009,"city":"Bois-d'Arcy","postalCode":"78390"}
-    old={"stations":[{"station":s,"status":200,"location":{"id":"own"}}],"panMatches":[
-        {"publicId":"own","panStationId":"FRX1"},{"publicId":"own","panStationId":"FRX2"}]}
-    rows=[["FRX1","Electra test","11 avenue Jean Jaurès, 78390 Bois-d'Arcy",48.79956,2.03901,"ELECTRA",2,[],[
-      ["dc","IRVE · CCS 400 kW","DC",400,2,[],["FRELCE99GL","FRELCE5MTY"]]],"2026-12-09","Electra"],
-      ["FRX2","Electra alias","11 avenue Jean Jaurès, 78390 Bois-d'Arcy",48.79956,2.03901,"ELECTRA",1,[],[
-      ["ac","IRVE · Type 2 22 kW","AC",22,1,[],["FRELCEOTHER"]]],"2026-03-04","Electra"]]
-    access={"FRX1":"conditional","FRX2":"conditional"}; dynamic={"enServicePdcIds":["FRELCE99GL","FRELCE5MTY"],"records":[]}
-    def offer(sid):return {"id":"old:"+sid,"provider":"Electra","kind":"direct","stationIds":[sid],
-         "metadata":{"publicLocationId":"own","panStationId":sid,"collectedAt":"2026-10-20"}}
-    prior={"offers":[offer("FRX1"),offer("FRX2")],"directOffers":[offer("FRX1"),offer("FRX2")],"stats":{}}
-    return raw,old,rows,access,dynamic,prior
+
+def pricing(kwh, congestion=False):
+    band = {"ocpiCongestionDurationBands": [[0, 300, 0], [300, 12300, .5]]} if congestion else {}
+    return {"type": "rules", "rules": [{"scope": "allDay", "pricePerKwh": kwh, "congestionTimePerMinute": 0, **band}]}
+
+
+def platform(tariff, codes, price, cpo="Electra", place="0a650b39-b871"):
+    return {"id": f"electra-platform:{place}:{tariff}", "currency": "EUR", "evseIds": codes, "pricing": price,
+            "metadata": {"cpo": cpo, "tariffId": tariff, "electraLocationId": place, "checkedAt": READ, "tariffAttributionEvidence": "single_tariff"}}
+
+
+def station(sid, ac, dc, operator="ELECTRA"):
+    groups = [["ac", "AC", "AC", 22, len(ac), [], ac], ["dc", "DC", "DC", 400, len(dc), [], dc]]
+    return [sid, sid, "", 48.8, 2.0, operator, len(ac) + len(dc), [], groups, "2026-12-24", "Electra"]
+
+
+def former(sid, tariff="t0", congestion=False, **more):
+    rule = {"scope": "allDay", "pricePerKwh": .61, "congestionTimePerMinute": .4 if congestion else None}
+    return {"id": f"electra-direct-exact:{sid}:{tariff}", "provider": "Electra", "kind": "direct", "stationIds": [sid], "sourceId": d.SOURCE_ID,
+            "pricing": {"type": "component_groups", "componentGroups": [{"kind": "a", "rules": [rule]}]}, "metadata": {"panStationId": sid, "collectedAt": "2026-10-20"}, **more}
+
+
+def world():
+    rows = [station("FRX1", ["FR*ELC*EA1", "FRELCEA2"], ["FRELCED1", "FRELCED2"]), station("FRX2", [], ["FRELCED9"]), station("FRX3", ["FRELCEA7"], ["FRELCED7"]), station("FRLIDL", [], ["FRLIDE1"], "LIDL")]
+    offers = [platform("t", ["FRELCEA1", "FRELCED1"], pricing(.54, True)), platform("u", ["FRLIDE1"], pricing(.4), cpo="Lidl"), platform("w", ["FRLIDE1", "FRUNKNOWN1"], pricing(.4))]
+    old = [former("FRX1"), former("FRX2"), former("FRX3", "slow"), former("FRX3", "fast", True)]
+    prior = {"offers": old, "directOffers": copy.deepcopy(old), "stats": {}}
+    return rows, offers, prior
+
+
+def tree(root, rows, offers, prior):
+    """A signed public revision that holds just what the script reads."""
+    index = {"tiles": [{"file": "t_1.json.gz"}], d.READING: {"artifacts": [9], "runId": 7, "retrievedAt": READ, "policy": "electra_latest_national_v5"}}
+    ledger = {"sources": [{"id": d.SOURCE_ID, "countries": ["FR"], "disposition": "runtime_reference_without_current_receipt"}, {"id": "unrelated", "served": {"state": "accepted"}}]}
+    registry = {"sources": [{"id": d.SOURCE_ID, "adapter": "direct-offer-json", "path": "../" + d.OFFERS, "countries": ["FR"], "active": True}]}
+    files = {d.OFFERS: d.dump(prior), d.RENEWALS: d.dump(ledger), d.REGISTRY: d.dump(registry), d.INDEX: d.dump(index), d.STATIC: gzip.compress(d.dump(rows)), d.PLATFORM + "t_1.json.gz": gzip.compress(d.dump({"emspOffers": offers}))}
+    for name, body in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(body)
+    sign(root, {"engine": "e", "files": {n: d.sha(b) for n, b in files.items()}})
+    return files
+
+
+def sign(root, manifest):
+    (root / "data-manifest.json").write_bytes(d.dump(manifest))
+    (root / "current.json").write_bytes(d.dump({"revision": "a" * 40, "manifestSha256": d.sha(d.dump(manifest))}))
+
+
+def run(root, *more):
+    done = subprocess.run([sys.executable, str(ROOT / "scripts/stage_electra_direct_energy.py"), "--base", str(root), "--out", str(root / "out"), "--engine", "e", *more], capture_output=True, text=True)
+    return done, json.loads((root / "out/report.json").read_bytes()) if done.returncode == 0 else None
+
 
 class ElectraDirect(unittest.TestCase):
-    def test_reversible_legacy_utf8_city_repair(self):
-        self.assertTrue(historical_city_matches('BÃ©ziers','Béziers'))
-        self.assertFalse(historical_city_matches('BÃ©ziers','Paris'))
-    def test_exact_schedule_and_fee_retention(self):
-        p,fee=tariff_grid(grid())
-        self.assertEqual(p["priceSelectionBasis"],"session_start_local_time")
-        self.assertEqual(p["componentGroups"][0]["rules"][1]["end"],"24:00")
-        self.assertEqual(fee,[[0,300,0],[300,12300,30]])
-    def test_closed_on_overlap_missing_extra_fee_and_wrap(self):
-        for mutation in (lambda t:t["elements"].append(t["elements"][1]),
-                         lambda t:t["elements"].pop(1),
-                         lambda t:t["elements"][0]["priceComponents"].append({"type":"TIME","price":3}),
-                         lambda t:t["elements"][1]["restrictions"].update(endTime="04:00")):
-            t=grid();mutation(t)
-            with self.assertRaises(ValueError):tariff_grid(t)
-    def test_exact_dc_scope_preserves_old_ac_and_outage(self):
-        raw,old,rows,access,dyn,prior=fixtures()
-        sel,counts=select_scopes(raw,old,rows,access,dyn)
-        self.assertEqual(counts["exact_active_dc"],1)
-        self.assertEqual(sel[0]["pdcs"],["FRELCE99GL"])
-        candidate,applied=compile_overlay(prior,sel,rows,{"archiveSha256":"a"*64,"generatedAt":"2026-12-23"})
-        self.assertEqual(len(applied),1)
-        new=[o for o in candidate["offers"] if o["metadata"].get("electraDirectCongestionUnverified")][0]
-        self.assertEqual(new["evseIds"],["FRELCE99GL"])
-        self.assertEqual(new["connectorKinds"],["DC"])
-        self.assertEqual(new["metadata"]["rawCongestionBandsEURPerHour"],[[0,300,0],[300,12300,30]])
-        assert not new["metadata"].get("incompletePricingReason")
-        historical=[o for o in candidate["offers"] if o["id"]=="old:FRX1"][0]
-        self.assertEqual(historical["evseIds"],["FRELCE5MTY"])
-        self.assertEqual(historical["metadata"]["collectedAt"],"2026-10-20")
-        self.assertEqual(next(o for o in candidate["offers"] if o["id"]=="old:FRX2"),prior["offers"][1])
-        self.assertNotIn("evseIds",prior["offers"][0])
-    def test_scope_holds(self):
-        for mutation in (lambda r,o,s,a,d:r["locations"][0].update(operator={"name":"Allego"}),
-                         lambda r,o,s,a,d:r["locations"][0]["chargeTariffs"].append(grid()),
-                         lambda r,o,s,a,d:d["records"].append({"id_pdc_itinerance":"FRELCE99GL","etat_pdc":"hors_service"}),
-                         lambda r,o,s,a,d:r["locations"][0].update(address="Rue différente"),
-                         lambda r,o,s,a,d:s[0][8][0][6].append("FRELCE99GL"),
-                         lambda r,o,s,a,d:a.update(FRX1="private"),
-                         lambda r,o,s,a,d:d.update(enServicePdcIds=[])):
-            raw,old,rows,acc,dyn,_=fixtures();mutation(raw,old,rows,acc,dyn)
-            sel,_=select_scopes(raw,old,rows,acc,dyn)
-            self.assertEqual(sel,[])
-    def test_complete_native_archive_proof(self):
-        raw,*_=fixtures();raw["generatedAt"]="2026-12-23T12:00:00Z";raw["schemaVersion"]=1
-        obs=gzip.compress(dump(raw))
-        proof={"sourceArchive":{"file":"source-locations.json.gz","locationCount":1,"evseCount":2,"sha256":sha(obs)},
-               "sourceBusinessFieldProof":{"querySha256":"5ac1fb47408f6b12c5187b850a20ccb4df74dba81c5c7d7091e72e22bd56edef"}}
-        payload={"data/platforms/electra/france/source-locations.json.gz":obs,"data/platforms/electra/france/manifest.json":dump(proof)}
-        prefix="objects/FR_electra_platform/"+"a"*64+"/"
-        primary=prefix+"data/platforms/electra/france/manifest.json"
-        m={"schema_version":1,"status":"complete","sources":[{"source":"FR:electra_platform","status":"ok",
-          "artifact_set_sha256":"a"*64,"files":[{"path":p,"bytes":len(b),"sha256":sha(b)} for p,b in payload.items()],"artifact":primary,"sha256":sha(payload["data/platforms/electra/france/manifest.json"])}]}
-        stream=io.BytesIO()
-        with zipfile.ZipFile(stream,'w') as z:
-            z.writestr("manifest.json",dump(m))
-            for p,b in payload.items():z.writestr(prefix+p,b)
-        data=stream.getvalue(); artifact={"name":"tcc-v9-collection-FR_electra_platform","id":123,"size_in_bytes":len(data),"digest":"sha256:"+sha(data),"created_at":"2026-12-23T12:01:00Z",
-                    "workflow_run":{"id":100,"repository_id":1339783323,"head_repository_id":1339783323,"head_sha":"b"*40}}
-        job={"id":12,"conclusion":"success","steps":[{"name":"Retain validated source package","conclusion":"success"}]}
-        decoded,receipt=native_archive(artifact,job,data)
-        assert not receipt["partialSource"];self.assertEqual(decoded["locations"],raw["locations"])
-        with self.assertRaises(ValueError):native_archive(artifact,{**job,"conclusion":"failure"},data)
-        with self.assertRaises(ValueError):native_archive(artifact,job,data[:-1])
-    def test_apply_and_global_retention_no_other_source_mutation(self):
-        raw,old,rows,acc,dyn,prior=fixtures();sel,counts=select_scopes(raw,old,rows,acc,dyn)
-        receipt={"runId":7,"jobId":8,"artifactId":9,"archiveSha256":"a"*64,"generatedAt":"2026-12-23T12:00:00Z","partialSource":True}
-        candidate,applied=compile_overlay(prior,sel,rows,receipt)
-        ledger={"sources":[{"id":SOURCE_ID,"countries":["FR"],"disposition":"runtime_reference_without_current_receipt"},{"id":"unrelated","served":{"state":"accepted"}}]}
-        registry={"sources":[{"id":SOURCE_ID,"adapter":"direct-offer-json","path":"../"+OFFERS,"countries":["FR"],"active":True}]}
-        report={"decision":"qualified","publication":False,"candidateSha256":sha(dump(candidate)),"pdcCount":1,"stationScopes":1,"counts":counts}
-        with tempfile.TemporaryDirectory() as td:
-            root=pathlib.Path(td)
-            for name,obj in ((OFFERS,prior),(RENEWALS,ledger),(REGISTRY,registry)):
-                (root/name).parent.mkdir(parents=True,exist_ok=True);(root/name).write_bytes(dump(obj))
-            before={"files":{name:sha((root/name).read_bytes()) for name in (OFFERS,RENEWALS,REGISTRY)}}
-            after=copy.deepcopy(before); apply_candidate(root,after,copy.deepcopy(ledger),receipt,candidate,report)
-            self.assertEqual(after["files"][REGISTRY],before["files"][REGISTRY])
-            retained_bytes={n:(root/n).read_bytes() for n in (OFFERS,RENEWALS,REGISTRY)}
-            current_ledger=json.loads(retained_bytes[RENEWALS])
-            self.assertEqual(current_ledger["sources"][1],ledger["sources"][1])
-            self.assertEqual(current_ledger["sources"][0]["served"]["derived"]["policy"],SCOPE_MARKER)
-            # Simulate another older global build on the same supported route.
-            for name,obj in ((OFFERS,prior),(RENEWALS,{"sources":[ledger["sources"][0],{"id":"unrelated","served":{"state":"newer"}}]})):
-                (root/name).write_bytes(dump(obj));before["files"][name]=sha(dump(obj))
-            result=retain(root,after["files"],before["files"],retained_bytes.__getitem__)
-            self.assertEqual(set(result),{OFFERS,RENEWALS})
-            self.assertEqual((root/OFFERS).read_bytes(),retained_bytes[OFFERS])
-            node=json.loads((root/RENEWALS).read_bytes())
-            self.assertEqual(node["sources"][0],current_ledger["sources"][0])
-            self.assertEqual(node["sources"][1]["served"]["state"],"newer")
-if __name__=="__main__":unittest.main()
+    def test_prices_of_electra_connectors_only(self):
+        rows, offers, _ = world()
+        chosen, counts = d.select_scopes(offers, rows)
+        self.assertEqual([(r["station"], r["kind"], r["pdcs"], r["byStation"]) for r in chosen], [("FRX1", "AC", ["FR*ELC*EA1", "FRELCEA2"], ["FRELCEA2"]), ("FRX1", "DC", ["FRELCED1", "FRELCED2"], ["FRELCED2"])])
+        self.assertEqual(counts, {"read": 2, "same station and kind": 2, "not one connector of an Electra station": 2})
+
+    def test_two_prices_of_one_kind_are_never_extended(self):
+        rows, _, _ = world()
+        rows[0][8][1][6].append("FRELCED3")
+        chosen, _ = d.select_scopes([platform("t", ["FRELCED1"], pricing(.54)), platform("v", ["FRELCED2"], pricing(.49))], rows)
+        self.assertEqual(sorted((r["pdcs"], r["byStation"]) for r in chosen), [(["FRELCED1"], []), (["FRELCED2"], [])])
+
+    def test_connector_registered_twice_gets_nothing(self):
+        rows, offers, _ = world()
+        rows[1][8][1][6].append("FRELCED1")
+        chosen, _ = d.select_scopes(offers, rows)
+        self.assertEqual([(r["station"], r["kind"]) for r in chosen], [("FRX1", "AC")])
+
+    def test_former_prices_keep_the_other_connectors(self):
+        rows, offers, prior = world()
+        prior["offers"][0]["evseIds"] = ["FRELCED1", "FRELCED2", "FRGONE"]
+        prior["directOffers"] = copy.deepcopy(prior["offers"])
+        before = copy.deepcopy(prior)
+        chosen, _ = d.select_scopes(offers, rows)
+        made = d.compile_overlay(prior, chosen, rows, {"artifactId": 9})
+        self.assertEqual(prior, before)
+        by = {o["id"]: o for o in made["offers"]}
+        self.assertEqual(by["electra-direct-exact:FRX1:t0"]["evseIds"], ["FRGONE"])
+        self.assertEqual(by["electra-direct-exact:FRX2:t0"], before["offers"][1])
+        # Two former grids at one station: the one that bills congestion belongs to the fast chargers.
+        self.assertEqual((by["electra-direct-exact:FRX3:slow"]["connectorKinds"], by["electra-direct-exact:FRX3:fast"]["connectorKinds"]), (["AC"], ["DC"]))
+        fresh = by["electra-direct-exact:FRX1:t:dc:0a650b39"]
+        self.assertEqual((fresh["pricing"], fresh["evseIds"], fresh["connectorKinds"], fresh["operatorIds"]), (pricing(.54, True), ["FRELCED1", "FRELCED2"], ["DC"], ["electra"]))
+        self.assertEqual((fresh["metadata"]["collectedAt"], fresh["metadata"]["pricedByStationAndKind"]), (READ, ["FRELCED2"]))
+        self.assertNotIn("electraDirectCongestionUnverified", fresh["metadata"])
+        # A later run replaces its own offers instead of adding to them.
+        self.assertEqual(d.compile_overlay(made, chosen, rows, {"artifactId": 9})["offers"], made["offers"])
+
+    def test_publication_and_next_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            files = tree(root, *world())
+            done, report = run(root)
+            self.assertEqual((report["decision"], report["publication"], report["pdcCount"], report["stationScopes"]), ("qualified", False, 4, 2), done.stderr)
+            self.assertEqual({n: (root / n).read_bytes() for n in files}, files)
+            self.assertEqual(run(root, "--apply")[1]["decision"], "applied")
+            manifest = json.loads((root / "data-manifest.json").read_bytes())
+            self.assertEqual({n for n in files if manifest["files"][n] != d.sha(files[n])}, {d.OFFERS, d.RENEWALS})
+            sources = json.loads((root / d.RENEWALS).read_bytes())["sources"]
+            self.assertEqual(sources[1], {"id": "unrelated", "served": {"state": "accepted"}})
+            self.assertEqual((sources[0]["served"]["derived"]["policy"], sources[0]["served"]["artifactId"]), (d.SCOPE_MARKER, 9))
+            sign(root, manifest)
+            self.assertEqual(run(root)[1]["decision"], "already_processed")
+            # A reading that lost most prices stops there.
+            rows, offers, _ = world()
+            body = gzip.compress(d.dump({"emspOffers": offers[1:]}))
+            (root / d.PLATFORM / "t_1.json.gz").write_bytes(body)
+            index = {**json.loads(files[d.INDEX]), "changed": True}
+            (root / d.INDEX).write_bytes(d.dump(index))
+            manifest["files"].update({d.PLATFORM + "t_1.json.gz": d.sha(body), d.INDEX: d.sha(d.dump(index))})
+            sign(root, manifest)
+            done, _ = run(root)
+            self.assertIn("far fewer prices", done.stderr)
+
+    def test_altered_input_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            tree(root, *world())
+            (root / d.STATIC).write_bytes(gzip.compress(b"[]"))
+            self.assertIn("signed object differs", run(root)[0].stderr)
+
+    def test_global_build_keeps_the_served_prices(self):
+        for policy in ("v1", "v2"):
+            with tempfile.TemporaryDirectory() as folder:
+                root = pathlib.Path(folder)
+                rows, offers, prior = world()
+                files = tree(root, rows, offers, prior)
+                run(root, "--apply")
+                served = {n: (root / n).read_bytes() for n in (d.OFFERS, d.RENEWALS, d.REGISTRY)}
+                ledger = json.loads(served[d.RENEWALS])
+                ledger["sources"][0]["served"]["derived"]["policy"] = d.SCOPE_FAMILY + policy
+                served[d.RENEWALS] = d.dump(ledger)
+                signed = {n: d.sha(b) for n, b in served.items()}
+                # The global build comes with the former prices and a newer line for another source.
+                incoming = {"sources": [json.loads(files[d.RENEWALS])["sources"][0], {"id": "unrelated", "served": {"state": "newer"}}]}
+                (root / d.OFFERS).write_bytes(files[d.OFFERS])
+                (root / d.RENEWALS).write_bytes(d.dump(incoming))
+                candidate = {n: d.sha((root / n).read_bytes()) for n in served}
+                self.assertEqual(set(retain(root, signed, candidate, served.__getitem__)), {d.OFFERS, d.RENEWALS})
+                self.assertEqual((root / d.OFFERS).read_bytes(), served[d.OFFERS])
+                kept = json.loads((root / d.RENEWALS).read_bytes())["sources"]
+                self.assertEqual((kept[0], kept[1]["served"]["state"]), (ledger["sources"][0], "newer"))
+
+
+if __name__ == "__main__":
+    unittest.main()

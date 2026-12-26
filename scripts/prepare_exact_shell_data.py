@@ -50,6 +50,11 @@ REVIEWED_ENGINE_RELEASES=({
 },{
  "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
   "b9d4a4fb8486d892392697cc48b3f35868bf46e176edf3c8f2a060b4aaaa9662","a61570bb390e23f8b5169ed55e20fecfe30323d64266f9e0d3cd1dfe64d38624"),
+},{
+ "runtime/assets/v9/session-engine.js":("runtime-overrides/assets/v9/session-engine.js",
+  "90500b6a1329223be6f0dd6e35baa13ac4e3f7ec377bc7fbc0936548005c3c4f","c4801c411dadfe0f9b4a271f5d1818c08c020205c4c26878b6da4d175f301661"),
+ "runtime/assets/v9/adapters/uk-open-feeds.js":("runtime-overrides/assets/v9/adapters/uk-open-feeds.js",
+  "7e7e1ad144b374844522f5d34f7c294c0a609099cc232eccac82eb627113ae42","e27da4184e13854a7c50dbdaff12fec3ac9dd88a5e8e31ca80b8a74ae58e8681"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]

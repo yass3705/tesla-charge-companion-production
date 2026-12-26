@@ -14,7 +14,7 @@ from electra_links import RULES, Links, by_order, by_use, energy, explained, fam
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from verified_time_fees import KINDS, catalogue, exact_grid, exact_pricing, schedule
 
-POLICY = "electra_latest_national_v4"
+POLICY = "electra_latest_national_v5"
 LINKED = "linked_irve_station"
 MARK = "latestNationalReceipt"
 SOURCE, PARTIAL = "FR:electra_platform", "tcc-v9-electra-partial-review"
@@ -125,6 +125,11 @@ def limits(tariff):
     return (max(a for a, _ in ranges), min(b for _, b in ranges)) if ranges else None
 
 
+def congested(tariff):
+    """The tariff bills congestion, which Electra does on its fast chargers only."""
+    return any(c.get("type") == "CONGESTION_TIME" and (c.get("price") or 0) > 0 for e in tariff.get("elements") or [] for c in e.get("priceComponents") or [])
+
+
 def attribute(place, profiles, kinds):
     """profile -> (tariff, proof) for each kind and power of connector present at the location."""
     groups = {}
@@ -134,6 +139,10 @@ def attribute(place, profiles, kinds):
         only = next(iter(groups.values()))[0]
         return {p: (only, "single_tariff") for p in {*profiles, None}}
     out = {}
+    if cpo(place) == "Electra" and len(groups) == 2:
+        fast, slow = sorted((g[0] for g in groups.values()), key=congested, reverse=True)
+        if congested(fast) and not congested(slow):
+            return {p: (fast if p[0] == "DC" else slow, "congestion_fee_on_fast_chargers_only") for p in profiles if p}
     bounds = {c: limits(g[0]) for c, g in groups.items()}
     if groups and all(bounds.values()):
         for p in {p for p in profiles if p}:

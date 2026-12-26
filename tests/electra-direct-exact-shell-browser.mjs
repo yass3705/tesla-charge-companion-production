@@ -101,24 +101,24 @@ async function open(country,lat,lon,width,overlay,baseline=false){
         const direct=q[id].find(x=>x.label==='Direct'),smart=q[id].find(x=>x.label.includes('Electra+ Smart'));
         assert.equal(direct?.state,'priced');assert.equal(smart?.state,'priced');
         assert.ok(Math.abs(Number(direct.total)-24.3)<.005,JSON.stringify(direct));assert.ok(Math.abs(Number(smart.total)-15.3)<.005,JSON.stringify(smart));
-        assert.match(direct.text,/Frais de congestion non vérifiés/);
+        assert.doesNotMatch(direct.text,/Frais de congestion non vérifiés/);
       }
-      await page.locator('#simTarget').fill('90');
+      await page.locator('#simTarget').fill('95');
       await page.evaluate(async()=>{await window.compare();});
       const held=await witness();
       for(const id of ['FRELCE2EV6','FRELCE85DQ']){
         const d=held[id]?.find(x=>x.label==='Direct');
-        assert.notEqual(d?.state,'priced');assert.match(d?.text||'',/Frais de congestion non vérifiés/);
+        assert.equal(d?.state,'priced');assert.ok(Number(d.total)>30.375+.005,'possible congestion fee counted above 80 %');
       }
       const global=page.locator('#v9GlobalCongestion');
       assert.ok(await global.isVisible());await global.uncheck();
       await page.waitForFunction(()=>{
         const point=[...document.querySelectorAll('#results .v9-pdc-detail')].find(el=>el.querySelector('summary')?.textContent.includes('FRELCE2EV6'));
-        return point?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9TariffState==='priced';
+        return Math.abs(Number(point?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9EffectiveTotal)-30.375)<.005;
       },null,{timeout:60000});
       const excluded=await witness();
-      assert.ok(Math.abs(Number(excluded.FRELCE2EV6.find(x=>x.label==='Direct').total)-28.35)<.005);
-      result.actualDirect=24.3;result.actualSmart=15.3;result.heldAbove80=true;result.explicitCongestionExclusion=true;
+      assert.ok(Math.abs(Number(excluded.FRELCE2EV6.find(x=>x.label==='Direct').total)-30.375)<.005);
+      result.actualDirect=24.3;result.actualSmart=15.3;result.congestionAbove80=Number(held.FRELCE2EV6.find(x=>x.label==='Direct').total);result.explicitCongestionExclusion=true;
     }
     console.log('Verified exact shell browser case',country,width,JSON.stringify(result));
     return result;

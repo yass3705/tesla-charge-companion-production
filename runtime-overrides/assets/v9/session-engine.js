@@ -175,6 +175,86 @@
     return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:text(offer?.id||offer?.offerId),currency:offer?.currency||'EUR',matchedRule:rule,segmented:true,energyTimelineApplied:true,timeZone};
   }
 
+  // A stay across two published windows, when the tariff also has rounding steps, a fixed fee or fees after the charge.
+  // The published elements are then read in order over the whole stay: each minute and each kWh at the price of its
+  // moment, the fixed fee once, and the started step once, at the last price used (OCPI 2.2.1, step_size).
+  const ACROSS_WINDOWS=new Set(['tariff_window_crossing_unsupported_components','ocpi_post_charge_cross_window_requires_independent_segmentation']);
+  // "00:00-07:59" then "08:00-23:59", or "20:00-23:00" then "23:01-19:59": the source leaves out one minute.
+  function closedMinutes(rules){
+    const minute=value=>{const m=/^(\d{2}):(\d{2})$/u.exec(text(value));return m?(+m[1]*60+ +m[2])%1440:null;};
+    const clock=value=>text(Math.floor(value/60)).padStart(2,'0')+':'+text(value%60).padStart(2,'0');
+    const timed=rules.filter(rule=>rule.scope!=='allDay'),starts=new Set(timed.map(rule=>minute(rule.start))),ends=new Set(timed.map(rule=>minute(rule.end)));
+    return rules.map(rule=>{
+      if(rule.scope==='allDay')return rule;
+      const start=minute(rule.start),end=minute(rule.end),out={...rule};
+      if(end%60===59&&starts.has((end+1)%1440)&&!starts.has(end))out.end=end===1439?'24:00':clock(end+1);
+      if(start%60===1&&ends.has(start-1)&&!starts.has(start-1))out.start=clock(start-1);
+      return out;
+    });
+  }
+  const TIME_KINDS=[['energyStepWh',0,'ENERGY',['pricePerKwh']],['chargingTimeStepSeconds',2,'TIME',['chargePerMinute','chargingTimePerMinuteEur']],['parkingTimeStepSeconds',3,'PARKING_TIME',['idlePerMinute']]];
+  function evaluateAcrossWindows(offer,session,failure){
+    const pricing=offer?.pricing||{};
+    if(failure?.reason==='post_charge_rate_boundary_within_started_minute'){
+      // Fees per started minute: a minute is due at the rate of the clock minute in which it starts.
+      const charging=num(session.chargingMinutes),start=Date.parse(session.startAt);
+      const from=session.postChargeStartAt?Date.parse(session.postChargeStartAt):charging==null?NaN:start+charging*60000;
+      return Number.isFinite(from)?PricingEngine.evaluateOffer(offer,{...session,postChargeStartAt:new Date(Math.floor(from/60000)*60000).toISOString()}):null;
+    }
+    if(failure?.reason==='no_matching_time_rule'&&pricing.type==='rules'&&Array.isArray(pricing.rules)){
+      const rules=closedMinutes(pricing.rules);if(JSON.stringify(rules)===JSON.stringify(pricing.rules))return null;
+      const closed={...offer,pricing:{...pricing,rules}},quote=PricingEngine.evaluateOffer(closed,session);
+      return quote.complete?quote:evaluateAcrossWindows(closed,session,quote);
+    }
+    // Quarter hours of connection, billed when they start (Belib'): each one at the price of its first minute.
+    if(ACROSS_WINDOWS.has(failure?.reason)&&pricing.type==='rules'&&pricing.rules?.some(rule=>num(rule.connectedTimeBlockEur)>0)){
+      const size=new Set(pricing.rules.filter(rule=>num(rule.connectedTimeBlockEur)>0).map(rule=>rule.connectedTimeBlockRounding==='started_block'?num(rule.connectedTimeBlockMinutes):null)),[block]=size;
+      const duration=num(session.durationMinutes),limit=num(pricing.longConnectionFee?.thresholdMinutes),timeZone=PricingEngine.offerTimeZone(offer,session);
+      if(size.size!==1||!(block>0)||!(duration>0)||duration>10080||pricing.longConnectionFee&&!(duration<=limit)||pricing.minimumTotalEur>0||pricing.maximumTotalEur>0)return null;
+      const plain=pricing.rules.map(({connectedTimeBlockEur,connectedTimeBlockMinutes,connectedTimeBlockRounding,connectedTimeComponentEur,...rule})=>rule);
+      if(pricing.rules.some(rule=>num(rule.connectedTimeComponentEur)>0))return null;
+      const {longConnectionFee,...terms}=pricing;
+      const base=evaluateAcrossWindows({...offer,pricing:{...terms,rules:plain}},session,failure);if(!base?.complete)return null;
+      const blocks=Math.ceil(duration/block-1e-9);let fee=0,paid=0;
+      for(let i=0;i<blocks;i++){
+        const rule=PricingEngine.matchingRule(pricing,addMinutes(session.startAt,i*block),timeZone);if(!rule)return null;
+        const price=num(rule.connectedTimeBlockEur)??0;fee+=price;if(price>0)paid++;
+      }
+      return{...base,totalEur:money(base.totalEur+fee),components:{...base.components,connectedTimeBlocks:{blocks:paid,blockMinutes:block,costEur:money(fee)}}};
+    }
+    if(!ACROSS_WINDOWS.has(failure?.reason)||!Array.isArray(pricing.type==='rules'?pricing.rules:pricing.componentGroups))return null;
+    const steps=[new Set(),new Set(),new Set(),new Set()];let marked=false,refused=false;
+    const convert=rule=>{
+      const out={...rule},bands=[...(rule.ocpiDurationBands||[])];
+      const whole=num(rule.connectedTimePerMinuteEur)??0,after=num(rule.connectedTimePerMinuteAfterFreeEur)??0,free=num(rule.connectedTimeFreeMinutes)??0;
+      if(whole>0||after>0){
+        // Plugged-in time is due during and after the charge alike.
+        if(num(rule.chargePerMinute)>0||num(rule.chargingTimePerMinuteEur)>0||num(rule.idlePerMinute)>0||bands.length||!(free>=0))refused=true;
+        out.chargePerMinute=out.idlePerMinute=free>0?whole:whole+after;
+        if(free>0&&after>0)bands.push(['TIME',free*60,null,whole+after],['PARKING_TIME',free*60,null,whole+after]);
+      }
+      for(const key of ['connectedTimePerMinuteEur','connectedTimePerMinuteAfterFreeEur','connectedTimeFreeMinutes'])delete out[key];
+      for(const [field,kind,name,prices] of TIME_KINDS){
+        const price=Math.max(0,...prices.map(key=>num(out[key])??0)),step=num(out[field]);
+        if(step>1&&(price>0||bands.some(band=>band?.[0]===name&&band[3]>0)))steps[kind].add(step);
+        delete out[field];
+        // The ordered reading starts from a duration limit: this one, from the first minute, changes nothing.
+        if(!marked&&price>0&&!bands.some(band=>band?.[0]===name)){marked=true;bands.push([name,0,null,price]);}
+      }
+      return{...out,...(bands.length?{ocpiDurationBands:bands}:{})};
+    };
+    const converted=pricing.type==='rules'?{...pricing,rules:closedMinutes(pricing.rules).map(convert)}
+      :{...pricing,componentGroups:pricing.componentGroups.map(group=>({...group,rules:closedMinutes(group.rules||[]).map(convert)}))};
+    if(refused||steps.some(values=>values.size>1))return null;
+    const grid=PricingEngine.elapsedGrid({...offer,pricing:converted},session);if(!grid)return null;
+    const rounded=steps.map(values=>[...values][0]||0);
+    // Charging time followed by another paid time is not rounded.
+    if((num(session.postChargeMinutes)??0)>0&&grid.grid.some(row=>row[0]===3&&row[1]>0))rounded[2]=0;
+    return PricingEngine.evaluateExactGrid(offer,session,grid.timeZone,{...grid,steps:rounded});
+  }
+
+  // Countries with a single legal time.
+  const ONE_CLOCK={IT:'Europe/Rome',DE:'Europe/Berlin',CH:'Europe/Zurich',BE:'Europe/Brussels',GB:'Europe/London',MA:'Africa/Casablanca'};
   function congestionRules(pricing={}){
     const groups=Array.isArray(pricing.componentGroups)?pricing.componentGroups:[],all=[
       ...(Array.isArray(pricing.rules)?pricing.rules:[]),
@@ -197,7 +277,7 @@
     const fxRates=options.fxRates||session.fxRates||{};
     const effectiveSession=stationSession(station,session,options),km=recoveredKm(session),evaluations=[];
     const mainlandFrance=station?.countryCode==='FR'&&station.latitude>=41&&station.latitude<52&&station.longitude>=-6&&station.longitude<10;
-    effectiveSession.stationTimeZone=station?.timeZone||station?.metadata?.timeZone||(mainlandFrance?'Europe/Paris':null)||effectiveSession.stationTimeZone||null;
+    effectiveSession.stationTimeZone=station?.timeZone||station?.metadata?.timeZone||(mainlandFrance?'Europe/Paris':null)||ONE_CLOCK[text(station?.countryCode).toUpperCase()]||effectiveSession.stationTimeZone||null;
     if(num(effectiveSession.powerKw)==null&&chargingPowerKw!=null)effectiveSession.powerKw=chargingPowerKw;
 
     for(const {offer,profile,exact} of offerPairs){
@@ -211,13 +291,15 @@
       const locked=validity.complete&&!deferred?evaluateSessionStartLockedOffer(offer,currentSession):null;
       const timeline=validity.complete&&!locked&&!deferred?evaluateTimelineOffer(offer,currentSession):null;
       const feeRules=congestionRules(offer?.pricing);
-      const result=validity.complete===false
+      const quoted=validity.complete===false
         ?validity
         :unknownPostCharge&&postChargeMinutes>0
         ?{complete:false,reason:'post_charge_fee_unknown_for_station',offerId:text(offer.id||offer.offerId),postChargeMinutes}
         :feeRules.length
         ?PricingEngine.evaluateOffer(offer,{...currentSession,includeCongestionFees:true})
         :(locked||timeline||PricingEngine.evaluateOffer(offer,currentSession));
+      const across=quoted.complete===false&&!feeRules.length?evaluateAcrossWindows(offer,currentSession,quoted):null;
+      const result=across?.complete?across:quoted;
       const withoutCongestion=feeRules.length&&validity.complete!==false
         ?PricingEngine.evaluateOffer(offer,{...currentSession,includeCongestionFees:false}):null;
       const currency=text(result.currency||offer.currency||'EUR').toUpperCase();
@@ -236,7 +318,7 @@
       const totalWithoutCongestion=withoutCongestion?.complete&&comparable?money(withoutCongestion.totalEur*rate):null;
       const congestionMinutes=feeRules.length?PricingEngine.congestionBillableMinutes(currentSession,num(feeRules[0]?.congestionStartSoc)??80):null;
       let postChargeScenario=null;
-      if(exact&&unknownPostCharge&&postChargeMinutes>0&&validity.complete&&!pricingWarning){
+      if(unknownPostCharge&&postChargeMinutes>0&&validity.complete&&!pricingWarning){
         const minutes=num(currentSession.chargingMinutes);
         const quote=minutes>0?PricingEngine.evaluateOffer(offer,{...currentSession,durationMinutes:minutes,postChargeMinutes:0}):null;
         if(quote?.complete&&quote.totalEur>0)postChargeScenario={base:quote.totalEur,currency,postChargeMinutes,canEnterRate:true};
@@ -294,5 +376,5 @@
     const fee=state.include?Math.max(0,context.postChargeMinutes-grace)*rate:0;
     return{complete:true,currency:context.currency,total:money(context.base+fee),postCharge:money(fee)};
   }
-  return{simulatePostChargeScenario,evaluateStation,evaluateArea,recoveredKm,fxRate,stationSession,evaluateOfferValidity,evaluateSessionStartLockedOffer,evaluateTimelineOffer,timelineEnergy,stationChargingProfile,stationChargingKind,offerMatchesChargingKind,connectorKind,connectorUsable};
+  return{simulatePostChargeScenario,evaluateAcrossWindows,evaluateStation,evaluateArea,recoveredKm,fxRate,stationSession,evaluateOfferValidity,evaluateSessionStartLockedOffer,evaluateTimelineOffer,timelineEnergy,stationChargingProfile,stationChargingKind,offerMatchesChargingKind,connectorKind,connectorUsable};
 });

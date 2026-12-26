@@ -97,14 +97,15 @@ async function checkSourceBoundFrance(browser){
   assert.deepEqual([...new Set(after.rows.flatMap(s=>s.points.map(norm)))].sort(),pointIds);
   assert.equal(after.map.length,1);
   assert.ok(after.map[0].key.startsWith('FR|proof:'));
-  assert.equal(after.map[0].ids.length,ids.length);
+  assert.ok(ids.every(id=>after.map[0].ids.some(x=>x.endsWith(id))));
   assert.equal(after.cards.includes(pointIds.length),true);
   assert.equal(after.cards.length,1);
   assert.equal(after.overflow,false);
   const priorTotals=before.map.map(r=>r.total).filter(x=>x!=null);
   if(priorTotals.length)assert.equal(after.map[0].total,Math.min(...priorTotals));
     console.log('Exact 390px France proof replay',JSON.stringify({name:target.site[0],sourceRows:ids.length,points:pointIds.length,beforeCards:before.cards.length,afterCards:after.cards.length,beforeMap:before.map.length,afterMap:after.map.length,retainedPriceLanes:after.rows.reduce((n,r)=>n+r.offers.length,0),proofReads:after.proofReads}));
-    reduced+=Math.max(0,before.cards.length-after.cards.length);
+    // The same address, operator and place may already have grouped them without this proof.
+    reduced+=Math.max(0,ids.length-after.cards.length);
     if(reduced)break;
   }
   assert.ok(reduced>0,'at least one exact real site loses a duplicate card, not only a technical grouping key');
@@ -211,7 +212,7 @@ async function checkReviewedItalyInventory(page){
         const shownIds=[...new Set(shown.flatMap(getIds))].sort();
         const sameLabel=all.filter(el=>el.textContent.toLowerCase().includes(name.toLowerCase())).length;
         return {sourceStations:stations.map(s=>s.id),points,cardPoints:cards.map(c=>c.pointCount),rendered:shown.length,shownIds,sameLabel,
-          distinct:(distinct||[]).filter(id=>all.some(el=>el.dataset.v9StationId?.endsWith(id)&&!getIds(el).some(key=>exact.has(key)))),
+          distinct:(distinct||[]).filter(id=>all.some(el=>getIds(el).some(key=>key.endsWith(id))&&!getIds(el).some(key=>exact.has(key)))),
           width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth};
       },fixture);
       console.log('Exact 390px Italian inventory replay',JSON.stringify({name:fixture.name,...proof}));
@@ -289,12 +290,16 @@ async function checkFreshBois(page){
   const sourceBytes=await bytes(sourcePath);
   const receipts=JSON.parse(await bytes('snapshot-inputs/source-renewals.json'));
   const r=receipts.sources.find(x=>x.id==='france-electra-direct-exact').served;
-  assert.equal(r.artifactId,17670985073);
-  assert.equal(r.archiveSha256,'77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6');
-  assert.equal(r.derived.policy,'electra_direct_energy_scope_v1');
+  // v1: energy price only, the congestion fee is unknown. v2: the whole price of the last Electra reading.
+  const whole=r.derived.policy==='electra_direct_energy_scope_v2';
+  if(!whole){
+    assert.equal(r.artifactId,17670985073);
+    assert.equal(r.archiveSha256,'77cd881c2465a4504a2decc58954338166be5109c07a4e2d6f7c44c5645ac5f6');
+    assert.equal(r.derived.policy,'electra_direct_energy_scope_v1');
+  }
   assert.equal(r.files[sourcePath],sha(sourceBytes));
   const offers=JSON.parse(sourceBytes).offers;
-  const exact=offers.filter(o=>o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0')&&o.evseIds?.includes('FRELCE2EV6'));
+  const exact=offers.filter(o=>(whole?o.metadata?.scopePolicy===r.derived.policy:o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0'))&&o.evseIds?.includes('FRELCE2EV6'));
   assert.ok(exact.length>0,'verified exact Bois PDC scope missing');
   assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
@@ -318,19 +323,26 @@ async function checkFreshBois(page){
       const q=quotes[id].find(x=>x.label===label);
       assert.equal(q?.state,'priced');
       assert.ok(Math.abs(q.total-kwh*rate)<.005,JSON.stringify(q));
-      assert.match(q.text,/Frais de congestion non vérifiés/);
+      assert.equal(/Frais de congestion non vérifiés/.test(q.text),!whole);
     }
     const emsp=quotes[id].find(x=>x.label==='Electra');
     assert.ok(Math.abs(emsp.total-kwh*.49)<.005,JSON.stringify(emsp));
   }
-  await page.locator('#simTarget').fill('90');
+  await page.locator('#simTarget').fill('95');
   await page.evaluate(async()=>{await window.compare();});
   const direct=page.locator('.v9-pdc-detail').filter({hasText:'FRELCE2EV6'}).locator('[data-v9-lane-label="Direct"]').first();
-  assert.notEqual(await direct.getAttribute('data-v9-tariff-state'),'priced');
-  assert.match(await direct.textContent(),/Frais de congestion non vérifiés/);
+  const above=+await direct.getAttribute('data-v9-effective-total');
+  if(whole)assert.ok(above>0,'the whole price holds above 80 %');
+  else{
+    assert.notEqual(await direct.getAttribute('data-v9-tariff-state'),'priced');
+    assert.match(await direct.textContent(),/Frais de congestion non vérifiés/);
+  }
   const global=page.locator('#v9GlobalCongestion');
   await global.uncheck();
-  await page.waitForFunction(()=>[...document.querySelectorAll('.v9-pdc-detail')].find(e=>e.querySelector('summary')?.textContent.includes('FRELCE2EV6'))?.querySelector('[data-v9-lane-label="Direct"]')?.dataset.v9TariffState==='priced');
+  await page.waitForFunction(over=>{
+    const lane=[...document.querySelectorAll('.v9-pdc-detail')].find(e=>e.querySelector('summary')?.textContent.includes('FRELCE2EV6'))?.querySelector('[data-v9-lane-label="Direct"]');
+    return lane?.dataset.v9TariffState==='priced'&&(!over||+lane.dataset.v9EffectiveTotal<over);
+  },whole&&above);
   await global.check();
   await page.evaluate(()=>window.TCCV9ProductionShell.saveSelectedSubscriptions(window,[]));
   await page.locator('#simTarget').fill('80');
