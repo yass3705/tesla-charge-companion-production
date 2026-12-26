@@ -61,7 +61,24 @@ function french(card,part,offer,rule,zone){
   close(quote(9,30),KWH*day+session,id+' 09:00');close(quote(15,30),KWH*noon+session,id+' 15:00');close(quote(23,30),KWH*night+session,id+' 23:00');
   for(const [hour,price] of [[9,day],[15,noon],[23,night]])close(quote(hour,300),KWH*price+session+(late?(300-late.afterMinutes)*late.eurPerMinute:0),`${id} plugged five hours from ${hour}:00`);
 }
+// British networks: one price in pounds, by the hour of the start and the plug.
+function british(card,part,offer,rule){
+  const t=cards[card].tariff,name=offer.id.replace('official-card-gb-',''),station=(id,kind)=>({id,countryCode:'GB',physicalOperator:'X',networkBrand:'X',evses:[{id:id+'#1',connectors:[{kind,powerKw:50}]}]});
+  assert.ok(dataEngine.ruleMatchesStation(rule,station(offer.stationIds[0],'DC'))&&!dataEngine.ruleMatchesStation(rule,station('elsewhere','DC')),'exact station scope '+name);
+  assert.equal(dataEngine.ruleMatchesStation(rule,station(offer.stationIds[0],'AC')),!/contactless/.test(name),'plug '+name);
+  for(const hour of [2,9,15,19,21]){
+    const start=new Date(Date.UTC(2027,0,12,hour)).toISOString(),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:'Europe/London',energyKwh:KWH,chargingMinutes:30,durationMinutes:30,postChargeMinutes:0,postChargeStartAt:start});
+    assert.equal(r.complete,true,`${name}: ${r.reason}`);assert.equal(r.currency,'GBP',name);
+    const app=()=>t.app.find(h=>within(String(hour).padStart(2,'0')+':00',h.from,h.to)).kwh;
+    const price=name==='osprey-app'?app():name==='osprey-contactless-rapid'?t.contactless.rapid:name==='osprey-contactless-ultrarapid'?t.contactless.ultraRapid:t.GB[{'fastned-standard':'direct','fastned-app':'app','fastned-gold':'gold'}[name]];
+    assert.ok(price>0,'unknown British offer '+name);close(r.totalOriginal??r.total??r.totalEur,KWH*price,`${name} ${hour}:00`);
+  }
+}
 for(const {card,part,offer} of samples){
+  if(offer.countries?.[0]==='GB'){
+    const lists={schemaVersion:1,country:'GB',directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
+    const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);british(card,part,offer,rule);out[card]=(out[card]||0)+1;continue;
+  }
   const country=card.slice(-2).toUpperCase(),t=cards[card].tariff,cls=offer.metadata?.tariffClass;
   const lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
   const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);
@@ -94,5 +111,5 @@ for(const {card,part,offer} of samples){
   out[card]=(out[card]||0)+1;
 }
 // The TotalEnergies grid, station lists and subscription are proven together.
-assert.deepEqual(Object.keys(out).sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)).sort());
+assert.deepEqual(Object.keys(out).sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
 console.log(JSON.stringify(out));

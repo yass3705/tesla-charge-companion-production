@@ -468,11 +468,19 @@ def station_only_result(name, party, rows, filename, blob, reason):
 
 
 def osprey(data, filename, blob):
-    rows = [station_only_row(x["id"], "Osprey Charging", x["coordinates"]["latitude"],
-                             x["coordinates"]["longitude"], "OSP", "Osprey Charging", x.get("address", ""))
-            for x in data["locations"]]
-    return station_only_result("Osprey Charging", "OSP", rows, filename, blob,
-                               "public map groups connectors by count/type without stable connector or EVSE identities")
+    rows = []
+    for x in data["locations"]:
+        rows.append(station_only_row(x["id"], "Osprey Charging", x["coordinates"]["latitude"],
+                                     x["coordinates"]["longitude"], "OSP", "Osprey Charging", x.get("address", "")))
+        for number, raw in enumerate(x["evses"], 1):
+            # The map gives the type and the power of each point, but no code: its place in the list names it.
+            point = f"{x['id']}#{number}"
+            rows[-1]["evses"].append({"evse_id": point, "status": "UNKNOWN", "connectors": [{
+                "id": f"{point}-{index}", "standard": c["standard"], "power_type": "AC" if c["standard"] == "IEC_62196_T2" else "DC",
+                "max_electric_power": c["maxElectricPower"], "tariff_ids": []} for index, c in enumerate(raw["connectors"], 1)]})
+    result = source("Osprey Charging", "OSP", rows, [], filename, blob)
+    result["sourceAudit"]["identityBasis"] = "place of the point in the operator's public map: it publishes no EVSE code"
+    return result
 
 
 def fastned(data, filename, blob):
@@ -482,8 +490,16 @@ def fastned(data, filename, blob):
             raise AssertionError("Fastned: outside-GB location")
         rows.append(station_only_row(x["stationId"], x["name"], x["latitude"], x["longitude"],
                                      "FAS", "Fastned", x.get("address", ""), x.get("postalCode", "")))
-    return station_only_result("Fastned", "FAS", rows, filename, blob,
-                               "location page reports charging-point count and network rates, not exact connector identities")
+        if "CCS" not in x["connectorTypes"] or not 0 < x["chargingPoints"] <= 60:
+            raise AssertionError("Fastned: station without rapid points")
+        for number in range(1, x["chargingPoints"] + 1):
+            # The station page gives the number of points and the power of the station, not each code.
+            point = f"{x['stationId']}#{number}"
+            rows[-1]["evses"].append({"evse_id": point, "status": "UNKNOWN", "connectors": [{
+                "id": point + "-1", "standard": "IEC_62196_T2_COMBO", "power_type": "DC", "max_electric_power": x["maxPowerKw"], "tariff_ids": []}]})
+    result = source("Fastned", "FAS", rows, [], filename, blob)
+    result["sourceAudit"]["identityBasis"] = "number of points and maximum power of the station page: it publishes no EVSE code"
+    return result
 
 
 def roam(data, filename, blob):

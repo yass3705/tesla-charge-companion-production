@@ -5,6 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, str(ROOT / "tests"))
 import french_official_cards as f
 import stage_official_cards as c
+import uk_official_cards as uk
+import test_uk_official_cards as british
 import test_official_cards as base
 from fr_latest_direct_sources import Register
 from retain_official_cards import retain
@@ -131,14 +133,16 @@ class French(unittest.TestCase):
             c.engine_check({c.FR: main, c.IZIVIA: izivia}, cards())
 
     def test_publication_then_global_rebuild(self):
-        every = {**base.cards(), **cards()}
+        every = {**base.cards(), **cards(), **british.cards()}
+        every["fastned_fr"]["tariff"] = {**TARIFFS["fastned_fr"], **british.cards()["fastned_fr"]["tariff"]}
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
 
             def tree():
                 files = base.Cards().tree(root)
                 old = json.loads(files[c.RENEWALS])
-                files.update({c.FR: encode(MAIN), c.IZIVIA: encode(IZIVIA), c.FR_STATIC: gzip.compress(json.dumps(STATIC).encode(), mtime=0), **{p: encode({"directOffers": []}) for p in f.ELSEWHERE}, c.RENEWALS: encode(old)})
+                files.update({c.FR: encode(MAIN), c.IZIVIA: encode(IZIVIA), c.FR_STATIC: gzip.compress(json.dumps(STATIC).encode(), mtime=0), **{p: encode({"directOffers": []}) for p in f.ELSEWHERE}, c.RENEWALS: encode(old),
+                              uk.STATIC: gzip.compress(json.dumps(british.SNAPSHOT).encode(), mtime=0), uk.REGISTRY: encode({"sources": [{"id": "uk-production-open-feeds"}]})})
                 for p, b in files.items():
                     (root / p).parent.mkdir(parents=True, exist_ok=True)
                     (root / p).write_bytes(b)
@@ -149,14 +153,15 @@ class French(unittest.TestCase):
             before = tree()
             with mock.patch.object(c, "newest", return_value=(every, [9])):
                 c.evaluate(root, "e" * 64, c.evaluate(root, "e" * 64), True)
-            served = {p: (root / p).read_bytes() for p in before}
+            served = {p: (root / p).read_bytes() for p in {*before, uk.MAIN}}
+            self.assertEqual([s["id"] for s in json.loads(served[uk.REGISTRY])["sources"]], ["uk-production-open-feeds", uk.ROW])
             row = next(r for r in json.loads(served[c.RENEWALS])["sources"] if r["id"] == c.FR_ROW)
             self.assertEqual((row["countries"], row["served"]["sourceRetrievedAt"]), (["FR"], AT))
             tree()
             digests = lambda files: {p: sha(b) for p, b in files.items()}
             report = retain(root, digests(served), digests(before), served.__getitem__)
-            self.assertEqual(set(report), {c.IT, c.CH, c.FR, c.IZIVIA, c.RENEWALS})
-            for p in (c.FR, c.IZIVIA, c.RENEWALS):
+            self.assertEqual(set(report), {c.IT, c.CH, c.FR, c.IZIVIA, c.RENEWALS, uk.MAIN, uk.REGISTRY})
+            for p in (c.FR, c.IZIVIA, c.RENEWALS, uk.MAIN, uk.REGISTRY):
                 self.assertEqual((root / p).read_bytes(), served[p])
 
 
