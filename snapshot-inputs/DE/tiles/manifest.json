@@ -3,10 +3,10 @@
   "dataset": "germany-production-runtime-tiles-r8",
   "schemaVersion": 1,
   "skippedWithoutCoordinates": 0,
-  "stationCount": 78134,
+  "stationCount": 78136,
   "tileCount": 231,
   "tileSizeDegrees": 0.5,
-  "tiledStationCount": 78134,
+  "tiledStationCount": 78136,
   "tiles": [
     {
       "id": "t_94_20",
@@ -665,8 +665,8 @@
       "minLon": 8.0,
       "maxLon": 8.5,
       "count": 821,
-      "bytes": 110301,
-      "sha256": "f7edb1996ed9cb9df7fe0f37d706207f6732ad6dc1a4ebebbcbec60720149422"
+      "bytes": 110304,
+      "sha256": "2a00abebf4165aecb496557fb8f6dafef4dd9889832d082fb3f7757036dfedfb"
     },
     {
       "id": "t_99_17",
@@ -675,9 +675,9 @@
       "maxLat": 50.0,
       "minLon": 8.5,
       "maxLon": 9.0,
-      "count": 969,
-      "bytes": 120026,
-      "sha256": "a202458e235b0be44f36836d395466d1d1790bf2c539f4857acdda90bac28b87"
+      "count": 971,
+      "bytes": 120174,
+      "sha256": "0f8e9271b40638978b54c525690bc375cadaafc1746e1dbc3c1dd290ef41a4a0"
     },
     {
       "id": "t_99_18",
@@ -830,8 +830,8 @@
       "minLon": 8.5,
       "maxLon": 9.0,
       "count": 1438,
-      "bytes": 229105,
-      "sha256": "76f3b0a2cbb97a9778d58236d3b5429358328f84518b8a4868dc2599be4fa290"
+      "bytes": 229112,
+      "sha256": "fb7d2a1bf2169feb2a142a2b857a3582313fad5a8b37ebcd61d91e842b331a69"
     },
     {
       "id": "t_100_18",
@@ -918,8 +918,8 @@
       "minLon": 12.5,
       "maxLon": 13.0,
       "count": 24,
-      "bytes": 3198,
-      "sha256": "7a9ae4a9ac983263e06850afc93799f67806a48b3969eb467dbf2ffe0c11feb4"
+      "bytes": 3215,
+      "sha256": "10f162668cfe45083c23b174a4d20615793ace927d28a80207cfb69885f0257c"
     },
     {
       "id": "t_100_26",
@@ -1292,8 +1292,8 @@
       "minLon": 12.0,
       "maxLon": 12.5,
       "count": 675,
-      "bytes": 77088,
-      "sha256": "a0e77692887db1ea9371d5bff22ed79b6c9bb5647cc8af0857390e3ba84020b9"
+      "bytes": 77358,
+      "sha256": "95aefa34e8cff79e1206c0e322da385ef7f50b58e53c3b6cca184f4209fd4e44"
     },
     {
       "id": "t_102_25",
@@ -1303,8 +1303,8 @@
       "minLon": 12.5,
       "maxLon": 13.0,
       "count": 133,
-      "bytes": 18584,
-      "sha256": "36e1afea14229b8f971e7de2cbe030925897141c137f4926b6da63c5e7edfe92"
+      "bytes": 18609,
+      "sha256": "ab24509196a35127f89802a79d80d685bc68dd6c2e427644ecdf83f9020fdd91"
     },
     {
       "id": "t_102_26",
