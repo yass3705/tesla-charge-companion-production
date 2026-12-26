@@ -23,7 +23,13 @@ gen=$(newest_generation)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/artifact"
 official=$(relay_gh_read api "repos/$repo/actions/runs/$up"); printf "%s\n" "$official" > "$work/run.json"
-relay_gh_read api "repos/$repo/actions/runs/$up/jobs?per_page=100" > "$work/jobs.json"
+# GitHub may list a finished job as running for a few seconds; the policy below still decides on the last reading.
+for settle in 1 2 3 4 5 6; do
+  relay_gh_read api "repos/$repo/actions/runs/$up/jobs?per_page=100" > "$work/jobs.json"
+  [[ "$self" == 1 && "$settle" != 6 ]] || break
+  if jq -e 'all(.jobs[]|select(.name|IN("qualify","publish","environment-probe")); .status=="completed")' "$work/jobs.json" >/dev/null; then break; fi
+  sleep "${RELAY_SETTLE_SECONDS:-10}"
+done
 mode=external; [[ "$self" == 0 ]] || mode=self
 verified=$(node "$policy" verify "$mode" "$up" "$work/run.json" "$work/jobs.json")
 if [[ "$verified" != continue ]]; then echo "$verified; no duplicate relay."; exit 0; fi
