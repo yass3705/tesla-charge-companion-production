@@ -147,14 +147,16 @@ def build(country, cards, load, taken=frozenset()):
     mine = {k: cards[k] for k, n in NETWORKS.items() if n[0] == country and k in cards}
     prices, done, held, words, proofs = defaultdict(dict), defaultdict(set), Counter(), {}, []
     for point in points(country, load) if mine else ():
-        at, own = (point["station"], point["evse"]), point["priced"] or code_of(point["evse"]) in taken
+        elsewhere = point["priced"] or code_of(point["evse"]) in taken  # Another file already shows the operator's price.
+        at, own = (point["station"], point["evse"]), elsewhere
         name, said = point["operator"], None
         if country == "BE" and not own:
             try:
                 said = register_terms(point)
                 if said:
                     own = True
-                    group = REGISTER, name, None, json.dumps(engine_terms(said, zone), sort_keys=True)
+                    beside = next((n[1] for k, n in NETWORKS.items() if k in mine and n[2](point)), None)
+                    group = REGISTER, name, None, json.dumps(engine_terms(said, zone), sort_keys=True), beside
                     prices[group][at], words[group] = point, said
                     done[REGISTER].add(at)
             except Held as reason:
@@ -170,25 +172,25 @@ def build(country, cards, load, taken=frozenset()):
                 if len(fits) != 1:
                     hold("power_outside_grid")
                 for who, terms in fits[0]["prices"].items():
-                    if who == "direct" and own:
+                    if who == "direct" and own or elsewhere and not plans[who][1]:
                         held[f"{key}: already_priced_by_the_operator"] += 1
                         continue
                     if said and said["kwh"] < terms.get("kwh", 0):
                         held[f"{key}: register_cheaper_than_the_card"] += 1
                         continue
-                    group = key, *plans[who], json.dumps(engine_terms(terms, zone), sort_keys=True)
+                    group = key, *plans[who], json.dumps(engine_terms(terms, zone), sort_keys=True), NETWORKS[key][1] if country == "BE" else None
                     prices[group][at], words[group] = point, terms
                     done[key].add(at)
             except Held as reason:
                 held[f"{key}: {reason}"] += 1
     doc = {"schemaVersion": 1, "country": country, "directOffers": [], "subscriptionOffers": [], "emspOffers": []}
-    for (key, name, plan, terms), found in sorted(prices.items(), key=lambda x: json.dumps(x[0])):
+    for (key, name, plan, terms, beside), found in sorted(prices.items(), key=lambda x: json.dumps(x[0])):
         card = mine.get(key) or {"url": "https://transportdata.be/"}
         # One offer per current for the Dutch register, which has no code for a point: station and current.
         for kind in sorted({p["kind"] for p in found.values()}) if country == "NL" else [None]:
-            digest = hashlib.sha256(json.dumps([key, name, terms, kind]).encode()).hexdigest()[:12]
+            digest = hashlib.sha256(json.dumps([key, name, terms, kind, *([beside] if beside else [])]).encode()).hexdigest()[:12]
             made = {"id": f"{MINE}{country.lower()}-{digest}", "provider": name, "currency": "EUR", "countries": [country], "priority": 128, "source": card["url"], "directOperatorOnly": True,
-                    "pricing": json.loads(terms), "metadata": {"channel": "operator_direct_card", "card": key, "timeZone": zone, **({"lastCheckedAt": card["fetchedAt"]} if "fetchedAt" in card else {})}}
+                    "pricing": json.loads(terms), "metadata": {"channel": "operator_direct_card", "card": key, "timeZone": zone, **({"source": f"Registre national belge et site {beside}"} if beside else {}), **({"lastCheckedAt": card["fetchedAt"]} if "fetchedAt" in card else {})}}
             if kind:
                 made.update(verifiedScope="exact_station", connectorKinds=[kind], stationIds=sorted({station for (station, _), p in found.items() if p["kind"] == kind}))
             else:
@@ -197,8 +199,19 @@ def build(country, cards, load, taken=frozenset()):
                 made.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=monthly(card["tariff"]["plans"][plan.split("-")[-1]]))
             part = "subscriptionOffers" if plan else "directOffers"
             doc[part].append(made)
-            proofs.append({"card": key, "part": part, "offer": made, "terms": words[key, name, plan, terms]})
+            proofs.append({"card": key, "part": part, "offer": made, "terms": words[key, name, plan, terms, beside]})
+    one_page(doc)
     return doc, {k: len(v) for k, v in done.items()}, dict(held), proofs
+
+
+def one_page(doc):
+    """The application shows several ways to pay at one point only when they come from one page; otherwise it cannot tell which price is right."""
+    pages = defaultdict(set)
+    for offer in doc["directOffers"]:
+        for ident in offer.get("evseIds") or [f"{s} {k}" for s in offer["stationIds"] for k in offer["connectorKinds"]]:
+            pages[ident].add(offer["metadata"].get("source") or offer["source"])
+    if any(len(found) > 1 for found in pages.values()):
+        raise ValueError("two direct prices from different pages at one point")
 
 
 def add_routes(registry, countries):

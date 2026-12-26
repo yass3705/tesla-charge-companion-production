@@ -187,7 +187,7 @@ def exact(doc, cards, register, taken):
                      "defaultSelected": False, "directOperatorOnly": True, "networkAliases": [], "operatorAliases": [], "connectorKinds": [], "verifiedScope": "exact_evse",
                      "evseIds": sorted({e for c in found for e in register.points[c]["ids"]}), "pricing": json.loads(pricing), "metadata": {"timeZone": "Europe/Paris"}}
             if plan:
-                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=networks.monthly(cards[key]["tariff"]["plans"][short]) if key in networks.NETWORKS else cards[key]["tariff"]["monthlyEur"])
+                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=networks.monthly(networks.FREE if key == "indigo_fr" else cards[key]["tariff"]["plans"][short]) if key in networks.NETWORKS else cards[key]["tariff"]["monthlyEur"])
             doc["subscriptionOffers" if plan else "directOffers"].append(offer)
             done[key] += 1
     if "totalenergies_fr" in wanted:
