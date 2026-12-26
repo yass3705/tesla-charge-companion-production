@@ -125,3 +125,15 @@ test('one card has one road route, so equal tariffs give equal prices', () => {
   assert.equal(routes[a.id], far, 'the search result itself is not modified');
   assert.deepEqual(sharedSiteRoutes([a, b], {}, x => x.id), {});
 });
+
+test('the card gives the battery level when leaving the charger, next to the km', () => {
+  const station = { ...st('Lobau', '4 Rue de Lobau, 75004 Paris', 48.85644, 2.35385, 'BUMP'), evses: [], offers: [] };
+  const html = plan => renderStationCard({ station, zoneIds: [station.id], variants: [], powerGroups: [], pointCount: 1,
+    evaluation: { best: { total: 6, costPerRecoveredKm: 0.03, result: { complete: true } }, recoveredKm: 200 },
+    bestChoice: { row: { plan, powerLine: { kind: 'AC', powerKw: 11 } }, station, lane: 'direct', total: 6, item: { total: 6 } } }, 0, {});
+  const text = plan => html(plan).replace(/<[^>]+>/gu, '');
+  assert.match(text({ actualTargetSoc: 63.4, targetReached: false, chargingMinutes: 180 }), /200\.0 km récupérés · 63 % de batterie au départ de la borne/u);
+  assert.match(text({ actualTargetSoc: 99.8, targetReached: false, chargingMinutes: 180 }), / 99 % de batterie/u, 'a cut charge is not shown as full');
+  assert.match(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: 180 }), / 80 % de batterie/u);
+  assert.doesNotMatch(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: null }), /% de batterie/u, 'unknown duration, unknown level');
+});

@@ -1598,7 +1598,14 @@ return {buildIndex,keyFor,TAG};
   function renderCostPerKm(row){
     const evaluation=row?.evaluation,best=pricedBest(evaluation),cost=num(best?.costPerRecoveredKm),km=num(evaluation?.recoveredKm??row?.recoveredKm);
     if(cost==null)return'<div class="small warn">Coût au km récupéré : non calculable</div>';
-    return'<div class="small">Coût au km récupéré : <b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc(best?.targetCurrency||'EUR')+'/km</b>'+(km!=null?' · '+km.toFixed(1)+' km récupérés':'')+'</div>';
+    return'<div class="small">Coût au km récupéré : <b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc(best?.targetCurrency||'EUR')+'/km</b>'+(km!=null?' · '+km.toFixed(1)+' km récupérés':'')+departureBatteryLabel(row?.bestChoice?.row?.plan||row?.plan)+'</div>';
+  }
+  // Charge reached when the car leaves this charger, from the plan that priced it.
+  // A charge cut short by the unplug time is never rounded up to its target.
+  function departureBatteryLabel(plan){
+    const soc=num(plan?.actualTargetSoc);
+    if(soc==null||num(plan.chargingMinutes)==null)return'';
+    return' · <b>'+(plan.targetReached===false?Math.floor(soc+1e-6):Math.round(soc))+' %</b> de batterie au départ de la borne';
   }
 
   function offerAppliesToEvseGroup(offer,evseTokens,connectorIds){
