@@ -375,18 +375,20 @@ jobs:
           for t in electroverse-rich-pricing v9-exact-grid v9-session-maximum; do
             cp "deployed-engine-resolver/tests/$t.test.mjs" production/tests/
           done
-      - name: Check out the current data-only REVE compiler
+      - name: Check out the current data-only compilers (Spain, Britain)
         if: steps.deployed.outputs.sha != ''
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           path: renewal-compiler
-          sparse-checkout: scripts/reve_partial_runtime.py
+          sparse-checkout: |
+            scripts/reve_partial_runtime.py
+            scripts/compile_uk_direct_batch.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Apply the reviewed REVE data compiler to the pinned engine
+      - name: Apply the reviewed data compilers to the pinned engine
         if: steps.deployed.outputs.sha != ''
-        run: cp renewal-compiler/scripts/reve_partial_runtime.py production/scripts/reve_partial_runtime.py
+        run: cp renewal-compiler/scripts/{reve_partial_runtime,compile_uk_direct_batch}.py production/scripts/
       - name: Verify Pages publication gates
         run: |
           python3 production/tests/test_v9_pages_publish_gate.py
