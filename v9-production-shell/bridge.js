@@ -1598,7 +1598,25 @@ return {buildIndex,keyFor,TAG};
   function renderCostPerKm(row){
     const evaluation=row?.evaluation,best=pricedBest(evaluation),cost=num(best?.costPerRecoveredKm),km=num(evaluation?.recoveredKm??row?.recoveredKm);
     if(cost==null)return'<div class="small warn">Coût au km récupéré : non calculable</div>';
-    return'<div class="small">Coût au km récupéré : <b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc(best?.targetCurrency||'EUR')+'/km</b>'+(km!=null?' · '+km.toFixed(1)+' km récupérés':'')+'</div>';
+    return'<div class="small">Coût au km récupéré : <b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc(best?.targetCurrency||'EUR')+'/km</b>'+(km!=null?' · '+km.toFixed(1)+' km récupérés':'')+departureBatteryLabel(row?.bestChoice?.row?.plan||row?.plan)+'</div>';
+  }
+  // Charge reached when the car leaves this charger, from the plan that priced it.
+  // A charge cut short by the unplug time is never rounded up to its target.
+  function departureSoc(plan){
+    const soc=num(plan?.actualTargetSoc);
+    if(soc==null||num(plan.chargingMinutes)==null)return null;
+    return plan.targetReached===false?Math.floor(soc+1e-6):Math.round(soc);
+  }
+  function departureBatteryLabel(plan){
+    const soc=departureSoc(plan);
+    return soc==null?'':' · <b>'+soc+' %</b> de batterie au départ de la borne';
+  }
+  // Each power charges at its own speed, so each gives its own level.
+  function powerBatteryLabel(group){
+    const levels=(group.variants||[]).map(row=>departureSoc(row.plan)).filter(soc=>soc!=null);
+    if(!levels.length)return'';
+    const low=Math.min(...levels),high=Math.max(...levels);
+    return'<span class="v9-power-battery"> · '+(low===high?low:low+' à '+high)+' % de batterie au départ</span>';
   }
 
   function offerAppliesToEvseGroup(offer,evseTokens,connectorIds){
@@ -2564,7 +2582,7 @@ return {buildIndex,keyFor,TAG};
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
           tariffs+'</details>';
       }).join('');
-      return'<details class="v9-power-group"><summary><b>'+esc(group.powerKw==null?'Puissance non renseignée':group.powerKw+' kW '+group.kind)+'</b> · '+(group.pointCount>0?group.pointCount+' PDC':'Nombre de PDC non renseigné')+summary+'</summary>'+
+      return'<details class="v9-power-group"><summary><b>'+esc(group.powerKw==null?'Puissance non renseignée':group.powerKw+' kW '+group.kind)+'</b> · '+(group.pointCount>0?group.pointCount+' PDC':'Nombre de PDC non renseigné')+powerBatteryLabel(group)+summary+'</summary>'+
         '<div class="v9-power-content">'+pdcs+'</div></details>';
     }).join('');
     return'<article class="box v9-result-card" data-v9-card-key="'+esc(card.stationKey)+'" data-v9-station-id="'+esc(station.id||station.canonicalId||station.stationId||'')+'" data-v9-zone-ids="'+esc(zoneIds.join(' '))+'" style="margin-top:10px">'+

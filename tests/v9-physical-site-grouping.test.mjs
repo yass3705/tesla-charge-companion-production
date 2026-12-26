@@ -125,3 +125,29 @@ test('one card has one road route, so equal tariffs give equal prices', () => {
   assert.equal(routes[a.id], far, 'the search result itself is not modified');
   assert.deepEqual(sharedSiteRoutes([a, b], {}, x => x.id), {});
 });
+
+test('the card gives the battery level when leaving the charger, next to the km', () => {
+  const station = { ...st('Lobau', '4 Rue de Lobau, 75004 Paris', 48.85644, 2.35385, 'BUMP'), evses: [], offers: [] };
+  const html = plan => renderStationCard({ station, zoneIds: [station.id], variants: [], powerGroups: [], pointCount: 1,
+    evaluation: { best: { total: 6, costPerRecoveredKm: 0.03, result: { complete: true } }, recoveredKm: 200 },
+    bestChoice: { row: { plan, powerLine: { kind: 'AC', powerKw: 11 } }, station, lane: 'direct', total: 6, item: { total: 6 } } }, 0, {});
+  const text = plan => html(plan).replace(/<[^>]+>/gu, '');
+  assert.match(text({ actualTargetSoc: 63.4, targetReached: false, chargingMinutes: 180 }), /200\.0 km récupérés · 63 % de batterie au départ de la borne/u);
+  assert.match(text({ actualTargetSoc: 99.8, targetReached: false, chargingMinutes: 180 }), / 99 % de batterie/u, 'a cut charge is not shown as full');
+  assert.match(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: 180 }), / 80 % de batterie/u);
+  assert.doesNotMatch(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: null }), /% de batterie/u, 'unknown duration, unknown level');
+});
+
+test('each power of the card gives its own battery level', () => {
+  const station = { ...st('Grand Frais', '5-7 Rue de Dampierre, 78280 Guyancourt', 48.7708, 2.0765, 'POWER DOT FRANCE'), evses: [], offers: [] };
+  const row = plan => ({ station, plan, pdcEntries: [], evaluation: null });
+  const group = (kind, powerKw, ...plans) => ({ key: kind + powerKw, kind, powerKw, pointCount: 1, pdcIds: new Set(), variants: plans.map(row) });
+  const html = renderStationCard({ station, zoneIds: [station.id], variants: [], pointCount: 4, evaluation: null, bestChoice: null, powerGroups: [
+    group('AC', 22, { actualTargetSoc: 61.4, targetReached: false, chargingMinutes: 180 }),
+    group('DC', 200, { actualTargetSoc: 100, targetReached: true, chargingMinutes: 50 }),
+    group('DC', 50, { actualTargetSoc: 70.2, targetReached: false, chargingMinutes: 60 }, { actualTargetSoc: 72, targetReached: false, chargingMinutes: 60 }),
+    group('UNKNOWN', null, undefined)] }, 0, {});
+  const lines = [...html.matchAll(/<summary>(.*?)<span class="v9-power-lane-grid">/gu)].map(m => m[1].replace(/<[^>]+>/gu, ''));
+  assert.deepEqual(lines, ['22 kW AC · 1 PDC · 61 % de batterie au départ', '200 kW DC · 1 PDC · 100 % de batterie au départ',
+    '50 kW DC · 1 PDC · 70 à 72 % de batterie au départ', 'Puissance non renseignée · 1 PDC']);
+});
