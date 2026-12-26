@@ -1,7 +1,7 @@
 import json, subprocess, sys, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import abroad_official_cards as abroad
 import uk_official_cards as uk
 
@@ -88,6 +88,38 @@ class Abroad(unittest.TestCase):
         doc["directOffers"][-1]["evseIds"] = ["BE-IPK-E1"]
         with self.assertRaisesRegex(ValueError, "different pages"):
             abroad.one_page(doc)
+
+    def test_a_rebuild_keeps_the_application_away_from_the_points_of_the_spanish_register(self):
+        import gzip, tempfile
+        from unittest import mock
+        import stage_official_cards as c, test_official_cards as base, test_spain_official_cards as register
+        from retain_official_cards import retain
+        card = {"eranovum_es": {**CARDS["eranovum_es"], "runId": 7, "artifactId": 9}}
+        static = abroad.COUNTRIES["ES"][1]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def tree(points):
+                files = base.Cards().tree(root)
+                files.update({static: gzip.compress(json.dumps([["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [[e, "l", "DC", 30, 1, [], []] for e in ("ES*ERA*E1", "ES*ERA*E3")]]]).encode(), mtime=0),
+                              uk.REGISTRY: c.encode({"sources": []}), **register.tree(a=[register.offer(p, .35, "Eranovum") for p in points])})
+                for p, b in files.items():
+                    (root / p).parent.mkdir(parents=True, exist_ok=True)
+                    (root / p).write_bytes(b)
+                raw = c.encode({"engine": "e" * 64, "files": {p: c.sha(b) for p, b in files.items()}})
+                (root / c.DATA).write_bytes(raw)
+                (root / c.POINTER).write_bytes(c.encode({"revision": "a" * 40, "manifestSha256": c.sha(raw)}))
+                return files
+            before = tree(["ERA*E1"])
+            with mock.patch.object(c, "newest", return_value=({**base.cards(), **card}, [9])), mock.patch.object(c.go, "newest", return_value=None):
+                c.evaluate(root, "e" * 64, c.evaluate(root, "e" * 64), True)
+            path = abroad.COUNTRIES["ES"][0]
+            served = {p: (root / p).read_bytes() for p in {*before, path}}
+            self.assertEqual([o["evseIds"] for o in json.loads(served[path])["directOffers"]], [["ES*ERA*E3"]])
+            rebuilt = tree([])  # A global build starts without the newest offers of the register: they come back at its end.
+            digests = lambda files: {p: c.sha(b) for p, b in files.items()}
+            retain(root, digests(served), digests(rebuilt), served.__getitem__)
+            self.assertEqual((root / path).read_bytes(), served[path])
 
     def test_every_price_in_the_real_engine(self):
         proofs = [p for c in abroad.COUNTRIES for p in build(c)[3]]

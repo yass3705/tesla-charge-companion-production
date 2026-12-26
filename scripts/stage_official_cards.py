@@ -273,8 +273,13 @@ def merged(prior, fresh):
     return out if all(k in out for k in french.TOTAL) else {k: c for k, c in out.items() if k not in french.TOTAL}
 
 
-def settle(read, cards, hpc, weekly=None):
-    """Every served file at the price of its cards: (bytes to publish, documents one offer per point, counts, held)."""
+def register_offers(read):
+    return [json.loads(gzip.decompress(read(spain.FOLDER + t["file"]))) for t in json.loads(read(spain.INDEX))["tiles"]]
+
+
+def settle(read, cards, hpc, weekly=None, spanish=None):
+    """Every served file at the price of its cards: (bytes to publish, documents one offer per point, counts, held).
+    `spanish`: reader of the Spanish register offers that will be served, when they are not the ones of `read`."""
     files, docs, counts, held = {}, {}, {}, {}
     for path in (IT, CH):
         docs[path] = single(json.loads(read(path)))
@@ -314,7 +319,7 @@ def settle(read, cards, hpc, weekly=None):
     served = [c for c, (path, *_) in abroad.COUNTRIES.items() if any(k in cards for k in FEEDS[path])]
     for country in served:
         path = abroad.COUNTRIES[country][0]
-        others = [docs[IT]] if country == "IT" else [load(spain.FOLDER + t["file"]) for t in load(spain.INDEX)["tiles"]] if country == "ES" else []
+        others = [docs[IT]] if country == "IT" else register_offers(spanish or read) if country == "ES" else []
         taken = {code_of(e) for doc in others for o in doc["directOffers"] for e in o.get("evseIds") or []}
         made, done, held[path], docs[path] = abroad.build(country, cards, load, taken)
         if not done:
