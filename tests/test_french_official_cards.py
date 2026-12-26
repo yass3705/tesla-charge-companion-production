@@ -151,7 +151,7 @@ class French(unittest.TestCase):
                 (root / c.POINTER).write_bytes(encode({"revision": "a" * 40, "manifestSha256": sha(raw)}))
                 return files
             before = tree()
-            with mock.patch.object(c, "newest", return_value=(every, [9])):
+            with mock.patch.object(c, "newest", return_value=(every, [9])), mock.patch.object(c.go, "newest", return_value=None):
                 c.evaluate(root, "e" * 64, c.evaluate(root, "e" * 64), True)
             served = {p: (root / p).read_bytes() for p in {*before, uk.MAIN}}
             self.assertEqual([s["id"] for s in json.loads(served[uk.REGISTRY])["sources"]], ["uk-production-open-feeds", uk.ROW])

@@ -7,6 +7,7 @@ Free To X points of 300 kW and more, published by the national register, get the
 import argparse, gzip, json, subprocess
 import french_official_cards as french
 import spain_official_cards as spain
+import go_electric_italy as go
 import uk_official_cards as uk
 from collections import Counter
 from itertools import islice
@@ -271,14 +272,17 @@ def merged(prior, fresh):
     return out if all(k in out for k in french.TOTAL) else {k: c for k, c in out.items() if k not in french.TOTAL}
 
 
-def settle(read, cards, hpc):
+def settle(read, cards, hpc, weekly=None):
     """Every served file at the price of its cards: (bytes to publish, documents one offer per point, counts, held)."""
     files, docs, counts, held = {}, {}, {}, {}
     for path in (IT, CH):
         docs[path] = single(json.loads(read(path)))
         counts.update(update(path, docs[path], cards, hpc))
         if path == IT:
-            counts["it_same_class"] = alike(docs[IT], json.loads(gzip.decompress(read(STATIC))))
+            static = json.loads(gzip.decompress(read(STATIC)))
+            counts["it_same_class"] = alike(docs[IT], static)
+            if weekly:
+                docs[go.ID], counts[go.ID] = weekly(docs[IT], {e for site in static for g in site[8] for e in g[6] or [g[0]]})
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
@@ -333,7 +337,7 @@ def footer(renewals, state):
 
 def engine_check(docs, cards):
     checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS[p] for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
-        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)] + uk.samples(docs.get(uk.MAIN)) + docs.get(spain.INDEX, [])}), text=True, capture_output=True)
+        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)] + uk.samples(docs.get(uk.MAIN)) + docs.get(spain.INDEX, []) + docs.get(go.ID, [])}), text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])
     return json.loads(checked.stdout)
@@ -349,17 +353,23 @@ def evaluate(base, engine, selection=None, apply=False):
     prior = row(renewals, IT_ROW).get("operatorReceipts", {}).get(ID) or {"cards": {}}
     fresh, archives = newest(selection and selection["archives"])
     cards = merged(prior["cards"], fresh)
+    # Weekly prices of Go Electric: the served ones stay when there is no newer reading.
+    weekly, receipt = None, prior.get(go.ID)
+    if (selection is None or selection["goElectric"]) and (read_now := go.newest(selection and selection["goElectric"])):
+        if not receipt or utc(read_now[1]["retrievedAt"]) >= utc(receipt["retrievedAt"]):
+            receipt = read_now[1]
+            weekly = lambda doc, known: go.apply(doc, read_now[0], known)
     if selection is not None and archives != selection["archives"]:
         raise ValueError("source archives changed since qualification")
     hpc = ftx_hpc(json.loads(gzip.decompress(read(STATIC))))
-    written, docs, counts, held = settle(read, cards, hpc)
+    written, docs, counts, held = settle(read, cards, hpc, weekly)
     files = {p: b for p, b in written.items() if sha(b) != manifest["files"].get(p)}
     if any(len(b) > 95_000_000 for b in files.values()):
         raise ValueError("offer file too large to publish")
-    if not files and cards == prior["cards"]:
+    if not files and cards == prior["cards"] and receipt == prior.get(go.ID):
         return {"decision": "unchanged", "publication": False, "archives": archives}
     proof = engine_check(docs, cards)
-    state = {"policy": POLICY, "cards": cards, "offers": counts, "held": held, "files": {p: sha(b) for p, b in written.items()}}
+    state = {"policy": POLICY, "cards": cards, "offers": counts, "held": held, "files": {p: sha(b) for p, b in written.items()}, **({go.ID: receipt} if receipt else {})}
     footer(renewals, state)
     files[RENEWALS] = encode(renewals)
     manifest["files"].update({p: sha(b) for p, b in files.items()})
@@ -367,7 +377,7 @@ def evaluate(base, engine, selection=None, apply=False):
         for p, b in files.items():
             (base / p).write_bytes(b)
         (base / DATA).write_bytes(encode(manifest))
-    return {"decision": "accepted", "publication": False, "archives": archives, "cards": cards, "offers": counts, "held": held, "runtimeProof": proof,
+    return {"decision": "accepted", "publication": False, "archives": archives, "goElectric": weekly and receipt["artifactId"], "cards": cards, "offers": counts, "held": held, "runtimeProof": proof,
             "parentRevision": pointer["revision"], "changedPaths": sorted(files)}
 
 

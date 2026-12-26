@@ -74,7 +74,15 @@ function british(card,part,offer,rule){
     assert.ok(price>0,'unknown British offer '+name);close(r.totalOriginal??r.total??r.totalEur,KWH*price,`${name} ${hour}:00`);
   }
 }
-for(const {card,part,offer} of samples){
+for(const {card,part,offer,terms} of samples){
+  if(terms){ // The published terms counted minute by minute, apart from the engine.
+    const [rule]=adapter.normalizePayload({schemaVersion:1,country:'IT',directOffers:[offer],subscriptionOffers:[],emspOffers:[]}).offerRules;
+    for(const [hour,charging,all] of STAYS){const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:'Europe/Rome',energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
+      postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});
+      assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);const wanted=published(terms,hour,charging,all),got=r.totalEur??r.total;
+      assert.ok(Math.abs(wanted-got)<0.02,`${offer.id} ${JSON.stringify(terms)} at ${hour}:00 for ${all} minutes: ${got} != ${wanted}`);}
+    out[card]=(out[card]||0)+1;continue;
+  }
   if(offer.countries?.[0]==='GB'){
     const lists={schemaVersion:1,country:'GB',directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
     const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);british(card,part,offer,rule);out[card]=(out[card]||0)+1;continue;
@@ -118,5 +126,5 @@ for(const {card,part,offer} of samples){
   out[card]=(out[card]||0)+1;
 }
 // The TotalEnergies grid, station lists and subscription are proven together.
-assert.deepEqual(Object.keys(out).sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
+assert.deepEqual(Object.keys(out).filter(k=>k!=='goelectric_it').sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
 console.log(JSON.stringify(out));
