@@ -504,6 +504,13 @@ def inventory(sites, found, at):
             site["maxConnectionPowerKw"] = max(p["powerKw"] for p in profiles.values())
         out[site["id"]] = site
         home.update({i: site["id"] for i in idents})
+    # The same charging point may be listed at two stations: what the register says of its plug holds at both.
+    known = {e: p for s in out.values() for e, p in (s.get("nativeConnectorProfiles") or {}).items()}
+    for site in list(out.values()):
+        more = {e: known[e] for e in site.get("evseIds") or [] if e in known and e not in (site.get("nativeConnectorProfiles") or {})}
+        if more:
+            out[site["id"]] = {**site, "nativeConnectorProfiles": {**(site.get("nativeConnectorProfiles") or {}), **more}}
+            report["plugs named at a second station"] = report.get("plugs named at a second station", 0) + len(more)
     return list(out.values()), names, report
 
 

@@ -99,6 +99,14 @@ class Swiss(unittest.TestCase):
         self.assertEqual((len(of(before, "CH*GFS*E*Jost")), of(prices, "CH*GFS*E*Jost"), len(of(prices, "CH*REP*E1")), summary["prices"]["former register prices withdrawn"]), (1, [], 1, 1))
         s.engine_check([o for o in prices["directOffers"] if o["source"] == s.REGISTER and o["currency"] == "CHF"], later, prices)
 
+    def test_prices_follow_the_spelling_of_the_register(self):
+        places = [{**l, "evses": [{**e, "evse_id": e["evse_id"].replace("MIG*E", "MIG*E*")} for e in l["evses"]]} for l in DOC["locations"]]
+        rows, prices, _, summary = compiled({**DOC, "locations": places})
+        served = {e for r in rows for g in r[8] for e in g[6]}
+        self.assertEqual([o["evseIds"] for o in of(prices, "CH*MIG*E1") + of(prices, "CH*MIG*E2")], [["CH*MIG*E*1"], ["CH*MIG*E*2"]])
+        self.assertTrue({"CH*MIG*E*1", "CH*MIG*E*2"} <= served)
+        self.assertEqual((summary["prices"]["points spelled as the register now does"], compiled()[3]["prices"]["points spelled as the register now does"]), (1, 0))
+
     def test_inventory(self):
         rows, prices, _, summary = compiled()
         points = {s.key(e): r for r in rows for g in r[8] for e in g[6]}

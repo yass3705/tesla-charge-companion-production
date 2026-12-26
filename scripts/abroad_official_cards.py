@@ -110,11 +110,17 @@ everywhere = lambda point, zones: "all"
 operator = lambda *names: lambda p: plain(p["operator"]) in names
 code = lambda prefix, *names: lambda p: re.match(prefix, code_of(p["evse"])) and plain(p["operator"]).startswith(names)
 ALLEGO = {"direct": ("Allego direct", None), "app": ("Allego Smart (application)", None), "plus": ("Allego Plus", "allego-plus")}
+# Street chargers of the Brussels concession; the register also lists chargers in stock at a depot.
+brussels = lambda p: code("BETCB", "TOTALENERGIES")(p) and re.search(r", (1[01]\d\d|120\d|1210), ", p["address"]) and not plain(p["name"]).startswith("STOCK")
 # card: (country, name, test on a point, zone, {who pays: (offer name, plan)}). "direct" stays silent where the operator's own price is known.
 NETWORKS = {
     "totalenergies_nl": ("NL", "TotalEnergies", operator("TOTALENERGIES"), dutch_zone, {"direct": ("TotalEnergies direct", None)}),
     "interparking_be": ("BE", "Interparking", code("BEIPK", "INTERPARKING"), interparking_zone, {"direct": ("Interparking direct", None), "pcard": ("Interparking Pcard+ (gratuite)", None)}),
     "allego_be": ("BE", "Allego", code("BEALLEGO", "ALLEGO"), everywhere, ALLEGO),
+    "chargebrussels_be": ("BE", "Charge.Brussels", brussels, everywhere, {"app": ("TotalEnergies (application ChargeEurope)", None)}),
+    "iplanet_it": ("IT", "IPlanet", code("ITIPE", "IPLANET"), everywhere, {"direct": ("IPlanet (carte bancaire)", None), "app": ("IPlanet (application)", None)}),
+    "fastway_it": ("IT", "FastWay", code("ITFWY", "FASTWAY"), everywhere, {"direct": ("FastWay direct", None)}),
+    "acciona_es": ("ES", "ACCIONA Recarga", code("ESARE", "ACCIONA"), everywhere, {"direct": ("ACCIONA Recarga", None)}),
     "electrip_it": ("IT", "Electrip", code("ITELE", "ELECTRIP"), everywhere, {"direct": ("Electrip direct", None), "app": ("Electrip (inscription gratuite)", None)}),
     "allego_it": ("IT", "Allego", code("ITALL", "ALLEGO"), everywhere, ALLEGO),
     "eranovum_es": ("ES", "Eranovum", code("ESERA", "ERANOVUM"), everywhere, {"app": ("Eranovum (application)", None)}),

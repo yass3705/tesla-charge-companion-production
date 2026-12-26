@@ -27,7 +27,7 @@ function published(t,hour,charging,total,date=12){
   if(t.idle?.hours)for(let m=charging;m<total;m++)sum+=t.idle.hours.find(h=>within(clock(m),h.from,h.to)).eurPerMinute;
   else if(t.idle){let minutes=0;for(let m=charging+t.idle.graceMinutes;m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
     sum+=t.idle.blockEur?Math.ceil(minutes/t.idle.blockMinutes)*t.idle.blockEur:minutes*t.idle.eurPerMinute;}
-  return Math.min(sum,t.maximum||Infinity);
+  return Math.min(Math.max(sum,(t.minimumKwh||0)*(t.kwh||0)),t.maximum||Infinity);
 }
 const STAYS=[[9,30,30],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400],[7,120,300,16]]; // Hour, minutes charging, minutes plugged, day (a Tuesday unless said).
 // French offers: price of 20 kWh at three moments, then the same session left plugged for five hours.

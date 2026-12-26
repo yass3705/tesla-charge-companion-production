@@ -81,6 +81,13 @@ class Germany(unittest.TestCase):
         again, _, second = g.compile_germany(document(), {**STORED, "sites": sites})
         self.assertEqual((again, second["newStations"]), (sites, 0))
 
+    def test_the_plug_of_a_point_holds_at_both_stations_that_list_it(self):
+        twice = {**STORED, "sites": [*STORED["sites"], site("twin", 49.0, "Other", ["DE*EBW*E1*2", "DE*OLD*E1"])]}
+        by = {s["id"]: s for s in g.compile_germany(document(), twice)[0]}
+        named = [s for s in by.values() if "DE*EBW*E1*2" in s["evseIds"]]
+        self.assertTrue(named and all(s["nativeConnectorProfiles"]["DE*EBW*E1*2"] == {"kind": "AC", "powerKw": 22} for s in named))
+        self.assertNotIn("DE*OLD*E1", by["twin"]["nativeConnectorProfiles"])
+
     def test_refusals(self):
         refuse = lambda text, t, uid="datex2_ecomovement": self.assertRaisesRegex(g.Unsupported, text, g.pricing, t, uid)
         refuse("no energy price", tariff(("FLAT", 0), ("TIME", 0)))
