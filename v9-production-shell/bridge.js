@@ -651,13 +651,13 @@ return {buildIndex,keyFor,TAG};
   function tariffRateLabels(offer){
     const pricing=offer?.pricing||{},rules=[...(Array.isArray(pricing.rules)?pricing.rules:[]),...(pricing.componentGroups||[]).flatMap(group=>group.rules||[])],labels=[],seen=new Set();
     if(pricing.verifiedTimeBands){
-      const [price,bands,flat]=pricing.verifiedTimeBands;
+      const [price,bands,flat,cap]=pricing.verifiedTimeBands;
       const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
       labels.push(formatRate(price,offer.currency,'kWh'));
       if(flat>0)labels.push(formatCurrencyAmount(flat,offer.currency)+' à la connexion');
       for(const [a,b,seconds,rate,limit] of bands){
         labels.push(formatRate(rate,offer.currency,'h')+' de connexion ('+clock(a)+'–'+clock(b)+
-          ', après '+seconds/60+' min'+(limit!=null?', jusqu’à '+limit/60+' min':'')+')');
+          ', après '+seconds/60+' min'+(limit!=null?', jusqu’à '+limit/60+' min':'')+(cap>0?', au plus '+formatCurrencyAmount(cap,offer.currency):'')+')');
       }
       return labels;
     }
@@ -715,9 +715,9 @@ return {buildIndex,keyFor,TAG};
       add(rule?.congestionTimePerMinute,'min congestion',currency,' dès '+(num(rule?.congestionStartSoc)??80)+' %'+window);
       const afterPhase={CONNECTED_TIME:'connexion',TIME:'charge',PARKING_TIME:'stationnement'}[rule?.afterMinutesComponent];
       if((num(rule?.afterMinutesRate)??0)>0&&afterPhase&&num(rule?.afterMinutesThreshold)!=null){
-        add(rule.afterMinutesRate,'min',currency,' de '+afterPhase+' après '+rule.afterMinutesThreshold+' min de session'+window);
+        add(rule.afterMinutesRate,'min',currency,' de '+afterPhase+(num(rule.afterMinutesThreshold)>0?' après '+rule.afterMinutesThreshold+' min de session':'')+window);
         if((num(rule.afterMinutesCap)??0)>0&&['whole_session','night_window_local_per_night'].includes(rule.afterMinutesCapMode)){
-          const label='Plafond des frais après seuil '+formatCurrencyAmount(rule.afterMinutesCap,currency)+(rule.afterMinutesCapMode==='whole_session'?' par session':' par nuit ('+text(rule.afterMinutesCapStart)+'–'+text(rule.afterMinutesCapEnd)+')');
+          const label='Plafond des frais '+(num(rule.afterMinutesThreshold)>0?'après seuil ':'de '+afterPhase+' ')+formatCurrencyAmount(rule.afterMinutesCap,currency)+(rule.afterMinutesCapMode==='whole_session'?' par session':' par nuit ('+text(rule.afterMinutesCapStart)+'–'+text(rule.afterMinutesCapEnd)+')');
           if(!seen.has(label)){seen.add(label);labels.push(label);}
         }
       }
