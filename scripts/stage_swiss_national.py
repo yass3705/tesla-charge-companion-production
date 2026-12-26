@@ -368,6 +368,17 @@ def offers(doc, avia, found, gone, now, cards):
     return dict(sorted(report.items()))
 
 
+def respell(prices, rows):
+    """The runtime matches exact codes: every offer follows the spelling now served for the same charging point."""
+    now, changed = {key(e): e for r in rows for g in r[8] for e in g[6]}, set()
+    for part in ("directOffers", "subscriptionOffers", "emspOffers"):
+        for o in prices[part]:
+            if o.get("evseIds"):
+                changed.update(key(e) for e in o["evseIds"] if now.get(key(e), e) != e)
+                o["evseIds"] = list(dict.fromkeys(now.get(key(e), e) for e in o["evseIds"]))
+    return len(changed)
+
+
 def tiles(rows, at):
     out, listed = {}, []
     grid = defaultdict(list)
@@ -388,6 +399,7 @@ def compile_swiss(doc, old_rows, served_offers, avia, cards):
     rows, gone = inventory(split_ids(old_rows, found), found, at, withdrawn(doc, found))
     prices, guest = copy.deepcopy(served_offers), copy.deepcopy(avia)
     report = offers(prices, guest, found, gone, utc(at), cards)
+    report["points spelled as the register now does"] = respell(prices, rows)
     points = Counter(key(e) for r in rows for g in r[8] for e in g[6])
     if len({r[0] for r in rows}) != len(rows) or max(points.values()) > 1:
         raise ValueError("station or charging point published twice")

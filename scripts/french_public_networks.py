@@ -28,7 +28,7 @@ def inside(clock, span):
 
 def pricing(terms, zone="Europe/Paris", currency="EUR"):
     """One published price in the words of the pricing engine."""
-    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum", "afterUnknown"}
+    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum", "minimumKwh", "afterUnknown"}
     stay_only = {"late"} <= set(terms) <= {"late", "maximum"}  # Billed by connected time alone.
     if set(terms) - known or not stay_only and sum(k in terms for k in ("kwh", "hours")) + ("perMinute" in terms and "kwh" not in terms) != 1:
         raise ValueError(f"tariff terms not understood: {sorted(terms)}")
@@ -106,6 +106,10 @@ def pricing(terms, zone="Europe/Paris", currency="EUR"):
         if fees or idle:
             raise ValueError("a fee both known and unknown")
         out["postChargeFeeUnknown"] = True
+    if "minimumKwh" in terms:  # The least energy billed; the engine knows it as an amount.
+        if set(terms) - {"kwh", "minimumKwh", "afterUnknown"}:
+            raise ValueError("a minimum beside other fees")
+        rules[0]["minimumSessionEur"] = money(round(terms["minimumKwh"] * terms["kwh"], 4), 10)
     if "maximum" in terms:
         out["maximumTotalEur"] = money(terms["maximum"], 200)
     return out
@@ -235,6 +239,7 @@ NETWORKS = {
     "wiiiz_fr": ("WiiiZ", r"FRWIZ", everywhere, None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
     "indigo_fr": ("INDIGO", r"FRPKG", indigo, lambda r: r[5] == "GROUPE INDIGO", {"carte": ("INDIGO Recharge À la Carte", "indigo-recharge-carte")}),
     "effia_fr": ("EFFIA", r"FRP01", listed, developer("EFFIA STATIONNEMENT"), {"direct": ("EFFIA (hors frais de votre carte)", None)}),
+    "emotum_fr": ("E-Motum", r"FREMO", everywhere, lambda r: "FRIANT" in plain(f"{r[1]} {r[2]}"), {"abonnement": ("E-Motum Abonné", "emotum-abonne")}),
     "sowatt_fr": ("SOWATT", r"FRSWS", everywhere, None, {}),
     "leplein_fr": ("Le Plein", r"FRUSC", everywhere, None, {}),
     "dream_fr": ("DREAM Energy", r"FRDRE", everywhere, None, {}),
