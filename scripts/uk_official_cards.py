@@ -2,11 +2,14 @@
 
 Osprey: the application has the same day and night prices everywhere; the contactless price depends on the speed of
 the charger and is only written where every rapid connector of the station is clearly on one side.
+PoGo: one price for slow points and one for rapid points.
 Fastned: one price per kWh in the country.
 """
+from french_public_networks import pricing
+
 MAIN, STATIC, REGISTRY = "runtime/data/v9/uk-official-offers.json", "snapshot-inputs/UK/all.json.gz", "runtime/data/v9/source-registry.json"
 ROW = "uk-official-tariff-cards"
-CARDS = {MAIN: {"osprey_gb": "Osprey Charging", "fastned_fr": "Fastned"}}
+CARDS = {MAIN: {"osprey_gb": "Osprey Charging", "fastned_fr": "Fastned", "pogo_gb": "PoGo Charge"}}
 ROUTE = {"id": ROW, "label": "UK operators: official network prices", "adapter": "direct-offer-json", "path": MAIN.removeprefix("runtime/"), "countries": ["GB"], "capabilities": ["tariff"],
          "priority": {"tariff": 128}, "refresh": "daily", "active": True, "optional": True,
          "policy": "Price published by the operator for its whole network; exact stations of the British snapshot only."}
@@ -32,7 +35,7 @@ def speed(station):
 
 def build(cards, snapshot):
     """Pure. Returns the whole file and the number of stations priced by each card."""
-    direct, plans, done = [], [], {}
+    direct, plans, done, held = [], [], {}, {}
     stations = {s["name"]: s["locations"] for s in snapshot["sources"]}
     plugged = lambda name: [s for s in stations.get(name) or [] if s["evses"]]
     if "osprey_gb" in cards:
@@ -55,11 +58,29 @@ def build(cards, snapshot):
             gold["metadata"].update(plan="Fastned Gold", monthlyFeeGbp=tariff["goldMonthly"])
             plans.append(gold)
         done["fastned_fr:GB"] = len(own)
-    return {"schemaVersion": 1, "country": "GB", "directOffers": direct, "subscriptionOffers": plans, "emspOffers": []}, done
+    if "pogo_gb" in cards:
+        card, own = cards["pogo_gb"], {}
+        for evse in (e for s in plugged("PoGo Charge") for e in s["evses"]):
+            kinds = {(c["power_type"][:2], c["max_electric_power"] / 1000) for c in evse["connectors"]}
+            fits = {n for n, tier in enumerate(card["tariff"]["zones"]["all"]) for kind, power in kinds if tier["kind"] == kind and tier["over"] < power <= tier["upTo"]}
+            if len({kind for kind, _ in kinds}) == 1 and len(fits) == 1:
+                own.setdefault(*fits, set()).add(evse["evse_id"])
+            else:
+                held["pogo_gb: power_outside_grid"] = held.get("pogo_gb: power_outside_grid", 0) + 1
+        for n, evses in sorted(own.items()):
+            tier = card["tariff"]["zones"]["all"][n]
+            made = offer(f"pogo-{tier['kind'].lower()}", "PoGo", [], pricing(tier["prices"]["direct"], "Europe/London", "GBP"), card, verifiedScope="exact_evse", evseIds=sorted(evses))
+            del made["stationIds"]
+            direct.append(made)
+        done["pogo_gb"] = sum(map(len, own.values()))
+    return {"schemaVersion": 1, "country": "GB", "directOffers": direct, "subscriptionOffers": plans, "emspOffers": []}, done, held
 
 
-def samples(doc):
-    return [{"card": "osprey_gb" if "osprey" in o["id"] else "fastned_fr", "part": part, "offer": o} for part in ("directOffers", "subscriptionOffers") for o in (doc or {}).get(part, [])]
+def samples(doc, cards):
+    grid = {t["kind"].lower(): t["prices"]["direct"] for t in cards["pogo_gb"]["tariff"]["zones"]["all"]} if "pogo_gb" in cards else {}
+    named = lambda o: next(k for k in CARDS[MAIN] if k.split("_")[0] in o["id"])
+    return [{"card": named(o), "part": part, "offer": o, **({"terms": grid[o["id"].rsplit("-", 1)[1]]} if named(o) == "pogo_gb" else {})}
+            for part in ("directOffers", "subscriptionOffers") for o in (doc or {}).get(part, [])]
 
 
 def add_route(registry):

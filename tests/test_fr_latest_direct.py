@@ -134,7 +134,7 @@ class Latest(unittest.TestCase):
         small = {**ALLEGO, "stations": [{"evses": [evse("FRALLEGO1")]}]}
         old = {**SDEY, "generatedAt": "2026-12-01T10:00:00Z"}
         report = self.run_once(docs={**DOCS, (2, "allego_direct_stations_france.json.gz"): small, (2, "sdey_official_yonne.json"): old},
-                               ids={"FR:allego_stations": [2], "FR:sdey": [2]})
+                               ids={"FR:allego_register": [2], "FR:sdey": [2]})
         self.assertEqual(report["decision"], "unchanged")
         self.assertIn("coverage dropped", report["sources"]["allego"]["refused"][0]["reason"])
         self.assertIn("older", report["sources"]["sdey"]["refused"][0]["reason"])

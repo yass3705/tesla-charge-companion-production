@@ -176,6 +176,28 @@ class Germany(unittest.TestCase):
         self.assertEqual((kept["s"], len(sites)), (stored["sites"][0], 7))
         self.assertEqual(g.engine_check(made, doc), {"prices": 5})
 
+    def test_pages_with_a_first_day_a_change_and_a_price_by_the_hour_of_plugging_in(self):
+        terms = lambda kwh: {"direct": {"kwh": kwh, "afterUnknown": True}, "app": {"kwh": .1, "afterUnknown": True}}
+        cards = {k: {"tariff": t} for k, t in {
+            "aldinord_de": {"from": "2027-01-01", "upTo22": .27, "upTo50": .42, "from150": .45},
+            "leipzig_de": {"ac": .54, "dcUpTo50": .64, "dcOver50": .64, "next": {"from": "2027-01-01", "ac": .517, "dcUpTo50": .617, "dcOver50": .617}},
+            "eze_de": {"flat": {"pricePerKwh": .38, "startHours": [{"start": "04:00", "end": "20:00", "eurPerMinute": .02}, {"start": "20:00", "end": "04:00", "eurPerMinute": .01}]}},
+            "entega_de": {"ac": {"pricePerKwh": .49, "eurPerMinute": .05, "afterMinutes": 240}},
+            "allego_de": {"zones": {"all": [{"kind": "DC", "over": 50, "upTo": 400, "prices": terms(.76)}, {"kind": "DC", "over": 20, "upTo": 50, "prices": terms(.66)}]}}}.items()}
+        stored = {**STORED, "sites": [site("n", 49.0, "ALDI Nord Deutschland Stiftung & Co. KG", ["DEALNE1"]), site("l", 49.1, "Stadtwerke Leipzig GmbH", ["DE961E1"], kw=22.0), site("e", 49.2, "eze.network GmbH", ["DEEZEE1"], kw=22.0),
+                                      site("g", 49.3, "Entega Plus GmbH", ["NLLMSE1"], kw=7.36), site("o", 49.4, "Ecotap", ["NLLMSE2"], kw=7.36), site("a", 49.5, "Allego GmbH", ["DEALLE1"], kw=22.0)]}
+        def read(day):
+            doc = {"retrievedAt": day + "T08:00:00Z", "feeds": {"datex2_ewe": feed({}, [place("1", 49.6, "Allego GmbH", ("DE*ALL*E2", DC))])}}
+            _, made, _ = g.compile_germany(doc, stored, None, cards)
+            self.assertEqual(g.engine_check(made, doc), {"prices": len(made["directOffers"])})
+            return {e: o["pricing"] for o in made["directOffers"] for e in o["evseIds"]}
+        before, after = read("2026-12-31"), read("2027-01-01")
+        kwh = lambda prices: {e: p["rules"][0]["pricePerKwh"] for e, p in prices.items()}
+        self.assertEqual(kwh(before), {"DE961E1": .54, "DEEZEE1": .38, "NLLMSE1": .49, "DE*ALL*E2": .76})  # No regular Allego price, nothing for another operator.
+        self.assertEqual(kwh(after), {**kwh(before), "DE961E1": .517, "DEALNE1": .45})
+        self.assertEqual((before["DEEZEE1"]["priceSelectionBasis"], [r["pricePerMinute"] for r in before["DEEZEE1"]["rules"]]), ("session_start_local_time", [.02, .01]))
+        self.assertTrue(before["DE*ALL*E2"]["postChargeFeeUnknown"] and before["DE961E1"]["postChargeFeeUnknown"])
+
     def test_qwello_points_carry_their_own_price(self):
         night = {"kwh": .59, "late": [{"afterMinutes": 0, "eurPerMinute": .02, "nightCap": {"eur": 3.6, "from": "21:00", "to": "07:00"}}]}
         cards = {"qwello_de": {"tariff": {"points": [{"prices": {"direct": night}, "evses": ["DEQRMEAAAA11"]}, {"prices": {"direct": {"kwh": .59, "perMinute": .02}}, "evses": ["DEQRMEBBBB11"]}]}}}

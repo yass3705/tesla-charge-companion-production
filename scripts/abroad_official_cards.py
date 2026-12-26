@@ -1,0 +1,207 @@
+"""Operators abroad with one published price grid, written on the exact points of the served national registers.
+
+Same cards and same wording as the French public networks. A point that already has the operator's own price in
+the register or in another served file is left alone; what the page or the register does not settle is held and counted.
+"""
+import hashlib, json, re
+from collections import Counter, defaultdict
+from fr_latest_direct_sources import Held, hold, key as code_of, plain
+from french_public_networks import monthly, pricing
+
+REGISTRY = "runtime/data/v9/source-registry.json"
+DATA = "runtime/data/v9/"
+# country: (served offers, register, time zone, name in the public footer)
+COUNTRIES = {"NL": (DATA + "netherlands-official-offers.json", "snapshot-inputs/NL/runtime/all.json.gz", "Europe/Amsterdam", "Pays-Bas"),
+             "BE": (DATA + "belgium-official-offers.json", "snapshot-inputs/BE/", "Europe/Brussels", "Belgique"),
+             "IT": (DATA + "italy-official-offers.json", DATA + "italy-static/all.json.gz", "Europe/Rome", "Italie"),
+             "ES": (DATA + "spain-official-offers.json", DATA + "spain-static/all.json.gz", "Europe/Madrid", "Espagne")}
+ROW = lambda country: f"{country.lower()}-official-tariff-cards"
+MINE = "official-card-"
+REGISTER = "register_be"
+
+# Municipalities of South Holland where the page takes one cent off, by the towns the register writes.
+LOWER = {"Westland": "S GRAVENZANDE|DE LIER|HONSELERSDIJK|KWINTSHEUL|MAASDIJK|MONSTER|NAALDWIJK|POELDIJK|TER HEIJDE|WATERINGEN|HEENWEG", "Wassenaar": "WASSENAAR", "Maassluis": "MAASSLUIS",
+         "Lansingerland": "BERGSCHENHOEK|BERKEL EN RODENRIJS|BLEISWIJK", "Midden-Delfland": "DEN HOORN|MAASLAND|SCHIPLUIDEN", "Albrandswaard": "RHOON|POORTUGAAL"}
+TOWN = {name: place for place, names in LOWER.items() for name in names.split("|")}
+# Towns read one by one: another municipality of the same province, without that reduction.
+USUAL = set("""LEIDSCHENDAM|VOORBURG|VOORSCHOTEN|HOOGMADE|OUDE WETERING|RIJPWETERING|ROELOFARENDSVEEN|LEIMUIDEN|RIJNSATERWOUDE|WOUBRUGGE|DELFGAUW|DELFT|NOOTDORP|PIJNACKER|GOUDA|CAPELLE AAN DEN IJSSEL
+KRIMPEN AAN DEN IJSSEL|SCHIEDAM|VLAARDINGEN|ABBENBROEK|BRIELLE|GEERVLIET|HEENVLIET|HEKELINGEN|HELLEVOETSLUIS|OOSTVOORNE|OUDENHOORN|ROCKANJE|SPIJKENISSE|ZUIDLAND|ZWARTEWAAL""".replace("\n", "|").split("|"))
+ROTTERDAM = {"ROTTERDAM", "HOOGVLIET ROTTERDAM", "HOEK VAN HOLLAND", "PERNIS", "ROZENBURG"}
+
+
+def dutch_zone(point, zones):
+    found = re.search(r"\b(\d{4}) ?[A-Za-z]{2},+ ?([^,]+)$", point["address"])
+    if not found:
+        hold("town_not_settled")
+    code, town = int(found[1]), plain(found[2])
+    if town in ROTTERDAM and 3000 <= code <= 3199:
+        return "Rotterdam"
+    if town == "AMSTERDAM" and 1000 <= code <= 1109:
+        return "Amsterdam"
+    if town in ("DEN HAAG", "S GRAVENHAGE"):
+        return "Den Haag"
+    if 8400 <= code <= 9299:
+        return "Friesland"
+    if town in TOWN and 2160 <= code <= 3399:
+        return f"Zuidwest: {TOWN[town]}"
+    return "Zuidwest" if town in USUAL and 2160 <= code <= 3399 else hold("area_without_published_tariff")
+
+
+def interparking_zone(point, zones):
+    where = plain(f"{point['name']} {point['address']}")
+    return "Brussels Airport" if re.search(r"\b1930\b|ZAVENTEM|BRUSSELS AIRPORT", where) else "Oudean" if re.search("OUDEAN|OUDAEN", where) else "all"
+
+
+# When the minute fee of the Belgian register runs is only said by the operator: read page by page. "after": only once the
+# car is charged or the station is full, so the price is given without it; "always": the whole time connected.
+MINUTES = {"Interparking": "always", "Blink Charging": "after", "Electra": "after", "Allego": "after", "IONITY": "sixty"}
+
+
+def cents(value):
+    """The register keeps four decimals before tax: 0.4959 is the 0.60 of the operator's page."""
+    gross = value * 1.21
+    return round(gross, 2) if abs(gross - round(gross, 2)) <= .0002 else round(gross, 4)
+
+
+def register_terms(point):
+    """What the Belgian register says of one point, in the words of the cards; None when it says nothing."""
+    prices = point.get("prices") or []
+    if not prices:
+        return None
+    if len({p.get("rateId") for p in prices}) != 1 or any(p.get("ratePolicy") != "adHoc" or p.get("currency") != "EUR" or p.get("taxIncluded") is not False or p.get("taxRate") != 21
+                                                          or not isinstance(p.get("value"), (int, float)) or p["value"] < 0 for p in prices):
+        hold("register_price_not_understood")
+    seen = {kind: {cents(p["value"]) for p in prices if p["priceType"] == kind} for kind in ("pricePerKWh", "flatRate", "pricePerMinute")}
+    if {p["priceType"] for p in prices} - set(seen):
+        hold("register_price_not_understood")
+    energy, flat, minute = seen["pricePerKWh"], seen["flatRate"], seen["pricePerMinute"] - {0}
+    if not energy or energy == {0}:
+        hold("register_without_energy_price")
+    if len(energy) > 1 or len(flat) > 1 or len(minute) > 1:
+        hold("several_prices_without_their_hours")
+    terms = {"kwh": min(energy)}
+    if flat - {0}:
+        terms["sessionFee"] = min(flat)
+    if minute:
+        when = MINUTES.get(point["operator"]) or hold("minute_fee_without_its_rule")
+        if when == "always":
+            terms["perMinute"] = min(minute)
+        elif when == "after":
+            terms["afterUnknown"] = True
+        elif min(minute) in (.1, .0999):  # IONITY: after 60 minutes, for a charge started between 6:00 and 22:00, 50.02 € at most.
+            terms.update(late=[{"afterMinutes": 60, "eurPerMinute": .1, "maximumEur": 50.02}], startedBetween=["06:00", "22:00"])
+        else:
+            hold("minute_fee_without_its_rule")
+    return terms
+
+
+def engine_terms(terms, zone):
+    """The words of the pricing engine; a late fee may only concern the charges started within some hours."""
+    if "startedBetween" not in terms:
+        return pricing(terms, zone)
+    begin, stop = terms["startedBetween"]
+    whole = pricing({k: v for k, v in terms.items() if k != "startedBetween"}, zone)
+    [late], [plain] = whole["rules"], pricing({"kwh": terms["kwh"]}, zone)["rules"]
+    hours = lambda rule, start, end: {**rule, "scope": "timeWindow", "start": start, "end": end}
+    return {**whole, "priceSelectionBasis": "session_start_local_time", "rules": [hours(plain, "00:00", begin), hours(late, begin, stop), hours(plain, stop, "24:00")]}
+
+
+everywhere = lambda point, zones: "all"
+operator = lambda *names: lambda p: plain(p["operator"]) in names
+code = lambda prefix, *names: lambda p: re.match(prefix, code_of(p["evse"])) and plain(p["operator"]).startswith(names)
+ALLEGO = {"direct": ("Allego direct", None), "app": ("Allego Smart (application)", None), "plus": ("Allego Plus", "allego-plus")}
+# card: (country, name, test on a point, zone, {who pays: (offer name, plan)}). "direct" stays silent where the operator's own price is known.
+NETWORKS = {
+    "totalenergies_nl": ("NL", "TotalEnergies", operator("TOTALENERGIES"), dutch_zone, {"direct": ("TotalEnergies direct", None)}),
+    "interparking_be": ("BE", "Interparking", code("BEIPK", "INTERPARKING"), interparking_zone, {"direct": ("Interparking direct", None), "pcard": ("Interparking Pcard+ (gratuite)", None)}),
+    "allego_be": ("BE", "Allego", code("BEALLEGO", "ALLEGO"), everywhere, ALLEGO),
+    "electrip_it": ("IT", "Electrip", code("ITELE", "ELECTRIP"), everywhere, {"direct": ("Electrip direct", None), "app": ("Electrip (inscription gratuite)", None)}),
+    "allego_it": ("IT", "Allego", code("ITALL", "ALLEGO"), everywhere, ALLEGO),
+    "eranovum_es": ("ES", "Eranovum", code("ESERA", "ERANOVUM"), everywhere, {"app": ("Eranovum (application)", None)}),
+}
+CARDS = {path: {k: n[1] for k, n in NETWORKS.items() if n[0] == country} for country, (path, *_) in COUNTRIES.items()}
+
+
+def points(country, load):
+    """Every public point: its codes, plug, operator and place, and whether the register itself prices it."""
+    _, source, *_ = COUNTRIES[country]
+    if country == "BE":
+        for page in load(source + "manifest.json")["pages"]:
+            for place in load(source + "pages/" + page["canonicalPath"].rsplit("/", 1)[-1])["locations"]:
+                where = f"{' '.join(place.get('addressLines') or [])}, {place.get('postcode')}, {place.get('city')}"
+                for site in place["stations"]:
+                    for evse in site["evses"]:
+                        power = max((c.get("maxPowerW") or 0 for c in evse["connectors"]), default=0) or max(evse.get("availableChargingPowerW") or [0])
+                        yield {"station": f"BE:national:{place['id']}", "evse": evse["id"], "kind": str(evse.get("currentType") or "").upper(), "kw": power / 1000, "operator": site.get("operator") or place["operator"],
+                               "name": place.get("brand") or "", "address": where, "prices": evse.get("prices") or [], "priced": len(evse.get("prices") or []) == 1 and evse["prices"][0]["priceType"] == "pricePerKWh"}
+        return
+    for row in load(source):
+        for plug in row[8]:
+            for evse in plug[6] if country == "IT" and plug[6] else [plug[0]]:
+                yield {"station": f"{country}:national:{row[0]}", "evse": evse, "kind": plug[2], "kw": plug[3], "operator": row[5], "name": row[1], "address": row[2], "priced": bool(plug[5])}
+
+
+def build(country, cards, load, taken=frozenset()):
+    """Pure. (served document, points priced by each card, held, one proof per price). `taken`: codes with a direct price in another file."""
+    _, _, zone, _ = COUNTRIES[country]
+    mine = {k: cards[k] for k, n in NETWORKS.items() if n[0] == country and k in cards}
+    prices, done, held, words, proofs = defaultdict(dict), defaultdict(set), Counter(), {}, []
+    for point in points(country, load) if mine else ():
+        at, own = (point["station"], point["evse"]), point["priced"] or code_of(point["evse"]) in taken
+        name, said = point["operator"], None
+        if country == "BE" and not own:
+            try:
+                said = register_terms(point)
+                if said:
+                    own = True
+                    group = REGISTER, name, None, json.dumps(engine_terms(said, zone), sort_keys=True)
+                    prices[group][at], words[group] = point, said
+                    done[REGISTER].add(at)
+            except Held as reason:
+                own = True  # The operator says something here that we cannot read whole: its general page would contradict it.
+                held[f"register {name}: {reason}"] += 1
+        for key, card in mine.items():
+            _, _, test, place, plans = NETWORKS[key]
+            if not test(point):
+                continue
+            try:
+                zones = card["tariff"]["zones"]
+                fits = [t for t in zones[place(point, zones)] if t["kind"] == point["kind"] and t["over"] < point["kw"] <= t["upTo"]]
+                if len(fits) != 1:
+                    hold("power_outside_grid")
+                for who, terms in fits[0]["prices"].items():
+                    if who == "direct" and own:
+                        held[f"{key}: already_priced_by_the_operator"] += 1
+                        continue
+                    if said and said["kwh"] < terms.get("kwh", 0):
+                        held[f"{key}: register_cheaper_than_the_card"] += 1
+                        continue
+                    group = key, *plans[who], json.dumps(engine_terms(terms, zone), sort_keys=True)
+                    prices[group][at], words[group] = point, terms
+                    done[key].add(at)
+            except Held as reason:
+                held[f"{key}: {reason}"] += 1
+    doc = {"schemaVersion": 1, "country": country, "directOffers": [], "subscriptionOffers": [], "emspOffers": []}
+    for (key, name, plan, terms), found in sorted(prices.items(), key=lambda x: json.dumps(x[0])):
+        card = mine.get(key) or {"url": "https://transportdata.be/"}
+        # One offer per current for the Dutch register, which has no code for a point: station and current.
+        for kind in sorted({p["kind"] for p in found.values()}) if country == "NL" else [None]:
+            digest = hashlib.sha256(json.dumps([key, name, terms, kind]).encode()).hexdigest()[:12]
+            made = {"id": f"{MINE}{country.lower()}-{digest}", "provider": name, "currency": "EUR", "countries": [country], "priority": 128, "source": card["url"], "directOperatorOnly": True,
+                    "pricing": json.loads(terms), "metadata": {"channel": "operator_direct_card", "card": key, "timeZone": zone, **({"lastCheckedAt": card["fetchedAt"]} if "fetchedAt" in card else {})}}
+            if kind:
+                made.update(verifiedScope="exact_station", connectorKinds=[kind], stationIds=sorted({station for (station, _), p in found.items() if p["kind"] == kind}))
+            else:
+                made.update(verifiedScope="exact_evse", evseIds=sorted({evse for _, evse in found}))
+            if plan:
+                made.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=monthly(card["tariff"]["plans"][plan.split("-")[-1]]))
+            part = "subscriptionOffers" if plan else "directOffers"
+            doc[part].append(made)
+            proofs.append({"card": key, "part": part, "offer": made, "terms": words[key, name, plan, terms]})
+    return doc, {k: len(v) for k, v in done.items()}, dict(held), proofs
+
+
+def add_routes(registry, countries):
+    rows = [{"id": ROW(c), "label": f"{COUNTRIES[c][3]}: official network prices", "adapter": "direct-offer-json", "path": COUNTRIES[c][0].removeprefix("runtime/"), "countries": [c], "capabilities": ["tariff", "subscription"],
+             "priority": {"tariff": 128}, "refresh": "daily", "active": True, "optional": True, "policy": "Price published by the operator for its whole network; exact points of the national register only."} for c in countries]
+    return {**registry, "sources": [*(s for s in registry["sources"] if s.get("id") not in {r["id"] for r in rows}), *rows]}

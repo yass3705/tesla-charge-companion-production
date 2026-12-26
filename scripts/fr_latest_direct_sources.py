@@ -617,7 +617,7 @@ def izivia_fast(files, out):
 
 # key: (Data Lab collection, archive members by file name, compiler, provider label, plan labels)
 SOURCES = {
-    "allego": ("FR:allego_stations", ("allego_direct_stations_france.json.gz",), allego, "Allego direct", {}),
+    "allego": ("FR:allego_register", ("allego_direct_stations_france.json.gz",), allego, "Allego direct", {}),
     "ozecar": ("FR:ozecar", ("ozecar-france-current.json.gz",), ozecar, "Ozecar direct", {}),
     "greenspot": ("FR:greenspot", ("greenspot-france-current.json.gz",), greenspot, "Greenspot direct", {}),
     "waat": ("FR:waat_monta_sharded", ("waat_monta_direct_tariffs_france.json.gz",), waat, "WAAT direct", {}),

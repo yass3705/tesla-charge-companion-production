@@ -5,6 +5,7 @@ operator's exact charging points and tariff class; a card that could not be read
 Free To X points of 300 kW and more, published by the national register, get the card's HPC price.
 """
 import argparse, gzip, json, subprocess
+import abroad_official_cards as abroad
 import french_official_cards as french
 import spain_official_cards as spain
 import go_electric_italy as go
@@ -12,7 +13,7 @@ import uk_official_cards as uk
 from collections import Counter
 from itertools import islice
 from pathlib import Path
-from fr_latest_direct_sources import Register
+from fr_latest_direct_sources import Register, key as code_of
 from offer_groups import grouped, single
 from stage_v9_collection import api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
@@ -26,7 +27,7 @@ IT_ROW, CH_ROW, FR_ROW = "italy-verified-offers", "switzerland-verified-offers",
 FR, IZIVIA, FR_STATIC = french.MAIN, french.IZIVIA, french.STATIC
 FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duferco", "freetox_it": "Free To X", "neogy_it": "Neogy"},
          CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"},
-         **french.CARDS, **uk.CARDS, **spain.CARDS}
+         **french.CARDS, **uk.CARDS, **spain.CARDS, **abroad.CARDS}
 MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
 ATTEMPTS = 3
 ALIKE, NATIONAL = "it:same-class:", {"Enel X Way", "Enel On Your Way", "Plenitude On The Road", "A2A e-moving"}
@@ -292,7 +293,7 @@ def settle(read, cards, hpc, weekly=None):
         for path in (FR, IZIVIA):
             docs[path] = json.loads(read(path))
             done, held[path] = french.update(path, docs[path], cards, register, taken)
-            missing = {k for k in cards if k in FEEDS[path]} - set(done)
+            missing = {k for k in cards if k in FEEDS[path] and k + french.NOTHING not in held[path]} - set(done)
             if missing:
                 raise ValueError(f"no served offer for {sorted(missing)}")
             counts.update(done)
@@ -301,7 +302,7 @@ def settle(read, cards, hpc, weekly=None):
         tiles, counts[spain.ID], docs[spain.INDEX] = spain.build(cards[spain.ID], read)
         files.update(tiles)
     if any(k in cards for k in FEEDS[uk.MAIN]):
-        made, done = uk.build(cards, json.loads(gzip.decompress(read(uk.STATIC))))
+        made, done, held[uk.MAIN] = uk.build(cards, json.loads(gzip.decompress(read(uk.STATIC))))
         registry = json.loads(read(uk.REGISTRY))
         if made["directOffers"]:
             docs[uk.MAIN] = made
@@ -309,6 +310,18 @@ def settle(read, cards, hpc, weekly=None):
             files[uk.MAIN], files[uk.REGISTRY] = encode(made), encode(uk.add_route(registry))
         elif any(s["id"] == uk.ROW for s in registry["sources"]):
             raise ValueError("no British station left for the official prices")
+    load = lambda p: json.loads(gzip.decompress(read(p)) if p.endswith(".gz") else read(p))
+    served = [c for c, (path, *_) in abroad.COUNTRIES.items() if any(k in cards for k in FEEDS[path])]
+    for country in served:
+        path = abroad.COUNTRIES[country][0]
+        taken = {code_of(e) for o in docs[IT]["directOffers"] for e in o.get("evseIds") or []} if country == "IT" else frozenset()
+        made, done, held[path], docs[path] = abroad.build(country, cards, load, taken)
+        if not done:
+            raise ValueError(f"no point left for the official prices of {country}")
+        counts.update(done)
+        files[path] = encode(made)
+    if served:
+        files[uk.REGISTRY] = encode(abroad.add_routes(json.loads(files.get(uk.REGISTRY) or read(uk.REGISTRY)), served))
     return files, docs, counts, {k: v for k, v in held.items() if v}
 
 
@@ -334,12 +347,22 @@ def footer(renewals, state):
         oldest = min(rows, key=lambda c: utc(c["fetchedAt"]))
         renewals["sources"] = [r for r in renewals["sources"] if r["id"] != uk.ROW] + [{"id": uk.ROW, "countries": ["GB"], "disposition": "accepted", "served": {
             "source": "Grilles officielles Royaume-Uni", "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
+    for country, (path, _, _, name) in abroad.COUNTRIES.items():
+        rows = [c for k, c in state["cards"].items() if k in FEEDS[path]]
+        if rows and path in state["files"]:
+            oldest = min(rows, key=lambda c: utc(c["fetchedAt"]))
+            renewals["sources"] = [r for r in renewals["sources"] if r["id"] != abroad.ROW(country)] + [{"id": abroad.ROW(country), "countries": [country], "disposition": "accepted", "served": {
+                "source": "Grilles officielles " + name, "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
     row(renewals, IT_ROW).setdefault("operatorReceipts", {})[ID] = state
 
 
 def engine_check(docs, cards):
-    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS.get(p, ()) for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
-        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)] + uk.samples(docs.get(uk.MAIN)) + docs.get(spain.INDEX, []) + docs.get(go.ID, [])}), text=True, capture_output=True)
+    proven = samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)]
+    proven += uk.samples(docs.get(uk.MAIN), cards) + docs.get(spain.INDEX, []) + docs.get(go.ID, []) + [s for path in abroad.CARDS for s in docs.get(path, [])]
+    # A network whose every point is held writes nothing to prove.
+    silent = {*french.networks.NETWORKS, *abroad.NETWORKS} - {s["card"] for s in proven}
+    served = {k: c for k, c in cards.items() if k not in silent and any(k in FEEDS.get(p, ()) for p in docs)}
+    checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": served, "samples": proven}), text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])
     return json.loads(checked.stdout)
@@ -365,6 +388,9 @@ def evaluate(base, engine, selection=None, apply=False):
         raise ValueError("source archives changed since qualification")
     hpc = ftx_hpc(json.loads(gzip.decompress(read(STATIC))))
     written, docs, counts, held = settle(read, cards, hpc, weekly)
+    lost = {k for path in abroad.CARDS for k in (*FEEDS[path], abroad.REGISTER) if counts.get(k, 0) * 2 < (prior.get("offers") or {}).get(k, 0)}
+    if lost:
+        raise ValueError(f"more than half of the points lost: {sorted(lost)}")
     files = {p: b for p, b in written.items() if sha(b) != manifest["files"].get(p)}
     if any(len(b) > 95_000_000 for b in files.values()):
         raise ValueError("offer file too large to publish")
@@ -391,7 +417,8 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, uk.STATIC, uk.REGISTRY, spain.FOLDER.rstrip("/"), *french.ELSEWHERE)))
+        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, uk.STATIC, uk.REGISTRY, spain.FOLDER.rstrip("/"), "snapshot-inputs/BE/manifest.json",
+                         *(source.rstrip("/") for _, source, *_ in abroad.COUNTRIES.values()), *french.ELSEWHERE)))
         return
     chosen = None
     if a.mode == "apply":
