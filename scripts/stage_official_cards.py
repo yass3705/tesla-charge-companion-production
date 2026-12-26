@@ -47,6 +47,19 @@ def enel(offer, plan, card):
                           ((card["dayStart"], card["nightStart"], band["day"]), (card["nightStart"], card["dayStart"], band["night"]))]
 
 
+def a2a_fee(offer):
+    """A2A's own terms, kept beside the price: an hour free after the charge, and no fee at night on Quick points."""
+    terms = offer["metadata"]["occupancyPolicy"]
+    window = terms["application"] == "daily_local_time_window"
+    if not window and terms["application"] != "24_7":
+        raise ValueError("A2A fee shape changed")
+    offer["pricing"].pop("postChargeFee", None)
+    if terms["rateEurPerMin"]:
+        offer["pricing"]["postChargeFee"] = {"eurPerMinute": terms["rateEurPerMin"], "graceMinutes": terms["graceAfterEnergyEndMinutes"], "trigger": "once_vehicle_is_charged",
+                                             **({"exemptLocalWindows": [{"start": terms["dailyEnd"], "end": terms["dailyStart"]}]} if window else {})}
+        offer["metadata"]["timeZone"] = terms["localTimeZone"]
+
+
 def apply_it(doc, cards, hpc):
     """Pure and repeatable. Returns the number of offers settled by each card."""
     done = Counter()
@@ -62,7 +75,9 @@ def apply_it(doc, cards, hpc):
     for offer in (o for part in ("directOffers", "subscriptionOffers", "emspOffers") for o in doc[part]):
         provider, meta, price = offer["provider"], offer["metadata"], offer["pricing"]
         key = None
-        if provider == "Plenitude On The Road" and "plenitude_it" in tariff:
+        if provider == "A2A e-moving" and meta.get("occupancyPolicy"):
+            a2a_fee(offer)
+        elif provider == "Plenitude On The Road" and "plenitude_it" in tariff:
             key, t = "plenitude_it", tariff["plenitude_it"][meta["tariffClass"]]
             late = {"graceMinutes": t["graceMinutes"], "eurPerMinute": t["eurPerMinute"], "trigger": "once_vehicle_is_charged"}
             if t.get("exemptLocalWindows"):

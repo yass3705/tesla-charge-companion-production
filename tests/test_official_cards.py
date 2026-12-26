@@ -130,6 +130,16 @@ class Cards(unittest.TestCase):
         self.assertEqual(c.merged(merged, cards()), merged)
         self.assertNotIn("enbw_de", c.merged({}, {"enbw_de": fresh["neogy_it"]}))
 
+    def test_a2a_fee_starts_an_hour_after_the_charge(self):
+        terms = {"application": "daily_local_time_window", "dailyStart": "07:00", "dailyEnd": "23:00", "graceAfterEnergyEndMinutes": 60, "localTimeZone": "Europe/Rome", "rateEurPerMin": .09}
+        fee = lambda **new: c.a2a_fee(row := it("A2", "A2A e-moving", None, {"type": "kwh", "pricePerKwh": .65, "postChargeFee": {"eurPerMinute": .09, "graceMinutes": 0}},
+                                                 metadata={"occupancyPolicy": {**terms, **new}})) or row["pricing"].get("postChargeFee")
+        self.assertEqual(fee(), {"eurPerMinute": .09, "graceMinutes": 60, "trigger": "once_vehicle_is_charged", "exemptLocalWindows": [{"start": "23:00", "end": "07:00"}]})
+        self.assertEqual(fee(application="24_7", rateEurPerMin=.18), {"eurPerMinute": .18, "graceMinutes": 60, "trigger": "once_vehicle_is_charged"})
+        self.assertIsNone(fee(rateEurPerMin=0.0))
+        with self.assertRaisesRegex(ValueError, "A2A"):
+            fee(application="weekdays")
+
     def test_register_selection(self):
         place = lambda operator, kind, kw, *evses: ["i", "n", "a", 1, 2, operator, 1, [], [["g", "s", kind, kw, len(evses), [], list(evses)]]]
         rows = [place("Free To X S.p.A.", "DC", 300, "B", "A"), place("Free To X S.p.A.", "DC", 150, "C"), place("Free To X S.p.A.", "AC", 300, "D"), place("Other", "DC", 300, "E")]
