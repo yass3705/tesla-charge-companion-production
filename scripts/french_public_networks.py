@@ -4,8 +4,9 @@ A card holds {"zones": {zone: [tier]}, "plans"}; a tier is one current and one p
 file of the same name). Here a network is a list of exact register codes, and a function choosing the zone of
 one charging point. Whatever the card or the register does not settle is held and counted.
 """
+import math
 import re
-from fr_latest_direct_sources import Held, hold, kwh, money, plain
+from fr_latest_direct_sources import EXCEPTION_CITIES, Held, hold, kwh, money, plain
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
 
@@ -170,6 +171,19 @@ def metropolis(rows, zones):
     return hold("express_station_in_neuilly") if neuilly and express else "Neuilly" if neuilly else "Express" if express else "all"
 
 
+def listed(rows, tariff):
+    """The operator prints the names of the car parks at this price, as the register spells them."""
+    name = lambda text: re.sub(r"\W", "", plain(text))
+    return "all" if {name(r[1]) for r in rows} <= set(map(name, tariff["stations"])) else hold("car_park_not_in_the_list")
+
+
+def indigo(rows, zones):
+    """Four towns with their own price, as for the public price of the same car parks."""
+    near = lambda r, lat, lon: math.hypot(r[3] - lat, (r[4] - lon) * math.cos(math.radians(lat))) * 111.195
+    away = min(near(r, *town) for r in rows for town in EXCEPTION_CITIES.values())
+    return "own" if away < 3 else "usual" if away >= 6 else hold("next_to_a_town_with_its_own_price")
+
+
 def developer(*names):
     """The authority that owns the point, as the register spells it."""
     wanted = tuple(plain(name) for name in names)
@@ -219,6 +233,8 @@ NETWORKS = {
     "simone_fr": ("Simone", r"FRS13", everywhere, developer("Territoire d'Énergie Bouches-du-Rhône"), {"abonnement": ("Simone Abonné", "simone-abonne")}),
     "ccvba_fr": ("Vallée des Baux-Alpilles", r"FRABA", everywhere, None, {"abonnement": ("Vallée des Baux-Alpilles Abonné", "ccvba-abonne")}),
     "wiiiz_fr": ("WiiiZ", r"FRWIZ", everywhere, None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
+    "indigo_fr": ("INDIGO", r"FRPKG", indigo, lambda r: r[5] == "GROUPE INDIGO", {"carte": ("INDIGO Recharge À la Carte (carte, sans abonnement)", None)}),
+    "effia_fr": ("EFFIA", r"FRP01", listed, developer("EFFIA STATIONNEMENT"), {"direct": ("EFFIA (hors frais de votre carte)", None)}),
     "sowatt_fr": ("SOWATT", r"FRSWS", everywhere, None, {}),
     "leplein_fr": ("Le Plein", r"FRUSC", everywhere, None, {}),
     "dream_fr": ("DREAM Energy", r"FRDRE", everywhere, None, {}),
@@ -252,7 +268,7 @@ def write(key, card, out, taken):
     zones = card["tariff"]["zones"]
 
     def price(kind, power, rows):
-        zone = place(rows, zones)
+        zone = place(rows, card["tariff"] if "stations" in card["tariff"] else zones)
         zone, unsettled = zone if isinstance(zone, tuple) else (zone, None)
         if kind == unsettled:
             hold("normal_socket_on_a_fast_station")
@@ -263,7 +279,7 @@ def write(key, card, out, taken):
 
     def wanted():
         for code, point, rows in out.register.scope(lambda r, c: re.match(prefix, c) and (test is None or test(r))):
-            if code in taken:
+            if code in taken and key != "indigo_fr":  # A card beside the public price that another collection reads.
                 out.held[f"{key}: already_priced_by_the_operator"] += 1
             else:
                 yield code, point, rows

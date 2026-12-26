@@ -116,18 +116,23 @@ class Networks(unittest.TestCase):
             "easycharge_fr": {"zones": {f"{where}, {speed} station": [tier("AC", 0, 60, direct={"kwh": cost})] for where, speed, cost in (("usual", "normal", .41), ("usual", "fast", .51), ("71", "normal", .42), ("05", "normal", .43))}, "plans": {}},
             "metropolis_fr": {"zones": {"all": [tier("AC", 0, 60, direct={"kwh": .44}, abonnement={"kwh": .33})], "Neuilly": [tier("AC", 0, 60, direct={"kwh": .45})], "Express": [tier("DC", 99, 400, direct={"kwh": .6})]}, "plans": {"abonnement": {"monthlyEur": 9}}},
             "moduloepinal_fr": {"zones": {"all": [tier("AC", 0, 25, direct={"kwh": .29})]}, "plans": {}},
+            "indigo_fr": {"zones": {"usual": [tier("AC", 0, 22.2, carte={"kwh": .45, "sessionFee": .49, "late": [{"afterMinutes": 600, "eurPerMinute": .05}]})], "own": [tier("AC", 0, 22.2, carte={"kwh": .3, "perMinute": .03})]}, "plans": {}},
+            "effia_fr": {"zones": {"all": [tier("AC", 0, 400, direct={"kwh": .4, "sessionFee": 1.5})]}, "stations": ["Parking gare d'Étampes P+R - EFFIA"], "plans": {}},
             "cagmetz_fr": {"zones": {"all": [tier("AC", 0, 25, direct={"startedKwh": True, "hours": [{"from": "08:00", "to": "20:00", "kwh": .4}, {"from": "20:00", "to": "08:00", "kwh": .3}]})]}, "plans": {}}}
         cards = {k: {"url": "https://example.org", "fetchedAt": AT, "tariff": t, "runId": 1, "artifactId": 2} for k, t in tariffs.items()}
         rows = [place("a", "95000", ("DC", 150, "FRLDLE1")), place("b", "75000", ("AC", 22, "FRSAEE1")), place("c", "38000", ("AC", 22, "FRSWSE1")), place("d", "59000", ("DC", 150, "FRDREE1")), place("e", "69000 LYON", ("AC", 22, "FRECHE1")),
                 place("f", "69000 LYON", ("AC", 43, "FRECHE2"), ("DC", 50, "FRECHE3")), place("g", "71100 CHALON", ("AC", 22, "FRECHE4")), place("h", "71003 MACON", ("AC", 22, "FRECHE5")), place("i", "05000 GAP", ("AC", 22, "FRECHE6")), place("j", "05100 BRIANCON", ("AC", 22, "FRECHE7")),
                 place("k", "92200 NEUILLY", ("AC", 22, "FRMGPE1")), place("l", "93000", ("AC", 22, "FRMGPE2")), place("m", "93000", ("DC", 150, "FRMGPE3")), place("n", "92200 NEUILLY", ("DC", 150, "FRMGPE4")),
-                place("o", "88000 Épinal", ("AC", 17, "FRS88E1"), operator="MODULO ENERGIES"), place("p", "88100 SAINT-DIE", ("AC", 17, "FRS88E2"), operator="MODULO ENERGIES"), place("q", "57000 METZ", ("AC", 22, "FRCAGE1"), brand="Ville de Metz"), place("r", "57000", ("AC", 22, "FRCAGE2"), brand="Another")]
+                place("o", "88000 Épinal", ("AC", 17, "FRS88E1"), operator="MODULO ENERGIES"), place("p", "88100 SAINT-DIE", ("AC", 17, "FRS88E2"), operator="MODULO ENERGIES"), ["s", "Parking Gare d'Etampes P+R - EFFIA", *place("s", "91150", ("AC", 7.4, "FRP01E1"), brand="EFFIA STATIONNEMENT")[2:]], ["t", "Parking de Dijon - DIVIAPARK", *place("t", "21000", ("AC", 7.4, "FRP01E2"), brand="EFFIA STATIONNEMENT")[2:]],
+                place("q", "57000 METZ", ("AC", 22, "FRCAGE1"), brand="Ville de Metz"), place("r", "57000", ("AC", 22, "FRCAGE2"), brand="Another")]
+        for n, lat in enumerate((47.3941, 47.44, 47.5), 1):  # In Tours, next to it, and away from it.
+            rows.append([f"z{n}", "INDIGO", "37000", lat, .6848, *place("z", "", ("AC", 7.4, f"FRPKGE{n}"), operator="GROUPE INDIGO")[5:]])
         doc = copy.deepcopy(OLD)
-        done, held = f.exact(doc, cards, Register(rows), frozenset())
+        done, held = f.exact(doc, cards, Register(rows), f.taken_by([{"directOffers": [{"evseIds": ["FRPKGE3"]}]}]))
         found = {code: next((p["rules"][0]["pricePerKwh"] for p in price(doc, code).values()), None) for _, _, _, _, _, _, _, _, groups, *_ in rows for g in groups for code in g[6]}
         self.assertEqual(found, {"FRLDLE1": .39, "FRSAEE1": found["FRSAEE1"], "FRSWSE1": .4, "FRDREE1": .5, "FRECHE1": .41, "FRECHE2": .51, "FRECHE3": None, "FRECHE4": .42, "FRECHE5": None, "FRECHE6": .43, "FRECHE7": None, "FRMGPE1": .45, "FRMGPE2": .44, "FRMGPE3": .6,
-                                 "FRMGPE4": None, "FRS88E1": .29, "FRS88E2": None, "FRCAGE1": None, "FRCAGE2": None})
-        self.assertEqual(held, {"easycharge_fr: power_outside_grid": 1, "easycharge_fr: commune_with_its_own_tariff": 2, "metropolis_fr: express_station_in_neuilly": 1, "cagmetz_fr: started_kwh_within_hours": 1, **({"cagmetz_fr" + f.NOTHING: 1} if "cagmetz_fr" + f.NOTHING in held else {})})
+                                 "FRMGPE4": None, "FRS88E1": .29, "FRS88E2": None, "FRPKGE1": .3, "FRPKGE2": None, "FRPKGE3": .45, "FRP01E1": .4, "FRP01E2": None, "FRCAGE1": None, "FRCAGE2": None})
+        self.assertEqual(held, {"indigo_fr: next_to_a_town_with_its_own_price": 1, "effia_fr: car_park_not_in_the_list": 1, "easycharge_fr: power_outside_grid": 1, "easycharge_fr: commune_with_its_own_tariff": 2, "metropolis_fr: express_station_in_neuilly": 1, "cagmetz_fr: started_kwh_within_hours": 1, **({"cagmetz_fr" + f.NOTHING: 1} if "cagmetz_fr" + f.NOTHING in held else {})})
         self.assertEqual(list(price(doc, "FRLDLE1")), ["Lidl sans l'application (carte bancaire)"])
         self.assertEqual([(o["provider"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"]], [("Métropolis Recharge Abonné", 9)])
         proof = c.engine_check({c.FR: doc}, cards)
