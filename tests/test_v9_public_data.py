@@ -45,13 +45,16 @@ class PublicDataTests(unittest.TestCase):
     def test_later_steps_read_the_kept_national_inventory(self):
         """A build carries its own Italian points; the published ones stay, and so must their bytes in the build."""
         with tempfile.TemporaryDirectory() as work:
-            name, live, build = "runtime/data/v9/italy-static/all.json.gz", Path(work) / "live", Path(work) / "build"
+            name, footer = "runtime/data/v9/italy-static/all.json.gz", "snapshot-inputs/source-renewals.json"
+            live, build = Path(work) / "live", Path(work) / "build"
+            receipt = {"sourceId": "italy-pun", "sourceSha": "a" * 64, "artifactId": 1, "run": 2, "mode": "complete", "checkedAt": "2026-12-26T00:00:00Z"}
             for root, body in ((live, b"published"), (build, b"older")):
-                (root / name).parent.mkdir(parents=True)
-                (root / name).write_bytes(body)
-                manifest = {"engine": "e", "snapshotId": body.decode(), "files": {name: sha(root / name)}}
+                for path, raw in ((name, body), (footer, b'{"sources":[{"id":"italy-pun","countries":["IT"]}]}')):
+                    (root / path).parent.mkdir(parents=True)
+                    (root / path).write_bytes(raw)
+                manifest = {"engine": "e", "snapshotId": body.decode(), "files": {p: sha(root / p) for p in (name, footer)}}
                 if root is live:
-                    manifest["nativeDailyReceipts"] = {"IT": {"sourceId": "italy-pun"}}
+                    manifest["nativeDailyReceipts"] = {"IT": receipt}
                 (root / "data-manifest.json").write_text(json.dumps(manifest))
             writer(live, build)
             self.assertEqual([(root / name).read_bytes() for root in (live, build)], [b"published"] * 2)
