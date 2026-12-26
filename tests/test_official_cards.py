@@ -172,7 +172,7 @@ class Cards(unittest.TestCase):
 
     def tree(self, root, engine="e" * 64):
         renewals = {"sources": [{"id": c.IT_ROW, "countries": ["IT"], "disposition": "runtime_reference_without_current_receipt"}, {"id": c.CH_ROW, "countries": ["CH"], "disposition": "runtime_reference_without_current_receipt"}]}
-        static = [["i", "n", "a", 1, 2, "Free To X S.p.A.", 1, [], [["g", "s", "DC", 300, 1, [], HPC]]]]
+        static = [["i", "n", "a", 1, 2, "Free To X S.p.A.", 1, [], [["g", "s", "DC", 300, 1, [], HPC]]], ["j", "n", "a", 1, 2, "Go Electric Stations", 1, [], [["ITGESE1", "s", "AC", 22, 1, [], []]]]]
         files = {c.IT: encode(ITALY), c.CH: encode(SWISS), c.RENEWALS: encode(renewals), c.STATIC: gzip.compress(json.dumps(static).encode(), mtime=0)}
         for p, b in files.items():
             (root / p).parent.mkdir(parents=True, exist_ok=True)
@@ -237,7 +237,7 @@ class Cards(unittest.TestCase):
 
     def test_go_electric_is_published_with_the_cards_and_survives_a_rebuild(self):
         price = lambda root: [o["pricing"]["rules"][0]["pricePerKwh"] for o in c.single(json.loads((root / c.IT).read_bytes()))["directOffers"] if o["provider"] == go.PROVIDER]
-        read = lambda kwh, at: ({HPC[0]: {"currency": "EUR", "charge": {"paymentRequired": True, "prices": {"energy": kwh}}}}, {"retrievedAt": at, "runId": 5, "artifactId": 6})
+        read = lambda kwh, at: ({"ITGESE1": {"currency": "EUR", "charge": {"paymentRequired": True, "prices": {"energy": kwh}}}}, {"retrievedAt": at, "runId": 5, "artifactId": 6})
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(c, "newest", return_value=(cards(), [9])):
             root = Path(folder)
             before = self.tree(root)
