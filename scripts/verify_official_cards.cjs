@@ -40,7 +40,7 @@ function french(card,part,offer,rule,zone){
     const total=(hour,charging,all)=>{const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
       postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
     const found=STAYS.map(stay=>total(...stay));
-    assert.ok(prices.some(p=>STAYS.every((stay,i)=>Math.abs(published(p,...stay)-found[i])<0.02)),`${id} equals no published price: ${found} ${JSON.stringify(prices.map(p=>STAYS.map(stay=>published(p,...stay))))} ${JSON.stringify(offer.pricing)}`);
+    assert.ok(prices.some(p=>STAYS.every((stay,i)=>Math.abs(published(p,...stay)-found[i])<0.02)),`${id}: ${JSON.stringify(offer.pricing)} gives ${found} and equals no published price`);
     if(part==='subscriptionOffers')assert.ok(offer.monthlyFeeEur>=0,id);
     return;
   }
