@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 import zipfile
 
@@ -50,9 +52,15 @@ def gh(path):
         ["gh","api","--method","GET",f"repos/{REPO}/{path}"],timeout=90))
 
 
-def bytes_url(root,rel):
-    with urlopen(root+safe(rel).as_posix(),timeout=45) as stream:
-        return stream.read(20*1024*1024+1)
+def bytes_url(root,rel,pauses=(2,5,10,20)):
+    """Read-only GET. A passing server error (5xx) of GitHub is asked again; any other answer is final."""
+    for pause in (*pauses,None):
+        try:
+            with urlopen(root+safe(rel).as_posix(),timeout=45) as stream:
+                return stream.read(20*1024*1024+1)
+        except HTTPError as error:
+            if error.code<500 or pause is None:raise
+            time.sleep(pause)
 
 
 def only(names,suffix):
