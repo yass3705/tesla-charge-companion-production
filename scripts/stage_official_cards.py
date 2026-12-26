@@ -283,6 +283,8 @@ def settle(read, cards, hpc, weekly=None):
             counts["it_same_class"] = alike(docs[IT], static)
             if weekly:
                 docs[go.ID], counts[go.ID] = weekly(docs[IT], {e for site in static for g in site[8] for e in g[6] or [g[0]]})
+            else:  # Same order in the file with or without a new reading.
+                go.keep(docs[IT], docs[IT])
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
