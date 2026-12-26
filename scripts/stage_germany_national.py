@@ -16,7 +16,7 @@ from stage_verified_uk_pcpr import encode, verified_file, row
 from build_germany_runtime_tiles import canonical_bytes, tile_id
 from stage_official_cards import newest as tariff_cards
 
-POLICY = "germany_national_afir_v2"
+POLICY = "germany_national_afir_v3"
 SOURCE, ARTIFACT, WORKFLOW = "DE:national_ocpi", "german-national-ocpi-1", ".github/workflows/german-national-ocpi-daily.yml"
 ALL, TILES = "snapshot-inputs/DE/all.json.gz", "snapshot-inputs/DE/tiles"
 INDEX = TILES + "/manifest.json"
