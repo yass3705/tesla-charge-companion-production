@@ -117,6 +117,12 @@ const contract={verifiedTimeBands:[.36,[[420,1260,10800,2.4,null],[1260,420,1080
 assert.equal(quoteDelay(pass,{startAt:'2026-10-11T17:00:00+02:00'},contract).totalEur,10.2);
 assert.equal(quoteDelay(pass,{durationMinutes:180},contract).totalEur,7.2);
 assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,[[0,1440,10800,2.4,14400],[0,1440,14400,6,null]],.15]}).totalEur,15.75);
+// A time fee due between two hours only, under a ceiling of its own.
+{const bands=[[420,1260,10800,2.4,null],[1260,420,10800,.6,null]],free=quoteDelay(pass,{}, {verifiedTimeBands:[.36,bands,0]});
+ const due=free.components.afterMinutes.costEur;assert.ok(due>1);
+ assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,bands,0,1]}).totalEur,Math.round((free.totalEur-due+1)*1e4)/1e4);
+ assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,bands,0,due+1]}).totalEur,free.totalEur);
+ assert.equal(quoteDelay(pass,{}, {verifiedTimeBands:[.36,bands,0,0]}).complete,false);}
 assert.equal(sessions.simulatePostChargeScenario({base:10,currency:'EUR',postChargeMinutes:30},
   {include:true,graceMinutes:10,ratePerMinute:.2}).total,14);
 assert.equal(sessions.simulatePostChargeScenario({base:10,postChargeMinutes:30},{include:true,graceMinutes:0}).complete,false);

@@ -794,6 +794,8 @@
       [rate,bands]=terms;
       if(!rules.every(rule=>rule.pricePerKwh===rate)||!bands.length)return fail('after_minutes_grid_mismatch');
       const flat=terms[2]||0;
+      // Fourth term: the published ceiling of the time fee over the whole session.
+      if(terms[3]!=null&&!((cap=num(terms[3]))>0))return fail('after_minutes_invalid_cap_value');
       base={totalEur:money(rate*energy+flat),components:{energy:money(rate*energy),connectionFee:flat}};
     }else{
       if(rules.length!==1||r.scope!=='allDay'||r.days?.length||r.daysOfWeek?.length)return fail('after_minutes_component_unverified');
