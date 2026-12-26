@@ -21,7 +21,7 @@ REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
 DATA, POINTER = "data-manifest.json", "current.json"
 ID, MARK = "france-electroverse-linked", "servedIdentityLatestPrice"
-RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price", "operator-single-price")
+RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price", "operator-single-price", "station-power-price")
 ROUTE = {"id": ID, "label": "France Electroverse tariffs linked to national charging points", "adapter": "direct-offer-json",
          "path": PATH.removeprefix("runtime/"), "countries": ["FR"], "capabilities": ["tariff"], "priority": {"tariff": 80},
          "refresh": "every-collection", "active": True, "optional": True,
@@ -85,13 +85,15 @@ def renewed(offer, units, tariffs, usable, now):
     return {**offer, "pricing": pricing, "metadata": meta}, "renewed"
 
 
-def relinked(offer, links, tariffs, usable, now):
+def relinked(offer, links, tariffs, usable, now, gone=True):
     """The offer with the newest price of its charging points, when the supplier replaced the units it was read from:
     every point is linked at one single newer price, to the same supplier site as before or, on another card, by its own
-    exact code."""
+    exact code. The price of a power replaces another proof only when the units of that proof are `gone`."""
     m = offer.get("metadata") or {}
     found = [links.get(normalized(e)) for e in offer["evseIds"]]
     if not found or not all(found) or offer.get("subscriptionId"):
+        return None
+    if not gone and any(l["rule"] == RULES[5] for l in found):
         return None
     if len({l["price"] for l in found}) != 1 or not all(l["rule"] in RULES[:2] or l["rule"] != RULES[4] and l["site"] == str(m.get("electroverseLocationPk")) for l in found):
         return None
@@ -229,7 +231,7 @@ def evaluate(base, engine_id, found, apply=False, now=None, check=engine):
                 linked.get(normalized(e), {}).get("rule") in RULES[:2] for e in offer["evseIds"])
             new, why = (None, "own_code_read") if own else renewed(offer, units, tariffs, usable, now)
             if why in ("own_code_read", "not_extracted_again", "source_units_changed", "new_price_unsettled", "native_path"):
-                new = relinked(offer, linked, tariffs, usable, now)
+                new = relinked(offer, linked, tariffs, usable, now, why in ("not_extracted_again", "source_units_changed"))
                 why = "relinked" if new else why
             counts[why] += 1
             if why in ("renewed", "same_price", "already_latest", "native_path"):

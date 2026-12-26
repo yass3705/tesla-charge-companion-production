@@ -1,5 +1,5 @@
 // Links between verified Electroverse units and national IRVE codes that the exact native path cannot make.
-// Three rules, authorised by the project owner on 2026-12-25, and the plain case that both paths left out until then:
+// Rules authorised by the project owner on 2026-12-25 and 26, and the plain case that both paths left out until then:
 // the native path needs 15 m and one supplier card per unit. Pure functions: no network, no file, no publication.
 //   exact-code-same-operator          same full code, same operator, within 150 m; further away (5 km at most) the town
 //                                     and the power must agree too. Several cards of one unit are one unit.
@@ -7,6 +7,11 @@
 //                                     confirmed by at least five identical codes within 15 m
 //   code-suffix-same-station          the source reference is the end of one single code of the matched station
 //   station-single-price              every priced unit of that current has one tariff, applied to the same power
+//   station-power-price               (project owner, 2026-12-26) the station has several tariffs for that current, one per
+//                                     power: every supplier plug of the point's power has the same one, for each plug of the
+//                                     point. The register must not declare more points of that power than the supplier shows:
+//                                     it sometimes gives 22 kW to every point of a station with three 7 kW units.
+//                                     It only completes: any other link of the point prevails.
 //   operator-single-price             last resort (project owner, 2026-12-25): the supplier shows one single tariff for that
 //                                     current on every unit of the operator in France. It then also applies to a code read
 //                                     on a misplaced card, and to a code missing from the operator's card within 400 m.
@@ -16,7 +21,7 @@
 // The state of a charging point comes from the national register only (project owner, 2026-12-25). The supplier is read at
 // night, when a shop car park is closed: its state never holds a price, unless the unit is planned or removed.
 // It only settles two cards of one place with two prices: a card without any working unit is the abandoned one.
-export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price','operator-single-price'];
+export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price','operator-single-price','station-power-price'];
 export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000,AROUND=400,NETWORK_UNITS=100,NETWORK_SITES=20;
 export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -140,6 +145,14 @@ export function link({reg,sites,registered=()=>false}){
     for(const [k,p] of codes){
       if(taken.has(k)||claims.has(k))continue;
       const [current,power]=mainPlug(p),same=plugs.filter(x=>x.current===current),prices=new Set(same.map(x=>x.price));
+      if(power>0&&prices.size>1){
+        const alike=(c,kw)=>plugs.filter(x=>x.current===c&&samePower(c,x.power,kw)),wanted=p.plugs.map(([c,kw])=>alike(c,kw)),own=new Set(wanted.flat().map(x=>x.price));
+        const shown=alike(current,power),national=[...codes.values()].filter(q=>{const [c,kw]=mainPlug(q);return c===current&&samePower(c,kw,power);}).length;
+        const units=new Set(shown.filter(x=>installed(x.unit.status)).map(x=>x.unit.pk));
+        if(wanted.some(x=>!x.length)||own.size!==1||own.has(null)||!units.size||national>units.size){inc('station_power_price_unsettled');continue;}
+        propose(k,{rule:5,price:[...own][0],site,units:[...units]});
+        continue;
+      }
       if(!(power>0)||prices.size!==1||prices.has(null))continue;
       const match=same.filter(x=>installed(x.unit.status)&&samePower(current,x.power,power));
       if(match.length)propose(k,{rule:3,price:match[0].price,site,units:[...new Set(match.map(x=>x.unit.pk))]});
@@ -176,7 +189,9 @@ export function link({reg,sites,registered=()=>false}){
   }
   for(const [k,list] of late)out.set(k,list);
   const links=[];
-  for(const [k,all] of out){
+  for(const [k,found] of out){
+    // The price of a power only completes: it never cancels a stronger link.
+    const strong=found.filter(x=>x.rule!==5),all=strong.length?strong:found;
     const awake=all.filter(x=>working(x.site)),list=awake.length&&new Set(all.map(x=>x.price)).size>1?awake:all;
     const best=Math.min(...list.map(x=>x.rule)),top=list.filter(x=>x.rule===best);
     if(new Set(list.map(x=>x.price)).size!==1){inc('different_prices_for_one_code');continue;}

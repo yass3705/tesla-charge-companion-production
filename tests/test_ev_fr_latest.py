@@ -138,6 +138,13 @@ class Latest(unittest.TestCase):
         self.assertEqual(self.run_it(found)["tiles"]["offers"], {"relinked": 2, "not_extracted_again": 2})
         self.assertEqual([tiles(self.root)[f"o-FRA{i}"]["pricing"] for i in range(1, 5)], [price(.59)] * 2 + [price(.56)] * 2)
 
+    def test_the_price_of_a_power_never_replaces_units_that_are_still_read(self):
+        # FRA1 was read from unit 1, still there without a settled price; the unit of FRA2 is gone.
+        tree(self.root, [offer("FRA1", ["1"]), offer("FRA2", ["old"])])
+        found = self.found([unit("1", None)], [linked("FRB1")] + [{**linked(c), "rule": "station-power-price"} for c in ("FRA1", "FRA2")])
+        self.assertEqual(self.run_it(found)["tiles"]["offers"], {"new_price_unsettled": 1, "relinked": 1})
+        self.assertEqual([tiles(self.root)[f"o-FRA{i}"]["pricing"] for i in (1, 2)], [price(.56), price(.59)])
+
     def test_a_price_extended_from_other_units_yields_to_the_reading_of_the_code(self):
         extended = {"identityMode": latest.EXTENDED}
         tree(self.root, [offer("FRA1", ["1"], **extended), offer("FRA2", ["1"], **extended), offer("FRA3", ["1"])])
