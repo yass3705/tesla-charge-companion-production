@@ -314,7 +314,8 @@ def settle(read, cards, hpc, weekly=None):
     served = [c for c, (path, *_) in abroad.COUNTRIES.items() if any(k in cards for k in FEEDS[path])]
     for country in served:
         path = abroad.COUNTRIES[country][0]
-        taken = {code_of(e) for o in docs[IT]["directOffers"] for e in o.get("evseIds") or []} if country == "IT" else frozenset()
+        others = [docs[IT]] if country == "IT" else [load(spain.FOLDER + t["file"]) for t in load(spain.INDEX)["tiles"]] if country == "ES" else []
+        taken = {code_of(e) for doc in others for o in doc["directOffers"] for e in o.get("evseIds") or []}
         made, done, held[path], docs[path] = abroad.build(country, cards, load, taken)
         if not done:
             raise ValueError(f"no point left for the official prices of {country}")

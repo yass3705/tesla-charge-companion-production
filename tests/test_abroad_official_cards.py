@@ -45,7 +45,7 @@ FILES = {
     "snapshot-inputs/NL/runtime/all.json.gz": [dutch(1, "1 A, 2611 AB, Delft"), dutch(2, "1 A, 2671 AB, Naaldwijk"), dutch(3, "1 A, 8911 AB, Leeuwarden"), dutch(4, "1 A, 3011 AB, Rotterdam"), dutch(5, "1 A, 3511 AB, Utrecht"),
                                                dutch(6, "1 A, 2611 AB, Delft", rules=[1]), dutch(7, "1 A, 2511 AB, Den Haag"), dutch(8, "somewhere"), dutch(9, "1 A, 1011 AB, Amsterdam", operator="Other"), dutch(10, "1 A, 1012 AB, Amsterdam")],
     abroad.DATA + "italy-static/all.json.gz": [["i", "n", "a", 1, 2, "Electrip Italy S.r.l.", 1, [], [["g", "l", "AC", 22, 2, [], ["IT*ELE*E1", "IT*ELE*E2"]], ["h", "l", "DC", 100, 1, [], ["IT*ELE*E3"]]]]],
-    abroad.DATA + "spain-static/all.json.gz": [["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [["ES*ERA*E1", "l", "DC", 30, 1, [["priced"]], []], ["ES*ERA*E2", "l", "DC", 40, 1, [], []]]]],
+    abroad.DATA + "spain-static/all.json.gz": [["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [["ES*ERA*E1", "l", "DC", 30, 1, [["priced"]], []], ["ES*ERA*E2", "l", "DC", 40, 1, [], []], ["ES*ERA*E3", "l", "DC", 30, 1, [], []]]]],
 }
 build = lambda country, taken=frozenset(): abroad.build(country, CARDS, FILES.__getitem__, taken)
 short = lambda doc: {(o["provider"], tuple(o.get("evseIds") or o["stationIds"])): o["pricing"]["rules"][0]["pricePerKwh"] for part in ("directOffers", "subscriptionOffers") for o in doc[part]}
@@ -75,9 +75,19 @@ class Abroad(unittest.TestCase):
 
     def test_exact_points_of_italy_and_spain(self):
         doc, _, held, _ = build("IT", {"ITELEE2"})
-        self.assertEqual(short(doc), {("Electrip direct", ("IT*ELE*E1",)): .75, ("Electrip (inscription gratuite)", ("IT*ELE*E1", "IT*ELE*E2")): .6})
-        self.assertEqual(held, {"electrip_it: already_priced_by_the_operator": 1, "electrip_it: power_outside_grid": 1})
-        self.assertEqual(short(build("ES")[0]), {("Eranovum (application)", ("ES*ERA*E1",)): .4})  # The application stands beside the price of the register.
+        self.assertEqual(short(doc), {("Electrip direct", ("IT*ELE*E1",)): .75, ("Electrip (inscription gratuite)", ("IT*ELE*E1",)): .6})  # E2 has its price in another file.
+        self.assertEqual(held, {"electrip_it: already_priced_by_the_operator": 2, "electrip_it: power_outside_grid": 1})
+        self.assertEqual(short(build("ES")[0]), {("Eranovum (application)", ("ES*ERA*E3",)): .4})  # E1 is priced by the register.
+        self.assertEqual(short(build("ES", {"ESERAE3"})[0]), {})
+
+    def test_ways_to_pay_at_one_point_share_one_page(self):
+        doc = build("BE")[0]
+        pages = {o["provider"]: o["metadata"].get("source") for o in doc["directOffers"] if o["evseIds"][0].startswith("BE-IPK-E1")}
+        self.assertEqual(pages, {n: "Registre national belge et site Interparking" for n in ("Interparking", "Interparking Pcard+ (gratuite)")})
+        doc["directOffers"][-1]["metadata"]["source"] = "elsewhere"
+        doc["directOffers"][-1]["evseIds"] = ["BE-IPK-E1"]
+        with self.assertRaisesRegex(ValueError, "different pages"):
+            abroad.one_page(doc)
 
     def test_every_price_in_the_real_engine(self):
         proofs = [p for c in abroad.COUNTRIES for p in build(c)[3]]

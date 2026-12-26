@@ -233,7 +233,7 @@ NETWORKS = {
     "simone_fr": ("Simone", r"FRS13", everywhere, developer("Territoire d'Énergie Bouches-du-Rhône"), {"abonnement": ("Simone Abonné", "simone-abonne")}),
     "ccvba_fr": ("Vallée des Baux-Alpilles", r"FRABA", everywhere, None, {"abonnement": ("Vallée des Baux-Alpilles Abonné", "ccvba-abonne")}),
     "wiiiz_fr": ("WiiiZ", r"FRWIZ", everywhere, None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
-    "indigo_fr": ("INDIGO", r"FRPKG", indigo, lambda r: r[5] == "GROUPE INDIGO", {"carte": ("INDIGO Recharge À la Carte (carte, sans abonnement)", None)}),
+    "indigo_fr": ("INDIGO", r"FRPKG", indigo, lambda r: r[5] == "GROUPE INDIGO", {"carte": ("INDIGO Recharge À la Carte", "indigo-recharge-carte")}),
     "effia_fr": ("EFFIA", r"FRP01", listed, developer("EFFIA STATIONNEMENT"), {"direct": ("EFFIA (hors frais de votre carte)", None)}),
     "sowatt_fr": ("SOWATT", r"FRSWS", everywhere, None, {}),
     "leplein_fr": ("Le Plein", r"FRUSC", everywhere, None, {}),
@@ -249,13 +249,17 @@ CHANNELS = {f"{key}:{who}": label or (f"{name} direct", None)
             for key, (name, _, _, _, plans) in NETWORKS.items() for who, label in {"direct": None, **plans}.items()}
 
 
+FREE = {"monthlyEur": 0}  # "Sans engagement et sans abonnement": a card one asks for, without a monthly fee.
+
+
 def monthly(plan):
     return round(plan["annualEur"] / 12, 4) if "annualEur" in plan else plan["monthlyEur"]
 
 
 def write(key, card, out, taken):
     """Every exact point of one network. `taken`: codes that already have the operator's own price."""
-    _, prefix, place, test, _ = NETWORKS[key]
+    _, prefix, place, test, plans = NETWORKS[key]
+    beside = bool(plans) and all(plan for _, plan in plans.values())  # A choice of its own, shown beside the public price of another collection.
     if "points" in card["tariff"]:
         # The operator prices each charging point by its code.
         for point in card["tariff"]["points"]:
@@ -279,7 +283,7 @@ def write(key, card, out, taken):
 
     def wanted():
         for code, point, rows in out.register.scope(lambda r, c: re.match(prefix, c) and (test is None or test(r))):
-            if code in taken and key != "indigo_fr":  # A card beside the public price that another collection reads.
+            if code in taken and not beside:
                 out.held[f"{key}: already_priced_by_the_operator"] += 1
             else:
                 yield code, point, rows

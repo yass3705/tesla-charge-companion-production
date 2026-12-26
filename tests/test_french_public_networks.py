@@ -129,12 +129,12 @@ class Networks(unittest.TestCase):
             rows.append([f"z{n}", "INDIGO", "37000", lat, .6848, *place("z", "", ("AC", 7.4, f"FRPKGE{n}"), operator="GROUPE INDIGO")[5:]])
         doc = copy.deepcopy(OLD)
         done, held = f.exact(doc, cards, Register(rows), f.taken_by([{"directOffers": [{"evseIds": ["FRPKGE3"]}]}]))
-        found = {code: next((p["rules"][0]["pricePerKwh"] for p in price(doc, code).values()), None) for _, _, _, _, _, _, _, _, groups, *_ in rows for g in groups for code in g[6]}
+        found = {code: next((p["rules"][0]["pricePerKwh"] for p in [*price(doc, code).values(), *price(doc, code, "subscriptionOffers").values()]), None) for _, _, _, _, _, _, _, _, groups, *_ in rows for g in groups for code in g[6]}
         self.assertEqual(found, {"FRLDLE1": .39, "FRSAEE1": found["FRSAEE1"], "FRSWSE1": .4, "FRDREE1": .5, "FRECHE1": .41, "FRECHE2": .51, "FRECHE3": None, "FRECHE4": .42, "FRECHE5": None, "FRECHE6": .43, "FRECHE7": None, "FRMGPE1": .45, "FRMGPE2": .44, "FRMGPE3": .6,
                                  "FRMGPE4": None, "FRS88E1": .29, "FRS88E2": None, "FRPKGE1": .3, "FRPKGE2": None, "FRPKGE3": .45, "FRP01E1": .4, "FRP01E2": None, "FRCAGE1": None, "FRCAGE2": None})
         self.assertEqual(held, {"indigo_fr: next_to_a_town_with_its_own_price": 1, "effia_fr: car_park_not_in_the_list": 1, "easycharge_fr: power_outside_grid": 1, "easycharge_fr: commune_with_its_own_tariff": 2, "metropolis_fr: express_station_in_neuilly": 1, "cagmetz_fr: started_kwh_within_hours": 1, **({"cagmetz_fr" + f.NOTHING: 1} if "cagmetz_fr" + f.NOTHING in held else {})})
         self.assertEqual(list(price(doc, "FRLDLE1")), ["Lidl sans l'application (carte bancaire)"])
-        self.assertEqual([(o["provider"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"]], [("Métropolis Recharge Abonné", 9)])
+        self.assertEqual([(o["provider"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"]], [("INDIGO Recharge À la Carte", 0), ("INDIGO Recharge À la Carte", 0), ("Métropolis Recharge Abonné", 9)])
         proof = c.engine_check({c.FR: doc}, cards)
         self.assertEqual(set(proof), set(tariffs) - {"cagmetz_fr"})
         cards["sowatt_fr"]["tariff"]["zones"]["all"][0]["prices"]["direct"]["late"][0]["eurPerMinute"] = .1
