@@ -23,6 +23,11 @@ jobs:
         with:
           persist-credentials: false
       - run: npm install --no-save --no-package-lock playwright@1.55.1
+      # Publishing data does not deploy the page: a merged page that is not served is an error.
+      - name: The served page is the one merged in main
+        if: github.event_name != 'pull_request'
+        run: |
+          curl -fsS --retry 3 --max-time 30 "https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/bridge.js?check=$GITHUB_RUN_ID" | cmp - v9-production-shell/bridge.js
       - run: node tests/live-site-prices.mjs
   last-extraction:
     runs-on: ubuntu-24.04
