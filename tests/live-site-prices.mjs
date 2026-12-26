@@ -35,7 +35,10 @@ try{
             for(const o of s.offers||[]){const k=String(o.id).split(':').slice(0,2).join(':').replace(/[0-9a-f-]{12,}.*/u,'');sources[k]=(sources[k]||0)+1;}
             priced.push([s.name,provider,best.connectorPowerKw,Math.round(best.total*100)/100,Math.round(best.total/q.billedEnergyKwh*1000)/1000]);
           }
-          window.__TCC_LIVE_PROOF__={stations:all.length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,sample:priced.slice(0,5),
+          // Same name, operator and address on two cards: a station that should have been grouped. And prices the page cannot work out.
+          const heads=[...document.querySelectorAll('#results .v9-result-card')].map(c=>(c.innerText||'').split('Base source')[0].replace(/^\s*\d+\.\s*/u,'').replace(/\d+ PDC/u,'').replace(/\s+/gu,' ').trim());
+          const lanes=[...document.querySelectorAll('#results [data-v9-tariff-state]')];
+          window.__TCC_LIVE_PROOF__={stations:all.length,twins:heads.length-new Set(heads).size,twin:heads.find((h,i)=>heads.indexOf(h)!==i)||null,lanes:lanes.length,unworkable:lanes.filter(l=>/Tarif incalculable/u.test(l.innerText||l.textContent)).length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,sample:priced.slice(0,5),
             sources:Object.entries(sources).sort((a,b)=>b[1]-a[1]).slice(0,5),firstCard:(document.querySelector('#results .v9-result-card')?.innerText||'').replace(/\s+/gu,' ').slice(0,260)};
         }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
       },country);
@@ -44,6 +47,18 @@ try{
       if(seen.error||!seen.cards||seen.priced<least)failed.push(city);
     }catch(error){console.log(JSON.stringify({city,error:error.message}));failed.push(city);}
   }
+  // Bump, 4 rue de Lobau in Paris: 215 records of the national register, one car park, one card.
+  try{
+    for(const [field,value] of [['#simOrigin','48.85644, 2.35385'],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
+    const lobau=await page.evaluate(async()=>{
+      sessionStorage.setItem('tcc-v9-country:48.856,2.354','FR');
+      await window.compare();
+      for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
+      return [...document.querySelectorAll('#results .v9-result-card')].filter(c=>/Bump.*Lobau/iu.test(c.querySelector('b')?.textContent||'')).map(c=>(c.innerText||'').replace(/\s+/gu,' ').slice(0,160));
+    });
+    console.log(JSON.stringify({lobau}));
+    if(lobau.length!==1)failed.push('Paris Lobau: one card per station');
+  }catch(error){console.log(JSON.stringify({lobau:error.message}));failed.push('Paris Lobau');}
   allowed.add(await current());
   console.log(JSON.stringify({url,revisionLoaded:[...revisions],published:[...allowed]}));
   assert.ok(revisions.size>0&&[...revisions].every(r=>allowed.has(r)),'the public page does not read the published revision');
