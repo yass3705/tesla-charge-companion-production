@@ -147,6 +147,13 @@ class Latest(unittest.TestCase):
         served = json.loads((self.base / f.LM_PATH).read_bytes())["directOffers"]
         self.assertEqual({o["metadata"]["tenant"]: o["pricing"]["rules"][0]["pricePerKwh"] for o in served}, {"loadstations": .4, "mobisdec": .5, "reveo": .5, "yes55": .5})
 
+    def test_brand_wide_loadmotion_offers_give_way_to_the_official_pages(self):
+        served, doc = loadmotion("2026-09-24T21:00:00Z", .4), loadmotion("2026-12-21T09:00:00Z", .5)
+        for d in (served, doc):
+            d["directOffers"] += [{**d["directOffers"][n], "id": f"loadmotion-wide-{n}", "evseIds": [], "operatorAliases": ["SDE65"]} for n in range(4)]
+        merged, kept = s.loaded(doc, served)
+        self.assertEqual((kept, sorted(o["metadata"]["tenant"] for o in merged["directOffers"] if not o["evseIds"])), ([], ["loadstations", "yes55"]))
+
     def compiled(self, name, files, rows):
         out = s.Result(s.Register(rows))
         fees = s.SOURCES[name][2]({k: json.dumps(v).encode() for k, v in files.items()}, out)

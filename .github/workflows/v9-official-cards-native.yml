@@ -6,6 +6,7 @@ on:
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_official_cards.py"
       - "scripts/french_official_cards.py"
+      - "scripts/french_public_networks.py"
       - "scripts/fr_latest_direct_sources.py"
       - "scripts/offer_groups.py"
       - "tests/test_offer_groups.py"
@@ -15,6 +16,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_official_cards.py"
       - "tests/test_french_official_cards.py"
+      - "tests/test_french_public_networks.py"
   schedule:
     - cron: "52 5-23/6 * * *"
   workflow_dispatch:
@@ -40,6 +42,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_official_cards.py -v
           python3 -m unittest discover -s tests -p test_french_official_cards.py -v
+          python3 -m unittest discover -s tests -p test_french_public_networks.py -v
           python3 -m unittest discover -s tests -p test_v9_public_data.py -v
           python3 -m unittest discover -s tests -p test_offer_groups.py -v
   qualify:

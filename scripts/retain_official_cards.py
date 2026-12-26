@@ -1,5 +1,6 @@
 """Apply the last official tariff cards again when a global build replaces the offers they settle."""
 import json
+from french_official_cards import ELSEWHERE
 from stage_official_cards import CH, FEEDS, FR, FR_STATIC, ID, IT, IT_ROW, IZIVIA, POLICY, RENEWALS, footer, settle
 from stage_verified_uk_pcpr import encode, row, sha
 
@@ -29,7 +30,7 @@ def retain(root, previous, candidate, fetch):
     paths = (FR, IZIVIA, FR_STATIC)
     if any(k in FEEDS[p] for p in (FR, IZIVIA) for k in prior["cards"]) and not all(p in candidate for p in paths):
         raise ValueError("French offers missing from the new build")
-    files, _, counts, held = settle(lambda p: read(p, False), prior["cards"], hpc)
+    files, _, counts, held = settle(lambda p: read(p, p in ELSEWHERE), prior["cards"], hpc)
     renewals = json.loads(read(RENEWALS, False))
     footer(renewals, {**prior, "offers": counts, "held": held, "files": {p: sha(b) for p, b in files.items()}})
     files[RENEWALS] = encode(renewals)

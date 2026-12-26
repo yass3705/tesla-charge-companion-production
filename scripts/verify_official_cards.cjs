@@ -8,6 +8,24 @@ const close=(a,b,m)=>assert.ok(Math.abs(a-b)<0.011,`${m}: ${a} != ${b}`);
 // Tuesday 12 January 2027, winter: Rome and Zurich are UTC+1.
 const at=(hour,day=12)=>new Date(Date.UTC(2027,0,day,hour-1)).toISOString();
 const KWH=20,out={};
+// Public networks: the published terms counted minute by minute, apart from the engine.
+const within=(clock,from,to)=>from<to?clock>=from&&clock<to:clock>=from||clock<to;
+function published(t,hour,charging,total){
+  const clock=m=>{const x=(hour*60+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');};
+  const step=t.startedKwh?1:(t.unitWh||0)/1000,kwh=step?Math.ceil(KWH/step-1e-9)*step:KWH;
+  let sum=(t.sessionFee||0)+(t.perMinute||0)*total+(t.kwh||0)*kwh;
+  if(t.hours)for(let m=0;m<charging;m++)sum+=KWH/charging*t.hours.find(h=>within(clock(m),h.from,h.to)).kwh;
+  for(const f of t.late||[]){
+    if(f.stepMinutes){sum+=Math.ceil(Math.max(0,total-f.afterMinutes)/f.stepMinutes)*f.stepMinutes*f.eurPerMinute;continue;}
+    let fee=0;const nights={};
+    for(let m=f.afterMinutes;m<total;m++){if(f.from&&!within(clock(m),f.from,f.to))continue;
+      if(f.nightCap&&within(clock(m),f.nightCap.from,f.nightCap.to)){const n=Math.floor((hour*60+m-Number(f.nightCap.from.slice(0,2))*60)/1440);nights[n]=(nights[n]||0)+f.eurPerMinute;}else fee+=f.eurPerMinute;}
+    sum+=Math.min(fee,f.maximumEur||Infinity)+Object.values(nights).reduce((a,b)=>a+Math.min(b,f.nightCap.eur),0);}
+  if(t.idle){let minutes=0;for(let m=charging+t.idle.graceMinutes;m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
+    sum+=t.idle.blockEur?Math.ceil(minutes/t.idle.blockMinutes)*t.idle.blockEur:minutes*t.idle.eurPerMinute;}
+  return Math.min(sum,t.maximum||Infinity);
+}
+const STAYS=[[9,30,30],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400]];
 // French offers: price of 20 kWh at three moments, then the same session left plugged for five hours.
 function french(card,part,offer,rule,zone){
   const t=cards[card].tariff,id=offer.id,power={'bp-pulse-standard-0-44':22,'bp-pulse-rapid-45-149':50}[id]||150;
@@ -17,6 +35,15 @@ function french(card,part,offer,rule,zone){
   if(offer.evseIds){assert.ok(dataEngine.ruleMatchesStation(rule,{...station(offer.evseIds[0],(offer.operatorIds||offer.operatorAliases||[])[0]||'X'),networkBrand:(offer.networkAliases||[])[0]||'X'}),'EVSE scope '+id);
     assert.ok(!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1','X')),'exact EVSE scope '+id);}
   else assert.ok(dataEngine.ruleMatchesStation(rule,station('FRXXXE1',offer.operatorAliases[0]))&&!dataEngine.ruleMatchesStation(rule,station('FRXXXE1','Someone else')),'operator scope '+id);
+  if(t.zones){
+    const who=id.replace('official-card-fr-','').split('-')[1],prices=Object.values(t.zones).flat().map(x=>x.prices[who]).filter(Boolean);
+    const total=(hour,charging,all)=>{const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
+      postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
+    const found=STAYS.map(stay=>total(...stay));
+    assert.ok(prices.some(p=>STAYS.every((stay,i)=>Math.abs(published(p,...stay)-found[i])<0.02)),`${id} equals no published price: ${found} ${JSON.stringify(prices.map(p=>STAYS.map(stay=>published(p,...stay))))} ${JSON.stringify(offer.pricing)}`);
+    if(part==='subscriptionOffers')assert.ok(offer.monthlyFeeEur>=0,id);
+    return;
+  }
   let day,noon,night,session=0,late=null;
   if(card==='fastned_fr')day=t.FR[{'fastned-standard':'direct','fastned-app':'app','fastned-gold':'gold'}[id]];
   else if(card==='bppulse_fr')day=t[{'bp-pulse-standard-0-44':'upTo44','bp-pulse-rapid-45-149':'from45To149','bp-pulse-ultra-150-400':'from150To400'}[id]];

@@ -1,22 +1,25 @@
 """French prices written from the operators' own public tariff cards.
 
 Fastned, bp pulse, IECharge, Plug Inn and the Marseille network keep their served offers, at the card's price.
-Shell Recharge and TotalEnergies service stations are written per exact register point: one brand covers
-several tariffs there. A power, a station or a wording the card does not settle carries no price.
+Shell Recharge, TotalEnergies service stations and the public networks (french_public_networks.py) are written
+per exact register point: one brand covers several tariffs there. A power, a station or a wording the card does not settle carries no price.
 """
 import copy, json, re
 from collections import Counter, defaultdict
-from fr_latest_direct_sources import Result, after, energy, hold, plain
+import french_public_networks as networks
+from fr_latest_direct_sources import Result, after, energy, hold, key as code_of, plain
 
 MAIN, IZIVIA = "runtime/data/v9/france-direct-offers.json", "runtime/data/v9/france-izivia-offers.json"
 STATIC = "runtime/data/v9/france-static/all.json.gz"
 CARDS = {MAIN: {"shell_fr": "Shell Recharge", "fastned_fr": "Fastned", "bppulse_fr": "bp pulse", "iecharge_fr": "IECharge", "pluginn_fr": "Plug Inn",
-                "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen"},
+                "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen", **{k: n[0] for k, n in networks.NETWORKS.items()}},
          IZIVIA: {"izivia_mamp_fr": "IZIVIA Marseille"}}
 MINE = "official-card-fr-"
 TOTAL = ("totalenergies_fr", "totalenergies_promo_fr", "totalenergies_zen_fr")
 # Offers written once by hand for a whole brand, replaced by the exact points.
-OLDER = {"shell_fr": {"shell-recharge-card-fast"}, "totalenergies_fr": {"totalenergies-charge-plus-zen"}}
+OLDER = {"shell_fr": {"shell-recharge-card-fast"}, "totalenergies_fr": {"totalenergies-charge-plus-zen"}, "sigeif_fr": {"sigeif-7-22", "sigeif-24", "sigeif-50-100"}}
+# Files where the operator's own price may already stand for some of these points.
+ELSEWHERE = ("runtime/data/v9/france-latest-direct-offers.json", "runtime/data/v9/france-freshmile-offers.json")
 # Station lists published as documents: read by a person, recognised by their digest. Another digest holds every reduced price.
 LISTS = {
     "017522216e06d4a7888a20b2ea22e8d6a46c9a7a75b809d5ea30e4afb3df0675": ("always", (
@@ -140,10 +143,15 @@ def totalenergies(tariff, out, checked):
 
 
 CHANNELS = {"shell_fr:card": ("Shell Recharge direct", None), "shell_fr:bank": ("Shell Recharge carte bancaire", None),
-            "totalenergies_fr:direct": ("TotalEnergies direct", None), "totalenergies_zen_fr:zen": ("Charge+ Zen", "totalenergies-charge-plus-zen")}
+            "totalenergies_fr:direct": ("TotalEnergies direct", None), "totalenergies_zen_fr:zen": ("Charge+ Zen", "totalenergies-charge-plus-zen"), **networks.CHANNELS}
 
 
-def exact(doc, cards, register):
+def taken_by(documents):
+    """Points whose own operator already has an exact price in another served file."""
+    return {code_of(e) for doc in documents for o in doc.get("directOffers") or [] for e in o.get("evseIds") or []}
+
+
+def exact(doc, cards, register, taken):
     tariff, checked = {k: c["tariff"] for k, c in cards.items()}, {k: c["fetchedAt"] for k, c in cards.items()}
     out, wanted = Result(register), set()
     if "shell_fr" in tariff:
@@ -152,6 +160,10 @@ def exact(doc, cards, register):
     if all(k in tariff for k in TOTAL):
         totalenergies(tariff, out, checked)
         wanted.add("totalenergies_fr")
+    for key in networks.NETWORKS:
+        if key in cards:
+            networks.write(key, cards[key], out, taken)
+            wanted.add(key)
     out.close()
     done = Counter()
     for key in wanted:
@@ -159,7 +171,7 @@ def exact(doc, cards, register):
         if not any(channel.startswith(key + ":") and codes for channel, codes in out.prices.items()):
             raise ValueError(f"no register point for {key}")
         for part in ("directOffers", "subscriptionOffers"):
-            doc[part] = [o for o in doc[part] if o["id"] not in OLDER[key] and not o["id"].startswith(MINE + key.split("_")[0])]
+            doc[part] = [o for o in doc[part] if o["id"] not in OLDER.get(key, ()) and not o["id"].startswith(MINE + key.split("_")[0] + "-")]
     for channel, codes in sorted(out.prices.items()):
         key, short = channel.split(":")
         provider, plan = CHANNELS[channel]
@@ -171,7 +183,7 @@ def exact(doc, cards, register):
                      "defaultSelected": False, "directOperatorOnly": True, "networkAliases": [], "operatorAliases": [], "connectorKinds": [], "verifiedScope": "exact_evse",
                      "evseIds": sorted({e for c in found for e in register.points[c]["ids"]}), "pricing": json.loads(pricing), "metadata": {"timeZone": "Europe/Paris"}}
             if plan:
-                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=cards[key]["tariff"]["monthlyEur"])
+                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=networks.monthly(cards[key]["tariff"]["plans"][short]) if key in networks.NETWORKS else cards[key]["tariff"]["monthlyEur"])
             doc["subscriptionOffers" if plan else "directOffers"].append(offer)
             done[key] += 1
     if "totalenergies_fr" in wanted:
@@ -193,14 +205,14 @@ def marseille(doc, tariff):
     return done
 
 
-def update(path, doc, cards, register):
+def update(path, doc, cards, register, taken=frozenset()):
     """Pure and repeatable. Offers of every other operator stay byte for byte."""
     mine = {k: c for k, c in cards.items() if k in CARDS[path]}
     tariff = {k: c["tariff"] for k, c in mine.items()}
     if path == IZIVIA:
         return dict(marseille(doc, tariff)), {}
     done = in_place(doc, tariff)
-    more, held = exact(doc, mine, register)
+    more, held = exact(doc, mine, register, taken)
     return dict(done + more), held
 
 
@@ -212,7 +224,7 @@ def samples(doc, cards):
     found = []
     for part in ("directOffers", "subscriptionOffers"):
         for offer in doc.get(part) or []:
-            key = known.get(offer["id"]) or ({"shell": "shell_fr", "totalenergies": "totalenergies_fr"}.get(offer["id"].removeprefix(MINE).split("-")[0]) if offer["id"].startswith(MINE) else
+            key = known.get(offer["id"]) or (offer["id"].removeprefix(MINE).split("-")[0] + "_fr" if offer["id"].startswith(MINE) else
                                              "izivia_mamp_fr" if offer["provider"] == "IZIVIA MAMP direct" else None)
             if key in cards:
                 found.append({"card": key, "part": part, "offer": offer})
