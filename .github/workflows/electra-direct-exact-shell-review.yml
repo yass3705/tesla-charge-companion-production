@@ -95,7 +95,7 @@ jobs:
           source=original
           # A site served one step ahead of the signed data (its last step was overtaken by another
           # publication): the same release is prepared again, from its own source, on today's data.
-          python3 scripts/prepare_exact_shell_data.py interrupted --out original --live live --public public > resumed.json
+          python3 scripts/prepare_exact_shell_data.py interrupted --out original --live live --public public | tail -n 1 > resumed.json
           if [[ "$(cat resumed.json)" != null ]]; then
             jq .sourceArtifact resumed.json > original-artifact.json
             repo="repos/$GITHUB_REPOSITORY"
