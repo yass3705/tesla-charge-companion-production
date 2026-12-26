@@ -27,7 +27,8 @@ def inside(clock, span):
 def pricing(terms):
     """One published price in the words of the pricing engine."""
     known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum"}
-    if set(terms) - known or sum(k in terms for k in ("kwh", "hours")) + ("perMinute" in terms and "kwh" not in terms) != 1:
+    stay_only = {"late"} <= set(terms) <= {"late", "maximum"}  # Billed by connected time alone.
+    if set(terms) - known or not stay_only and sum(k in terms for k in ("kwh", "hours")) + ("perMinute" in terms and "kwh" not in terms) != 1:
         raise ValueError(f"tariff terms not understood: {sorted(terms)}")
     out, fees, spans = {"type": "rules", "timeZone": "Europe/Paris"}, terms.get("late") or [], clocks(terms)
     step = 1000 if terms.get("startedKwh") else terms.get("unitWh")
@@ -62,7 +63,7 @@ def pricing(terms):
             bands = [f for f in fees if not f.get("from") or inside(start, f)]
             if len(bands) > 1:
                 raise ValueError("two late fees at the same hour")
-            energy = price or {"pricePerKwh": kwh(next(h["kwh"] for h in terms["hours"] if inside(start, h)))}
+            energy = {} if stay_only else price or {"pricePerKwh": kwh(next(h["kwh"] for h in terms["hours"] if inside(start, h)))}
             rule = {**(DAY if spans is None else {"scope": "timeWindow", "start": start, "end": end, "currency": "EUR"}), **energy, **own}
             for fee in bands:
                 rule["ocpiDurationBands"] = [[kind, fee["afterMinutes"] * 60, None, fee["eurPerMinute"]] for kind in ("TIME", "PARKING_TIME")]
@@ -124,6 +125,11 @@ def evadea(rows, zones):
     return "motorway" if motorway.pop() else "elsewhere"
 
 
+def modulo(rows, zones):
+    """Two towns of the Vosges have a night price that the page does not give."""
+    return hold("night_price_not_on_the_page") if any(re.search(r"\b(?:EPINAL|GERARDMER)\b|\b(?:88000|88400|88160|88196)\b", plain(f"{r[1]} {r[2]}")) for r in rows) else "all"
+
+
 SOREGIES = {"SOREGIES", "SOREGIES MOBILITES"}
 # card: (offer name, code prefixes, zone, extra test on a register row, {who pays: (offer name, plan)})
 NETWORKS = {
@@ -144,6 +150,16 @@ NETWORKS = {
     "syder_fr": ("SYDER", r"FRS69", everywhere, None, {"carte": ("SYDER carte", "syder-carte")}),
     "sey_fr": ("SEY Ma Borne", r"FRY03", everywhere, None, {"bank": ("SEY Ma Borne carte bancaire", None)}),
     "soregies_fr": ("Sorégies", r"FRSRG|FRLMS", everywhere, lambda r: plain(r[5]) in SOREGIES, {"mobilites": ("Sorégies Mobilités", "soregies-mobilites"), "plus": ("Sorégies Mobilités+", "soregies-mobilites-plus")}),
+    "tarnais_fr": ("Le Plein Tarnais", r"FRS81", everywhere, None, {}),
+    "aqui_fr": ("AQUÍ", r"FRAQI", everywhere, None, {"abonnement": ("AQUÍ Abonné", "aqui-abonne")}),
+    "te53_fr": ("Territoire d'Énergie Mayenne", r"FRS53", everywhere, None, {}),
+    "regard_fr": ("reGARD", r"FRS30", everywhere, None, {"abonnement": ("reGARD Abonné", "regard-abonne")}),
+    # The Marne (FRS51) has its own hours: not on this page.
+    "modulo_fr": ("Modulo (inscription gratuite)", r"FRS(?:37|41|18|28|88|55|08)|FRN54", modulo, lambda r: plain(r[5]).startswith("MODULO"), {}),
+    "alterbase_fr": ("AlterBase", r"FRSEO", everywhere, None, {"abonnement": ("AlterBase Abonné", "alterbase-abonne")}),
+    "te61_fr": ("61mobility", r"FRS61", everywhere, lambda r: plain(r[5]).startswith("TEVGO"), {}),
+    "larecharge_fr": ("larecharge", r"FRM13", everywhere, None, {"abonnement": ("larecharge Abonné", "larecharge-abonne")}),
+    "grandlyon_fr": ("IZIVIA Grand Lyon", r"FRGLY", everywhere, None, {"standard": ("Pass IZIVIA Grand Lyon Standard", "izivia-grand-lyon-standard"), "frequence": ("Pass IZIVIA Grand Lyon Fréquence", "izivia-grand-lyon-frequence")}),
     "sigeif_fr": ("SIGEIF", r"FRSIG", everywhere, None, {}),
 }
 CHANNELS = {f"{key}:{who}": label if who != "direct" else (f"{name} direct", None)

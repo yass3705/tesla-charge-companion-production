@@ -27,7 +27,8 @@ INDEX="v9-production-shell/index.html"
 SHELL_SCOPE="all_current_public_data_exact_shell_only"
 ENGINE_SCOPE="all_current_public_data_exact_reviewed_engine_only"
 # Served path -> source path in this repository, served SHA-256, reviewed SHA-256.
-# One set per engine release, oldest first (PR 301, the session ceiling, then the ordered price list).
+# One set per engine release, oldest first (PR 301, the session ceiling, the ordered price list,
+# the group loader, then the ceiling of a time fee due between two hours).
 REVIEWED_ENGINE_RELEASES=({
  "runtime/assets/v9/data-engine.js":("runtime-overrides/assets/v9/data-engine.js",
   "e58718d0f4d3f6daf79bd8012f7003117a793d8cdde9a02f2e6597d8dca582f2","325dcca1d63a6d1c79af527f519fb64a9c3769e2fe7329efb4b31ffeef063163"),
@@ -46,6 +47,9 @@ REVIEWED_ENGINE_RELEASES=({
 },{
  "runtime/assets/v9/production-loader-extension.js":("runtime-overrides/assets/v9/production-loader-extension.js",
   "d5ee0598d7443224821ba953f1d7dfab8ca0fd83ec4e4d0c3e7652681f8ca736","fb5ec159239a7bbe81cc7ad64b3bb1ff0960f7879959c87dffd3f2020f305176"),
+},{
+ "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
+  "b9d4a4fb8486d892392697cc48b3f35868bf46e176edf3c8f2a060b4aaaa9662","a61570bb390e23f8b5169ed55e20fecfe30323d64266f9e0d3cd1dfe64d38624"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]

@@ -27,6 +27,9 @@ TARIFFS = {
     "syder_fr": {"zones": {"all": [tier("AC", 0, 50, direct={"kwh": .35, "idle": {"graceMinutes": 30, "eurPerMinute": 4 / 60, "exempt": ["22:00", "07:00"]}})]}, "plans": {}},
     "soregies_fr": {"zones": {"all": [tier("AC", 0, 22.2, direct={"hours": [{"from": a, "to": b, "kwh": p} for a, b, p in (("12:00", "17:00", .36), ("17:00", "22:00", .41), ("22:00", "07:00", .36), ("07:00", "12:00", .41))], "sessionFee": .99, "late": [{"afterMinutes": 420, "eurPerMinute": .01}]})]}, "plans": {}},
     "sigeif_fr": {"zones": {"all": [tier("AC", 0, 22.2, direct={"kwh": .39, "late": [{"afterMinutes": 180, "eurPerMinute": .05, "nightCap": {"from": "20:00", "to": "08:00", "eur": 4}}]})]}, "plans": {}},
+    "tarnais_fr": {"zones": {"all": [tier("DC", 50.5, 400, direct={"hours": [{"from": "07:00", "to": "21:00", "kwh": .55}, {"from": "21:00", "to": "07:00", "kwh": .38}], "late": [{"afterMinutes": 45, "eurPerMinute": .4}]})]}, "plans": {}},
+    "larecharge_fr": {"zones": {"all": [tier("AC", 10.9, 22.2, direct={"late": [{"afterMinutes": 0, "eurPerMinute": .1, "from": "07:00", "to": "22:00"}, {"afterMinutes": 0, "eurPerMinute": .025, "from": "22:00", "to": "07:00"}], "maximum": 50})]}, "plans": {}},
+    "modulo_fr": {"zones": {"all": [tier("AC", 0, 25, direct={"kwh": .4, "late": [{"afterMinutes": 240, "eurPerMinute": .07, "from": "08:00", "to": "20:00"}]})]}, "plans": {}},
 }
 CARDS = {k: {"url": f"https://example.org/{k}", "fetchedAt": AT, "tariff": t, "runId": 1, "artifactId": 2} for k, t in TARIFFS.items()}
 
@@ -40,7 +43,8 @@ ROWS = [place("a", "1 rue 12000 RODEZ, 12202", ("AC", 22.1, "FR*S12*E1")), place
         place("f", "56000 VANNES", ("AC", 18, "FRS56E1")), place("g", "80000 AMIENS", ("AC", 22, "FRS80E1")), place("h", "80000 AMIENS", ("AC", 7.4, "FRS80E2")), place("i", "08000", ("AC", 7.4, "FRFR1E1"), brand="Ardenne Métropole global"),
         place("j", "08000", ("AC", 7.4, "FRFR1E2"), brand="Reims"), place("k", "10000 TROYES", ("AC", 22, "FRS10E1")), place("l", "A31 - Aire de Dijon 21490 BROGNON", ("DC", 50, "FREVAE1")), place("m", "4 Rue Renan 22700 PERROS", ("DC", 50, "FREVAE2")),
         place("n", "78000", ("DC", 36, "FRY03E1")), place("o", "69000", ("AC", 22, "FRS69E1")), place("p", "86000", ("AC", 22, "FRSRGE1"), operator="SORÉGIES"), place("q", "86000", ("AC", 22, "FRSRGE2"), operator="INDELEC"),
-        place("r", "92000", ("AC", 7.4, "FRSIGE1"))]
+        place("r", "92000", ("AC", 7.4, "FRSIGE1")), place("s", "81000 ALBI", ("DC", 96, "FRS81E1"), ("AC", 36, "FRS81E2")), place("t", "13000", ("AC", 22, "FRM13E1")), place("u", "37000", ("AC", 17, "FRS37E1"), operator="MODULO ENERGIES"),
+        place("v", "Rue de la Gare 88000 Épinal", ("AC", 17, "FRS88E1"), operator="MODULO ENERGIES"), place("w", "51100 REIMS", ("AC", 17, "FRS51E1"), operator="MODULO ENERGIES")]
 OLD = {"directOffers": [{"id": "sigeif-7-22", "provider": "SIGEIF direct"}, {"id": "other", "provider": "Other"}], "subscriptionOffers": []}
 
 
@@ -59,9 +63,9 @@ class Networks(unittest.TestCase):
         doc, done, held = served()
         self.assertEqual(set(done), set(TARIFFS))
         self.assertEqual([o["id"] for o in doc["directOffers"] if not o["id"].startswith(f.MINE)], ["other"])
-        for code in ("FRRVEE2", "FRRVEE5", "FRS22E1", "FRFR1E2", "FRSRGE2"):
+        for code in ("FRRVEE2", "FRRVEE5", "FRS22E1", "FRFR1E2", "FRSRGE2", "FRS81E2", "FRS88E1", "FRS51E1"):
             self.assertEqual(price(doc, code), {}, code)
-        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "ouestcharge_fr: capped_fee_within_hours": 1})
+        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "ouestcharge_fr: capped_fee_within_hours": 1, "tarnais_fr: power_outside_grid": 1, "modulo_fr: night_price_not_on_the_page": 1})
         self.assertEqual({k: price(doc, "FREVAE" + k)["e-Vadea direct"]["postChargeFee"]["blockEur"] for k in "12"}, {"1": 6, "2": 5})
         self.assertEqual((len(price(doc, "FRS80E1")["Territoire d'Énergie Somme direct"]["rules"]), len(price(doc, "FRS80E2")["Territoire d'Énergie Somme direct"]["rules"])), (3, 1))
         self.assertEqual(set(price(doc, "FRY03E1")), {"SEY Ma Borne direct", "SEY Ma Borne carte bancaire"})
@@ -90,6 +94,8 @@ class Networks(unittest.TestCase):
             n.pricing({"kwh": .4, "surprise": 1})
         with self.assertRaisesRegex(ValueError, "not understood"):
             n.pricing({"sessionFee": 1})
+        with self.assertRaisesRegex(ValueError, "not understood"):
+            n.pricing({"late": [day(60, .1)], "sessionFee": 1})
         with self.assertRaises(Held):
             n.pricing({"kwh": .4, "late": [day(60, .1)], "idle": {"graceMinutes": 1, "eurPerMinute": .1}})
 
