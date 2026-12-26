@@ -564,6 +564,12 @@ def tiles(sites, index):
     return out
 
 
+def settled(prior, doc, cards):
+    """Nothing to publish: neither a newer reading of the register, nor an operator page that is new or has changed."""
+    tariffs = lambda found: {name: card["tariff"] for name, card in found.items()}
+    return bool(prior) and prior.get("policy") == POLICY and utc(doc["retrievedAt"]) <= utc(prior["retrievedAt"]) and tariffs(cards) == tariffs(prior.get("cards") or {})
+
+
 def compile_germany(doc, stored, previous=None, cards=None):
     at = doc["retrievedAt"]
     page_feed(doc, stored["sites"], cards or {})
@@ -623,12 +629,12 @@ def compiled(base, engine, selection=None):
     doc, art = newest(selection and selection["artifactId"], prior)
     if doc is None:
         return None, {"decision": "waiting_first_collection", "publication": False}
-    if prior and prior.get("policy") == POLICY and utc(doc["retrievedAt"]) <= utc(prior["retrievedAt"]):
-        return None, {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
     cards = {k: c for k, c in tariff_cards(selection and selection["cards"])[0].items() if k in CARDS}
     for name, proof in NO_LATE_FEE.items():
         if name in cards and proof in cards:
             cards[name] = {**cards[name], "tariff": {**cards[name]["tariff"], "noLateFee": True}}
+    if settled(prior, doc, cards):
+        return None, {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
     own_pages(doc, cards)
     fee_hours(doc, cards)
     stored = json.loads(gzip.decompress(read(ALL)))

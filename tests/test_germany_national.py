@@ -264,6 +264,12 @@ class Germany(unittest.TestCase):
             (root / g.DATA).write_bytes(raw)
             (root / g.POINTER).write_bytes(encode({"revision": "b" * 40, "manifestSha256": sha(raw)}))
             self.assertEqual(g.compiled(root, "e" * 64)[1]["decision"], "unchanged")
+            page = {"aral_de": {"tariff": {"dcOver50": .79, "dcUpTo50": .69, "ac": .59}, "artifactId": 1}}
+            with mock.patch.object(g, "tariff_cards", return_value=(page, [])):  # A page read after the register is published without waiting for it.
+                self.assertEqual(g.compiled(root, "e" * 64)[1]["decision"], "accepted")
+            prior = {"policy": g.POLICY, "retrievedAt": AT, "cards": page}
+            self.assertTrue(g.settled(prior, {"retrievedAt": AT}, {"aral_de": {**page["aral_de"], "artifactId": 2}}))
+            self.assertFalse(g.settled(prior, {"retrievedAt": AT}, {}))
 
 
 if __name__ == "__main__":
