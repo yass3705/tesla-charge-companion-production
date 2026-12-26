@@ -8,6 +8,7 @@ on:
       - "scripts/french_official_cards.py"
       - "scripts/french_public_networks.py"
       - "scripts/uk_official_cards.py"
+      - "scripts/go_electric_italy.py"
       - "scripts/spain_official_cards.py"
       - "scripts/compile_uk_direct_batch.py"
       - "scripts/fr_latest_direct_sources.py"

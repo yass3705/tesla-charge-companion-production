@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import go_electric_italy as go
 import stage_official_cards as c
 from retain_official_cards import retain
 from stage_verified_uk_pcpr import encode, sha
@@ -171,7 +172,7 @@ class Cards(unittest.TestCase):
 
     def tree(self, root, engine="e" * 64):
         renewals = {"sources": [{"id": c.IT_ROW, "countries": ["IT"], "disposition": "runtime_reference_without_current_receipt"}, {"id": c.CH_ROW, "countries": ["CH"], "disposition": "runtime_reference_without_current_receipt"}]}
-        static = [["i", "n", "a", 1, 2, "Free To X S.p.A.", 1, [], [["g", "s", "DC", 300, 1, [], HPC]]]]
+        static = [["i", "n", "a", 1, 2, "Free To X S.p.A.", 1, [], [["g", "s", "DC", 300, 1, [], HPC]]], ["j", "n", "a", 1, 2, "Go Electric Stations", 1, [], [["ITGESE1", "s", "AC", 22, 1, [], []]]]]
         files = {c.IT: encode(ITALY), c.CH: encode(SWISS), c.RENEWALS: encode(renewals), c.STATIC: gzip.compress(json.dumps(static).encode(), mtime=0)}
         for p, b in files.items():
             (root / p).parent.mkdir(parents=True, exist_ok=True)
@@ -181,8 +182,28 @@ class Cards(unittest.TestCase):
         (root / c.POINTER).write_bytes(encode({"revision": "a" * 40, "manifestSha256": sha(raw)}))
         return files
 
+    def test_go_electric_words_and_weekly_reading(self):
+        tariff = lambda prices, parking=None, **more: {"currency": "EUR", "charge": {"paymentRequired": True, "preAuth": 80, "prices": prices, **({"restrictions": {"parking": parking}} if parking else {}), **more}}
+        day = {"startTime": "07:00", "endTime": "23:00"}
+        read = {"G1": tariff({"energy": .65}), "G2": tariff({"energy": .65, "time": .01, "session": .5, "parking": .1}, {**day, "trigger": "onNoEnergyDelivery"}),
+                "G3": tariff({"energy": .39, "time": .01, "parking": .05}, {**day, "trigger": "onAfterTime", "afterTime": 10800}), "G4": tariff({"energy": .7, "parking": .08}, {"trigger": "onAfterTime", "afterTime": 14400}),
+                "G5": tariff({}, paymentRequired=False), "G6": tariff({"energy": .5, "surprise": 1}), "G7": tariff({"energy": .5, "parking": .1}), "ELSEWHERE": tariff({"energy": .5})}
+        old = lambda e: it(e, go.PROVIDER, None, {"type": "rules", "rules": [{"scope": "allDay", "pricePerKwh": .1}]})
+        doc = {"directOffers": [old("X1"), old("G1") | {"evseIds": ["G1"]}, old("G9") | {"evseIds": ["G9"]}]}
+        samples, count = go.apply(doc, read, {f"G{n}" for n in range(10)})
+        price = {o["evseIds"][0]: o["pricing"] for o in doc["directOffers"] if o["provider"] == go.PROVIDER}
+        self.assertEqual(count, {"points": 6, "read": 4, "notUsable": 4})
+        self.assertEqual((price["G1"], price["G9"]["rules"][0]["pricePerKwh"]), ({"type": "rules", "rules": [{"scope": "allDay", "pricePerKwh": .65}]}, .1))
+        self.assertEqual(price["G2"]["postChargeFee"], {"eurPerMinute": .1, "graceMinutes": 0, "exemptLocalWindows": [{"start": "23:00", "end": "07:00"}]})
+        self.assertEqual(c.engine_check({go.ID: samples}, {}), {go.ID: 4})
+        samples[2]["terms"]["late"][0]["eurPerMinute"] = .06
+        with self.assertRaisesRegex(ValueError, "engine check"):
+            c.engine_check({go.ID: samples}, {})
+        again = {"directOffers": [old("G1") | {"evseIds": ["G1"]}]}
+        self.assertEqual((go.keep(again, doc)[1], again["directOffers"]), ({"points": 6}, [o for o in doc["directOffers"] if o["provider"] == go.PROVIDER]))
+
     def test_publication_then_global_rebuild(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(go, "newest", return_value=None):
             root = Path(folder)
             before = self.tree(root)
             with mock.patch.object(c, "newest", return_value=(cards(), [9])):
@@ -213,6 +234,27 @@ class Cards(unittest.TestCase):
             self.assertEqual(json.loads((root / c.RENEWALS).read_bytes()), renewals)
             self.tree(root)
             self.assertEqual(retain(root, digests(before), digests(before), before.__getitem__), {})
+
+    def test_go_electric_is_published_with_the_cards_and_survives_a_rebuild(self):
+        price = lambda root: [o["pricing"]["rules"][0]["pricePerKwh"] for o in c.single(json.loads((root / c.IT).read_bytes()))["directOffers"] if o["provider"] == go.PROVIDER]
+        read = lambda kwh, at: ({"ITGESE1": {"currency": "EUR", "charge": {"paymentRequired": True, "prices": {"energy": kwh}}}}, {"retrievedAt": at, "runId": 5, "artifactId": 6})
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(c, "newest", return_value=(cards(), [9])):
+            root = Path(folder)
+            before = self.tree(root)
+            with mock.patch.object(go, "newest", return_value=read(.65, AT)) as newest:
+                chosen = c.evaluate(root, "e" * 64)
+                self.assertEqual((chosen["goElectric"], chosen["runtimeProof"][go.ID], chosen["offers"][go.ID]["read"]), (6, 1, 1))
+                c.evaluate(root, "e" * 64, chosen, True)
+                newest.assert_called_with(6)
+            self.assertEqual(price(root), [.65])
+            served = {p: (root / p).read_bytes() for p in before}
+            (root / c.POINTER).write_bytes(encode({"revision": "b" * 40, "manifestSha256": sha((root / c.DATA).read_bytes())}))
+            with mock.patch.object(go, "newest", return_value=read(.70, "2020-01-01T00:00:00Z")):  # Older than the served one.
+                self.assertEqual(c.evaluate(root, "e" * 64)["decision"], "unchanged")
+            self.tree(root)
+            digests = lambda files: {p: sha(b) for p, b in files.items()}
+            retain(root, digests(served), digests(before), served.__getitem__)
+            self.assertEqual(price(root), [.65])
             with self.assertRaisesRegex(ValueError, "digest"):
                 retain(root, digests(served), digests(before), {**served, c.IT: b"{}"}.__getitem__)
 
