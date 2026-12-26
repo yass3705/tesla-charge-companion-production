@@ -55,11 +55,6 @@ def pricing(terms):
             if "maximumEur" in fee:
                 rule["connectedTimeAfterFreeMaximumEur"] = money(fee["maximumEur"], 100)
         rules = [rule]
-    elif len(fees) == 1 and set(fees[0]) == {"afterMinutes", "eurPerMinute", "from", "to", "maximumEur"} and price and set(terms) <= {"kwh", "sessionFee", "late"}:
-        [fee], minute = fees, lambda clock: int(clock[:2]) * 60 + int(clock[3:])
-        out["verifiedTimeBands"] = [price["pricePerKwh"], [[minute(fee["from"]), minute(fee["to"]), fee["afterMinutes"] * 60, round(fee["eurPerMinute"] * 60, 6), None]],
-                                    own.get("sessionFeeEur", 0), money(fee["maximumEur"], 100)]
-        rules = [{"scope": "allDay", **price, "afterMinutesRate": fee["eurPerMinute"], "afterMinutesThreshold": fee["afterMinutes"]}]
     elif special or "perMinute" in terms:
         hold("capped_fee_within_hours")
     else:

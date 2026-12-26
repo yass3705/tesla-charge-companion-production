@@ -63,9 +63,9 @@ class Networks(unittest.TestCase):
         doc, done, held = served()
         self.assertEqual(set(done), set(TARIFFS))
         self.assertEqual([o["id"] for o in doc["directOffers"] if not o["id"].startswith(f.MINE)], ["other"])
-        for code in ("FRRVEE2", "FRRVEE5", "FRFR1E2", "FRSRGE2", "FRS81E2", "FRS88E1", "FRS51E1"):
+        for code in ("FRRVEE2", "FRRVEE5", "FRS22E1", "FRFR1E2", "FRSRGE2", "FRS81E2", "FRS88E1", "FRS51E1"):
             self.assertEqual(price(doc, code), {}, code)
-        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "tarnais_fr: power_outside_grid": 1, "modulo_fr: night_price_not_on_the_page": 1})
+        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "ouestcharge_fr: capped_fee_within_hours": 1, "tarnais_fr: power_outside_grid": 1, "modulo_fr: night_price_not_on_the_page": 1})
         self.assertEqual({k: price(doc, "FREVAE" + k)["e-Vadea direct"]["postChargeFee"]["blockEur"] for k in "12"}, {"1": 6, "2": 5})
         self.assertEqual((len(price(doc, "FRS80E1")["Territoire d'Énergie Somme direct"]["rules"]), len(price(doc, "FRS80E2")["Territoire d'Énergie Somme direct"]["rules"])), (3, 1))
         self.assertEqual(set(price(doc, "FRY03E1")), {"SEY Ma Borne direct", "SEY Ma Borne carte bancaire"})
@@ -96,9 +96,6 @@ class Networks(unittest.TestCase):
             n.pricing({"sessionFee": 1})
         with self.assertRaisesRegex(ValueError, "not understood"):
             n.pricing({"late": [day(60, .1)], "sessionFee": 1})
-        self.assertEqual(n.pricing({"kwh": .4, "sessionFee": 1, "late": [day(300, .2, maximumEur=50)]})["verifiedTimeBands"], [.4, [[420, 1320, 18000, 12, None]], 1, 50])
-        with self.assertRaises(Held):
-            n.pricing({"kwh": .4, "late": [day(300, .2, maximumEur=50), day(60, .1)]})
         with self.assertRaises(Held):
             n.pricing({"kwh": .4, "late": [day(60, .1)], "idle": {"graceMinutes": 1, "eurPerMinute": .1}})
 
