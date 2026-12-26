@@ -79,6 +79,13 @@ for(const {card,part,offer} of samples){
     const lists={schemaVersion:1,country:'GB',directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
     const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);british(card,part,offer,rule);out[card]=(out[card]||0)+1;continue;
   }
+  if(card==='repsol_es'){ // One price per kWh, tax included, whatever the hour and the stay.
+    const [rule]=adapter.normalizePayload({schemaVersion:1,country:'ES',directOffers:[offer],subscriptionOffers:[],emspOffers:[]}).offerRules;
+    for(const [hour,stay] of [[3,30],[12,30],[21,400]]){const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:'Europe/Madrid',energyKwh:KWH,chargingMinutes:30,durationMinutes:stay,
+      postChargeMinutes:stay-30,postChargeStartAt:new Date(Date.parse(start)+1800000).toISOString()});
+      assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);close(r.totalEur??r.total,KWH*cards[card].tariff[offer.metadata.officialCard.tariffClass],offer.id);}
+    out[card]=(out[card]||0)+1;continue;
+  }
   const country=card.slice(-2).toUpperCase(),t=cards[card].tariff,cls=offer.metadata?.tariffClass;
   const lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
   const [rule,...extra]=adapter.normalizePayload(lists).offerRules;assert.ok(rule&&!extra.length,offer.id);
