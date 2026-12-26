@@ -133,6 +133,48 @@
     if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label)||/^[A-Z]{2}[*:][A-Z0-9]{3}\/\d{6,}$/iu.test(label))return true;
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
+  // Places the general public cannot use, read from the station's own name and
+  // address in every country. A name that says « public » or « clients » wins; a
+  // legal form alone (BV, GmbH, SRL) proves nothing. Tariffs play no part here.
+  const closedNegation=/\b(?:NOT|NICHT|KEIN|KEINE|KEINER|KEINEN|NON|NIET|NO|PAS)(?: (?:AVAILABLE|OPEN|FREI|OUVERTE?|ACCESSIBLE|AU|TO|THE|IN|FOR|DE))* (?:PUBLIC|PUBLIEK|OPENBAAR|OPENBARE|PUBLICO|PUBBLICO|ZUGANGLICH|OFFENTLICH(?:E|ER|ES|EN)?)\b/;
+  const openWords=/\b(?:PUBLICS?|PUBLIQUES?|PUBLIEKE?|OPENBAAR|OPENBARE|(?:HALB)?OE?FFENTLICH(?:E|ER|ES|EN)?|PUBLICO|PUBBLICO|OUVERTE? A TOUS|CLIENTS?|CLIENTELE|CLIENTES|CLIENTI|KUNDEN(?:PARKPLATZ|PARKPLATZE)?|KLANTEN?|KLANT|CUSTOMERS?)\b/;
+  const falseClosed=/\b(?:HOPITAL PRIVEE?|CLINIQUE PRIVEE?|(?:SAINT|ST|SAN|SANT) PRIVAT|COLIS PRIVE|(?:VIA|VIALE|VICOLO|STRADA|CORSO|PIAZZA|LARGO) PRIVAT[AO]|\w+ PRIVATA$|(?:FUNDACION?|FUNDACIO|ESCUELA|UNIVERSIDAD|CLINICA|HOSPITAL) PRIVAD[AO]|PRIVATE HOSPITAL|HIGUERON PRIVE|STOCK FARM|GARAGE O STOCK|TEST DRIVE|(?:STAFF|PERSONNEL|INTERN) (?:TRAINING|HOUSE HOTEL))\b/g;
+  const closedPrivate=[
+    /\b(?:PRIVEE?S?|PRIVAT|PRIVATE[RSN]?|PRIVATPARKPLATZ|PRIVATPARKPLATZE|PRIVAD[AO]|PRIVAT[AO]|RESTRICTED ACCESS|ACCESS RESTRICTED|PERMIT HOLDERS)\b/,
+    /\b(?:PERSONEEL|PERSONEELSPARKING|PERSONEELSPARKEERPLAATS|PERSONEELSDIENST|PERSONEELSZIJDE|PERSONEELSINGANG|MEDEWERKERS?|WERKNEMERS?|WERKNEMERSPARKING|STAFF|EMPLOYEES?|EMPLOYEE?S|SALARIES|COLLABORATEURS|PERSONNEL|MITARBEITER(?:IN|INNEN|PARKPLATZ|PARKPLATZE|PLATZ|PARKHAUS|PARKING|LADESTATION)?|MITARBEITENDE|MITARBEITERPARKPLATZEN|INTERN(?:ER|ES)?|DIPENDENTI|EMPLEADOS|TRABAJADORES|CONTRATISTAS|FUHRPARK|WAGENPARK|BEWONERS)\b/,
+    /^(?:\w+ )?STOCK\b(?! (?:EXCHANGE|ROAD|LANE|STREET|HILL))|\bSTOCK LOCATIE\b|\b(?:TEST|TESTS|TESTING|TESTSTATION|TESTLADESTATION|DEMO|DUMMY)\b/,
+    /\b(?:PRIVATE|PUBLIC) AT HOME\b|\bTHUIS\b(?! INTERIEUR)|\bSTROOHM HOME\b/
+  ];
+  const closedCompany=[
+    /\b(?:CNPE|CENTRALE NUCLEAIRE|REFINERIA|REFINERY|RAFFINERIE|RAFFINADERIJ|PETROCHEMICALS?|OLEFINS|AIRSIDE|FABRICA DE|STABILIMENTO|WERKSGELANDE|WERKSTOR|MANUFACTURING|PRODUCTIEHAL|BETRIEBSGELANDE|BEDRIJFSTERREIN)\b/,
+    /(?<!\b(?:E|O|S|EV|GAS)) ?\bWERK (?:\d{1,3}|I{1,3}|IV|V)\b/,
+    /\bUSINES?\b(?! (?:CENTER|MODE|A GAZ))/,
+    /\b(?:HQ|HEADQUARTERS?|HEAD OFFICE|HOOFDKANTOOR|HOOFDZETEL|HAUPTVERWALTUNG|KANTOOR|KANTOREN|KANTOORGEBOUW|BUROGEBAUDE|VERWALTUNGSGEBAUDE|SIEGE)\b/,
+    /\bOFFICES?\b/,/\bOFICINAS?\b/,/\bFACTORY\b/,
+    /\b(?:LOGISTICS?|LOGISTIEK|LOGISTIK|LOGISTIKZENTRUM|LOGISTIKCAMPUS|LOGISTIQUE|LOGISTICO|WAREHOUSE|DISTRIBUTIECENTRUM|DISTRIBUTION CENTRE|MAGAZIJN|WERKPLAATS|LAGERHALLE|BETRIEBSHOF|BAUHOF)\b/,
+    /\b(?:DEPOT|ENTREPOT|WERKSTATT|WERKSTATTPARKPLATZ)\b/,
+    // Reviewed corporate and industrial sites whose own name is the only clue.
+    /\b(?:BASF|MBDA|EUROCONTROL|UMICORE|PFIZER|TAKEDA|CARGILL|CATERPILLAR|KATOEN NATIE|AGRISTO|CLAREBOUT|MYDIBEL|VANDEWIELE|BEKAERTDESLEE|PURATOS|ALPRO|DANONE|MONDELEZ|ALSTOM|BILFINGER|INDAVER|JSR MICRO|ROUSSELOT NEW|ASHLAND|ORGANON|BELGIAN PORK GROUP|VPK PAPER|DEVOTEAM|EY (?:DIEGEM|GENT)|EIFFAGE|DRYLOCK|PROTHYA|BALTIMORE AIRCOIL|HERAEUS|BAYER ANTWERPEN|DELHAIZE DELIVERY CENTER|VO BELPAIRE|BULK TERMINALS|ASML|ROYAL IHC|HEESEN YACHTS|SCHEEPSBOUW|WEBASTO|APM TERMINALS|IMPALA TERMINAL|CENTURY ALUMINUM|NOVARTIS|IDORSIA|HAMILTON (?:BONADUZ|DOMAT)|TRUMPF LASER|AESCULAP|W B BRAUN|KFW BANKENGRUPPE|MITSUBISHI ELECTRIC|MAN ENERGY SOLUTIONS|SEUR)\b/
+  ];
+  const companyForm=/\b(?:NV|N V|BV|B V|BVBA|SPRL|SRL|SA|SAS|SARL|AG|GMBH|KG|LTD|SL|S L)\b/;
+  const companyActivity=/\b(?:INDUSTRIES|BETONINDUSTRIE|PACKAGING|VERPAKKING(?:EN)?|CONSTRUCTION|CONSTRUCT|KONSTRUKT|BOUWBEDRIJF|CHEMIE|CHEMICALS?|KUNSTSTOFFEN|PLASTICS|SOVAPLASTICS|STEEL|METALLBAU|STAHLBAU|MASCHINENBAU|MASCHINEN|BLECHTECHNIK|ENGINEERING|ENGINEERED|ELECTRONICS|AUTOMATION|BIOSTOOM|MASTERBULK|CARGO|CONTAINER|TRANSPORT|PHARMACEUTICALS?)\b/;
+  // Town halls, tourist offices, post offices, shops and inns carry the same words.
+  const openVenue=/\b(?:TOURIS\w*|TURIS\w*|NOTARIAL\w*|POST(?:AL)?|COUNCIL|COUNTY|CIVIC|GOVERNMENT|LOCAL|LOCALITY|AREA|TOLL|HOUSING|HOTEL|MOTEL|RESORT|RESTAURANT|BRASSERIE|OUTLET|MALL|SHOPPING|CC|CENTRO COMERCIAL|MAIRIE|MUNICIPAL\w*|COMMUNAL\w*|COMMUNAUT\w*|INTERCOMMUNAL\w*|AGGLO\w*|DEPARTEMENT\w*|ADMINISTRATIF|GEMEENTE|GEMEINDE\w*|STADT|MUSEUM|MUSEE|KIRCHE|EGLISE|UNIVERSIT\w*|SPORTS?|STADIUM|STADE|OFFICE D[EU]|L OFFICE|TOP OFFICE|OFFICE PARTNER|OFFICE GMBH|GENERAL OFFICES|MANUFACTURING (?:PARK|CENTRE)|ADVENTURE|VOGELPARK|CAMPING|MAISON DE L ?ENERGIE|CD ?\d+|SDE\w*|SYDEV|SIED\w*|CCPA|EX SIEGE|LIGUE|CARREFOUR|LIDL|ALDI (?!\w+ CENTRE)|INTERMARCHE|E LECLERC|BRICO DEPOT|ELECTRO DEPOT|LE DEPOT|ENTREPOT D[EU]|PRIMEURS|DEPOT (?:ROAD|STREET|LANE)|CLIMBING|BUREAU VALLEE|SERVICE FACTORY|THI FACTORY|CLOUD FACTORY|EXPEDITION FACTORY|VIKING FACTORY)\b/;
+  function closedPlace(name,address,operator){
+    const text=name.replace(/\b(?:RUE|IMPASSE|CHEMIN|ROUTE|AVENUE|PLACE|QUAI|BOULEVARD|ALLEE) (?:DE |DES |DU |DE LA )?(?:L )?(?:USINES?|ENTREPOTS?|DEPOT|SIEGE)\b/g,' ').replace(falseClosed,' ');
+    if(closedNegation.test(text))return 'restricted';
+    if(openWords.test(text))return '';
+    if(closedPrivate.some(pattern=>pattern.test(text)))return 'restricted';
+    if(openVenue.test(text))return '';
+    // A national register often repeats the operator as the station name: its
+    // trade then says nothing about the place itself.
+    if(closedCompany.some(pattern=>pattern.test(text))||
+       name!==operator&&companyForm.test(text)&&companyActivity.test(text)||
+       /^AUDI AG\b/.test(text)&&/\b(?:TOR \d+|PARKHAUS|[TNP]\d{2}A?)\b/.test(address)||
+       // Mercedes-Benz plants: « W010 … » with the plant code in the address.
+       /^W0\d\d /.test(text)&&/\b0\d\d \d{4}\b/.test(address))return 'industrial';
+    return '';
+  }
   // Opening hours, a roaming price and PMR parking never establish public entry.
   function siteAccess(station){
     const access=station?.access||{},code=access.siteAccess;
@@ -141,10 +183,12 @@
     const restrictions=new Set((Array.isArray(access.parkingRestrictions)?access.parkingRestrictions:[]).map(accessFold));
     if(hasReviewedPublicAccessHold(station))return 'reviewed';
     if(code==='restricted'||access.publicAccess===false||/^(PRIVATE|STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY)$/.test(accessFold(access.kind))||
-      /\b(STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY|FLEET ONLY|NOT OPEN TO THE PUBLIC|NON OUVERT(?:E|ES|S)? AU PUBLIC|INTERDIT AU PUBLIC|RESERVE\w* (?:AU PERSONNEL|AUX SALARIES|AUX EMPLOYES|AUX RESIDENTS)|SOLO (?:DIPENDENTI|EMPLEADOS)|NUR (?:FUR )?MITARBEITER|ALLEEN (?:VOOR )?PERSONEEL)\b/.test(name))return 'restricted';
+      /\b(STAFF ONLY|EMPLOYEES ONLY|RESIDENTS ONLY|FLEET ONLY|NOT OPEN TO THE PUBLIC|NON OUVERT(?:E|ES|S)? AU PUBLIC|INTERDIT AU PUBLIC|RESERVE\w* (?:AU PERSONNEL|AUX SALARIES|AUX EMPLOYES|AUX RESIDENTS)(?!.*\bCLIENT)|SOLO (?:DIPENDENTI|EMPLEADOS)|NUR (?:FUR )?MITARBEITER|ALLEEN (?:VOOR )?PERSONEEL)\b/.test(name))return 'restricted';
+    const closed=closedPlace(name,address,accessFold(station.physicalOperator?.name));
+    if(closed)return closed;
     if(/\b(SAFRAN NACELLES|AIRBUS|THALES|DASSAULT AVIATION|SAFRAN AIRCRAFT ENGINES|SAFRAN LANDING SYSTEMS)\b/.test(name)&&
-      /\b(PARK|PARKING|PK|PORTE|NAVETTE|ENTREE|USINE|SITE)\b/.test(name+' '+address))return 'industrial';
-    if(/\b(USINE|SITE INDUSTRIEL|SIEGE SOCIAL|MITARBEITERPARKPLATZ|WERKSGELANDE|PERSONEELSPARKING|STAFF CAR PARK|EMPLOYEE PARKING|PARKING (?:DU )?(?:PERSONNEL|SALARIES|ENTREPRISE|PRIVE)|PRIVATE (?:CAR PARK|PARKING)|APARCAMIENTO PRIVADO|PARCHEGGIO PRIVATO|BEDRIJVENTERREIN|DEPOT BUS|FLOTTES? INTERNES?)\b/.test(venue)||
+      /\b(PARK|PARKING|PK|PORTE|NAVETTE|ENTREE|USINE|SITE|POWERED BY)\b/.test(name+' '+address))return 'industrial';
+    if(/\b(SITE INDUSTRIEL|MITARBEITERPARKPLATZ|WERKSGELANDE|PERSONEELSPARKING|STAFF CAR PARK|EMPLOYEE PARKING|PARKING (?:DU )?(?:PERSONNEL|SALARIES|ENTREPRISE|PRIVE)|PRIVATE (?:CAR PARK|PARKING)|APARCAMIENTO PRIVADO|PARCHEGGIO PRIVATO|BEDRIJVENTERREIN|DEPOT BUS|FLOTTES? INTERNES?)\b/.test(venue)||
        /^(?:USINE|SITE INDUSTRIEL|PARKING PRIVE|PRIVATE PARKING|PARKING DU PERSONNEL)\b/.test(address)||access.parkingType==='ON_DRIVEWAY')return 'check';
     if(code==='mixed')return 'mixed';
     if(code==='customers'||restrictions.has('CUSTOMERS')||/\b(CUSTOMERS ONLY|GUESTS ONLY|CLIENTELE UNIQUEMENT|RESERVE\w* A LA CLIENTELE|SOLO CLIENTES|NUR FUR KUNDEN|ALLEEN VOOR KLANTEN)\b/.test(name))return 'customers';
@@ -162,7 +206,7 @@
     pmr:'Stationnement PMR · vérifier les places autorisées',
     host:'Accès à confirmer auprès de l’établissement',
     unknown:'Accès grand public non renseigné',
-    industrial:'Site industriel · accès grand public non confirmé',
+    industrial:'Site d’entreprise ou industriel · accès grand public non confirmé',
     check:'Accès à vérifier · parking potentiellement réservé',
     restricted:'Accès restreint',reviewed:'Accès grand public non validé'
   };
@@ -2540,7 +2584,8 @@ return {buildIndex,keyFor,TAG};
     visibleSearches.delete(w);
     const uncertain=[...new Set((area.held||[]).map(x=>[x.name,x.address,x.reason].filter(Boolean).join(' · ')))];
     const accessPanel=uncertain.length?'<details class="box v9-access-review"><summary>Accès à vérifier · hors classement</summary><ul>'+
-      uncertain.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'';
+      uncertain.slice(0,60).map(line=>'<li>'+esc(line)+'</li>').join('')+
+      (uncertain.length>60?'<li>et '+(uncertain.length-60)+' autres sites</li>':'')+'</ul></details>':'';
     if(!rows.length){scenarioBoards.delete(results);renderMapSummary(w,area,rows);results.innerHTML='<div class="warn">Aucune station V9 exploitable pour cette recherche.</div>'+accessPanel;return;}
     const preview=area?.preproductionCandidate;
     const previewBanner=preview?'<div class="small box" role="status"><b>Préproduction isolée · données candidates non publiées</b> · tarifs bruts non évalués : exclus du classement et des coûts simulés.'+
