@@ -126,6 +126,28 @@ assert.equal(siteAccess({name:'Supercharger',access:{kind:'24_7'}}),'unknown');
 assert.equal(stationDisplayName({countryCode:'DE',name:'Mer Germany GmbH',physicalOperator:{name:'Mer Germany GmbH'},address:'Bahnhof, 0, 83661, Lenggries'}),'Bahnhof · Lenggries');
 assert.equal(stationDisplayName({countryCode:'FR',name:'Freshmile France/ZAJRFADFMD',physicalOperator:{name:'E.LECLERC | FR*LE2'},address:'D925, Étalondes 76260 France'}),'E.Leclerc Étalondes · D925');
 assert.equal(siteAccess({name:'Parking chemin de l’usine'}),'unknown');
+// A name or an address that shows a closed place hides it in every country.
+const access=(name,address='',countryCode='BE',operator='')=>siteAccess({countryCode,name,address,physicalOperator:{name:operator}});
+for(const name of ['STOCK MOW 2','Stock APK Stad Antwerpen','D’Ieteren Energy Privé','Delhaize Winery - parking personeel','Private at home','Werknemersparking',
+  'ACHTUNG: Private Ladestation - kein öffentliches Laden!','Ladepark Offenburg (nicht öffentlich)','Mitarbeiterparkplatz Süd','GEROLSTEINER INTERN 3','eins-Demo-LS',
+  'IKEA REIMS - PARKING COLLABORATEURS','GHNE Personnel','[PRIVEE] CAPITAINERIE','Refinería Cartagena, Parking empleados','Clarendon Road (RESTRICTED ACCESS - Private use only)',
+  'PR12 - Hellaby 7.4kW (Not available to public)','SIG Givaudan Employés','Laadnet Thuis','WROOM SRL – Piazza OMS - Parking Dipendenti SUD'])
+  assert.equal(access(name),'restricted',name);
+for(const name of ['Parkeertoren Pfizer Manufacturing','Solvay HQ','G&V Poppies Bakeries | Office','AEB (Hoofdkantoor) - Amsterdam','CNPE CIVAUX - NORD - RANGEE A',
+  'Leroy Merlin - Lezennes - Siège France','Parkplatz Werk 2','Refinería Tarragona, Visitas','Willerby Depot','BD Logistics Merelbeke','Oficina EDP','Electro-Mob MBDA',
+  'Eneco eMobility BASF Antwerpen F1001','G&V Rembrandt Packaging NV','ROMAGNY-FONTENAY – Parking Aulnay - Usine Acôme'])
+  assert.equal(access(name),'industrial',name);
+assert.equal(access('W010 CAMPUS VAI P06.030.6765955','Schockenriedstraße 27 010-7482, 70565, Stuttgart','DE'),'industrial');
+assert.equal(access('Audi AG','Ettinger Strasse, 0, T39 Parkhaus, 85055, Ingolstadt','DE'),'industrial');
+// The same words in a public place, a shop or a street name change nothing.
+for(const name of ['D’Ieteren Energy Publiek','CNPE CIVAUX - SUD - OMB 10 - PUBLIC','CenEnergy Eduards Trailer Factory - Public Charging Point','Privat und Öffentlich','IKEA BREST - COLLABORATEURS & CLIENTS',
+  'Mitarbeiter & Kundenparkplatz','RELAIS METZ ST PRIVAT','Hôpital Privé de Provence','A2A – Via Privata Vipiteno, 6','Entrepôt du Bricolage - Annemasse','DRIVECO - Brico Dépôt - Brest','Electro Dépôt - Marseille',
+  'Usines Center - Gonesse','Bump - Usine Mode et Maison - Vélizy','Parking Châteauroux Usine à Gaz','Office de Tourisme - Risoul','Au Bureau Chelles','Broxbourne Council Offices','Siège SDEY','CC Málaga Factory',
+  'Fastned Saarbrücken E-Werk','Stock Farm LH Charger','Garage O. Stock','La Teste-de-Buch','Virta Eve Double Stock','IONITY GmbH IONITY Ath','Intratuin Halsteren B.V.','ENEL X WAY – Via delle Industrie, 9','Fleet South 2'])
+  assert.ok(!['restricted','industrial','check'].includes(access(name)),name+' → '+access(name));
+// A register that repeats its operator as the station name says nothing about the place.
+assert.equal(access('Schmidt Maschinenbau Transport GmbH','Hauptstr. 1','DE','Schmidt Maschinenbau Transport GmbH'),'unknown');
+assert.equal(siteAccess({name:'COZIGOU - PARKING RÉSERVÉ AUX EMPLOYÉS ET À LA CLIENTÈLE'}),'unknown');
 
 const { sharedLocationKey, stationCards } = require('../v9-production-shell/bridge.js');
 const romeOperator = { name: 'ENEL X WAY ITALIA SRL' };
