@@ -70,6 +70,21 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   // Two sources with different prices for one point: none.
   assert.deepEqual(run(rows,[site('1','Best Hotel Lyon',45,'Electra',dc('01',1)),site('2','Best Hotel Lyon',45,'Electra',dc('09',2))]).by,{});
 }
+{ // One price per power: three slow units and a fast one in Lourmarin.
+  const slow=['FR55CA1','FR55CA2','FR55CA3'],name='PARKING DES CERISIERS',rows=[row('A',name,45,'ELECTRIC 55',group('AC',7.4,slow),group('AC',22.1,['FR55CA0']))];
+  const u=(pk,price,kw,st)=>unit(pk,'B0'+pk,price,'IEC_62196_T2',kw,st),usual=[u(1,4,7),u(2,4,7),u(3,4,7),u(4,8,22)],go=(r,...units)=>run(r,[site('1',name,45,'Electric 55',...units)]).by;
+  const four=go(rows,...usual);assert.deepEqual(four.FR55CA0,['station-power-price',8]);for(const k of slow)assert.deepEqual(four[k],['station-power-price',4]);
+  // The register gives 22 kW to every point: nobody knows which one is really fast.
+  assert.deepEqual(go([row('A',name,45,'ELECTRIC 55',group('AC',22.1,[...slow,'FR55CA0']))],...usual),{});
+  // Two prices, an unknown one or a removed unit at that power: none there, the other power keeps its own.
+  for(const x of [u(3,5,7),u(3,null,7),u(3,4,7,'REMOVED')])assert.deepEqual(go(rows,u(1,4,7),u(2,4,7),x,u(4,8,22)),{FR55CA0:['station-power-price',8]});
+  // Another card of the same place that proves one price keeps it.
+  const card=site('2',name,45,'Electric 55',u(9,6,22));assert.deepEqual(run(rows,[site('1',name,45,'Electric 55',...usual),card]).by.FR55CA0,['station-single-price',6]);
+  // A point with two plugs takes a price only when both have the same one.
+  const both=price=>go([row('A',name,45,'ELECTRIC 55',group('AC',22,['FR55CA0']),group('DC',50,['FR55CA0','FR55CA1']),group('DC',300,['FR55CA2']))],
+    unit(1,'B01',5,'IEC_62196_T2_COMBO',50),unit(2,'B02',5,'IEC_62196_T2_COMBO',50),unit(3,'B03',9,'IEC_62196_T2_COMBO',300),u(4,price,22));
+  assert.deepEqual(Object.keys(both(5)),['FR55CA0','FR55CA1','FR55CA2']);assert.deepEqual(Object.keys(both(3)),['FR55CA1','FR55CA2']);
+}
 { // One price for the whole operator, proven on both sides: misplaced cards and codes missing from the card of the place.
   const N=120,dc=(pk,ref,price,kw=120)=>unit(pk,ref,price,'IEC_62196_T2_COMBO',kw),pad=i=>String(1000+i);
   const net=(national='LIDL',price=()=>5)=>({rows:Array.from({length:N},(_,i)=>row('R'+i,'M'+i,40+i/20,national,group('AC',22,['FRLDLE'+pad(i)]))),
