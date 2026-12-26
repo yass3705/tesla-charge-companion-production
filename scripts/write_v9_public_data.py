@@ -265,12 +265,12 @@ def writer(target, source, *, delta=False):
                 body = encode_reve_footer(replace_reve_row(incoming_footer, reve_row(previous_footer)))
                 (source / FOOTER).write_bytes(body)
                 files[FOOTER] = digest(source / FOOTER)
-        lost = lost_offers(old['files'], files) if old else []
-        if lost:
-            raise ValueError(f"served price lists would disappear: {lost}")
             changed = {k:v for k,v in files.items() if k not in keep and k not in native_keep}
         else:
             changed = {k:v for k,v in files.items() if k not in native_keep}
+        lost = lost_offers(old['files'], files) if old else []
+        if lost:
+            raise ValueError(f"served price lists would disappear: {lost}")
         if old and files == old["files"] and manifest["engine"] == old["engine"]:
             return
     for name,val in changed.items():
