@@ -157,13 +157,13 @@
   },
   "Osprey Charging": {
     "locations": 407,
-    "connectors": 0,
+    "connectors": 2819,
     "tariffs": 0,
-    "status": "station_only_charger_identity_missing",
+    "status": "inventory_only_tariff_unverified",
     "sourceAudit": {
       "sourceFile": "uk_osprey_public_map_priced.json.gz",
       "sourceSha256": "6c70220dfb2c39abf093187f1f6f4831b770d8fe2320c5ba8f3f6cd0048a9059",
-      "connectorQuarantineReason": "public map groups connectors by count/type without stable connector or EVSE identities",
+      "identityBasis": "place of the point in the operator's public map: it publishes no EVSE code",
       "renewal": {
         "status": "accepted"
       }
@@ -171,13 +171,13 @@
   },
   "Fastned": {
     "locations": 42,
-    "connectors": 0,
+    "connectors": 270,
     "tariffs": 0,
-    "status": "station_only_charger_identity_missing",
+    "status": "inventory_only_tariff_unverified",
     "sourceAudit": {
       "sourceFile": "fastned_direct_stations_uk.json.gz",
       "sourceSha256": "9b846dc6b5084b23c77686338416e7ebfe76ba21e75fdf7310ab29c580be3573",
-      "connectorQuarantineReason": "location page reports charging-point count and network rates, not exact connector identities",
+      "identityBasis": "number of points and maximum power of the station page: it publishes no EVSE code",
       "renewal": {
         "status": "accepted"
       }
