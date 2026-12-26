@@ -40,6 +40,8 @@ STATIC = [
     place("FRHPCPNF000003", "RELAIS BLAGNAC ROCADE", *TE, "DC", 150, "FRHPCENF000003A"), place("FRHPCPNF062247", "RELAIS RUNGIS", *TE, "DC", 150, "FRHPCENF062247A"),
     place("FRHPCPNF051024", "RELAIS BEAU SITE", *TE, "DC", 150, "FRHPCENF051024A"), place("FRHPCPNF059983", "RELAIS LA DEFENSE", *TE, "DC", 150, "FRHPCENF059983A"),
     place("FRHPCPNF001019", "RELAIS PORTET OUEST", *TE, "DC", 150, "FRHPCENF001019A"), place("FRHPCPNF000009", "RELAIS AJACCIO", *TE, "DC", 150, "FRHPCENF000009A", lat=41.9, lon=8.7),
+    place("IE1", "Triel", "NW IECHARGE", "NW IECharge", "DC", 320, "FRIENE1"), place("FN1", "Aire", "FASTNED", "Fastned", "DC", 300, "FRFASE1"),
+    place("BP1", "Relais", "BP PULSE", "bp pulse", "DC", 300, "FRBPPE1"),
     place("X", "Parking", "TOTALENERGIES CHARGING SERVICES", "Une ville", "AC", 22, "FRTCBE1")]
 
 
@@ -82,6 +84,13 @@ class French(unittest.TestCase):
         again = copy.deepcopy(main)
         f.update(f.MAIN, again, cards(), Register(STATIC))
         self.assertEqual(again, main)
+
+    def test_a_brand_keeps_the_name_of_the_register(self):
+        main, _, _, held = settled()
+        offer = next(o for o in main["directOffers"] if o["id"] == "iecharge-direct")
+        self.assertEqual(offer["operatorAliases"], ["IECHARGE", "NW IECharge"])
+        # The register has every brand but Plug Inn: the report says it, the others are quiet.
+        self.assertEqual([k for k in held if "brand_absent" in k], ["pluginn_fr: brand_absent_from_register"])
 
     def test_shell_is_exact_and_leaves_other_posts_alone(self):
         main, _, _, held = settled()

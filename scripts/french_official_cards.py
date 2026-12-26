@@ -15,6 +15,8 @@ CARDS = {MAIN: {"shell_fr": "Shell Recharge", "fastned_fr": "Fastned", "bppulse_
                 "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen", **{k: n[0] for k, n in networks.NETWORKS.items()}},
          IZIVIA: {"izivia_mamp_fr": "IZIVIA Marseille"}}
 MINE, NOTHING = "official-card-fr-", ": no_point_priced"
+# Name of the brand in the national register, when it is not the one of the offer: the engine compares whole names.
+WRITTEN = {"iecharge-direct": "NW IECharge"}
 TOTAL = ("totalenergies_fr", "totalenergies_promo_fr", "totalenergies_zen_fr")
 # Offers written once by hand for a whole brand, replaced by the exact points.
 OLDER = {"shell_fr": {"shell-recharge-card-fast"}, "totalenergies_fr": {"totalenergies-charge-plus-zen"}, "sigeif_fr": {"sigeif-7-22", "sigeif-24", "sigeif-50-100"}}
@@ -65,6 +67,9 @@ def in_place(doc, tariff):
             raise ValueError(f"served offer missing: {ident}")
         rule = one_rule(offers[ident])
         rule["pricePerKwh"] = value
+        names = offers[ident]["operatorAliases"]
+        if ident in WRITTEN and WRITTEN[ident] not in names:
+            names.append(WRITTEN[ident])
         if ident in monthly:
             offers[ident]["monthlyFeeEur"] = monthly[ident]
         if ident in late:
@@ -209,6 +214,12 @@ def marseille(doc, tariff):
     return done
 
 
+def absent(doc, cards, register):
+    """A brand offer whose name no register operator carries any more serves nobody: said in the report."""
+    known, brand = {plain(r[5]) for r in register.rows}, samples(doc, {k for k in cards if k in ("fastned_fr", "bppulse_fr", "iecharge_fr", "pluginn_fr")})
+    return {f"{x['card']}: brand_absent_from_register": 1 for x in brand if not known & {plain(n) for n in x["offer"]["operatorAliases"]}}
+
+
 def update(path, doc, cards, register, taken=frozenset()):
     """Pure and repeatable. Offers of every other operator stay byte for byte."""
     mine = {k: c for k, c in cards.items() if k in CARDS[path]}
@@ -217,7 +228,7 @@ def update(path, doc, cards, register, taken=frozenset()):
         return dict(marseille(doc, tariff)), {}
     done = in_place(doc, tariff)
     more, held = exact(doc, mine, register, taken)
-    return dict(done + more), held
+    return dict(done + more), {**held, **absent(doc, mine, register)}
 
 
 def samples(doc, cards):
