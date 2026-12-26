@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from package_v9_public_data import package, sha
-from write_v9_public_data import writer
+from write_v9_public_data import lost_offers, writer
 
 
 class PublicDataTests(unittest.TestCase):
@@ -29,6 +29,11 @@ class PublicDataTests(unittest.TestCase):
         (root / "manifest.json").write_text(json.dumps({
             "policy": "fail-closed", "snapshotId": "test", "files": rows,
         }))
+
+    def test_a_served_price_list_never_vanishes_in_silence(self):
+        lists = dict.fromkeys(("runtime/data/v9/germany-offers.json", "runtime/data/v9/italy-offers.json", "runtime/data/v9/italy-static/a.json"), "x")
+        self.assertEqual(lost_offers(lists, {"runtime/data/v9/italy-offers.json": "y"}), ["runtime/data/v9/germany-offers.json"])
+        self.assertEqual(lost_offers(lists, lists), [])
 
     def test_only_verified_data_is_exported(self):
         with tempfile.TemporaryDirectory() as work:

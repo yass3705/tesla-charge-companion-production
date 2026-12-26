@@ -1,7 +1,7 @@
 """Keep the newest French operator prices when a global build replaces the public data."""
 import json
 from stage_fr_latest_direct import ID, LM_PATH, PATH, POLICY, RECEIPT, REGISTRY, RENEWALS, ROUTE, add_route, footer
-from stage_verified_uk_pcpr import sha, encode, row
+from stage_verified_uk_pcpr import encode, family, row, sha
 from stage_v9_collection import utc
 
 
@@ -24,7 +24,7 @@ def retain(root, previous, candidate, fetch):
 
     renewals = json.loads(read(RENEWALS, False))
     prior = row(json.loads(read(RENEWALS, True)), RECEIPT).get("operatorReceipts", {}).get(ID)
-    if not prior or prior.get("policy") != POLICY:
+    if not prior or family(prior.get("policy")) != family(POLICY):
         return {}
     if row(json.loads(read(REGISTRY, True)), ID) != ROUTE:
         raise ValueError("French latest route changed")

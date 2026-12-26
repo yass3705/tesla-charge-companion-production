@@ -1,7 +1,7 @@
 """Keep the verified Zunder station prices when a global build replaces the public data."""
 import json
 from stage_zunder_native import (ES_PATH, ES_ROW, ES_SOURCE, FR_PATH, FR_ROW, POLICY, REGISTRY, RENEWALS, STATIONS, add_route, is_zunder, zunder_rows)
-from stage_verified_uk_pcpr import sha, encode, row
+from stage_verified_uk_pcpr import encode, family, row, sha
 
 
 def retain(root, previous, candidate, fetch):
@@ -23,7 +23,7 @@ def retain(root, previous, candidate, fetch):
 
     old_renewals, renewals = (json.loads(read(RENEWALS, k)) for k in (True, False))
     prior = row(old_renewals, FR_ROW).get("operatorReceipts", {}).get("zunder")
-    if not prior or prior.get("policy") != POLICY:
+    if not prior or family(prior.get("policy")) != family(POLICY):
         return {}
     served = zunder_rows(json.loads(read(FR_PATH, True)))
     if sha(encode(served)) != prior["rulesSha256"] or any(o.get("verifiedScope") != "exact_evse" or not o.get("evseIds") for rows in served.values() for o in rows):
