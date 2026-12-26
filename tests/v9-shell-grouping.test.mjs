@@ -135,7 +135,9 @@ for(const name of ['STOCK MOW 2','Stock APK Stad Antwerpen','D’Ieteren Energy 
   assert.equal(access(name),'restricted',name);
 for(const name of ['Parkeertoren Pfizer Manufacturing','Solvay HQ','G&V Poppies Bakeries | Office','AEB (Hoofdkantoor) - Amsterdam','CNPE CIVAUX - NORD - RANGEE A',
   'Leroy Merlin - Lezennes - Siège France','Parkplatz Werk 2','Refinería Tarragona, Visitas','Willerby Depot','BD Logistics Merelbeke','Oficina EDP','Electro-Mob MBDA',
-  'Eneco eMobility BASF Antwerpen F1001','G&V Rembrandt Packaging NV','ROMAGNY-FONTENAY – Parking Aulnay - Usine Acôme'])
+  'Eneco eMobility BASF Antwerpen F1001','G&V Rembrandt Packaging NV','ROMAGNY-FONTENAY – Parking Aulnay - Usine Acôme',
+  'SAFRAN VELIZY (NON RESERVABLE)','Safran Velizy - Parking visiteurs','AIRBUS ATLANTIC NANTES','DELOITTE S/S-3 PLACE 302','SS4/ PLACE 402','STELIA PARKING COMEX','VIRTA Kuehne + Nagel - Lambres lez Douai',
+  'Robert Bosch Bezoekersparking','Faurecia Orense','Linde Engineering - Ladepark P3','Kärcher SE - WIN-P04','XPO','Firmen Parkplatz der Fa. Roche','Siemens Zug, Dammstrasse 22'])
   assert.equal(access(name),'industrial',name);
 assert.equal(access('W010 CAMPUS VAI P06.030.6765955','Schockenriedstraße 27 010-7482, 70565, Stuttgart','DE'),'industrial');
 assert.equal(access('Audi AG','Ettinger Strasse, 0, T39 Parkhaus, 85055, Ingolstadt','DE'),'industrial');
@@ -143,7 +145,9 @@ assert.equal(access('Audi AG','Ettinger Strasse, 0, T39 Parkhaus, 85055, Ingolst
 for(const name of ['D’Ieteren Energy Publiek','CNPE CIVAUX - SUD - OMB 10 - PUBLIC','CenEnergy Eduards Trailer Factory - Public Charging Point','Privat und Öffentlich','IKEA BREST - COLLABORATEURS & CLIENTS',
   'Mitarbeiter & Kundenparkplatz','RELAIS METZ ST PRIVAT','Hôpital Privé de Provence','A2A – Via Privata Vipiteno, 6','Entrepôt du Bricolage - Annemasse','DRIVECO - Brico Dépôt - Brest','Electro Dépôt - Marseille',
   'Usines Center - Gonesse','Bump - Usine Mode et Maison - Vélizy','Parking Châteauroux Usine à Gaz','Office de Tourisme - Risoul','Au Bureau Chelles','Broxbourne Council Offices','Siège SDEY','CC Málaga Factory',
-  'Fastned Saarbrücken E-Werk','Stock Farm LH Charger','Garage O. Stock','La Teste-de-Buch','Virta Eve Double Stock','IONITY GmbH IONITY Ath','Intratuin Halsteren B.V.','ENEL X WAY – Via delle Industrie, 9','Fleet South 2'])
+  'Fastned Saarbrücken E-Werk','Stock Farm LH Charger','Garage O. Stock','La Teste-de-Buch','Virta Eve Double Stock','IONITY GmbH IONITY Ath','Intratuin Halsteren B.V.','ENEL X WAY – Via delle Industrie, 9','Fleet South 2',
+  'ALLEE LATECOERE - DASSAULT - VELIZY','Flughafen Augsburg Airbus','G&V Thales | Sint-Martens-Latem','EVONIK - Publieke Parking - Antwerpen','MERCEDES-BENZ PARKPLATZ OST 1','MERCEDES-BENZ P KUNDEN',
+  'Hotel Garni Linde','Wurth Erstein','Rexpoede - Rue De West Cappel','Autohaus Ernst Müller GmbH & Co. KG','Werner-von-Siemens-Straße 12','evpass Nestlé Shop Lausanne'])
   assert.ok(!['restricted','industrial','check'].includes(access(name)),name+' → '+access(name));
 // A register that repeats its operator as the station name says nothing about the place.
 assert.equal(access('Schmidt Maschinenbau Transport GmbH','Hauptstr. 1','DE','Schmidt Maschinenbau Transport GmbH'),'unknown');

@@ -140,8 +140,8 @@
   const openWords=/\b(?:PUBLICS?|PUBLIQUES?|PUBLIEKE?|OPENBAAR|OPENBARE|(?:HALB)?OE?FFENTLICH(?:E|ER|ES|EN)?|PUBLICO|PUBBLICO|OUVERTE? A TOUS|CLIENTS?|CLIENTELE|CLIENTES|CLIENTI|KUNDEN(?:PARKPLATZ|PARKPLATZE)?|KLANTEN?|KLANT|CUSTOMERS?)\b/;
   const falseClosed=/\b(?:HOPITAL PRIVEE?|CLINIQUE PRIVEE?|(?:SAINT|ST|SAN|SANT) PRIVAT|COLIS PRIVE|(?:VIA|VIALE|VICOLO|STRADA|CORSO|PIAZZA|LARGO) PRIVAT[AO]|\w+ PRIVATA$|(?:FUNDACION?|FUNDACIO|ESCUELA|UNIVERSIDAD|CLINICA|HOSPITAL) PRIVAD[AO]|PRIVATE HOSPITAL|HIGUERON PRIVE|STOCK FARM|GARAGE O STOCK|TEST DRIVE|(?:STAFF|PERSONNEL|INTERN) (?:TRAINING|HOUSE HOTEL))\b/g;
   const closedPrivate=[
-    /\b(?:PRIVEE?S?|PRIVAT|PRIVATE[RSN]?|PRIVATPARKPLATZ|PRIVATPARKPLATZE|PRIVAD[AO]|PRIVAT[AO]|RESTRICTED ACCESS|ACCESS RESTRICTED|PERMIT HOLDERS)\b/,
-    /\b(?:PERSONEEL|PERSONEELSPARKING|PERSONEELSPARKEERPLAATS|PERSONEELSDIENST|PERSONEELSZIJDE|PERSONEELSINGANG|MEDEWERKERS?|WERKNEMERS?|WERKNEMERSPARKING|STAFF|EMPLOYEES?|EMPLOYEE?S|SALARIES|COLLABORATEURS|PERSONNEL|MITARBEITER(?:IN|INNEN|PARKPLATZ|PARKPLATZE|PLATZ|PARKHAUS|PARKING|LADESTATION)?|MITARBEITENDE|MITARBEITERPARKPLATZEN|INTERN(?:ER|ES)?|DIPENDENTI|EMPLEADOS|TRABAJADORES|CONTRATISTAS|FUHRPARK|WAGENPARK|BEWONERS)\b/,
+    /\b(?:PRIVEE?S?|PRIVAT|PRIVATE[RSN]?|PRIVATPARKPLATZ|PRIVATPARKPLATZE|PRIVAD[AO]S?|PRIVAT[AO]|RESTRICTED ACCESS|ACCESS RESTRICTED|PERMIT HOLDERS)\b/,
+    /\b(?:PERSONEEL|PERSONEELSPARKING|PERSONEELSPARKEERPLAATS|PERSONEELSDIENST|PERSONEELSZIJDE|PERSONEELSINGANG|MEDEWERKERS?|WERKNEMERS?|WERKNEMERSPARKING|STAFF|EMPLOYEES?|EMPLOYEE?S|SALARIES|COLLABORATEURS|PERSONNEL|MITARBEITER(?:IN|INNEN|PARKPLATZ|PARKPLATZE|PLATZ|PARKHAUS|PARKING|LADESTATION)?|MITABEITER|MITARBEITENDE|MITARBEITERPARKPLATZEN|INTERN(?:ER|ES)?|DIPENDENTI|EMPLEADOS|TRABAJADORES|CONTRATISTAS|FUHRPARK|WAGENPARK|BEWONERS)\b/,
     /^(?:\w+ )?STOCK\b(?! (?:EXCHANGE|ROAD|LANE|STREET|HILL))|\bSTOCK LOCATIE\b|\b(?:TEST|TESTS|TESTING|TESTSTATION|TESTLADESTATION|DEMO|DUMMY)\b/,
     /\b(?:PRIVATE|PUBLIC) AT HOME\b|\bTHUIS\b(?! INTERIEUR)|\bSTROOHM HOME\b/
   ];
@@ -154,7 +154,10 @@
     /\b(?:LOGISTICS?|LOGISTIEK|LOGISTIK|LOGISTIKZENTRUM|LOGISTIKCAMPUS|LOGISTIQUE|LOGISTICO|WAREHOUSE|DISTRIBUTIECENTRUM|DISTRIBUTION CENTRE|MAGAZIJN|WERKPLAATS|LAGERHALLE|BETRIEBSHOF|BAUHOF)\b/,
     /\b(?:DEPOT|ENTREPOT|WERKSTATT|WERKSTATTPARKPLATZ)\b/,
     // Reviewed corporate and industrial sites whose own name is the only clue.
-    /\b(?:BASF|MBDA|EUROCONTROL|UMICORE|PFIZER|TAKEDA|CARGILL|CATERPILLAR|KATOEN NATIE|AGRISTO|CLAREBOUT|MYDIBEL|VANDEWIELE|BEKAERTDESLEE|PURATOS|ALPRO|DANONE|MONDELEZ|ALSTOM|BILFINGER|INDAVER|JSR MICRO|ROUSSELOT NEW|ASHLAND|ORGANON|BELGIAN PORK GROUP|VPK PAPER|DEVOTEAM|EY (?:DIEGEM|GENT)|EIFFAGE|DRYLOCK|PROTHYA|BALTIMORE AIRCOIL|HERAEUS|BAYER ANTWERPEN|DELHAIZE DELIVERY CENTER|VO BELPAIRE|BULK TERMINALS|ASML|ROYAL IHC|HEESEN YACHTS|SCHEEPSBOUW|WEBASTO|APM TERMINALS|IMPALA TERMINAL|CENTURY ALUMINUM|NOVARTIS|IDORSIA|HAMILTON (?:BONADUZ|DOMAT)|TRUMPF LASER|AESCULAP|W B BRAUN|KFW BANKENGRUPPE|MITSUBISHI ELECTRIC|MAN ENERGY SOLUTIONS|SEUR)\b/
+    /\b(?:BASF|MBDA|EUROCONTROL|UMICORE|PFIZER|TAKEDA|CARGILL|CATERPILLAR|KATOEN NATIE|AGRISTO|CLAREBOUT|MYDIBEL|VANDEWIELE|BEKAERTDESLEE|PURATOS|ALPRO|DANONE|MONDELEZ|ALSTOM|BILFINGER|INDAVER|JSR MICRO|ROUSSELOT NEW|ASHLAND|ORGANON|BELGIAN PORK GROUP|VPK PAPER|DEVOTEAM|EY (?:DIEGEM|GENT)|EIFFAGE|DRYLOCK|PROTHYA|BALTIMORE AIRCOIL|HERAEUS|BAYER ANTWERPEN|DELHAIZE DELIVERY CENTER|VO BELPAIRE|BULK TERMINALS|ASML|ROYAL IHC|HEESEN YACHTS|SCHEEPSBOUW|WEBASTO|APM TERMINALS|IMPALA TERMINAL|CENTURY ALUMINUM|NOVARTIS|IDORSIA|HAMILTON (?:BONADUZ|DOMAT)|TRUMPF LASER|AESCULAP|W B BRAUN|KFW BANKENGRUPPE|MITSUBISHI ELECTRIC|MAN ENERGY SOLUTIONS|SEUR)\b/,
+    // Whole groups without any public shop, wherever the site: factories, offices, laboratories, platforms.
+    /(?<!\b(?:RUE|AVENUE|AV|BOULEVARD|BD|ALLEE|PLACE|QUAI) )\b(?:SAFRAN|STELIA|DELOITTE|MANITOWOC|SPHEREA|CLARKE ENERGY|FLEURY MICHON|PIERRE FABRE|ATELIERS DE FITILIEU|TECHNICENTRE|ESRF|GXO|KUEHNE NAGEL|DACHSER|DHL|FAURECIA|LIEBHERR|ESSILOR|MAHLE ELECTRONICS|SYNGENTA|LANXESS|COVESTRO|THYSSENKRUPP|LINDE (?:ENGINEERING|GAS|MATERIAL HANDLING)|MIELE (?:GT|OE|MOLLEM)|ZF (?:KOBLENZ|HANNOVER|FRIEDRICHSHAFEN)|KARCHER SE|JOHN ?DEERE|PWC|DSM (?:NUTRITIONAL|FIRMENICH)|ROBERT BOSCH BEZOEKERSPARKING|ANDREAS STIHL|FRIESLANDCAMPINA|SIEMENS (?:DERBIGUM|ZUG|CERNIER)|HEINEKEN BROUWERIJ|JOHNSON CONTROLS|JOHNSON JOHNSON|VEOLIA POLYMERS|ERNST YOUNG|IBM NEDERLAND|SOMFY NEDERLAND|MALVERN PANALYTICAL|GIVAUDAN|DOW TERNEUZEN|AIR LIQUIDE|TELEPERFORMANCE|AXA VERSICHERUNGEN|NESTLE (?:RIVE REINE|RELLER|ENTRE2VILLES))\b/,
+    /^AIRBUS\b/,/(?:^|\bEMOBILITY )XPO\b/,/\bFIRMEN ?PARKPLATZ\b/,/^SS ?\d PLACE \d{3}\b/
   ];
   const companyForm=/\b(?:NV|N V|BV|B V|BVBA|SPRL|SRL|SA|SAS|SARL|AG|GMBH|KG|LTD|SL|S L)\b/;
   const companyActivity=/\b(?:INDUSTRIES|BETONINDUSTRIE|PACKAGING|VERPAKKING(?:EN)?|CONSTRUCTION|CONSTRUCT|KONSTRUKT|BOUWBEDRIJF|CHEMIE|CHEMICALS?|KUNSTSTOFFEN|PLASTICS|SOVAPLASTICS|STEEL|METALLBAU|STAHLBAU|MASCHINENBAU|MASCHINEN|BLECHTECHNIK|ENGINEERING|ENGINEERED|ELECTRONICS|AUTOMATION|BIOSTOOM|MASTERBULK|CARGO|CONTAINER|TRANSPORT|PHARMACEUTICALS?)\b/;
@@ -620,7 +623,7 @@ return {buildIndex,keyFor,TAG};
         fetchData(base+'/data/v9/vehicle-profiles.json')
       ]);
       if(!registry.ok||!profiles.ok)return null;
-      return {fetchData,registry:await registry.json(),profiles:await profiles.json(),snapshotId:manifest.snapshotId,franceProofScope:{
+      return {fetchData,registry:await registry.json(),profiles:await profiles.json(),snapshotId:manifest.snapshotId,revision:pointer.revision,franceProofScope:{
         staticSha256:manifest.files['runtime/data/v9/france-static/all.json.gz'],
         platformSha256:manifest.files['snapshot-inputs/FR/platforms/electra/source-locations.json.gz']
       }};
@@ -3016,6 +3019,92 @@ return {buildIndex,keyFor,TAG};
       footer.querySelector('details').innerHTML='<summary><b>Dates de mise à jour des bases TCC</b></summary><p>Dates source si disponibles; sinon date de révision épinglée du snapshot.</p><div style="overflow:auto"><table><tbody>'+rows+'</tbody></table></div><p class="small">Snapshot '+esc(data.snapshotId||'V9')+' · données figées pour les tests.</p>';
     }).catch(()=>{footer.querySelector('details').innerHTML='<summary><b>Dates de mise à jour des bases TCC</b></summary><p>Le relevé des dates est indisponible dans cette version du snapshot.</p>';});
   }
+  // What this page runs against what is published now. Browser caches never answer here.
+  async function publishedVersion(w){
+    const read=async url=>{
+      const response=await w.fetch(url,{cache:'no-store',signal:w.AbortSignal?.timeout?.(8000)});
+      if(!response.ok)throw new Error('version '+response.status);
+      return{value:await response.json(),date:response.headers?.get?.('last-modified')||null};
+    };
+    const [page,data]=await Promise.all([
+      read(new URL('v9-production-shell/shell-config.json',w.document.baseURI).href),
+      read('https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/v9-public-data/current.json')]);
+    return{engine:text(page.value.publicDataEngine),snapshotId:text(page.value.snapshotId),pageDate:page.date,revision:text(data.value.revision)};
+  }
+  function versionState(cfg,remote,published){
+    if(published.engine!==text(cfg?.publicDataEngine)||published.snapshotId!==text(cfg?.snapshotId))return'page';
+    if(!remote)return'embedded';
+    return remote.revision&&published.revision!==remote.revision?'data':'current';
+  }
+  const versionTexts={
+    page:'Une nouvelle version de TCC est en ligne.',
+    data:'Des prix plus récents sont en ligne.',
+    embedded:'Les derniers prix n’ont pas pu être chargés : TCC utilise ceux enregistrés dans la page.'
+  };
+  const ownScripts=w=>[...w.document.querySelectorAll('script[src]')].map(script=>script.src).filter(src=>new URL(src).origin===w.location.origin);
+  // Every file of the page is asked again from the site before reloading.
+  async function reloadPublished(w){
+    await Promise.race([Promise.allSettled([w.location.href,...ownScripts(w)].map(url=>w.fetch(url,{cache:'reload'}))),
+      new Promise(resolve=>w.setTimeout(resolve,8000))]);
+    w.location.reload();
+  }
+  // After a new release, are the engine files in use really the released ones?
+  async function staleScripts(w){
+    const read=async(src,cache)=>{const response=await w.fetch(src,{cache});return response.ok?response.text():null;};
+    const pairs=await Promise.all(ownScripts(w).map(async src=>{const used=await read(src,'force-cache');return[used,await read(src,'reload')];}));
+    return pairs.some(([used,fresh])=>used!=null&&fresh!=null&&used!==fresh);
+  }
+  function installVersionWatch(w,cfg,publicData){
+    const d=w.document;
+    if(!cfg?.publicDataEngine||cfg.preproductionCandidateBase||d.getElementById('v9Version'))return null;
+    const line=d.createElement('p');line.id='v9Version';line.className='small';line.style.margin='0 0 8px';line.textContent='Vérification de la version…';
+    d.getElementById('v9BaseUpdates')?.prepend(line);
+    const banner=d.createElement('div');banner.id='v9VersionBanner';banner.setAttribute('role','status');banner.hidden=true;
+    banner.style.cssText='position:sticky;top:0;z-index:1200;padding:10px 14px;background:#f4a64a;color:#111;text-align:center;font-weight:600';
+    const label=d.createElement('span'),button=d.createElement('button');
+    button.type='button';button.textContent='Actualiser';button.style.cssText='width:auto;margin:0 0 0 10px;padding:8px 14px;border:0;border-radius:8px;background:#111;color:#fff;font:inherit;cursor:pointer';
+    button.addEventListener('click',()=>{button.disabled=true;button.textContent='Actualisation…';reloadPublished(w);});
+    banner.append(label,button);d.body.prepend(banner);
+    let last=0,pending=null;
+    // Nothing typed and no search on screen: reloading loses nothing.
+    const idle=()=>!d.querySelector('#results .v9-result-card')&&!text(d.getElementById('simOrigin')?.value);
+    const day=value=>{const date=new Date(value||'');return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):null;};
+    async function check(){
+      if(pending)return pending;
+      if(Date.now()-last<60000)return null;
+      last=Date.now();
+      pending=(async()=>{
+        const remote=await publicData.catch(()=>null);
+        const published=await publishedVersion(w),state=versionState(cfg,remote,published),date=day(published.pageDate);
+        if(state==='current'){
+          banner.hidden=true;
+          line.textContent='✓ TCC est à jour'+(date?' · page publiée le '+date:'')+' · vérifié à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
+          return state;
+        }
+        line.textContent=label.textContent=versionTexts[state];
+        const attempt=published.engine+'|'+published.snapshotId+'|'+published.revision;
+        let tried=true;try{tried=w.sessionStorage.getItem('tccV9Reloaded')===attempt;if(!tried&&state==='page'&&idle())w.sessionStorage.setItem('tccV9Reloaded',attempt);}catch(_){}
+        // One automatic reload per version: never a loop when the site is slow to change.
+        if(state==='page'&&!tried&&idle())await reloadPublished(w);else banner.hidden=false;
+        return state;
+      })().catch(()=>{line.textContent='Version non vérifiée : connexion indisponible.';return null;}).finally(()=>{pending=null;});
+      return pending;
+    }
+    (async()=>{
+      let known=null;const key='tccV9Engine';
+      try{known=w.localStorage.getItem(key);w.localStorage.setItem(key,cfg.publicDataEngine);}catch(_){}
+      if(known&&known!==cfg.publicDataEngine&&await staleScripts(w).catch(()=>false)){
+        if(idle())return reloadPublished(w);
+        label.textContent=versionTexts.page;banner.hidden=false;return;
+      }
+      await check();
+    })();
+    d.addEventListener('visibilitychange',()=>{if(d.visibilityState==='visible')check();});
+    w.addEventListener('pageshow',event=>{if(event.persisted){last=0;check();}});
+    d.addEventListener('click',event=>{if(event.target?.closest?.('button'))check();},{passive:true});
+    w.setInterval?.(()=>{if(d.visibilityState==='visible')check();},600000);
+    return{check,line,banner};
+  }
   function installV9MobileLayout(w){
     const d=w.document;
     if(d.getElementById('v9MobileLayoutStyle'))return;
@@ -3444,6 +3533,7 @@ return {buildIndex,keyFor,TAG};
     installUsageHelpTab(w);
     installPreviewValidation(w,cfg);
     installBaseUpdatesFooter(w,cfg,publicData);
+    installVersionWatch(w,cfg,publicData);
     installPowerTypeFilter(w);
     installRankingOption(w,cfg);
     installProgressiveSearchForm(w);
@@ -3489,6 +3579,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
