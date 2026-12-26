@@ -92,8 +92,27 @@ jobs:
           snapshot="$(TZ=Europe/Paris date +%F)-r$GITHUB_RUN_ID"
           # An unchanged bridge means this is the reviewed engine release: only the pinned modules may move.
           mode=()
-          if cmp -s live/v9-production-shell/bridge.js v9-production-shell/bridge.js; then mode=(--engine-root .); fi
-          python3 scripts/prepare_exact_shell_data.py prepare "${mode[@]}" --original original/v9-global-preview --public public --live live --bridge v9-production-shell/bridge.js --tip "$tip" --snapshot "$snapshot" --source-artifact original-artifact.json --out prepared
+          source=original
+          # A site served one step ahead of the signed data (its last step was overtaken by another
+          # publication): the same release is prepared again, from its own source, on today's data.
+          python3 scripts/prepare_exact_shell_data.py interrupted --out original --live live --public public | tail -n 1 > resumed.json
+          if [[ "$(cat resumed.json)" != null ]]; then
+            jq .sourceArtifact resumed.json > original-artifact.json
+            repo="repos/$GITHUB_REPOSITORY"
+            id=$(jq -er .id original-artifact.json)
+            sha=$(jq -er '.digest|sub("^sha256:";"")' original-artifact.json)
+            gh api "$repo/actions/runs/$(jq -er .workflow_run.id original-artifact.json)" | jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .event=="workflow_dispatch" and .head_branch=="main" and .conclusion=="success" and
+              (.path==".github/workflows/deploy-v9-global-mac-preview.yml" or .path==".github/workflows/electra-direct-exact-shell-review.yml") and
+              .repository.full_name==$repo and .head_repository.full_name==$repo' >/dev/null
+            gh api "$repo/actions/artifacts/$id/zip" > resumed-source.zip
+            printf '%s  %s\n' "$sha" resumed-source.zip | sha256sum -c
+            python3 scripts/prepare_exact_shell_data.py extract --archive resumed-source.zip --archive-sha "$sha" --out resumed-source
+            source=resumed-source
+            mode=(--resumed resumed.json)
+          fi
+          if cmp -s "$source/v9-global-preview/v9-production-shell/bridge.js" v9-production-shell/bridge.js; then mode+=(--engine-root .); fi
+          python3 scripts/prepare_exact_shell_data.py prepare "${mode[@]}" --original "$source/v9-global-preview" --public public --live live --bridge v9-production-shell/bridge.js --tip "$tip" --snapshot "$snapshot" --source-artifact original-artifact.json --out prepared
           echo "$tip" > reviewed-tip
           # Actual direct source is independently requalified on the exact
           # unchanged parent. This overlay is ONLY for the browser test and

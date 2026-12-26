@@ -138,10 +138,30 @@ def verify_release(candidate,out):
         raise ValueError("runtime JavaScript changed")
     return receipt
 
-def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out,engine_root=None):
+def interrupted(handoff,live,data_engine):
+    """Release whose site is served while the signed data still names the engine before it.
+
+    The site was deployed but another publication moved the data before the last step.
+    Returns nothing when no such release is waiting: site and data agree.
+    """
+    path=handoff/"shell-only-receipt.json"
+    served=load(live/CONFIG)["publicDataEngine"]
+    if served==data_engine:return None
+    if not path.is_file():raise ValueError("current shell and public data engine diverge")
+    receipt=verify_release(handoff/"v9-global-preview",handoff)
+    if receipt["newEngine"]!=served or receipt["oldEngine"]!=data_engine:raise ValueError("served site is not one step ahead of the signed data")
+    for p in (MANIFEST,CONFIG,INDEX,BRIDGE):
+        if filehash(checked_path(handoff/"v9-global-preview",p))!=filehash(checked_path(live,p)):raise ValueError("retained artifact not equal to currently served bytes: "+p)
+    run=int(receipt["snapshotId"].rsplit("-r",1)[1])
+    return {"prepRun":run,"siteManifestSHA":receipt["candidateManifestSHA"],
+        "shellHashes":{p:filehash(live/p) for p in (CONFIG,INDEX,BRIDGE)},"sourceArtifact":receipt["sourceArtifact"]}
+
+def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out,engine_root=None,resumed=None):
+    """`resumed`: the interrupted release served now; it is prepared again from its own source, on today's data."""
     verify_candidate(original)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-r\d+",snapshot):raise ValueError("snapshot identity")
-    for p in (MANIFEST,CONFIG,INDEX,BRIDGE):
+    if resumed and source_receipt!=resumed["sourceArtifact"]:raise ValueError("not the source of the interrupted release")
+    for p in () if resumed else (MANIFEST,CONFIG,INDEX,BRIDGE):
         if filehash(checked_path(original,p))!=filehash(checked_path(live,p)):
             raise ValueError("retained artifact not equal to currently served bytes: "+p)
     old=load(original/MANIFEST);old_config=load(original/CONFIG)
@@ -207,6 +227,7 @@ def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out,engine_r
         "exactPublicFilesSHA":sha(dump(live_data["files"])),"publicDataFileCount":len(live_data["files"]),
         "unchangedRuntimeAssetSHA":sha(dump(runtime)),"runtimeAssetsPreserved":len(runtime),
         **({"changedRuntimeAssets":changed} if changed else {}),
+        **({"resumed":{k:resumed[k] for k in ("prepRun","siteManifestSHA","shellHashes")}} if resumed else {}),
         "newBridgeSHA":sha(bridge_bytes),
         "oldStableCandidateSha":old_config.get("observedCandidateSha"),"oldRuntimeFingerprint":old_config.get("runtimeFingerprint")}
     (out/"shell-only-receipt.json").write_bytes(dump(receipt))
@@ -224,14 +245,15 @@ def verify_current(public,tip,out):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("extract","prepare","verify","check-current"))
+    parser.add_argument("mode",choices=("extract","prepare","verify","check-current","interrupted"))
     parser.add_argument("--archive",type=pathlib.Path);parser.add_argument("--archive-sha")
     parser.add_argument("--original",type=pathlib.Path);parser.add_argument("--public",type=pathlib.Path);parser.add_argument("--live",type=pathlib.Path)
     parser.add_argument("--bridge",type=pathlib.Path);parser.add_argument("--snapshot");parser.add_argument("--tip")
-    parser.add_argument("--source-artifact",type=pathlib.Path);parser.add_argument("--engine-root",type=pathlib.Path);parser.add_argument("--out",type=pathlib.Path,required=True)
+    parser.add_argument("--source-artifact",type=pathlib.Path);parser.add_argument("--engine-root",type=pathlib.Path);parser.add_argument("--resumed",type=pathlib.Path);parser.add_argument("--out",type=pathlib.Path,required=True)
     a=parser.parse_args()
     if a.mode=="extract":extract_original(a.archive,a.out,a.archive_sha)
-    elif a.mode=="prepare":print(json.dumps(prepare(a.original,a.public,a.live,a.bridge,a.snapshot,a.tip,load(a.source_artifact),a.out,a.engine_root),sort_keys=True))
+    elif a.mode=="prepare":print(json.dumps(prepare(a.original,a.public,a.live,a.bridge,a.snapshot,a.tip,load(a.source_artifact),a.out,a.engine_root,load(a.resumed) if a.resumed else None),sort_keys=True))
+    elif a.mode=="interrupted":print(json.dumps(interrupted(a.out,a.live,load(a.public/"data-manifest.json")["engine"]),sort_keys=True))
     elif a.mode=="verify":print(json.dumps(verify_release(a.out/"v9-global-preview",a.out),sort_keys=True))
     else:print(json.dumps(verify_current(a.public,a.tip,a.out),sort_keys=True))
 if __name__=="__main__":main()

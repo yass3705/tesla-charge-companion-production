@@ -1,7 +1,7 @@
 import json,tempfile,pathlib,shutil,sys,unittest,copy
 from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"scripts"))
-from prepare_exact_shell_data import prepare,verify_release,verify_current,dump,sha,BRIDGE,CONFIG,INDEX,CONTRACT
+from prepare_exact_shell_data import prepare,interrupted,verify_release,verify_current,dump,sha,BRIDGE,CONFIG,INDEX,CONTRACT
 from package_v9_public_data import engine_fingerprint
 class ExactShell(unittest.TestCase):
     def fixture(self,root,served=b"old bridge"):
@@ -77,6 +77,34 @@ class ExactShell(unittest.TestCase):
                 with self.assertRaises(ValueError):verify_release(candidate,out)
             # Same receipt, other reviewed set: refused.
             with self.assertRaises(ValueError):verify_release(candidate,out)
+    @patch("prepare_exact_shell_data.verify_candidate",lambda root:None)
+    def test_interrupted_release_is_prepared_again_on_the_newer_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td);original,public,live,old,a,src,pins=self.engine(root);out=root/"first"
+            source={"id":5,"workflow_run":{"id":1}}
+            with patch("prepare_exact_shell_data.REVIEWED_ENGINE_ASSETS",pins):
+                self.assertIsNone(interrupted(original,live,old["engine"])) # site and data agree
+                first=prepare(original,public,live,original/BRIDGE,"2026-12-24-r2","a"*40,source,out,root/"repo")
+                # The site is deployed, then another publication moves the data before the rebind.
+                served=out/"v9-global-preview"
+                (public/"runtime/data/v9/new.json").write_bytes(b"later lot")
+                md={**old,"files":{**old["files"],"runtime/data/v9/new.json":sha(b"later lot")}}
+                (public/"data-manifest.json").write_bytes(dump(md))
+                (public/"current.json").write_bytes(dump({"schemaVersion":1,"revision":"e"*40,"manifestSha256":sha(dump(md))}))
+                with self.assertRaises(ValueError):verify_current(public,"f"*40,out)
+                with self.assertRaises(ValueError):prepare(served,public,served,original/BRIDGE,"2026-12-24-r3","f"*40,{"id":6},root/"no",root/"repo")
+                waiting=interrupted(out,served,old["engine"])
+                self.assertEqual((waiting["prepRun"],waiting["siteManifestSHA"]),(2,first["candidateManifestSHA"]))
+                again=root/"again"
+                with self.assertRaises(ValueError):prepare(original,public,served,original/BRIDGE,"2026-12-24-r3","f"*40,{"id":6},root/"no",root/"repo",waiting)
+                r=prepare(original,public,served,original/BRIDGE,"2026-12-24-r3","f"*40,source,again,root/"repo",waiting)
+                self.assertEqual((r["oldEngine"],r["newEngine"]),(first["oldEngine"],first["newEngine"]))
+                self.assertEqual(r["resumed"]["shellHashes"][CONFIG],sha((served/CONFIG).read_bytes()))
+                self.assertEqual((again/"v9-global-preview/runtime/data/v9/new.json").read_bytes(),b"later lot")
+                verify_current(public,"f"*40,again)
+                # Any other gap between the site and the data is refused.
+                with self.assertRaises(ValueError):interrupted(out,served,"9"*64)
+                with self.assertRaises(ValueError):interrupted(original,served,old["engine"])
     @patch("prepare_exact_shell_data.verify_candidate",lambda root:None)
     def test_engine_release_rejects_unreviewed_module_served_drift_or_new_bridge(self):
         for case in ("module","served","bridge"):
