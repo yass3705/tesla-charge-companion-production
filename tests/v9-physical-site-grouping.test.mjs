@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
-const { physicalSiteGroups, sharedSiteRoutes, inPhysicalSite, stationCards, stationDisplayName, renderStationCard } =
+const { physicalSiteGroups, sharedSiteRoutes, estimatedRoutes, installRankingOption, rowsFromArea, inPhysicalSite, stationCards, stationDisplayName, renderStationCard } =
   createRequire(import.meta.url)('../v9-production-shell/bridge.js');
 
 const always = { kind: 'weekly', days: { 0: [['00:00', '24:00']] }, siteAccess: 'open' };
@@ -124,6 +124,35 @@ test('one card has one road route, so equal tariffs give equal prices', () => {
   assert.deepEqual([a, b, unrouted, other].map(x => shared[x.id]), [near, near, near, own]);
   assert.equal(routes[a.id], far, 'the search result itself is not modified');
   assert.deepEqual(sharedSiteRoutes([a, b], {}, x => x.id), {});
+});
+
+test('a station without a road route gets an estimated one, energy included', () => {
+  // SAFRAN VELIZY: 300 km recovered by straight line against 305.5 km by road, so 15 cents cheaper for nothing.
+  const origin = { lat: 48.80, lon: 2.13 }, session = { consumptionKwhPer100Km: 15 };
+  const routed = [st('A', '1 Rue A', 48.80, 2.20, 'X'), st('B', '1 Rue B', 48.81, 2.20, 'X'), st('C', '1 Rue C', 48.79, 2.20, 'X')];
+  const missing = st('D', '1 Rue D', 48.80, 2.21, 'X'), nowhere = { ...st('E', '1 Rue E', 0, 0, 'X'), latitude: null };
+  const routes = Object.fromEntries(routed.map((s, i) => [s.id, { distanceKm: 6.6 + i / 10, driveMinutes: 13, approachEnergyKwh: 1 }]));
+  const all = estimatedRoutes([...routed, missing, nowhere], routes, origin, session), d = all[missing.id];
+  assert.ok(d.distanceKm > 7 && d.distanceKm < 8 && d.driveMinutes > 13 && d.driveMinutes < 16, JSON.stringify(d));
+  assert.ok(Math.abs(d.approachEnergyKwh - d.distanceKm * .15) < 1e-9);
+  assert.equal(all[routed[0].id], routes[routed[0].id], 'a real route is never replaced');
+  assert.equal(all[nowhere.id], undefined);
+  assert.equal(routes[missing.id], undefined, 'the search result itself is not modified');
+  const alone = estimatedRoutes([missing], {}, origin, session)[missing.id];
+  assert.ok(alone.distanceKm > 7.4 && alone.distanceKm < 7.8 && alone.driveMinutes === null, 'road service down: usual ratio, no invented time');
+  const shared = sharedSiteRoutes([routed[0], missing], all, () => 'same');
+  assert.equal(shared[missing.id], routes[routed[0].id], 'a real route of the site wins');
+  const rows = rowsFromArea({ stations: [routed[0], missing], routes: { byStationId: all } }, origin);
+  assert.deepEqual(rows.map(x => x.distanceEstimated), [false, 'road']);
+  assert.match(renderStationCard({ station: missing, zoneIds: [missing.id], variants: [], powerGroups: [], pointCount: 1, evaluation: null, bestChoice: null, distanceKm: 7.4, distanceEstimated: 'road' }, 0, {}), /7\.4 km \(distance estimée\)/u);
+});
+
+test('price and distance announce the single value they sort on', () => {
+  const options = [['distance', '70% distance / 30% prix'], ['price', '30% distance / 70% prix'], ['balanced', '50/50']].map(([value, textContent]) => ({ value, textContent }));
+  options.push = Array.prototype.push;
+  const select = { options, appendChild: x => options.push(x), value: '' };
+  installRankingOption({ document: { getElementById: () => select, createElement: () => ({}) } }, {});
+  assert.deepEqual(options.slice(0, 3).map(x => x.textContent), ['Distance uniquement', 'Prix uniquement', '50/50']);
 });
 
 test('the card gives the battery level when leaving the charger, next to the km', () => {

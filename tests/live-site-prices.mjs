@@ -20,6 +20,11 @@ try{
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45_000});
   await page.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready||window.__TCC_V9_SHELL__?.error,null,{timeout:120_000});
   await page.evaluate(()=>document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;}));
+  // The two single-value sorts must say so; a pull request only prints what the live page says.
+  const sorts=await page.locator('#simRanking option').evaluateAll(list=>list.map(o=>[o.value,o.textContent.trim()]));
+  console.log(JSON.stringify({sorts}));
+  const says=Object.fromEntries(sorts);
+  if(process.env.GITHUB_EVENT_NAME!=='pull_request'&&!(says.price==='Prix uniquement'&&says.distance==='Distance uniquement'))failed.push('sort labels');
   for(const [country,city,lat,lon,least] of cities){
     try{
       for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','5'],['#simNow','20'],['#simTarget','80']])await page.locator(field).fill(value,{timeout:10_000});
