@@ -162,5 +162,6 @@ jobs:
           git -C "$work" commit -m "Select unchanged public data with exact shell $GITHUB_RUN_ID"
           git -C "$work" push origin HEAD:refs/heads/v9-public-data
           result=$(git -C "$work" rev-parse HEAD)
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/v9-public-data" --jq .object.sha)" == "$result" ]]
+          # The branch itself says whether the push was taken; the API can lag behind it for a few seconds.
+          [[ "$(git -C "$work" ls-remote origin refs/heads/v9-public-data | cut -f1)" == "$result" ]]
           jq -n --arg revision "$revision" --arg manifest "$hash" --arg tip "$result" --arg engine "$(jq -er .newEngine "$receipt")"             '{revision:$revision,manifestSha256:$manifest,tip:$tip,engine:$engine,unchangedAllData:true}' >> "$GITHUB_STEP_SUMMARY"

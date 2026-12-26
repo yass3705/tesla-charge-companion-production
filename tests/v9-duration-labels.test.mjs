@@ -38,3 +38,12 @@ test('a fee per started hour and a price per block of energy say so',()=>{
   assert.match(found[0],/0,50.*kWh par tranche de 6 kWh entamée$/);
   assert.match(found[1],/5,00.*h entamée après 480 min de connexion$/);
 });
+test('a price of connection from the first minute has no limit, its ceiling is said',()=>{
+  const night={scope:'allDay',currency:'EUR',pricePerKwh:.3,afterMinutesRate:.02,afterMinutesThreshold:0,afterMinutesComponent:'CONNECTED_TIME',afterMinutesCap:3.6,afterMinutesCapMode:'night_window_local_per_night',afterMinutesCapStart:'21:00',afterMinutesCapEnd:'07:00'};
+  const found=labels([night]);
+  assert.match(found[1],/0,02 EUR\/min de connexion$/);
+  assert.match(found[2],/^Plafond des frais de connexion 3,60 .* par nuit \(21:00–07:00\)$/);
+  assert.match(labels([{...night,afterMinutesThreshold:180}])[1],/après 180 min de session$/);
+  const capped=tariffRateLabels({currency:'EUR',pricing:{type:'rules',rules:[],verifiedTimeBands:[.4,[[420,1320,18000,12,null]],1,50]}}).map(x=>x.replace(/\s/g,' '));
+  assert.match(capped.at(-1),/07:00–22:00, après 300 min, au plus 50,00/);
+});

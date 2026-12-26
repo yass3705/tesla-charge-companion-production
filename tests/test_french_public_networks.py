@@ -29,6 +29,8 @@ TARIFFS = {
     "sigeif_fr": {"zones": {"all": [tier("AC", 0, 22.2, direct={"kwh": .39, "late": [{"afterMinutes": 180, "eurPerMinute": .05, "nightCap": {"from": "20:00", "to": "08:00", "eur": 4}}]})]}, "plans": {}},
     "tarnais_fr": {"zones": {"all": [tier("DC", 50.5, 400, direct={"hours": [{"from": "07:00", "to": "21:00", "kwh": .55}, {"from": "21:00", "to": "07:00", "kwh": .38}], "late": [{"afterMinutes": 45, "eurPerMinute": .4}]})]}, "plans": {}},
     "larecharge_fr": {"zones": {"all": [tier("AC", 10.9, 22.2, direct={"late": [{"afterMinutes": 0, "eurPerMinute": .1, "from": "07:00", "to": "22:00"}, {"afterMinutes": 0, "eurPerMinute": .025, "from": "22:00", "to": "07:00"}], "maximum": 50})]}, "plans": {}},
+    "qwello_fr": {"points": [{"prices": {"direct": {"kwh": .3, "late": [{"afterMinutes": 0, "eurPerMinute": .02, "nightCap": {"eur": 3.6, "from": "21:00", "to": "07:00"}}]}}, "evses": ["FRQWCE1", "FRQWCE2", "FRQWCE9"]},
+                             {"prices": {"direct": {"kwh": .12}}, "evses": ["FRQWCE3"]}], "plans": {}},
     "modulo_fr": {"zones": {"all": [tier("AC", 0, 25, direct={"kwh": .4, "late": [{"afterMinutes": 240, "eurPerMinute": .07, "from": "08:00", "to": "20:00"}]})]}, "plans": {}},
 }
 CARDS = {k: {"url": f"https://example.org/{k}", "fetchedAt": AT, "tariff": t, "runId": 1, "artifactId": 2} for k, t in TARIFFS.items()}
@@ -44,6 +46,7 @@ ROWS = [place("a", "1 rue 12000 RODEZ, 12202", ("AC", 22.1, "FR*S12*E1")), place
         place("j", "08000", ("AC", 7.4, "FRFR1E2"), brand="Reims"), place("k", "10000 TROYES", ("AC", 22, "FRS10E1")), place("l", "A31 - Aire de Dijon 21490 BROGNON", ("DC", 50, "FREVAE1")), place("m", "4 Rue Renan 22700 PERROS", ("DC", 50, "FREVAE2")),
         place("n", "78000", ("DC", 36, "FRY03E1")), place("o", "69000", ("AC", 22, "FRS69E1")), place("p", "86000", ("AC", 22, "FRSRGE1"), operator="SORÉGIES"), place("q", "86000", ("AC", 22, "FRSRGE2"), operator="INDELEC"),
         place("r", "92000", ("AC", 7.4, "FRSIGE1")), place("s", "81000 ALBI", ("DC", 96, "FRS81E1"), ("AC", 36, "FRS81E2")), place("t", "13000", ("AC", 22, "FRM13E1")), place("u", "37000", ("AC", 17, "FRS37E1"), operator="MODULO ENERGIES"),
+        place("q", "35150", ("AC", 22, "FRQWCE1"), ("AC", 22, "FRQWCE2"), ("AC", 22, "FRQWCE3")),
         place("v", "Rue de la Gare 88000 Épinal", ("AC", 17, "FRS88E1"), operator="MODULO ENERGIES"), place("w", "51100 REIMS", ("AC", 17, "FRS51E1"), operator="MODULO ENERGIES")]
 OLD = {"directOffers": [{"id": "sigeif-7-22", "provider": "SIGEIF direct"}, {"id": "other", "provider": "Other"}], "subscriptionOffers": []}
 
@@ -63,9 +66,9 @@ class Networks(unittest.TestCase):
         doc, done, held = served()
         self.assertEqual(set(done), set(TARIFFS))
         self.assertEqual([o["id"] for o in doc["directOffers"] if not o["id"].startswith(f.MINE)], ["other"])
-        for code in ("FRRVEE2", "FRRVEE5", "FRS22E1", "FRFR1E2", "FRSRGE2", "FRS81E2", "FRS88E1", "FRS51E1"):
+        for code in ("FRRVEE2", "FRRVEE5", "FRFR1E2", "FRSRGE2", "FRS81E2", "FRS88E1", "FRS51E1"):
             self.assertEqual(price(doc, code), {}, code)
-        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "ouestcharge_fr: capped_fee_within_hours": 1, "tarnais_fr: power_outside_grid": 1, "modulo_fr: night_price_not_on_the_page": 1})
+        self.assertEqual(held, {"reveo_fr: normal_socket_on_a_fast_station": 1, "reveo_fr: department_not_settled": 1, "qwello_fr: absent_from_the_register": 1, "tarnais_fr: power_outside_grid": 1, "modulo_fr: night_price_not_on_the_page": 1})
         self.assertEqual({k: price(doc, "FREVAE" + k)["e-Vadea direct"]["postChargeFee"]["blockEur"] for k in "12"}, {"1": 6, "2": 5})
         self.assertEqual((len(price(doc, "FRS80E1")["Territoire d'Énergie Somme direct"]["rules"]), len(price(doc, "FRS80E2")["Territoire d'Énergie Somme direct"]["rules"])), (3, 1))
         self.assertEqual(set(price(doc, "FRY03E1")), {"SEY Ma Borne direct", "SEY Ma Borne carte bancaire"})
@@ -96,6 +99,9 @@ class Networks(unittest.TestCase):
             n.pricing({"sessionFee": 1})
         with self.assertRaisesRegex(ValueError, "not understood"):
             n.pricing({"late": [day(60, .1)], "sessionFee": 1})
+        self.assertEqual(n.pricing({"kwh": .4, "sessionFee": 1, "late": [day(300, .2, maximumEur=50)]})["verifiedTimeBands"], [.4, [[420, 1320, 18000, 12, None]], 1, 50])
+        with self.assertRaises(Held):
+            n.pricing({"kwh": .4, "late": [day(300, .2, maximumEur=50), day(60, .1)]})
         with self.assertRaises(Held):
             n.pricing({"kwh": .4, "late": [day(60, .1)], "idle": {"graceMinutes": 1, "eurPerMinute": .1}})
 

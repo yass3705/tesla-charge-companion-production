@@ -55,6 +55,11 @@ def pricing(terms):
             if "maximumEur" in fee:
                 rule["connectedTimeAfterFreeMaximumEur"] = money(fee["maximumEur"], 100)
         rules = [rule]
+    elif len(fees) == 1 and set(fees[0]) == {"afterMinutes", "eurPerMinute", "from", "to", "maximumEur"} and price and set(terms) <= {"kwh", "sessionFee", "late"}:
+        [fee], minute = fees, lambda clock: int(clock[:2]) * 60 + int(clock[3:])
+        out["verifiedTimeBands"] = [price["pricePerKwh"], [[minute(fee["from"]), minute(fee["to"]), fee["afterMinutes"] * 60, round(fee["eurPerMinute"] * 60, 6), None]],
+                                    own.get("sessionFeeEur", 0), money(fee["maximumEur"], 100)]
+        rules = [{"scope": "allDay", **price, "afterMinutesRate": fee["eurPerMinute"], "afterMinutesThreshold": fee["afterMinutes"]}]
     elif special or "perMinute" in terms:
         hold("capped_fee_within_hours")
     else:
@@ -159,6 +164,7 @@ NETWORKS = {
     "alterbase_fr": ("AlterBase", r"FRSEO", everywhere, None, {"abonnement": ("AlterBase Abonné", "alterbase-abonne")}),
     "te61_fr": ("61mobility", r"FRS61", everywhere, lambda r: plain(r[5]).startswith("TEVGO"), {}),
     "larecharge_fr": ("larecharge", r"FRM13", everywhere, None, {"abonnement": ("larecharge Abonné", "larecharge-abonne")}),
+    "qwello_fr": ("Qwello", r"FRQWC", None, None, {}),
     "grandlyon_fr": ("IZIVIA Grand Lyon", r"FRGLY", everywhere, None, {"standard": ("Pass IZIVIA Grand Lyon Standard", "izivia-grand-lyon-standard"), "frequence": ("Pass IZIVIA Grand Lyon Fréquence", "izivia-grand-lyon-frequence")}),
     "sigeif_fr": ("SIGEIF", r"FRSIG", everywhere, None, {}),
 }
@@ -173,6 +179,15 @@ def monthly(plan):
 def write(key, card, out, taken):
     """Every exact point of one network. `taken`: codes that already have the operator's own price."""
     _, prefix, place, test, _ = NETWORKS[key]
+    if "points" in card["tariff"]:
+        # The operator prices each charging point by its code.
+        for point in card["tariff"]["points"]:
+            for code in point["evses"]:
+                if code not in taken:
+                    for who, terms in point["prices"].items():
+                        out.exact(code, pricing(terms), card["fetchedAt"], f"{key}:{who}")
+        out.held[f"{key}: absent_from_the_register"] = out.held.pop("evse_absent_from_register", 0)
+        return
     zones = card["tariff"]["zones"]
 
     def price(kind, power, rows):

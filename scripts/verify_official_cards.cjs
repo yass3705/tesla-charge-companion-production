@@ -35,8 +35,8 @@ function french(card,part,offer,rule,zone){
   if(offer.evseIds){assert.ok(dataEngine.ruleMatchesStation(rule,{...station(offer.evseIds[0],(offer.operatorIds||offer.operatorAliases||[])[0]||'X'),networkBrand:(offer.networkAliases||[])[0]||'X'}),'EVSE scope '+id);
     assert.ok(!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1','X')),'exact EVSE scope '+id);}
   else assert.ok(dataEngine.ruleMatchesStation(rule,station('FRXXXE1',offer.operatorAliases[0]))&&!dataEngine.ruleMatchesStation(rule,station('FRXXXE1','Someone else')),'operator scope '+id);
-  if(t.zones){
-    const who=id.replace('official-card-fr-','').split('-')[1],prices=Object.values(t.zones).flat().map(x=>x.prices[who]).filter(Boolean);
+  if(t.zones||t.points){
+    const who=id.replace('official-card-fr-','').split('-')[1],prices=(t.points||Object.values(t.zones).flat()).map(x=>x.prices[who]).filter(Boolean);
     const total=(hour,charging,all)=>{const start=at(hour),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
       postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
     const found=STAYS.map(stay=>total(...stay));

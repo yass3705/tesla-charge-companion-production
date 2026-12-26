@@ -153,6 +153,18 @@ class Germany(unittest.TestCase):
         self.assertEqual((kept["s"], len(sites)), (stored["sites"][0], 7))
         self.assertEqual(g.engine_check(made, doc), {"prices": 5})
 
+    def test_qwello_points_carry_their_own_price(self):
+        night = {"kwh": .59, "late": [{"afterMinutes": 0, "eurPerMinute": .02, "nightCap": {"eur": 3.6, "from": "21:00", "to": "07:00"}}]}
+        cards = {"qwello_de": {"tariff": {"points": [{"prices": {"direct": night}, "evses": ["DEQRMEAAAA11"]}, {"prices": {"direct": {"kwh": .59, "perMinute": .02}}, "evses": ["DEQRMEBBBB11"]}]}}}
+        stored = {**STORED, "sites": [site("q", 49.0, "Qwello Deutschland GmbH", ["DE*QRM*EAAAA11", "DE*QRM*EBBBB11", "DE*QRM*ECCCC11"], kw=22.0)]}
+        doc = {"retrievedAt": AT, "feeds": {}}
+        _, made, _ = g.compile_germany(doc, stored, None, cards)
+        by = {e: o["pricing"]["rules"][0] for o in made["directOffers"] for e in o["evseIds"]}
+        self.assertEqual({e: (r["pricePerKwh"], r.get("pricePerMinute"), r.get("afterMinutesCap")) for e, r in by.items()}, {"DE*QRM*EAAAA11": (.59, None, 3.6), "DE*QRM*EBBBB11": (.59, .02, None)})
+        self.assertEqual(g.engine_check(made, doc), {"prices": 2})
+        with self.assertRaisesRegex(ValueError, "not understood"):
+            g.point_tariff({"kwh": .5, "sessionFee": 1})
+
     def test_points_out_of_order_without_a_price_are_hidden_and_come_back(self):
         def doc(*states):
             spot = place("1", 49.0, "Werk", *((f"DE*WRK*E{n}", AC) for n in range(len(states))))

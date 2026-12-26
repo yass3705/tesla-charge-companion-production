@@ -42,7 +42,8 @@ OWN_PAGE = {"aral": "aral_de"}
 OWN_IDS = {"DEEWE": ("ewego_adhoc_de", "flat", {"ewe"}), "DE2GO": ("ewego_adhoc_de", "flat", {"ewe"}), "DEEHT": ("ewego_adhoc_de", "flat", {"ewe"}), "DESAE": ("sachsenenergie_de", "flat", {"sachsenenergie"}),
            "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"})}
 LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de"}
-CARDS = {*OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values())}
+POINTS = "qwello_de"  # One published price per exact charging point.
+CARDS = {POINTS, *OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values())}
 # Last state published by the operator: the point cannot be used.
 STOPPED = {"INOPERATIVE", "OUTOFORDER", "FAULTED"}
 # chargecloud leaves the tax basis empty. Westfalen was never confirmed on a page of the operator, nor any figure too high
@@ -171,6 +172,11 @@ def pricing(tariff, feed):
         return {"type": "rules", "rules": [rule]}
     if len(paid) == 1 and paid[0][2] is None:
         low, rate, _ = paid[0]
+        if "night_cap" in tariff:
+            cap = tariff["night_cap"]
+            rule.update(afterMinutesThreshold=low / 60, afterMinutesRate=rate, afterMinutesComponent="CONNECTED_TIME", afterMinutesCap=cap["eur"],
+                        afterMinutesCapMode="night_window_local_per_night", afterMinutesCapStart=cap["from"], afterMinutesCapEnd=cap["to"])
+            return {"type": "rules", "rules": [rule]}
         rule.update({"connectedTimeFreeMinutes": low / 60, "connectedTimePerMinuteAfterFreeEur": rate} if low else {"pricePerMinute": rate})
         return {"type": "rules", "rules": [rule]}
     bands = [[0, 1440, low, round(rate * 60, 4), *([] if end is None else [end])] for low, rate, end in paid]
@@ -257,16 +263,32 @@ def page_tariff(card, name, tier):
     return {"currency": "EUR", "tax_included": "YES", "elements": elements, **({"late_fee_not_printed": True} if name in LATE_FEE_NOT_PRINTED else {})}
 
 
+def point_tariff(terms):
+    """A price per kWh and per connected minute, the minutes of one night under a ceiling."""
+    fees = terms.get("late") or ([{"afterMinutes": 0, "eurPerMinute": terms["perMinute"]}] if "perMinute" in terms else [])
+    if set(terms) - {"kwh", "perMinute", "late"} or len(fees) > 1 or any(f["afterMinutes"] or set(f) - {"afterMinutes", "eurPerMinute", "nightCap"} for f in fees):
+        raise ValueError(f"point tariff not understood: {terms}")
+    times = [{"price_components": [{"type": "TIME", "price": round(f["eurPerMinute"] * 60, 4)}]} for f in fees]
+    return {"currency": "EUR", "tax_included": "YES", "elements": [{"price_components": [{"type": "ENERGY", "price": terms["kwh"]}]}, *times], **{"night_cap": f["nightCap"] for f in fees if "nightCap" in f}}
+
+
 def page_feed(doc, sites, cards):
     """The operators' own pages as a last feed, for every point of their identifiers in the register or in a feed."""
     read = {key(e["id"]): connector(e) for f in doc["feeds"].values() for p in f["locations"] for e in p["evses"]}
     fresh = [{"id": p["original_id"], "operator": label(p), "coordinates": dict(zip(("latitude", "longitude"), p["coordinates"])), "evseIds": [e["id"] for e in p["evses"]], "sourceStationIds": [0],
               "maxConnectionPowerKw": max((c[1] for c in map(connector, p["evses"]) if c), default=None)} for f in doc["feeds"].values() for p in f["locations"]]
     feed, chosen, seen = {"name": "Preisseiten der Betreiber", "offer": "", "licence": "public page", "updatedAt": doc["retrievedAt"], "locations": [], "tariffs": {}, "links": []}, defaultdict(list), set()
+    points = {key(code): n for n, p in enumerate(cards[POINTS]["tariff"]["points"]) for code in p["evses"]} if POINTS in cards else {}
     for site in (*sites, *fresh):
         power, evses = site.get("maxConnectionPowerKw"), []
         for evse in site.get("evseIds") or []:
             ident = key(evse)
+            if ident in points and ident not in seen and power:
+                seen.add(ident)
+                kind, kw = read.get(ident) or ("AC" if power <= 22 else None, power)
+                evses.append({"id": evse, "connectors": [{"type": kind, "power": kw}], "anyKind": True})
+                chosen[POINTS, points[ident]].append(evse)
+                continue
             name, how, who = OWN_IDS.get(ident[:5], (None, None, set()))
             if name not in cards or ident in seen or not who & set(words(site["operator"])) or not power:
                 continue
@@ -286,8 +308,8 @@ def page_feed(doc, sites, cards):
             chosen[name, tier].append(evse)
         if evses:
             feed["locations"].append({"original_id": site["id"], "operator": {"name": site["operator"]}, "coordinates": [site["coordinates"]["latitude"], site["coordinates"]["longitude"]], "evses": evses})
-    for (name, tier), evses in sorted(chosen.items()):
-        feed["tariffs"][f"{name}:{tier}"] = page_tariff(cards[name]["tariff"], name, tier)
+    for (name, tier), evses in sorted(chosen.items(), key=str):
+        feed["tariffs"][f"{name}:{tier}"] = point_tariff(cards[name]["tariff"]["points"][tier]["prices"]["direct"]) if name == POINTS else page_tariff(cards[name]["tariff"], name, tier)
         feed["links"].append({"tariff": f"{name}:{tier}", "audience": "AD_HOC_PAYMENT", "evses": sorted(evses)})
     doc["feeds"][PAGE] = feed
     return doc
