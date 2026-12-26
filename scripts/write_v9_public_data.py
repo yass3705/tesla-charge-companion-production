@@ -100,6 +100,11 @@ def writer(target, source, *, delta=False):
             validate_reve_footer(before, after, marker)
     else:
         native_keep=retained(target,old,manifest) if old else set()
+        # The build holds its own copy of a kept inventory: later steps must read the one that is published.
+        for p in native_keep:
+            kept=source / safe(p)
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes((target / safe(p)).read_bytes())
         if old:
             if old["engine"] != manifest["engine"]:
                 carry_report = carry(source, old["files"], files, lambda p: (target / safe(p)).read_bytes())

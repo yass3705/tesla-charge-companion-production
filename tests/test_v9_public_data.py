@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from package_v9_public_data import package, sha
+from write_v9_public_data import writer
 
 
 class PublicDataTests(unittest.TestCase):
@@ -40,6 +41,20 @@ class PublicDataTests(unittest.TestCase):
             self.assertFalse((output / "runtime/assets").exists())
             self.assertFalse((output / "snapshot-inputs/FR").exists())
             self.assertEqual(json.loads((output / "data-manifest.json").read_bytes()), result)
+
+    def test_later_steps_read_the_kept_national_inventory(self):
+        """A build carries its own Italian points; the published ones stay, and so must their bytes in the build."""
+        with tempfile.TemporaryDirectory() as work:
+            name, live, build = "runtime/data/v9/italy-static/all.json.gz", Path(work) / "live", Path(work) / "build"
+            for root, body in ((live, b"published"), (build, b"older")):
+                (root / name).parent.mkdir(parents=True)
+                (root / name).write_bytes(body)
+                manifest = {"engine": "e", "snapshotId": body.decode(), "files": {name: sha(root / name)}}
+                if root is live:
+                    manifest["nativeDailyReceipts"] = {"IT": {"sourceId": "italy-pun"}}
+                (root / "data-manifest.json").write_text(json.dumps(manifest))
+            writer(live, build)
+            self.assertEqual([(root / name).read_bytes() for root in (live, build)], [b"published"] * 2)
 
     def test_tampered_bytes_rejected(self):
         with tempfile.TemporaryDirectory() as work:
