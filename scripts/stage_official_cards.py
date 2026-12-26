@@ -6,6 +6,8 @@ Free To X points of 300 kW and more, published by the national register, get the
 """
 import argparse, gzip, json, subprocess
 import french_official_cards as french
+import spain_official_cards as spain
+import uk_official_cards as uk
 from collections import Counter
 from itertools import islice
 from pathlib import Path
@@ -23,7 +25,7 @@ IT_ROW, CH_ROW, FR_ROW = "italy-verified-offers", "switzerland-verified-offers",
 FR, IZIVIA, FR_STATIC = french.MAIN, french.IZIVIA, french.STATIC
 FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duferco", "freetox_it": "Free To X", "neogy_it": "Neogy"},
          CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"},
-         **french.CARDS}
+         **french.CARDS, **uk.CARDS, **spain.CARDS}
 MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
 ATTEMPTS = 3
 
@@ -226,6 +228,18 @@ def settle(read, cards, hpc):
                 raise ValueError(f"no served offer for {sorted(missing)}")
             counts.update(done)
             files[path] = encode(docs[path])
+    if spain.ID in cards:
+        tiles, counts[spain.ID], docs[spain.INDEX] = spain.build(cards[spain.ID], read)
+        files.update(tiles)
+    if any(k in cards for k in FEEDS[uk.MAIN]):
+        made, done = uk.build(cards, json.loads(gzip.decompress(read(uk.STATIC))))
+        registry = json.loads(read(uk.REGISTRY))
+        if made["directOffers"]:
+            docs[uk.MAIN] = made
+            counts.update(done)
+            files[uk.MAIN], files[uk.REGISTRY] = encode(made), encode(uk.add_route(registry))
+        elif any(s["id"] == uk.ROW for s in registry["sources"]):
+            raise ValueError("no British station left for the official prices")
     return files, docs, counts, {k: v for k, v in held.items() if v}
 
 
@@ -242,12 +256,21 @@ def footer(renewals, state):
         oldest = min(rows, key=lambda c: utc(c["fetchedAt"]))
         renewals["sources"] = [r for r in renewals["sources"] if r["id"] != FR_ROW] + [{"id": FR_ROW, "countries": ["FR"], "disposition": "accepted", "served": {
             "source": "Grilles officielles France", "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
+    if spain.ID in state["cards"]:
+        card = state["cards"][spain.ID]
+        renewals["sources"] = [r for r in renewals["sources"] if r["id"] != "spain-repsol-tariff-card"] + [{"id": "spain-repsol-tariff-card", "countries": ["ES"], "disposition": "accepted", "served": {
+            "source": "Grille officielle Repsol", "sourceRetrievedAt": card["fetchedAt"], "runId": card["runId"], "artifactId": card["artifactId"], "state": "accepted"}}]
+    rows = [c for k, c in state["cards"].items() if k in FEEDS[uk.MAIN]]
+    if rows and uk.MAIN in state["files"]:
+        oldest = min(rows, key=lambda c: utc(c["fetchedAt"]))
+        renewals["sources"] = [r for r in renewals["sources"] if r["id"] != uk.ROW] + [{"id": uk.ROW, "countries": ["GB"], "disposition": "accepted", "served": {
+            "source": "Grilles officielles Royaume-Uni", "sourceRetrievedAt": oldest["fetchedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
     row(renewals, IT_ROW).setdefault("operatorReceipts", {})[ID] = state
 
 
 def engine_check(docs, cards):
     checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": {k: c for k, c in cards.items() if any(k in FEEDS[p] for p in docs)}, "samples": samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [
-        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)]}), text=True, capture_output=True)
+        s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)] + uk.samples(docs.get(uk.MAIN)) + docs.get(spain.INDEX, [])}), text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])
     return json.loads(checked.stdout)
@@ -267,7 +290,7 @@ def evaluate(base, engine, selection=None, apply=False):
         raise ValueError("source archives changed since qualification")
     hpc = ftx_hpc(json.loads(gzip.decompress(read(STATIC))))
     written, docs, counts, held = settle(read, cards, hpc)
-    files = {p: b for p, b in written.items() if sha(b) != manifest["files"][p]}
+    files = {p: b for p, b in written.items() if sha(b) != manifest["files"].get(p)}
     if any(len(b) > 95_000_000 for b in files.values()):
         raise ValueError("offer file too large to publish")
     if not files and cards == prior["cards"]:
@@ -293,7 +316,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, *french.ELSEWHERE)))
+        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, uk.STATIC, uk.REGISTRY, spain.FOLDER.rstrip("/"), *french.ELSEWHERE)))
         return
     chosen = None
     if a.mode == "apply":
