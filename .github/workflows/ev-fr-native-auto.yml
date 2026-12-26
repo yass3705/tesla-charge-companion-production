@@ -334,7 +334,7 @@ jobs:
           export GIT_CONFIG_VALUE_0='!gh auth git-credential'
           git -C production push "$repo" "$next:$ref"
           [[ "$(current)" == "$next" ]]
-          pointer=$(curl -fsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
+          pointer=$(curl -fsSL --retry 6 --max-time 30 "https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/$next/current.json")
           [[ "$(jq -er .manifestSha256 <<< "$pointer")" == "$digest" ]]
           jq -c --arg pointer "$next" --arg actor "$GITHUB_ACTOR" --arg event "$GITHUB_EVENT_NAME" '.+{publication:true,pointer:$pointer,actor:$actor,event:$event}' "$work/admission.json" >> "$GITHUB_STEP_SUMMARY"
           echo "published=true" >> "$GITHUB_OUTPUT"
