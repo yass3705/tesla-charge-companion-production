@@ -205,7 +205,10 @@ class Germany(unittest.TestCase):
             self.assertTrue({g.ALL, g.INDEX, g.OFFERS, g.REGISTRY, g.RENEWALS} <= set(files))
             self.assertEqual(json.loads(files[g.REGISTRY])["sources"][-1], g.ROUTE)
             rebuilt = {**{p: sha(b) for p, b in old.items()}, g.ALL: manifest["files"][g.ALL]}
-            kept = retain(root, manifest["files"], rebuilt, files.get)
+            with mock.patch("retain_germany_national.POLICY", "another_rule_v1"):
+                self.assertEqual(retain(root, manifest["files"], rebuilt, files.get), {})
+            with mock.patch("retain_germany_national.POLICY", "germany_national_afir_v99"):  # A newer version never drops what is served.
+                kept = retain(root, manifest["files"], rebuilt, files.get)
             self.assertEqual(set(kept), {g.OFFERS, g.REGISTRY, g.RENEWALS})
             self.assertEqual((root / g.OFFERS).read_bytes(), files[g.OFFERS])
             with self.assertRaisesRegex(ValueError, "digest|not kept"):

@@ -28,6 +28,8 @@ FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duf
          **french.CARDS, **uk.CARDS, **spain.CARDS}
 MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
 ATTEMPTS = 3
+ALIKE, NATIONAL = "it:same-class:", {"Enel X Way", "Enel On Your Way", "Plenitude On The Road", "A2A e-moving"}
+CODES = {"IT*ENX*E": "Enel", "IT*PLN*E": "Plenitude", "IT*A2M*E": "A2A", "IT*A0C*E": "A2A", "IT*AM2*E": "A2A", "IT*AM7*E": "A2A"}
 
 
 def ftx_hpc(static):
@@ -166,6 +168,50 @@ def apply_ch(doc, cards):
     return done
 
 
+def alike(doc, static):
+    """Points of Enel, Plenitude and A2A left without a price. Their lists are national: when every priced point with the same
+    operator code, current and power (30 or more) has the same offers, a new point has them too. Repeatable. Returns their number."""
+    parts = ("directOffers", "subscriptionOffers", "emspOffers")
+    for part in parts:
+        doc[part] = [o for o in doc.get(part) or [] if not o["id"].startswith(ALIKE)]
+    have = {}
+    for part in parts:
+        for o in doc[part]:
+            if o["provider"] in NATIONAL:
+                for evse in o.get("evseIds") or []:
+                    have.setdefault(evse, []).append((part, o))
+    form = lambda offers: json.dumps(sorted([part, o["provider"], o.get("selectionId") or "", o["pricing"]] for part, o in offers), sort_keys=True)
+    seen, left = {}, {}
+    for site in static:
+        for g in site[8]:
+            for evse in g[6] or [g[0]]:
+                if (code := evse[:8]) not in CODES:
+                    continue
+                if evse in have:
+                    seen.setdefault((code, g[2], g[3]), {}).setdefault(form(have[evse]), []).append(have[evse])
+                else:
+                    left.setdefault((code, g[2], g[3]), set()).add(evse)
+    done = 0
+    for key, points in sorted(left.items()):
+        known = list(seen.get(key, {}).values())
+        if len(known) == 1 and len(known[0]) >= 30:
+            model = known[0][0]
+        elif CODES[key[0]] == "A2A" and key[1] == "AC" and key[2] <= 22.2:  # One price up to 22 kW; the late fee depends on the kind of station.
+            slow = [o for part, o in (x for (code, kind, _), forms in seen.items() if CODES[code] == "A2A" and kind == "AC" for same in forms.values() for offers in same for x in offers)]
+            if len(slow) < 30 or len({o["pricing"]["pricePerKwh"] for o in slow}) != 1:
+                continue
+            plain = {**slow[0], "pricing": {"type": "kwh", "pricePerKwh": slow[0]["pricing"]["pricePerKwh"], "postChargeFeeUnknown": True},
+                     "metadata": {k: v for k, v in slow[0]["metadata"].items() if k != "occupancyPolicy"}}
+            model = [("directOffers", plain)]
+        else:
+            continue
+        for evse in sorted(points):
+            for part, o in model:
+                doc[part].append({**json.loads(json.dumps(o)), "id": f"{ALIKE}{part}:{o.get('selectionId') or 'base'}:{evse}", "evseIds": [evse], "verifiedScope": "operator_class"})
+            done += 1
+    return done
+
+
 def update(path, doc, cards, hpc):
     """Every card of the country must still find its offers, and nothing else may appear or vanish."""
     mine = {k: c for k, c in cards.items() if k in FEEDS[path]}
@@ -231,6 +277,8 @@ def settle(read, cards, hpc):
     for path in (IT, CH):
         docs[path] = single(json.loads(read(path)))
         counts.update(update(path, docs[path], cards, hpc))
+        if path == IT:
+            counts["it_same_class"] = alike(docs[IT], json.loads(gzip.decompress(read(STATIC))))
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))

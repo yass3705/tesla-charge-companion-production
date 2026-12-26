@@ -2,7 +2,7 @@
 import json
 from french_official_cards import ELSEWHERE
 from stage_official_cards import CH, FEEDS, FR, FR_STATIC, ID, IT, IT_ROW, IZIVIA, POLICY, RENEWALS, footer, settle
-from stage_verified_uk_pcpr import encode, row, sha
+from stage_verified_uk_pcpr import encode, family, row, sha
 
 
 def retain(root, previous, candidate, fetch):
@@ -23,7 +23,7 @@ def retain(root, previous, candidate, fetch):
         return raw
 
     prior = row(json.loads(read(RENEWALS, True)), IT_ROW).get("operatorReceipts", {}).get(ID)
-    if not prior or prior.get("policy") != POLICY:
+    if not prior or family(prior.get("policy")) != family(POLICY):
         return {}
     served = json.loads(read(IT, True))
     hpc = sorted(e for o in served["directOffers"] if o["provider"] == "Free To X" and o["metadata"].get("tariffClass") == "HPC" for e in o["evseIds"])

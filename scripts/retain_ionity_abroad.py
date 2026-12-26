@@ -2,7 +2,7 @@
 import json
 from stage_ionity_abroad import ID, POLICY, RAW, RENEWALS, transform, unpack
 from stage_v9_collection import utc
-from stage_verified_uk_pcpr import sha
+from stage_verified_uk_pcpr import family, sha
 
 
 def retain(root, previous, candidate, fetch):
@@ -29,7 +29,7 @@ def retain(root, previous, candidate, fetch):
     if RENEWALS not in previous or RENEWALS not in candidate:
         return {}
     state = next((r for r in json.loads(served(RENEWALS))["sources"] if r["id"] == ID), {}).get("operatorReceipts", {}).get(ID)
-    if not state or state.get("policy") != POLICY:
+    if not state or family(state.get("policy")) != family(POLICY):
         return {}
     raws = {c: served(RAW[c]) for c in state["countries"]}
     for country in list(raws):

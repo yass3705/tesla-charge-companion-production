@@ -64,7 +64,8 @@ jobs:
           git show "$commit:current.json" > base/current.json
           revision=$(jq -er .revision base/current.json)
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-          mapfile -t paths < <(python3 scripts/stage_germany_national.py paths)
+          # Only what exists: the price list may still have to be created.
+          mapfile -t paths < <(for p in $(python3 scripts/stage_germany_national.py paths); do git cat-file -e "$revision:$p" 2>/dev/null && echo "$p"; done)
           git archive "$revision" "${paths[@]}" | tar -xf - -C base
           python3 scripts/stage_germany_national.py select --base base --engine "$engine" | tee output/selection.json
           jq -e '.publication==false' output/selection.json

@@ -12,6 +12,11 @@ import subprocess
 from stage_v9_collection import api, candidates, download, latest_candidates, sha, utc
 from qualify_v9_ocpi_collection import FORMATS, inputs, input_paths, prepare
 
+
+def family(policy):
+    """A rule and its later versions: data served under the previous version is kept until the new one is published."""
+    return re.sub(r"_v\d+$", "", policy or "")
+
 ROUTES = {
     "GB:gridserve_pcpr": ("uk-gridserve-pcpr-direct", "uk-open-feeds-v1"),
     "GB:blink_pcpr": ("uk-blink-pcpr-direct", "uk-open-feeds-v1"),

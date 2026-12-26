@@ -1,7 +1,7 @@
 """Keep the Swiss register data when a global build brings its older pinned Swiss files back."""
 import json
 from stage_swiss_national import AVIA, OFFERS, POLICY, RENEWALS, ROW, STATIC, STATIC_INDEX, footer
-from stage_verified_uk_pcpr import encode, row, sha
+from stage_verified_uk_pcpr import encode, family, row, sha
 
 
 def retain(root, previous, candidate, fetch):
@@ -22,7 +22,7 @@ def retain(root, previous, candidate, fetch):
         return raw
 
     state = row(json.loads(served(RENEWALS)), ROW).get("operatorReceipts", {}).get(ROW)
-    if not state or state.get("policy") != POLICY:
+    if not state or family(state.get("policy")) != family(POLICY):
         return {}
     index = json.loads(served(STATIC_INDEX))
     # The offers go back as served, the operators' own tariff cards included.

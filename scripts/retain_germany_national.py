@@ -3,7 +3,7 @@
 The stations themselves are kept by the existing retention of the national inventory (nativeDailyReceipts)."""
 import json
 from stage_germany_national import ALL, OFFERS, POLICY, REGISTRY, RENEWALS, ROW, add_route, footer
-from stage_verified_uk_pcpr import encode, sha
+from stage_verified_uk_pcpr import encode, family, sha
 
 
 def retain(root, previous, candidate, fetch):
@@ -30,7 +30,7 @@ def retain(root, previous, candidate, fetch):
         return json.loads(raw)
 
     state = next((r for r in json.loads(served(RENEWALS))["sources"] if r["id"] == ROW), {}).get("operatorReceipts", {}).get(ROW)
-    if not state or state.get("policy") != POLICY:
+    if not state or family(state.get("policy")) != family(POLICY):
         return {}
     # A price is only useful with the charging points it names.
     if candidate.get(ALL) != previous[ALL]:

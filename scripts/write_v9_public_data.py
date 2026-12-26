@@ -52,6 +52,11 @@ def safe(name):
     return p
 
 
+def lost_offers(old, new):
+    """Price lists served today that the new build does not hold any more."""
+    return sorted(p for p in old if re.fullmatch(r"runtime/data/v9/[\w-]*offers[\w-]*\.json(\.gz)?", p) and p not in new)
+
+
 def scoped(items, prefix):
     return {k:v for k,v in items.items() if k.startswith(prefix)}
 
@@ -263,6 +268,9 @@ def writer(target, source, *, delta=False):
             changed = {k:v for k,v in files.items() if k not in keep and k not in native_keep}
         else:
             changed = {k:v for k,v in files.items() if k not in native_keep}
+        lost = lost_offers(old['files'], files) if old else []
+        if lost:
+            raise ValueError(f"served price lists would disappear: {lost}")
         if old and files == old["files"] and manifest["engine"] == old["engine"]:
             return
     for name,val in changed.items():
