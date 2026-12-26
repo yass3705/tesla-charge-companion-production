@@ -8,7 +8,7 @@ import argparse, copy, gzip, json, subprocess, urllib.request
 from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
-from fr_latest_direct_sources import COMMITTED, LOADMOTION, REPLACES, SOURCES, Register, Result, codes_in, key, load, loaded
+from fr_latest_direct_sources import COMMITTED, LOADMOTION, REPLACES, SOURCES, Register, Result, codes_in, key, load, loaded, precise
 from stage_v9_collection import CAP, api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
 
@@ -267,7 +267,7 @@ def evaluate(base, engine, selection=None, apply=False):
     new = {"schemaVersion": 1, "country": "FR", "generatedAt": max(r["sourceRetrievedAt"] for r in state["sources"].values()),
            "directOffers": sorted(new["directOffers"], key=lambda o: o["id"]), "subscriptionOffers": sorted(new["subscriptionOffers"], key=lambda o: o["id"])}
     lm = new_lm or served_lm
-    checked = subprocess.run(["node", "scripts/verify_fr_latest_direct.cjs"], input=json.dumps({"latest": new, "loadmotion": lm, "previousLoadmotion": served_lm}),
+    checked = subprocess.run(["node", "scripts/verify_fr_latest_direct.cjs"], input=json.dumps({"latest": new, "loadmotion": lm, "previousLoadmotion": precise(served_lm)}),
                              text=True, capture_output=True)
     if checked.returncode:
         raise ValueError("engine check: " + checked.stderr[-1500:])

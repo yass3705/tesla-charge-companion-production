@@ -217,9 +217,10 @@ def settle(read, cards, hpc):
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
+        taken = french.taken_by(json.loads(read(path)) for path in french.ELSEWHERE)
         for path in (FR, IZIVIA):
             docs[path] = json.loads(read(path))
-            done, held[path] = french.update(path, docs[path], cards, register)
+            done, held[path] = french.update(path, docs[path], cards, register, taken)
             missing = {k for k in cards if k in FEEDS[path]} - set(done)
             if missing:
                 raise ValueError(f"no served offer for {sorted(missing)}")
@@ -292,7 +293,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC)))
+        print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, *french.ELSEWHERE)))
         return
     chosen = None
     if a.mode == "apply":

@@ -138,7 +138,7 @@ class French(unittest.TestCase):
             def tree():
                 files = base.Cards().tree(root)
                 old = json.loads(files[c.RENEWALS])
-                files.update({c.FR: encode(MAIN), c.IZIVIA: encode(IZIVIA), c.FR_STATIC: gzip.compress(json.dumps(STATIC).encode(), mtime=0), c.RENEWALS: encode(old)})
+                files.update({c.FR: encode(MAIN), c.IZIVIA: encode(IZIVIA), c.FR_STATIC: gzip.compress(json.dumps(STATIC).encode(), mtime=0), **{p: encode({"directOffers": []}) for p in f.ELSEWHERE}, c.RENEWALS: encode(old)})
                 for p, b in files.items():
                     (root / p).parent.mkdir(parents=True, exist_ok=True)
                     (root / p).write_bytes(b)

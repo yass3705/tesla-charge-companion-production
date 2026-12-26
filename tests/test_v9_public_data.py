@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from package_v9_public_data import package, sha
+from write_v9_public_data import writer
 
 
 class PublicDataTests(unittest.TestCase):
@@ -40,6 +41,23 @@ class PublicDataTests(unittest.TestCase):
             self.assertFalse((output / "runtime/assets").exists())
             self.assertFalse((output / "snapshot-inputs/FR").exists())
             self.assertEqual(json.loads((output / "data-manifest.json").read_bytes()), result)
+
+    def test_later_steps_read_the_kept_national_inventory(self):
+        """A build carries its own Italian points; the published ones stay, and so must their bytes in the build."""
+        with tempfile.TemporaryDirectory() as work:
+            name, footer = "runtime/data/v9/italy-static/all.json.gz", "snapshot-inputs/source-renewals.json"
+            live, build = Path(work) / "live", Path(work) / "build"
+            receipt = {"sourceId": "italy-pun", "sourceSha": "a" * 64, "artifactId": 1, "run": 2, "mode": "complete", "checkedAt": "2026-12-26T00:00:00Z"}
+            for root, body in ((live, b"published"), (build, b"older")):
+                for path, raw in ((name, body), (footer, b'{"sources":[{"id":"italy-pun","countries":["IT"]}]}')):
+                    (root / path).parent.mkdir(parents=True)
+                    (root / path).write_bytes(raw)
+                manifest = {"engine": "e", "snapshotId": body.decode(), "files": {p: sha(root / p) for p in (name, footer)}}
+                if root is live:
+                    manifest["nativeDailyReceipts"] = {"IT": receipt}
+                (root / "data-manifest.json").write_text(json.dumps(manifest))
+            writer(live, build)
+            self.assertEqual([(root / name).read_bytes() for root in (live, build)], [b"published"] * 2)
 
     def test_tampered_bytes_rejected(self):
         with tempfile.TemporaryDirectory() as work:

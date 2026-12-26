@@ -144,6 +144,12 @@ def official(doc, dataset, field="dataset"):
 
 
 LM_NETWORKS = {"yes55", "loadstations", "reveo", "mobisdec"}
+LM_ON_OFFICIAL_PAGES = {"reveo", "mobisdec"}
+
+
+def precise(doc):
+    """The brand-wide offers of these networks gave way to exact points at the price of the official page (french_public_networks.py)."""
+    return {**doc, "directOffers": [o for o in doc["directOffers"] if o["metadata"]["tenant"] not in LM_ON_OFFICIAL_PAGES or o.get("evseIds")]}
 
 
 def loaded(doc, served):
@@ -157,9 +163,10 @@ def loaded(doc, served):
     size = lambda rows: (len(rows), len({e for o in rows for e in o.get("evseIds") or []}))
     if {o["metadata"]["tenant"] for o in offers} - LM_NETWORKS:
         raise ValueError("LoadMotion network unknown")
+    offers, old_offers = precise(doc)["directOffers"], precise(served)["directOffers"]
     merged, kept = [], []
     for name in sorted(LM_NETWORKS):
-        new, old = of(offers, name), of(served["directOffers"], name)
+        new, old = of(offers, name), of(old_offers, name)
         if any(n < 0.8 * o for n, o in zip(size(new), size(old))):
             kept.append(name)
         merged += old if name in kept else new
