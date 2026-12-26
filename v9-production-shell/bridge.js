@@ -2322,6 +2322,23 @@ return {buildIndex,keyFor,TAG};
     return sites;
   }
   const SITE_TAG='SITE|';
+  // One card is one arrival. Records of a site sit a few metres apart, so their
+  // own road routes differ by minutes and by battery used: the same tariff then
+  // gave two prices. Every record of the site takes its shortest known route.
+  function sharedSiteRoutes(stations,routes,baseKey){
+    if(!Object.keys(routes||{}).length)return routes||{};
+    const keys=new Map((stations||[]).map(station=>[station.id,text(baseKey?.(station)||station.id)]));
+    const sites=physicalSiteGroups(stations,station=>keys.get(station.id)),best=new Map(),shared={...routes};
+    const keyOf=id=>sites.get(text(id))?.key||keys.get(id);
+    const shorter=(a,b)=>num(a.distanceKm)-num(b.distanceKm)||(num(a.driveMinutes)??Infinity)-(num(b.driveMinutes)??Infinity);
+    for(const {id} of stations||[]){
+      const route=routes[id];if(num(route?.distanceKm)==null)continue;
+      const key=keyOf(id),known=best.get(key);
+      if(!known||shorter(route,known)<0)best.set(key,route);
+    }
+    for(const {id} of stations||[]){const route=best.get(keyOf(id));if(route)shared[id]=route;}
+    return shared;
+  }
   const officialPdcId=id=>/^[A-Z]{2}[\s*.-]?[A-Z0-9]{3}[\s*.-]?E[A-Z0-9\s*.-]{3,}$/iu.test(text(id));
   function inPhysicalSite(row,sites){
     const site=sites?.get(text(row.station?.id));
@@ -2709,6 +2726,14 @@ return {buildIndex,keyFor,TAG};
         const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
+        if(prepared?.full?.routes?.byStationId){
+          const full=prepared.full,byStationId=sharedSiteRoutes(full.stations,full.routes.byStationId,station=>{
+            const site=reviewedPhysicalSite(station);
+            return site?'FR|site:'+site.key:franceProof.keyFor(station,franceIndex)||sharedLocationKey(station);
+          });
+          full.routes={...full.routes,byStationId};
+          if(full.routeResult)full.routeResult={...full.routeResult,byStationId};
+        }
         const batchSize=diagnosticOptions.evaluateBatch?160:40;
         for(let offset=0;offset<count;offset+=batchSize){
           const batch=prepared?{...prepared.full,stations:prepared.full.stations.slice(offset,offset+batchSize)}:
@@ -3446,6 +3471,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,physicalSiteGroups,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
