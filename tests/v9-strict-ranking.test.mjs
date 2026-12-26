@@ -8,6 +8,8 @@ const row=(id,total,distanceKm,time,costPerKm,extra={})=>({station:{id,name:id},
 const rows=[row('cheap-far',10,20,80,.05),row('near-expensive',20,2,90,.08),row('fast',15,10,30,.06),row('no-price',null,1,20,null),row('estimated',5,1,25,.02,{distanceEstimated:true})];
 assert.deepEqual(rankRows(rows,'price').map(x=>x.station.id),['estimated','cheap-far','fast','near-expensive','no-price']);
 assert.deepEqual(rankRows(rows,'distance').map(x=>x.station.id),['near-expensive','fast','cheap-far','estimated','no-price']);
+// An estimated road distance is ranked at its place; only a straight line goes last.
+assert.deepEqual(rankRows([...rows,row('road-estimate',9,3,40,.07,{distanceEstimated:'road'})],'distance').map(x=>x.station.id),['near-expensive','road-estimate','fast','cheap-far','estimated','no-price']);
 assert.deepEqual(rankRows(rows,'totalTime').map(x=>x.station.id),['estimated','fast','cheap-far','near-expensive','no-price']);
 assert.deepEqual(rankRows(rows,'costPerKm').map(x=>x.station.id),['estimated','cheap-far','fast','near-expensive','no-price']);
 assert.deepEqual(rankRows(rows),rankRows(rows,'costPerKm'));

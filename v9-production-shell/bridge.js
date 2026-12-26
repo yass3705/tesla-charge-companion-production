@@ -360,7 +360,7 @@
     box.querySelector('.v9-sub-none')?.addEventListener('click',()=>{saveSelectedSubscriptions(w,[]);w.compare();});
   }
 
-  function rankingWeights(mode){if(mode==='price')return{price:.7,distance:.3};if(mode==='distance')return{price:.3,distance:.7};return{price:.5,distance:.5};}
+  const rankingWeights=()=>({price:.5,distance:.5}); // 'price' and 'distance' sort on that one value
   const DEFAULT_RANKING_MODE='costPerKm';
   function rankRows(rows,mode=DEFAULT_RANKING_MODE,limit=20){
     const rankable=x=>Number.isFinite(x.total)&&(!x.evaluation||pricedBest(x.evaluation));
@@ -392,7 +392,8 @@
       return available.concat(unknown).slice(0,limit);
     }
     if(mode==='distance'){
-      available.sort((a,b)=>Number(Boolean(a.distanceEstimated))-Number(Boolean(b.distanceEstimated))||a.distanceKm-b.distanceKm||a.total-b.total||nameTie(a,b));
+      // A road estimate compares with a road; a straight line does not.
+      available.sort((a,b)=>Number(a.distanceEstimated===true)-Number(b.distanceEstimated===true)||a.distanceKm-b.distanceKm||a.total-b.total||nameTie(a,b));
       return available.concat(unknown).slice(0,limit);
     }
     if(mode==='totalTime'){
@@ -681,7 +682,7 @@ return {buildIndex,keyFor,TAG};
     const rad=Math.PI/180,dLat=(lat2-lat1)*rad,dLon=(lon2-lon1)*rad,a=Math.sin(dLat/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLon/2)**2;
     return 12742*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)));
   }
-  function rowsFromArea(area,origin=area?.query?.origin){return(area.rankedStations||area.stations||[]).map(st=>{const evaluation=area.sessionEvaluations?.[st.id],best=pricedBest(evaluation),score=area.stationScores?.[st.id],route=area.routes?.byStationId?.[st.id],routedDistance=num(score?.distanceKm??route?.distanceKm);return{station:st,evaluation,score,route,total:num(best?.total),costPerKm:num(best?.costPerRecoveredKm),recoveredKm:num(evaluation?.recoveredKm??best?.result?.recoveredKm),distanceKm:routedDistance??straightLineDistanceKm(origin,st),distanceEstimated:routedDistance==null};});}
+  function rowsFromArea(area,origin=area?.query?.origin){return(area.rankedStations||area.stations||[]).map(st=>{const evaluation=area.sessionEvaluations?.[st.id],best=pricedBest(evaluation),score=area.stationScores?.[st.id],route=area.routes?.byStationId?.[st.id],routedDistance=num(score?.distanceKm??route?.distanceKm);return{station:st,evaluation,score,route,total:num(best?.total),costPerKm:num(best?.costPerRecoveredKm),recoveredKm:num(evaluation?.recoveredKm??best?.result?.recoveredKm),distanceKm:routedDistance??straightLineDistanceKm(origin,st),distanceEstimated:routedDistance==null||(route?.estimated===true?'road':false)};});}
   function maxPower(st){let max=0;for(const evse of st?.evses||[])for(const c of evse?.connectors||[])max=Math.max(max,num(c?.powerKw)||0);return max;}
   function connectorKind(c={}){const raw=text(c.kind||c.currentType||c.powerType||c.plugName||c.plugType).toUpperCase();if(raw.includes('DC')||raw.includes('CCS')||raw.includes('CHADEMO'))return'DC';if(raw.includes('AC')||raw.includes('TYPE2')||raw.includes('TYPE 2'))return'AC';const power=num(c.powerKw);return power!=null&&power>22?'DC':'AC';}
   function powerLines(row){
@@ -2351,7 +2352,8 @@ return {buildIndex,keyFor,TAG};
     const keys=new Map((stations||[]).map(station=>[station.id,text(baseKey?.(station)||station.id)]));
     const sites=physicalSiteGroups(stations,station=>keys.get(station.id)),best=new Map(),shared={...routes};
     const keyOf=id=>sites.get(text(id))?.key||keys.get(id);
-    const shorter=(a,b)=>num(a.distanceKm)-num(b.distanceKm)||(num(a.driveMinutes)??Infinity)-(num(b.driveMinutes)??Infinity);
+    // A real route of the site always wins over an estimate.
+    const shorter=(a,b)=>Number(a.estimated===true)-Number(b.estimated===true)||num(a.distanceKm)-num(b.distanceKm)||(num(a.driveMinutes)??Infinity)-(num(b.driveMinutes)??Infinity);
     for(const {id} of stations||[]){
       const route=routes[id];if(num(route?.distanceKm)==null)continue;
       const key=keyOf(id),known=best.get(key);
@@ -2359,6 +2361,26 @@ return {buildIndex,keyFor,TAG};
     }
     for(const {id} of stations||[]){const route=best.get(keyOf(id));if(route)shared[id]=route;}
     return shared;
+  }
+  // Only 80 stations per search get a real road route. Without one, the energy
+  // spent on the way counted as zero and the station looked cheaper than the
+  // others. It takes the road/straight-line ratio of its nearest routed stations.
+  function estimatedRoutes(stations,routes,origin,session={}){
+    const median=list=>{const v=list.filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v[(v.length-1)>>1]+v[v.length>>1])/2:null;};
+    const consumption=num(session?.consumptionKwhPer100Km),known=[],missing=[],out={...(routes||{})};
+    for(const station of stations||[]){
+      const line=straightLineDistanceKm(origin,station),route=out[station.id],km=num(route?.distanceKm);
+      if(line==null)continue;
+      if(km==null)missing.push([station,line]);
+      else if(line>=.3&&km>0)known.push({station,ratio:Math.min(3,Math.max(1,km/line)),pace:num(route.driveMinutes)==null?null:num(route.driveMinutes)/km});
+    }
+    for(const [station,line] of missing){
+      const near=known.map(k=>[straightLineDistanceKm({lat:station.latitude,lon:station.longitude},k.station),k]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(x=>x[1]);
+      const distanceKm=line*(median(near.map(k=>k.ratio))??1.3),pace=median(near.map(k=>k.pace));
+      out[station.id]={distanceKm,driveMinutes:pace==null?null:distanceKm*pace,detourKm:null,detourMinutes:null,provider:'tcc-estimate',rawId:null,estimated:true,
+        approachEnergyKwh:consumption>0?distanceKm*consumption/100:null};
+    }
+    return out;
   }
   const officialPdcId=id=>/^[A-Z]{2}[\s*.-]?[A-Z0-9]{3}[\s*.-]?E[A-Z0-9\s*.-]{3,}$/iu.test(text(id));
   function inPhysicalSite(row,sites){
@@ -2598,7 +2620,7 @@ return {buildIndex,keyFor,TAG};
       renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+
       '<div class="v9-station-best"><b>Meilleure option du scénario</b> · '+esc(bestLabel)+'</div>'+powerHtml+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Durée de charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
-      (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1)+(card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
+      (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1)+(card.distanceEstimated==='road'?' km (distance estimée)':card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
       renderCostPerKm(card)+'</article>';
   }
 
@@ -2748,7 +2770,7 @@ return {buildIndex,keyFor,TAG};
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
         if(prepared?.full?.routes?.byStationId){
-          const full=prepared.full,byStationId=sharedSiteRoutes(full.stations,full.routes.byStationId,station=>{
+          const full=prepared.full,byStationId=sharedSiteRoutes(full.stations,estimatedRoutes(full.stations,full.routes.byStationId,origin,full.effectiveSession||query.session),station=>{
             const site=reviewedPhysicalSite(station);
             return site?'FR|site:'+site.key:franceProof.keyFor(station,franceIndex)||sharedLocationKey(station);
           });
@@ -2920,9 +2942,9 @@ return {buildIndex,keyFor,TAG};
     panel.innerHTML='<div class="card"><h2>Mode d’emploi</h2>'+
       '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ ou utilise « Position actuelle », puis règle le niveau de batterie, l’objectif et le profil de calcul. Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
       '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla uniquement » limite la recherche au réseau Tesla. « Choisir des réseaux » permet de rechercher puis de cocher les réseaux à inclure. « Tous les réseaux » efface cette sélection.</p>'+
-      '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement. Appuie sur « Simuler » pour afficher les résultats.</p>'+
+      '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement : « Prix uniquement » et « Distance uniquement » ne regardent que ce critère. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable; « hors frais après charge » donne le prix de la recharge seule quand l’opérateur facture le temps branché ensuite sans publier son montant, et ce prix n’entre pas dans le classement. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
-      '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande.</p>'+
+      '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande. « Distance estimée » : le trajet routier exact n’est demandé que pour 80 stations par recherche ; pour les autres, TCC l’estime d’après les trajets connus autour.</p>'+
       '<h3>6. Fraîcheur des données</h3><p>En bas de page, consulte la date d’extraction et les limites signalées pour les sources de la version utilisée.</p>'+
       '<p class="small">Les états de disponibilité en temps réel ne sont pas utilisés. Les tarifs non validés ou non comparables restent signalés comme indisponibles.</p></div>';
     main.appendChild(panel);
@@ -3380,6 +3402,9 @@ return {buildIndex,keyFor,TAG};
 
   function installRankingOption(w,cfg={}){
     const select=w.document.getElementById('simRanking');if(!select)return;
+    // The older page announced a 70/30 mix; these two sort on one value only.
+    const single={distance:'Distance uniquement',price:'Prix uniquement'};
+    for(const option of select.options)if(single[option.value])option.textContent=single[option.value];
     for(const [value,label] of [['costPerKm','Coût au km récupéré'],['totalTime','Temps total trajet + charge']]){
       if([...select.options].some(option=>option.value===value))continue;
       const option=w.document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
@@ -3579,6 +3604,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
