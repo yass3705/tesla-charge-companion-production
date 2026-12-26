@@ -4,7 +4,7 @@ Global packaging may carry the October snapshot; it must not resurrect its
 station-wide fallback over native exact PDC offers or discard the review ledger.
 """
 import json
-from stage_electra_direct_energy import OFFERS,REGISTRY,RENEWALS,SOURCE_ID,SCOPE_MARKER,route_ok,dump
+from stage_electra_direct_energy import OFFERS,REGISTRY,RENEWALS,SOURCE_ID,SCOPE_FAMILY,route_ok,dump
 from stage_v9_collection import sha
 
 def row(obj):
@@ -26,15 +26,15 @@ def retain(root,previous,candidate,fetch):
     if not found:return {}
     if len(found)!=1:raise ValueError("ambiguous historical Electra receipt")
     prior=found[0];served=prior.get("served") or {}
-    if (served.get("derived") or {}).get("policy")!=SCOPE_MARKER:return {}
-    if served.get("state")!="partial" or served.get("derived",{}).get("pricingCoverage")!="energy_only_congestion_unverified":
+    if not str((served.get("derived") or {}).get("policy") or "").startswith(SCOPE_FAMILY):return {}
+    if served.get("state")!="partial":
         raise ValueError("invalid native Electra proof")
     route_ok(json.loads(read(REGISTRY,True)));route_ok(json.loads(read(REGISTRY,False)))
     incoming=json.loads(read(RENEWALS,False));replace=row(incoming)
     b=read(OFFERS,True)
     if served.get("files",{}).get(OFFERS)!=sha(b):raise ValueError("unattested previous Electra price scope")
     decoded=json.loads(b)
-    if decoded.get("offers")!=decoded.get("directOffers") or not any(o.get("metadata",{}).get("electraDirectCongestionUnverified") is True for o in decoded["offers"]):
+    if decoded.get("offers")!=decoded.get("directOffers") or not any(o.get("sourceId")==SOURCE_ID and o.get("evseIds") for o in decoded["offers"]):
         raise ValueError("prior exact Electra scopes absent")
     if candidate.get(OFFERS)==sha(b) and prior==replace:return {}
     incoming["sources"][incoming["sources"].index(replace)]=prior

@@ -131,13 +131,36 @@ class Germany(unittest.TestCase):
         _, made, summary = g.compile_germany(doc, STORED)
         by = {e: o for o in made["directOffers"] for e in o["evseIds"]}
         self.assertEqual(by["DE*WEE*E1"]["pricing"]["verifiedTimeBands"], [.48, [[0, 1440, 5400, 30, 6600]], 0])
-        self.assertEqual((by["DE*WEE*E2"]["pricing"]["postChargeFeeUnknown"], by["DE*WEE*E2"]["source"]), (True, "mobilithek_eround"))
+        self.assertEqual((by["DE*WEE*E2"]["pricing"]["verifiedTimeBands"], by["DE*WEE*E2"]["source"]), ([.5, [[480, 1320, 14400, 6]], 0], "mobilithek_eround"))
         self.assertEqual(by["DE*WZW*E1"]["pricing"]["rules"][0]["connectedTimeFreeMinutes"], 240)
         self.assertEqual((summary["newStations"], g.engine_check(made, doc)), (2, {"prices": 3}))
         low = tariff(("ENERGY", .5), tax="YES")
         low["elements"][0]["price_components"][0]["price_cap"] = 15
         with self.assertRaisesRegex(g.Unsupported, "capped"):
             g.pricing(low, "mobilithek_eround")
+
+    def test_hours_of_the_blocking_fee_come_from_the_operator_page(self):
+        name = "Energie und Wasserversorgung Bonn/Rhein-Sieg GmbH (EnW Bonn/Rhein-Sieg)"
+        def doc():
+            fee = lambda price, start: tariff(("ENERGY", .49), ("TIME", price, start), ("TIME", price, start), *[("TIME", 0)] * 6, tax=None)
+            return {"retrievedAt": AT, "feeds": {"datex2_chargecloud": feed({"slow": fee(6, 14460), "fast": fee(6, 3660), "other": fee(12, 14460)},
+                [place("1", 48.7, name, ("DE*BNN*E1", AC), ("DE*BNN*E2", DC), ("DE*BNN*E3", AC)), place("2", 48.8, "Stadtwerke Bonnefeld", ("DE*BNF*E1", AC)), place("3", 48.9, "Berliner Stadtwerke GmbH", ("DE*BSW*E1", AC))],
+                slow=["DE*BNN*E1", "DE*BNF*E1", "DE*BSW*E1"], fast=["DE*BNN*E2"], other=["DE*BNN*E3"])}}
+        card = {"swbbonn_de": {"tariff": {"late": [{"kinds": ["AC", "DC"], "afterMinutes": 240, "eurPerMinute": .1, "from": "08:00", "to": "22:00"}]}},
+                "berlinerstadtwerke_de": {"tariff": {"late": [{"kinds": ["AC"], "afterMinutes": 240, "eurPerMinute": .1, "from": "06:00", "to": "22:00"}]}}}
+        read = g.fee_hours(doc(), card)
+        _, made, _ = g.compile_germany(read, STORED)
+        by = {e: o["pricing"] for o in made["directOffers"] for e in o["evseIds"]}
+        self.assertEqual((by["DE*BNN*E1"]["verifiedTimeBands"], by["DE*BSW*E1"]["verifiedTimeBands"]), ([.49, [[480, 1320, 14400, 6]], 0], [.49, [[360, 1320, 14400, 6]], 0]))
+        # Another start, another amount or another operator: the fee stays unknown.
+        self.assertEqual({e for e, p in by.items() if p.get("postChargeFeeUnknown")}, {"DE*BNN*E2", "DE*BNN*E3", "DE*BNF*E1"})
+        self.assertEqual(g.engine_check(made, read), {"prices": 3})
+        _, made, _ = g.compile_germany(g.fee_hours(doc(), {}), STORED)
+        self.assertTrue(all(o["pricing"]["postChargeFeeUnknown"] for o in made["directOffers"]))
+
+    def test_a_printed_absence_of_blocking_fee_is_kept(self):
+        self.assertTrue(g.page_tariff({"pricePerKwh": .84}, "ewego_adhoc_de", "flat")["late_fee_not_printed"])
+        self.assertNotIn("late_fee_not_printed", g.page_tariff({"pricePerKwh": .84, "noLateFee": True}, "ewego_adhoc_de", "flat"))
 
     def test_operator_pages_fill_what_no_feed_prices(self):
         cards = {"aldisued_de": {"tariff": {"upTo22": .29, "upTo50": .44, "from150": .47}}, "ewego_adhoc_de": {"tariff": {"pricePerKwh": .84}},

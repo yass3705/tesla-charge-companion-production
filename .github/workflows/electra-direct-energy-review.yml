@@ -10,6 +10,7 @@ on:
       - "scripts/retain_electra_direct_energy.py"
       - "scripts/check_electra_direct_deployed_engine.sh"
       - "scripts/verify_electra_direct_disposable_parent.py"
+      - "scripts/stage_electra_latest.py"
       - "scripts/write_v9_public_data.py"
       - "v9-production-shell/bridge.js"
   schedule:
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish independently requalified exact energy scopes if the live shell guard matches
+        description: Publish the direct prices of the last Electra reading if the live shell is this one
         type: boolean
         default: false
 permissions:
@@ -42,7 +43,7 @@ jobs:
       - run: node tests/v9-electra-plus-direct.test.mjs
       - run: node tests/electra-direct-energy-guard.test.mjs
       - run: python3 -m unittest discover -s tests -p test_v9_public_data.py -v
-      - name: Replay authentic signed current parent and exact Electra archive
+      - name: Direct prices from the last published Electra reading
         id: review
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +55,7 @@ jobs:
           git show "$commit:current.json" > base/current.json
           revision=$(jq -er .revision base/current.json)
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-          git archive "$revision" data-manifest.json runtime/data/v9/source-registry.json snapshot-inputs/source-renewals.json snapshot-inputs/FR/direct/electra_exact_france.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json runtime/data/v9/france-direct-offers.json runtime/data/v9/france-static/all.json.gz runtime/data/v9/france-static/manifest.json runtime/data/v9/france-irve-dynamic-status.json.gz | tar -xf - -C base
+          git archive "$revision" data-manifest.json runtime/data/v9/source-registry.json snapshot-inputs/source-renewals.json snapshot-inputs/FR/platforms/electra snapshot-inputs/FR/direct/electra_exact_france.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json runtime/data/v9/france-direct-offers.json runtime/data/v9/france-static/all.json.gz runtime/data/v9/france-static/manifest.json runtime/data/v9/france-irve-dynamic-status.json.gz | tar -xf - -C base
           engine=$(jq -er .engine base/data-manifest.json)
           python3 scripts/stage_electra_direct_energy.py --base base --out output --engine "$engine"
           jq -e '.publication==false' output/report.json
@@ -69,7 +70,7 @@ jobs:
             node tests/electra-direct-energy-live.mjs output/candidate.json base/runtime/data/v9/france-static/all.json.gz base/runtime/data/v9/france-direct-offers.json
             # Exercise the exact native writer CLI on a separate disposable signed parent.
             cp -a base "$RUNNER_TEMP/electra-writer-disposable"
-            python3 scripts/stage_electra_direct_energy.py --base "$RUNNER_TEMP/electra-writer-disposable" --out "$RUNNER_TEMP/electra-writer-proof" --engine "$engine" --artifact-id "$artifact" --apply
+            python3 scripts/stage_electra_direct_energy.py --base "$RUNNER_TEMP/electra-writer-disposable" --out "$RUNNER_TEMP/electra-writer-proof" --engine "$engine" --apply
             jq -e '.decision == "applied"' "$RUNNER_TEMP/electra-writer-proof/report.json"
             python3 scripts/verify_electra_direct_disposable_parent.py base output
             diff -qr base "$RUNNER_TEMP/electra-writer-disposable"
@@ -95,19 +96,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Requalify exact native receipt against actual latest parent and publish guarded scope
+      - name: Recompute on the actual latest parent and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.qualify.outputs.artifact }}
         run: |
           set -euo pipefail
-          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
           site=https://yass3705.github.io/tesla-charge-companion-production
           # Compare exact bytes, not a string or endpoint reachability check.
           expected=$(sha256sum v9-production-shell/bridge.js | cut -d' ' -f1)
           observed=$(curl -fsS --max-time 25 -H 'Cache-Control: no-cache' "$site/v9-production-shell/bridge.js" | sha256sum | cut -d' ' -f1)
           if [[ "$observed" != "$expected" ]]; then
-            echo "::warning::Awaiting tested Electra direct congestion guard in the actual served shell; no data write."
+            echo "::warning::The served shell is not this one yet; no data write."
             exit 0
           fi
           running=$(curl -fsS --max-time 25 "$site/v9-production-shell/shell-config.json")
@@ -119,9 +118,11 @@ jobs:
           parent=$(git rev-parse FETCH_HEAD)
           work="$RUNNER_TEMP/electra-direct-native"
           git worktree add --detach "$work" "$parent"
-          python3 scripts/stage_electra_direct_energy.py --base "$work" --out "$RUNNER_TEMP/electra-direct-publish" --engine "$engine" --artifact-id "$ARTIFACT" --apply
+          python3 scripts/stage_electra_direct_energy.py --base "$work" --out "$RUNNER_TEMP/electra-direct-publish" --engine "$engine" --apply
           report="$RUNNER_TEMP/electra-direct-publish/report.json"
           if ! jq -e '.decision == "applied"' "$report" >/dev/null; then exit 0; fi
+          artifact=$(jq -er .receipt.artifactId "$report")
+          [[ "$artifact" =~ ^[0-9]+$ ]]
           mapfile -t changes < <(git -C "$work" diff --name-only | sort)
           [[ "${changes[*]}" == "data-manifest.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json snapshot-inputs/source-renewals.json" ]]
           # The publication lock is shared with the other native producers.
@@ -132,12 +133,12 @@ jobs:
           git -C "$work" config user.name 'github-actions[bot]'
           git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$work" add data-manifest.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json snapshot-inputs/source-renewals.json
-          git -C "$work" commit -m "Refresh exact Electra direct energy scopes from native receipt $ARTIFACT"
+          git -C "$work" commit -m "Refresh Electra direct prices from reading $artifact"
           revision=$(git -C "$work" rev-parse HEAD)
           hash=$(sha256sum "$work/data-manifest.json" | cut -d' ' -f1)
           jq -cn --arg revision "$revision" --arg digest "$hash" '{schemaVersion:1,revision:$revision,manifestSha256:$digest}' > "$work/current.json"
           git -C "$work" add current.json
-          git -C "$work" commit -m "Select verified Electra direct energy receipt $ARTIFACT"
+          git -C "$work" commit -m "Select Electra direct prices of reading $artifact"
           git -C "$work" push origin HEAD:refs/heads/v9-public-data
       - uses: actions/upload-artifact@v4
         if: always()

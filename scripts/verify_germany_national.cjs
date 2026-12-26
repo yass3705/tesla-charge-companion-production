@@ -6,7 +6,7 @@ assert.ok(path.isAbsolute(folder));
 const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),engine=require(path.join(folder,'pricing-engine.js'));
 const samples=JSON.parse(fs.readFileSync(0,'utf8')),KWH=20;
 function reading({tariff,factor},total,late,hour){
-  const parts=tariff.elements.flatMap(e=>e.price_components.map(c=>({type:c.type,price:c.price*factor,cap:c.price_cap*factor||Infinity,from:e.restrictions?.min_duration||0,to:e.restrictions?.max_duration??Infinity})));
+  const parts=tariff.elements.flatMap(e=>e.price_components.map(c=>({type:c.type,price:c.price*factor,cap:c.price_cap*factor||Infinity,from:e.restrictions?.min_duration||0,to:e.restrictions?.max_duration??Infinity,open:e.restrictions?.start_time,shut:e.restrictions?.end_time})));
   const first=type=>parts.find(p=>p.type===type)?.price||0,times=parts.filter(p=>p.type==='TIME');
   let sum=KWH*first('ENERGY')+first('FLAT');
   const paid=new Map();
@@ -15,10 +15,12 @@ function reading({tariff,factor},total,late,hour){
     for(let m=0;m<total;m++){const at=hour*60+m,clock=at%1440;if(clock>=edge(cap.from)||clock<edge(cap.to)){const n=Math.floor((at-edge(cap.from))/1440);nights.set(n,(nights.get(n)||0)+time.price/60);}else sum+=time.price/60;}
     for(const cost of nights.values())sum+=Math.min(cap.eur,cost);
     return sum;}
-  if(late)for(let m=0;m<total;m++){const now=times.filter(p=>p.from<=m*60&&m*60<p.to).sort((a,b)=>b.from-a.from)[0];if(now)paid.set(now,Math.min(now.cap,(paid.get(now)||0)+now.price/60));}
+  if(late)for(let m=0;m<total;m++){const now=times.filter(p=>p.from<=m*60&&m*60<p.to&&within(p,(hour*60+m)%1440)).sort((a,b)=>b.from-a.from)[0];if(now)paid.set(now,Math.min(now.cap,(paid.get(now)||0)+now.price/60));}
   for(const fee of paid.values())sum+=fee;
   return sum;
 }
+const minuteOf=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+function within(p,clock){if(!p.open&&!p.shut)return true;const a=minuteOf(p.open||'00:00'),b=minuteOf(p.shut||'24:00')||1440;return a<b?clock>=a&&clock<b:clock>=a||clock<b;}
 let checked=0;
 for(const s of samples){
   const {offer}=s,rules=adapter.normalizePayload({schemaVersion:1,country:'DE',directOffers:[offer],subscriptionOffers:[],emspOffers:[]}).offerRules;

@@ -43,7 +43,10 @@ OWN_IDS = {"DEEWE": ("ewego_adhoc_de", "flat", {"ewe"}), "DE2GO": ("ewego_adhoc_
            "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"})}
 LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de"}
 POINTS = "qwello_de"  # One published price per exact charging point.
-CARDS = {POINTS, *OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values())}
+# The feed repeats these operators' blocking fee without its hours: they are printed on their own page.
+FEE_HOURS = [({"berliner", "stadtwerke"}, "berlinerstadtwerke_de"), ({"bonn", "wasserversorgung"}, "swbbonn_de"), ({"n", "ergie"}, "nergie_de"), ({"regensburger", "wasserversorgung"}, "rewag_de")]
+NO_LATE_FEE = {"ewego_adhoc_de": "ewego_late_de"}  # The page that prints that there is none.
+CARDS = {POINTS, *OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values()), *(c for _, c in FEE_HOURS), *NO_LATE_FEE.values()}
 # Last state published by the operator: the point cannot be used.
 STOPPED = {"INOPERATIVE", "OUTOFORDER", "FAULTED"}
 # chargecloud leaves the tax basis empty. Westfalen was never confirmed on a page of the operator, nor any figure too high
@@ -116,12 +119,12 @@ def pricing(tariff, feed):
         raise Unsupported("currency")
     if tariff.get("min_price") or tariff.get("max_price"):
         raise Unsupported("minimum or maximum")
-    found, bases, hours = defaultdict(list), set(), False
+    found, bases, hours = defaultdict(list), set(), []
     for element in tariff["elements"]:
         rest = {k: v for k, v in (element.get("restrictions") or {}).items() if v not in (None, [], {})}
         low, high = rest.pop("min_duration", 0), rest.pop("max_duration", None)
         if rest.keys() <= {"start_time", "end_time"} and all(p.get("type") == "TIME" for p in element["price_components"]):
-            hours = hours or bool(rest) and any(p["price"] for p in element["price_components"])
+            hours += [(rest.get("start_time", "00:00"), rest.get("end_time", "24:00"), low, p["price"], high) for p in element["price_components"] if rest and p["price"]]
         elif rest:
             raise Unsupported("restriction " + sorted(rest)[0])
         for part in element["price_components"]:
@@ -161,6 +164,15 @@ def pricing(tariff, feed):
     minute = lambda hourly: round(hourly / 60 * VAT, 2) if net else round(hourly / 60, 4)
     steps = None if hours or tariff.get("late_fee_not_printed") else late_fee(found["TIME"], feed)
     rule = {"scope": "allDay", "pricePerKwh": kwh, **({"sessionFeeEur": flat} if flat else {})}
+    if len(hours) == 1 and {t[0] for t in found["TIME"] if t[0]} == {hours[0][3]} and not any(c.get("price_cap") for e in tariff["elements"] for c in e["price_components"]):
+        # One fee, at some hours of the day only.
+        [(start, stop, low, price, high)] = hours
+        clock = lambda t: int(t[:2]) * 60 + int(t[3:5])
+        rate = minute(price)
+        if rate > 1:
+            raise Unsupported("implausible price")
+        band = [clock(start), clock(stop) or 1440, low - 60 if low % 900 == 60 else low, round(rate * 60, 4), *([high] if high else [])]
+        return {"type": "rules", "rules": [{"scope": "allDay", "pricePerKwh": kwh, "afterMinutesRate": rate, "afterMinutesThreshold": band[2] / 60}], "verifiedTimeBands": [kwh, [band], flat]}
     if steps is None:
         return {"type": "rules", "rules": [rule], "postChargeFeeUnknown": True}
     # A threshold of a full minute plus one is the first paid minute.
@@ -254,13 +266,51 @@ def own_pages(doc, cards):
     return doc
 
 
+def fee_hours(doc, cards):
+    """Gives the blocking fee of a feed the hours its operator prints, when both state the same amount and the same start."""
+    for uid, feed in doc["feeds"].items():
+        mine = {}
+        for place in feed["locations"]:
+            name = set(words(label(place)))
+            card = next((c for w, c in FEE_HOURS if w <= name and c in cards), None)
+            for evse in place["evses"] if card else ():
+                mine[evse["id"]] = (card, (connector(evse) or (None,))[0])
+        moved = defaultdict(list)
+        for link in feed["links"]:
+            tariff = feed["tariffs"].get(link["tariff"])
+            fees = {(t.get("restrictions") or {}).get("min_duration", 0): c["price"] for t in (tariff or {}).get("elements", []) for c in t["price_components"] if c.get("type") == "TIME" and c["price"]}
+            if len(fees) != 1 or not any(e in mine for e in link["evses"]):
+                continue
+            try:
+                if not pricing(tariff, uid).get("postChargeFeeUnknown"):
+                    continue
+            except Unsupported:
+                continue
+            [(low, price)] = fees.items()
+            net = {"YES": False, "NO": True}.get(tariff.get("tax_included"), next(c.get("tax_included") for e in tariff["elements"] for c in e["price_components"]) is False)
+            rest = []
+            for evse in link["evses"]:
+                card, kind = mine.get(evse, (None, None))
+                row = next((r for r in cards[card]["tariff"]["late"] if kind in r["kinds"] and 0 <= low / 60 - r["afterMinutes"] <= 1 and abs(price / 60 * (VAT if net else 1) - r["eurPerMinute"]) < .0006), None) if card else None
+                (moved[link["tariff"], link.get("start_date_time"), link.get("end_date_time"), row["from"], row["to"]] if row else rest).append(evse)
+            link["evses"] = rest
+        for (name, begin, end, start, stop), evses in moved.items():
+            tariff, ident = feed["tariffs"][name], f"{name}:{start}-{stop}"
+            times = [e for e in tariff["elements"] if any(c.get("type") == "TIME" and c["price"] for c in e["price_components"])][:1]
+            other = [{**e, "price_components": kept} for e in tariff["elements"] if (kept := [c for c in e["price_components"] if c.get("type") != "TIME"])]
+            fee = [{"price_components": [c for c in e["price_components"] if c.get("type") == "TIME"][:1], "restrictions": {**(e.get("restrictions") or {}), "start_time": start, "end_time": stop}} for e in times]
+            feed["tariffs"][ident] = {**tariff, "elements": other + fee}
+            feed["links"].append({"tariff": ident, "audience": "AD_HOC_PAYMENT", "evses": sorted(evses), **({"start_date_time": begin} if begin else {}), **({"end_date_time": end} if end else {})})
+    return doc
+
+
 def page_tariff(card, name, tier):
     value = card["pricePerKwh"] if tier == "flat" else card[tier]
     value = value if isinstance(value, dict) else {"pricePerKwh": value}
     elements = [{"price_components": [{"type": "ENERGY", "price": value["pricePerKwh"]}]}]
     if value.get("eurPerMinute"):
         elements.append({"price_components": [{"type": "TIME", "price": round(value["eurPerMinute"] * 60, 4)}], "restrictions": {"min_duration": value["afterMinutes"] * 60}})
-    return {"currency": "EUR", "tax_included": "YES", "elements": elements, **({"late_fee_not_printed": True} if name in LATE_FEE_NOT_PRINTED else {})}
+    return {"currency": "EUR", "tax_included": "YES", "elements": elements, **({"late_fee_not_printed": True} if name in LATE_FEE_NOT_PRINTED and not card.get("noLateFee") else {})}
 
 
 def point_tariff(terms):
@@ -546,7 +596,11 @@ def compiled(base, engine, selection=None):
     if prior and prior.get("policy") == POLICY and utc(doc["retrievedAt"]) <= utc(prior["retrievedAt"]):
         return None, {"decision": "unchanged", "publication": False, "artifactId": art["id"]}
     cards = {k: c for k, c in tariff_cards(selection and selection["cards"])[0].items() if k in CARDS}
+    for name, proof in NO_LATE_FEE.items():
+        if name in cards and proof in cards:
+            cards[name] = {**cards[name], "tariff": {**cards[name]["tariff"], "noLateFee": True}}
     own_pages(doc, cards)
+    fee_hours(doc, cards)
     stored = json.loads(gzip.decompress(read(ALL)))
     sites, made, summary = compile_germany(doc, stored, json.loads(read(OFFERS)) if OFFERS in manifest["files"] else None, cards)
     # The full list keeps every point, so that a hidden one comes back by itself; only the map tiles leave it out.

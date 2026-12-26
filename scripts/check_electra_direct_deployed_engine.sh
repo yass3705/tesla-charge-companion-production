@@ -33,6 +33,6 @@ done
 pricing=$(sha256sum "$dest/pricing-engine.js" | cut -d' ' -f1)
 [[ "$pricing" == fb08ae28be4a897a1585f9e7a6a46bec4ab158f94b1370eec42c9136c8848e2c || "$pricing" == 4b38aa875397a41fafe4f1c384734c529a0d7f797bc02e4d626729a0bfe77c58 || "$pricing" == b9d4a4fb8486d892392697cc48b3f35868bf46e176edf3c8f2a060b4aaaa9662 || "$pricing" == a61570bb390e23f8b5169ed55e20fecfe30323d64266f9e0d3cd1dfe64d38624 ]]
 session=$(sha256sum "$dest/session-engine.js" | cut -d' ' -f1)
-[[ "$session" == 71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8 || "$session" == 90500b6a1329223be6f0dd6e35baa13ac4e3f7ec377bc7fbc0936548005c3c4f ]]
+[[ "$session" == 71c421f877987b9e3999074fa3c7e6da4ef685f2966352ea95890c871201c9e8 || "$session" == 90500b6a1329223be6f0dd6e35baa13ac4e3f7ec377bc7fbc0936548005c3c4f || "$session" == c4801c411dadfe0f9b4a271f5d1818c08c020205c4c26878b6da4d175f301661 ]]
 printf '%s  %s\n' \
  e3964c3364180fc36efb3ebf3e3d8855516fefa19a3badb8c98779d475c58e29 "$dest/offer-engine.js" | sha256sum -c

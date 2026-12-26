@@ -1,0 +1,111 @@
+// One card per physical site: same operator, address, access and place.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+const { physicalSiteGroups, inPhysicalSite, stationCards, stationDisplayName, renderStationCard } =
+  createRequire(import.meta.url)('../v9-production-shell/bridge.js');
+
+const always = { kind: 'weekly', days: { 0: [['00:00', '24:00']] }, siteAccess: 'open' };
+let serial = 0;
+const st = (name, address, latitude, longitude, operator, extra = {}) => ({
+  id: 'S' + String(++serial).padStart(4, '0'), countryCode: 'FR', name, address, latitude, longitude,
+  physicalOperator: { name: operator }, access: always, ...extra });
+const cards = stations => {
+  const sites = physicalSiteGroups(stations, x => x.sharedSiteKey || x.id);
+  return new Set(stations.map(x => sites.get(x.id)?.key || x.id)).size;
+};
+const metresNorth = metres => metres / 111320;
+
+test('Lobau: one record per charge point becomes one card', () => {
+  const old = st('Bump - SAGS – Paris – Lobau', '4 Rue de Lobau 75004 Paris, 75104', 48.85644, 2.35385, 'BUMP');
+  const list = [old, ...Array.from({ length: 214 }, () => st('Bump - SAGS – Paris – Lobau', '4 Rue de Lobau, 75004 Paris', 48.85644, 2.35385, 'BUMP'))];
+  assert.equal(cards(list), 1);
+  const others = [st('QPARK - PARIS - LOBAU', '4 Rue de Lobau, 75004 Paris, 75104', 48.85644, 2.35385, 'IZIVIA'),
+    st('Paris | SAGS Parking Lobau', '4 Rue de Lobau, 75004 Paris, 75104', 48.8568, 2.35387, 'TOTALENERGIES')];
+  assert.equal(cards([...list, ...others]), 3, 'operators stay separate');
+});
+
+test('address spelling differs between records of one site', () => {
+  const de = { countryCode: 'DE', access: { kind: 'unknown' } };
+  assert.equal(cards([st('A', 'Franz-Mayer-Strasse 3, 93053, Regensburg', 49.0023511, 12.1014598, 'Rewag', de),
+    st('A', 'Franz-Mayer-Str. 3, 93053, Regensburg', 49.0023511, 12.1014598, 'Rewag', de)]), 1);
+  const nl = { countryCode: 'NL', access: {} };
+  assert.equal(cards([st('Paal 1', 'Hermalen 7, 5481XX, Schijndel', 51.6, 5.4, 'E-Flux', nl),
+    st('Paal 2', 'Hermalen  7, 5491 CG, Schijndel', 51.6, 5.4, 'E-Flux', nl)]), 1);
+});
+
+test('proximity or a shared point alone never groups', () => {
+  assert.equal(cards([st('IONITY Montélimar Est', 'A7, Aire de Montélimar Est - 26780 Allan, 26005', 43.9149, 1.30849, 'IONITY'),
+    st('IONITY GmbH IONITY Montbartier', 'Picoty Montbartier Carburants, Avenue du Pech, 82700', 43.9149, 1.30849, 'IONITY')]), 2);
+  const de = { countryCode: 'DE', access: {} };
+  assert.equal(cards([st('amba', 'Stadtgrabenstr., 20, 71032, Böblingen', 54.32459, 7.36405, 'amba', de),
+    st('amba', 'Lindenstr., 1, 07589, Lederhose', 54.32459, 7.36405, 'amba', de)]), 2);
+  assert.equal(cards([st('Lidl', '1 Rue A, 75001 Paris', 48.85, 2.35, 'Lidl'), st('Lidl', '3 Rue A, 75001 Paris', 48.8502, 2.35, 'Lidl')]), 2);
+});
+
+test('the two sides of a motorway stay separate', () => {
+  const ch = { countryCode: 'CH', access: {} };
+  assert.equal(cards([st('A4 - Raststätte Knonaueramt West', 'Moosbachstrasse 1 8910 Affoltern', 47.27, 8.44, 'Electra', ch),
+    st('A4 - Raststätte Knonaueramt Ost', 'Moosbachstrasse 1 8910 Affoltern', 47.27 + metresNorth(97), 8.44, 'Electra', ch)]), 2);
+  assert.equal(cards([st('IONITY Tavel Sud', 'Aire de Tavel Sud, A9, 30126 Tavel', 44, 4.7, 'IONITY'),
+    st('IONITY GmbH IONITY Tavel Nord', 'A9 Aire de Tavel Nord, 30126 Tavel', 44, 4.7, 'IONITY')]), 2);
+});
+
+test('distance limits: 100 m with a street number, 30 m without', () => {
+  const pair = (address, metres, names = ['X', 'X'], country = 'FR') => cards([
+    st(names[0], address, 48, 2, 'Op', { countryCode: country }), st(names[1], address, 48 + metresNorth(metres), 2, 'Op', { countryCode: country })]);
+  assert.equal(pair('7 rue Willy Brandt, 62000 Arras', 80), 1);
+  assert.equal(pair('7 rue Willy Brandt, 62000 Arras', 130), 2);
+  assert.equal(pair('Rue des Corsaires, 14600 Honfleur', 20), 1);
+  assert.equal(pair('Rue des Corsaires, 14600 Honfleur', 60), 2);
+  assert.equal(pair('Streathbourne Road, Wandsworth, SW17 8QZ', 25, ['48 Streathbourne Road', '33 Streathbourne Road'], 'GB'), 2);
+});
+
+test('a different access wording at one point is shown as mixed, other limits stay separate', () => {
+  const a = st('IONITY Boismandé Ouest', 'Aire de Boismandé Ouest, A20 - 87160 Saint-Sulpice', 46.2, 1.4, 'IONITY');
+  const b = st('IONITY GmbH IONITY Boismandé Ouest', 'A20 Aire de Boismandé Ouest, 87160 Saint-Sulpice', 46.2, 1.4, 'IONITY', { access: { ...always, siteAccess: 'conditional' } });
+  const sites = physicalSiteGroups([a, b], x => x.id);
+  assert.equal(sites.get(a.id).key, sites.get(b.id).key);
+  assert.equal(sites.get(a.id).mixed, true);
+  const pmr = st('IONITY Boismandé Ouest', a.address, 46.2, 1.4, 'IONITY', { access: { ...always, siteAccess: null, kind: 'unknown', parkingRestrictions: ['DISABLED'] } });
+  assert.equal(cards([a, pmr]), 2);
+});
+
+test('keys that already group records are merged, reviewed sites are left alone', () => {
+  const shared = { sharedSiteKey: 'FR|location|x' };
+  const list = [st('E', '8 route A, 93430 Ville', 48.9, 2.3, 'Electra', shared), st('E', '8 route A, 93430 Ville', 48.9, 2.3, 'Electra', shared),
+    st('E', '8 route A, 93430 Ville', 48.9, 2.3, 'Electra')];
+  assert.equal(cards(list), 1);
+  assert.equal(physicalSiteGroups(list.slice(0, 2), x => x.sharedSiteKey).size, 0, 'nothing to change when they already share a key');
+  assert.equal(physicalSiteGroups(list, () => 'FR|site:reviewed').size, 0);
+});
+
+test('the public name keeps what the records share', () => {
+  const name = (...stations) => physicalSiteGroups(stations, x => x.id).get(stations[0].id)?.name;
+  const at = (n, a, op) => st(n, a, 47, 3, op);
+  assert.equal(name(at('LEVAPARC - JULES GUESDE 1', '144 Jules Guesde, 92300 Levallois', 'IZIVIA'), at('LEVAPARC - JULES GUESDE 2', '144 Jules Guesde, 92300 Levallois', 'IZIVIA')), 'LEVAPARC - JULES GUESDE');
+  assert.equal(name(at('OST1', 'Danzigerkade 15, Amsterdam', 'e-VOLTT'), at('OST2', 'Danzigerkade 15, Amsterdam', 'e-VOLTT')), 'e-VOLTT · Danzigerkade 15');
+  assert.equal(name(at('X', '1 rue B, Paris', 'Op'), at('X', '1 rue B, Paris', 'Op')), null, 'one name needs no change');
+});
+
+test('the card keeps every charge point and each record keeps its own offers', () => {
+  const evse = (id, pdc) => ({ id, pdcIds: pdc ? [pdc] : undefined, connectors: [{ id: id + '-c', kind: 'AC', powerKw: 4 }] });
+  const row = (station, total) => ({ station, powerLine: { kind: 'AC', powerKw: 4 }, distanceKm: 1, score: {},
+    evaluation: { recoveredKm: 300, best: { offerId: 'o' + station.id, provider: 'Op', kind: 'direct', total, currency: 'EUR', targetCurrency: 'EUR', result: { complete: true } }, alternatives: [], incomplete: [] } });
+  const make = (n, id, pdc) => ({ ...st(n, '4 Rue de Lobau, 75004 Paris', 48.85644, 2.35385, 'Op'), evses: [evse(id, pdc)], offers: [] });
+  // Every national record names its first group "irve-0-ac-4": local ids collide.
+  const list = [make('Lobau A', 'irve-0-ac-4', 'FRBMPEEF8628'), make('Lobau B', 'irve-0-ac-4', 'FRBMPEEF8582'), make('Lobau C', 'local-1'), make('Lobau D', 'local-1')];
+  list.forEach(x => { x.offers = [{ id: 'o' + x.id, evseIds: [x.evses[0].id], kind: 'direct' }]; });
+  const sites = physicalSiteGroups(list, x => x.id);
+  const result = stationCards(list.map((x, i) => inPhysicalSite(row(x, 9 - i), sites)));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].pointCount, 4);
+  assert.equal(result[0].station.evses.length, 4);
+  assert.equal(result[0].zoneIds.length, 4);
+  assert.equal(result[0].total, 6, 'the best price is the cheapest record of the site');
+  assert.equal(result[0].bestChoice.station.id, list[3].id);
+  const html = renderStationCard(result[0], 0, {});
+  assert.match(html, /4 fiches source regroupées/u);
+  assert.match(html, /Borne : Lobau B/u);
+  assert.equal(stationDisplayName(result[0].station), 'Op · 4 Rue de Lobau');
+});

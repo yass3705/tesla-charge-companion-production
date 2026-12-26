@@ -1,3 +1,4 @@
+// The candidate prices, evaluated by the engine that is online and this shell, at a real station.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -7,165 +8,54 @@ const require=createRequire(import.meta.url);
 const shell=require('../v9-production-shell/bridge.js');
 const folder=process.env.ELECTRA_DEPLOYED_ENGINE_DIR;
 assert.ok(folder&&path.isAbsolute(folder),'actual deployed engine modules required');
-const prices=require(path.join(folder,'pricing-engine.js'));
-const adapter=require(path.join(folder,'adapters/direct-offers.js'));
-const sessions=require(path.join(folder,'session-engine.js'));
+const module_=name=>require(path.join(folder,name));
+const prices=module_('pricing-engine.js'),adapter=module_('adapters/direct-offers.js'),sessions=module_('session-engine.js'),national=module_('adapters/national-compact.js'),dataEngine=module_('data-engine.js');
+const w={TCCV9SessionPlannerEngine:module_('session-planner-engine.js'),TCCV9SessionEngine:sessions,TCCV9StationScoreEngine:module_('station-score-engine.js')};
 const payload=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-const base=payload.directOffers.find(o=>o.metadata.panStationId==='FRELCP12954082'&&o.metadata.electraDirectCongestionUnverified===true);
-assert.ok(base,'actual Bois-d’Arcy candidate missing');
-assert.equal(base.evseIds.length,17);
-assert.ok(base.evseIds.includes('FRELCE99GL'));
-assert.ok(!base.evseIds.includes('FRELCEQBQD'),'explicit outage excluded');
-assert.ok(payload.directOffers.some(o=>o.metadata.panStationId==='FRELCPBDALE'&&!o.metadata.electraDirectCongestionUnverified),'unmatched AC alias unchanged');
-const other=payload.directOffers.filter(o=>o.metadata.panStationId==='FRELCP12954082'&&o.id!==base.id);
-assert.ok(other.every(o=>o.evseIds&&!o.evseIds.some(id=>base.evseIds.includes(id))),'old fallback must not overlap new DC scope');
-const normalized=adapter.directRule(base,'FR');
-assert.equal(normalized.sourceId,'france-electra-direct-exact');
-const station={id:'FRELCP12954082',canonicalId:'national:FR:FRELCP12954082',sourceStationId:'FRELCP12954082',countryCode:'FR',
-  latitude:48.79956,longitude:2.03901,physicalOperator:{id:'electra',name:'Electra'},networkBrand:{id:'electra'},
-  offers:[normalized],evses:[{id:'FRELCE99GL',evseId:'FRELCE99GL',connectors:[{id:'ccs',kind:'DC',powerKw:400}]}]};
-const selected=['electra-plus-smart'];
-const planned={startAt:'2026-12-23T22:14:00+01:00',arrivalSoc:20,targetSoc:80,postChargeMinutes:0,
-  chargingMinutes:25,durationMinutes:25,energyKwh:20,stationTimeZone:'Europe/Paris',targetCurrency:'EUR'};
-const sub=shell.electraPlusOffers(station,selected);
-assert.equal(sub.length,1);
-const candidates=[normalized,...sub];
-function evaluation(session,include=true){
-  return sessions.evaluateStation({...station,offers:shell.guardElectraDirectCongestion(candidates,session,include)},session,
-    {selectedSubscriptions:selected,targetCurrency:'EUR',fxRates:{EUR:1}});
+const rows=JSON.parse(zlib.gunzipSync(fs.readFileSync(process.argv[3])));
+const plain=code=>String(code).toUpperCase().replace(/[ *-]/g,'');
+
+// Every new price names registered connectors of one kind at an Electra station, and each connector has one price only.
+const fresh=payload.directOffers.filter(o=>o.metadata.scopePolicy==='electra_direct_energy_scope_v2'),byId=new Map(rows.map(r=>[r[0],r])),priced=new Map();
+assert.ok(fresh.length>250,'prices of the last reading missing');
+for(const o of fresh){
+  const row=byId.get(o.metadata.panStationId);
+  assert.equal(row?.[5],'ELECTRA',o.id);assert.equal(o.connectorKinds.length,1);
+  const own=new Set(row[8].filter(g=>g[2]===o.connectorKinds[0]).flatMap(g=>g[6]).map(plain));
+  for(const code of o.evseIds){assert.ok(own.has(plain(code)),o.id+' '+code);assert.ok(!priced.has(plain(code)),'priced twice '+code);priced.set(plain(code),o);}
 }
-const quote=evaluation(planned);
-const all=[quote.best,...quote.alternatives].filter(Boolean);
-assert.equal(all.find(x=>x.kind==='direct')?.total,10.8);
-assert.equal(all.find(x=>x.kind==='subscription')?.total,6.8);
-for(const [date,normal,smart] of [
-  ['2026-12-23T03:59:00+01:00',7.8,3.8],
-  ['2026-12-23T04:00:00+01:00',10.8,6.8],
-  ['2026-12-23T12:00:00+01:00',12.8,8.8],
-  ['2026-12-23T20:00:00+01:00',10.8,6.8],
-  ['2026-12-27T04:59:00+01:00',7.8,3.8],
-  ['2026-12-27T05:00:00+01:00',10.8,6.8]]){
-    const q=evaluation({...planned,startAt:date});
-    const rows=[q.best,...q.alternatives].filter(Boolean);
-    assert.equal(rows.find(x=>x.kind==='direct')?.total,normal,date);
-    assert.equal(rows.find(x=>x.kind==='subscription')?.total,smart,date);
+for(const o of payload.directOffers)if(!fresh.includes(o)&&o.evseIds)assert.ok(!o.evseIds.some(code=>priced.has(plain(code))),'former price over a new one '+o.id);
+
+// Electra Bois-d'Arcy: 22 connectors, fast and slow.
+const SITE='FRELCP12954082',row=byId.get(SITE);
+const [entity]=dataEngine.resolveEntities([{source:{id:'france-national',priority:{identity:100,connectors:100}},fragment:national.normalizeRow(row,{countryCode:'FR',sourceId:'france-national',schemaVersion:1,siteAccess:'conditional'})}]);
+const rules=adapter.normalizePayload(payload).offerRules.filter(rule=>rule.stationIds.some(id=>id.includes(SITE))).map(rule=>({source:{id:'france-electra-direct-exact',priority:{tariff:135}},rule}));
+const [actual]=dataEngine.applyOfferRules([entity],rules);
+const every=actual.evses.flatMap(e=>e.pdcIds).sort(),before=JSON.stringify(actual);
+assert.equal(every.length,22);
+const input={startAt:'2026-12-23T22:14:00+01:00',startSoc:20,targetSoc:80,batteryCapacityKwh:75,vehicleMaxAcKw:11,vehicleMaxDcKw:250,consumptionKwhPer100Km:15,chargeEfficiency:.92,fxRates:{EUR:1},targetCurrency:'EUR'};
+const lines=(change={},include=true)=>shell.variantsByPower(w,[{station:actual,route:{approachEnergyKwh:0,driveMinutes:0,distanceKm:0}}],{...input,...change},['electra-plus-smart'],{electraDirectIncludeCongestion:include});
+const plan=lines();
+assert.deepEqual(plan.flatMap(v=>shell.pdcEntries(v).map(p=>p.id)).sort(),every,'each connector shown once');
+const unit=(line,kind)=>[line.evaluation.best,...line.evaluation.alternatives].filter(Boolean).find(x=>x.kind===kind)?.total/line.plan.effectiveSession.energyKwh;
+const at=(offer,when)=>prices.evaluateOffer(adapter.directRule(offer,'FR'),{startAt:when,energyKwh:20,chargingMinutes:25,durationMinutes:25,postChargeMinutes:0,arrivalSoc:20,targetSoc:80,stationTimeZone:'Europe/Paris'}).totalEur/20;
+const seen=new Set();
+for(const line of plan)for(const pdc of shell.pdcEntries(line)){
+  const offer=priced.get(plain(pdc.id));
+  assert.ok(offer,'no new price for '+pdc.id);seen.add(line.powerLine.kind);
+  const kwh=at(offer,input.startAt);
+  assert.ok(kwh>.2&&kwh<1);
+  assert.ok(Math.abs(unit(line,'direct')-kwh)<1e-6,pdc.id);
+  assert.ok(Math.abs(unit(line,'subscription')-(kwh-.2))<1e-6,'Electra+ Smart '+pdc.id);
 }
-for(const s of [{...planned,targetSoc:85},{...planned,postChargeMinutes:5},{...planned,targetSoc:null},{...planned,postChargeMinutes:null}]){
-  const q=evaluation(s);
-  assert.equal(q.best,null,'an uncertain congestion scenario must not rank');
-  assert.equal(q.incomplete.length,2);
-  assert.ok(q.incomplete.every(x=>x.incompletePricingReason==='electra_direct_congestion_unverified'));
-}
-const excluded=evaluation({...planned,targetSoc:90},false);
-assert.equal(excluded.best?.total,6.8);
-const planner=require(path.join(folder,'session-planner-engine.js'));
-const score=require(path.join(folder,'station-score-engine.js'));
-const w={TCCV9SessionPlannerEngine:planner,TCCV9SessionEngine:sessions,TCCV9StationScoreEngine:score};
-const retained=other.map(o=>adapter.directRule(o,'FR'));
-const variantStation={...station,offers:[normalized,...retained],evses:[...station.evses,
-  {id:'FRELCEAFF6',pdcIds:['FRELCEAFF6'],connectors:[{id:'type2',kind:'AC',powerKw:22}]}]};
-const planInput={startAt:planned.startAt,startSoc:20,targetSoc:80,batteryCapacityKwh:75,
-  vehicleMaxAcKw:11,vehicleMaxDcKw:250,consumptionKwhPer100Km:15,chargeEfficiency:.92,fxRates:{EUR:1},targetCurrency:'EUR'};
-function variants(input,include){
-  return shell.variantsByPower(w,[{station:variantStation,route:{approachEnergyKwh:0,driveMinutes:0,distanceKm:0}}],
-    input,selected,{electraDirectIncludeCongestion:include});
-}
-const dc=variants(planInput,true).find(row=>row.powerLine.kind==='DC');
-const ac=variants(planInput,true).find(row=>row.powerLine.kind==='AC');
-assert.ok(dc&&ac,'actual per-power path');
-assert.equal(dc.plan.effectiveSession.postChargeMinutes,0,'no unplug time means zero dwell by existing planner');
-assert.equal(dc.plan.effectiveSession.targetSoc,80);
-const dcRates=[dc.evaluation.best,...dc.evaluation.alternatives].filter(Boolean);
-const energy=dc.plan.effectiveSession.energyKwh;
-assert.ok(Math.abs(dcRates.find(x=>x.kind==='direct').total/energy-.54)<1e-6);
-assert.ok(Math.abs(dcRates.find(x=>x.kind==='subscription').total/energy-.34)<1e-6);
-assert.ok(ac.station.offers.every(x=>!x.metadata?.electraDirectCongestionUnverified),'AC retains historical-only offer');
-assert.ok(dc.station.offers.filter(o=>o.kind==='subscription').every(o=>o.metadata.electraDirectCongestionUnverified===true),'marker survives Smart cloning');
-const holdVariant=variants({...planInput,targetSoc:90},true).find(row=>row.powerLine.kind==='DC');
-assert.equal(holdVariant.evaluation.best,null);
-assert.ok(holdVariant.evaluation.incomplete.every(x=>x.incompletePricingReason==='electra_direct_congestion_unverified'));
-const excludedVariant=variants({...planInput,targetSoc:90},false).find(row=>row.powerLine.kind==='DC');
-assert.ok(excludedVariant.evaluation.best?.total>0);
-const nullVariant=variants({...planInput,targetSoc:null},true).find(row=>row.powerLine.kind==='DC');
-assert.equal(nullVariant.evaluation.best,null);
-assert.ok(nullVariant.evaluation.incomplete.every(x=>x.incompletePricingReason==='electra_direct_congestion_unverified'));
-assert.ok(shell.guardElectraDirectCongestion(candidates,planned,true,{startSoc:null,targetSoc:80}).every(o=>o.metadata.incompletePricingReason==='electra_direct_congestion_unverified'));
-const bridgeBytes=fs.readFileSync('v9-production-shell/bridge.js','utf8');
-assert.match(bridgeBytes,/const key=JSON\.stringify\(\{\.\.\.query,stationOffset:0,hasEndTime:!!input\.hasEndTime,electraDirectIncludeCongestion:include/);
-const actualRows=JSON.parse(zlib.gunzipSync(fs.readFileSync(process.argv[3])));
-const national=require(path.join(folder,'adapters/national-compact.js'));
-const dataEngine=require(path.join(folder,'data-engine.js'));
-const actualRow=actualRows.find(s=>s[0]==='FRELCP12954082');
-const actualAlias=actualRows.find(s=>s[0]==='FRELCPBDALE');
-const nationalSource={id:'france-national',priority:{identity:100,connectors:100}};
-const directSource={id:'france-electra-direct-exact',priority:{tariff:135}};
-const fragment=row=>national.normalizeRow(row,{countryCode:'FR',sourceId:'france-national',schemaVersion:1,siteAccess:'conditional'});
-const entities=dataEngine.resolveEntities([actualRow,actualAlias].map(row=>({source:nationalSource,fragment:fragment(row)})));
-const ruleItems=adapter.normalizePayload(payload).offerRules.filter(rule=>
-  rule.stationIds.some(id=>id.includes('FRELCP12954082')||id.includes('FRELCPBDALE'))).map(rule=>({source:directSource,rule}));
-const attached=dataEngine.applyOfferRules(entities,ruleItems);
-const actual=attached.find(s=>s.provenance.some(p=>p.sourceStationId==='FRELCP12954082'));
-const alias=attached.find(s=>s.provenance.some(p=>p.sourceStationId==='FRELCPBDALE'));
-assert.equal(actual.offers.filter(o=>o.metadata?.electraDirectCongestionUnverified).length,1);
-assert.ok(alias.offers.every(o=>!o.metadata?.electraDirectCongestionUnverified),'direct marker not propagated to 10-AC legacy alias');
-const originalBefore=JSON.stringify(actual);
-const expectedIds=actual.evses.flatMap(e=>e.pdcIds).sort();
-assert.equal(expectedIds.length,22);
-const partitioned=shell.partitionElectraDirectPdcGroups(actual);
-assert.equal(JSON.stringify(actual),originalBefore,'partition must not mutate station');
-assert.deepEqual(partitioned.flatMap(e=>e.pdcIds).sort(),expectedIds,'no physical PDC duplication or deletion');
-assert.equal(new Set(partitioned.flatMap(e=>e.pdcIds)).size,22);
-assert.equal(partitioned.filter(e=>e.connectors[0].powerKw===400).flatMap(e=>e.pdcIds).length,12);
-assert.equal(partitioned.filter(e=>e.connectors[0].powerKw===600).length,1,'unchanged full-group coverage');
-for(const part of partitioned){
-  const original=actual.evses.find(e=>part.id===e.id||part.id.startsWith(e.id+':edirect:'));
-  assert.ok(original);assert.deepEqual(part.connectors,original.connectors,'connector identity preserved');
-}
-const scopedActual=shell.variantsByPower(w,[{station:actual,route:{approachEnergyKwh:0,driveMinutes:0,distanceKm:0}}],
-  planInput,selected,{electraDirectIncludeCongestion:true});
-const fresh400=scopedActual.find(row=>row.powerLine.powerKw===400&&row.station.offers.some(o=>o.metadata?.electraDirectCongestionUnverified));
-const old400=scopedActual.find(row=>row.powerLine.powerKw===400&&!row.station.offers.some(o=>o.metadata?.electraDirectCongestionUnverified));
-const fresh600=scopedActual.find(row=>row.powerLine.powerKw===600);
-assert.ok(fresh400&&old400&&fresh600,'actual grouped config must partition old and newly priced PDCs');
-assert.equal(shell.pdcEntries(fresh400).length,11);
-assert.deepEqual(shell.pdcEntries(old400).map(x=>x.id),['FRELCEQBQD']);
-assert.equal(shell.pdcEntries(fresh600).length,6);
-assert.deepEqual(scopedActual.flatMap(row=>shell.pdcEntries(row).map(x=>x.id)).sort(),expectedIds);
-for(const row of [fresh400,fresh600]){
-  const evaluated=[row.evaluation.best,...row.evaluation.alternatives].filter(Boolean);
-  assert.ok(Math.abs(evaluated.find(x=>x.kind==='direct').total/row.plan.effectiveSession.energyKwh-.54)<1e-6);
-  assert.ok(Math.abs(evaluated.find(x=>x.kind==='subscription').total/row.plan.effectiveSession.energyKwh-.34)<1e-6);
-}
-const unrelatedOffer={id:'qc-other',provider:'Electroverse',kind:'emsp',sourceId:'other',evseIds:['FRELCE99GL','FRELCEQBQD'],pricing:{type:'kwh',pricePerKwh:.66},currency:'EUR'};
-const withOther={...actual,offers:[...actual.offers,unrelatedOffer]};
-const otherBefore=JSON.stringify(unrelatedOffer);
-const withOtherVariants=shell.variantsByPower(w,[{station:withOther,route:{approachEnergyKwh:0,driveMinutes:0,distanceKm:0}}],
-  planInput,selected,{electraDirectIncludeCongestion:true});
-assert.equal(JSON.stringify(unrelatedOffer),otherBefore);
-assert.deepEqual(withOtherVariants.filter(row=>row.station.offers.some(o=>o.id==='qc-other')).flatMap(row=>shell.pdcEntries(row).map(x=>x.id)).sort(),
-  actual.evses.find(e=>e.connectors[0].powerKw===400).pdcIds.sort(),
-  'independent channel grouping must retain its prior group-level coverage');
-const plcFile=process.argv[4];
-const plcDoc=JSON.parse(fs.readFileSync(plcFile,'utf8'));
-const plc=plcDoc.directOffers.filter(o=>/^plenitude-(ac-up-to-22|dc-under-75|dc-over-75)$/.test(o.id));
-assert.ok(plc.length,'actual signed canonical Plenitude offers present');
-const plcGuarded=plc.map(o=>adapter.directRule(o,'FR'));
-const plcBefore=JSON.stringify(plcGuarded);
-const plcAfter=shell.guardElectraDirectCongestion(plcGuarded,{...planned,targetSoc:90,postChargeMinutes:90},true);
-assert.equal(JSON.stringify(plcAfter),plcBefore,'Electra-specific guard must not touch actual Plenitude canonical offers');
-assert.ok(plcAfter.every((o,i)=>o===plcGuarded[i]));
-for(const offer of plcGuarded){
-  const scenario={...planned,chargingMinutes:30,durationMinutes:120,postChargeMinutes:90,postChargeStartAt:'2026-12-23T12:30:00Z'};
-  const before=prices.evaluateOffer(offer,scenario);
-  const after=prices.evaluateOffer(shell.guardElectraDirectCongestion([offer],scenario,true)[0],scenario);
-  assert.deepEqual(after,before,'actual Plenitude monetary calculation unchanged');
-}
-const foreign={...normalized,sourceId:'some-other-source'};
-assert.equal(shell.guardElectraDirectCongestion([foreign],{targetSoc:100})[0],foreign);
-const unrelated={...station,evses:[{id:'FRELCEOTHER',evseId:'FRELCEOTHER',connectors:[{id:'ac',kind:'AC',powerKw:22}]}]};
-assert.equal(sessions.evaluateStation(unrelated,planned,{selectedSubscriptions:[]}).best,null);
-const held=shell.guardElectraDirectCongestion(candidates,{...planned,targetSoc:90},true);
-const hold=sessions.evaluateStation({...station,offers:held},{...planned,targetSoc:90},{selectedSubscriptions:selected,targetCurrency:'EUR',fxRates:{EUR:1}});
-const html=shell.renderTariffs(hold,{...station,offers:held},{},selected);
-assert.match(html,/Frais de congestion non vérifiés/);
-console.log(JSON.stringify({actualSource:base.metadata.sourceReceipt,verifiedPDC:base.evseIds.length,standard20kWh:10.8,smart20kWh:6.8,heldAbove80:true,heldParking:true,exclusionExplicit:true,oldNoOverlap:true,actualVariantFlow:true,actualNationalPdcPartition:true,actualPlenitudeUnchanged:plc.length,plannerEnergy:energy,actualDirectTotal:dcRates.find(x=>x.kind==='direct').total,actualSmartTotal:dcRates.find(x=>x.kind==='subscription').total}));
+assert.deepEqual([...seen].sort(),['AC','DC']);
+assert.equal(JSON.stringify(actual),before,'the station itself is never changed');
+// Above 80 %, the possible congestion fee of the fast chargers shows, and can be left out.
+const total=(change,include,kind)=>{const line=lines(change,include).find(v=>v.powerLine.kind===kind),q=[line.evaluation.best,...line.evaluation.alternatives].filter(Boolean).find(x=>x.kind==='direct');return q&&{...q,kwh:line.plan.effectiveSession.energyKwh};};
+const high=total({targetSoc:95},true,'DC');
+assert.ok(high.congestion?.feeAmount>0,JSON.stringify(high));
+// Other operators keep their own prices.
+const others=JSON.parse(fs.readFileSync(process.argv[4],'utf8')).directOffers.filter(o=>/^plenitude-(ac-up-to-22|dc-under-75|dc-over-75)$/.test(o.id)).map(o=>adapter.directRule(o,'FR'));
+assert.ok(others.length,'published Plenitude offers present');
+assert.deepEqual(shell.guardElectraDirectCongestion(others,{targetSoc:90,postChargeMinutes:90},true),others);
+console.log(JSON.stringify({prices:fresh.length,connectors:priced.size,station:SITE,shownOnce:every.length,kinds:[...seen]}));

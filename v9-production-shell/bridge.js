@@ -207,6 +207,7 @@
     return label+(road&&!accessFold(town).includes(accessFold(road))&&!accessFold(road).includes(accessFold(brand))?' · '+road:'');
   }
   function stationDisplayName(station){
+    if(station?.siteName)return station.siteName;
     const site=reviewedPhysicalSite(station);if(site)return site.label;
     const reviewed=station?.countryCode==='FR'&&reviewedPlaceNames.get(station.id);
     if(reviewed)return reviewed;
@@ -913,7 +914,7 @@ return {buildIndex,keyFor,TAG};
       const st=row.station,price=num(row.costPerKm);
       selected.style.display='block';
       const selectedPower=row.bestChoice?.row?.powerLine||row.powerLine;
-      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(accessNotes[siteAccess(st)])+'</div><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
+      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
       selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       for(const marker of markers.querySelectorAll('.v9-map-marker'))marker.style.outline=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices.includes(index)?'3px solid #fff':'none';
     };
@@ -1010,6 +1011,30 @@ return {buildIndex,keyFor,TAG};
     }
     return lanes;
   }
+  // Several different tariffs in one lane still give one reliable amount in three cases only.
+  function settledLane(offers,sourceOffers,category,retry){
+    const rows=offers.map(item=>({item,source:sourceOffers.find(offer=>text(offer?.id||offer?.offerId)===text(item.offerId))}));
+    // 1. The tariff published for this very plug prevails over a rule for a whole network or area.
+    const exact=rows.filter(row=>text(row.source?.metadata?.verifiedScope||row.source?.verifiedScope)==='exact_evse'&&row.source.evseIds?.length);
+    const wide=rows.filter(row=>/^(?:operator_or_network|territorial_network_power)$/u.test(text(row.source?.metadata?.verifiedScope||row.source?.verifiedScope))&&!row.source.evseIds?.length);
+    if(exact.length&&wide.length&&exact.length+wide.length===rows.length)return retry(exact.map(row=>row.item));
+    // A tariff published for other hours of the day only does not apply now.
+    const now=offers.filter(item=>text(item.result?.reason)!=='no_matching_time_rule');
+    if(now.length&&now.length<offers.length&&now.every(pricedItem)&&new Set(rows.map(row=>text(row.source?.metadata?.source||row.source?.source))).size===1)return retry(now);
+    if(!offers.every(pricedItem))return null;
+    const diagnostics=offers.map(item=>({offerId:text(item.offerId),reason:''}));
+    const cents=value=>num(value)==null?null:Math.round(Number(value)*100);
+    // 2. Whichever tariff applies, this session costs the same.
+    if(new Set(offers.map(item=>JSON.stringify([text(item.currency),cents(item.total),item.congestion?.available?cents(item.congestion.totalWithoutCongestion):null]))).size===1)
+      return{status:'priced',item:offers[0],offers,diagnostics};
+    // 3. One operator page gives one price per way of paying (application, card…): the driver chooses.
+    const pages=new Set(rows.map(row=>text(row.source?.metadata?.source||row.source?.source))),ways=new Set(offers.map(item=>text(item.provider)));
+    if(category==='direct'&&pages.size===1&&!pages.has('')&&ways.size===offers.length&&!ways.has('')){
+      const ordered=[...offers].sort((a,b)=>Number(a.total)-Number(b.total));
+      return{status:'priced',item:ordered[0],offers,otherWays:ordered.slice(1),diagnostics};
+    }
+    return null;
+  }
   function tariffLaneState(evaluation,station,category,laneOffers){
     const offers=laneOffers??evaluationLanes(evaluation).get(category)??[];
     if(!offers.length){
@@ -1053,7 +1078,7 @@ return {buildIndex,keyFor,TAG};
       });
       descriptions.add(signature);
     }
-    if(descriptions.size>1)return{status:'ambiguous',item:null,offers,diagnostics};
+    if(descriptions.size>1)return settledLane(offers,sourceOffers,category,exact=>tariffLaneState(evaluation,station,category,exact))||{status:'ambiguous',item:null,offers,diagnostics};
     const priced=offers.find(pricedItem);
     if(priced)return{status:'priced',item:priced,offers,diagnostics};
     return{status:'unresolved',item:null,offers,diagnostics};
@@ -1239,12 +1264,16 @@ return {buildIndex,keyFor,TAG};
     const e=matches[0];
     return [e.evseId,e.pdcId,e.id,...(e.aliases||[]),...(e.pdcIds||[])].some(value=>normalize(value)===identity)?e:null;
   }
+  const chargeOnly=context=>Math.max(context.base,context.minimumTotalEur??0);
   function scenarioForLane(state,station,lane){
-    const item=state.offers?.length===1?state.offers[0]:null,context=item?.postChargeScenario;
+    // Several offers of one provider can cover the plugs of a row at the same price.
+    const offers=state.offers||[],item=offers[0],context=item?.postChargeScenario;
+    if(new Set(offers.map(offer=>JSON.stringify([text(offer.provider),offer.postChargeScenario||null]))).size!==1)return null;
     const id=text(station?.id||station?.canonicalId||station?.stationId),country=text(station?.countryCode);
     const offer=text(item?.offerId);
     if(!context||!id||!country||!offer||!Number.isFinite(context.base)||context.base<0)return null;
-    const exact=scenarioEvse(station,item),evse=text(exact?.id||exact?.evseId);
+    // An offer without connector identity already belongs to this row's plugs.
+    const exact=text(item.connectorId)?scenarioEvse(station,item):station?.evses?.[0],evse=text(exact?.id||exact?.evseId);
     if(!evse)return null;
     return {key:JSON.stringify([country,id,evse,text(item.connectorId),offer,lane]),context};
   }
@@ -1271,7 +1300,7 @@ return {buildIndex,keyFor,TAG};
     const {report,isUncertain,reason,context,key}=review;
     const scopeNote=postChargeLabels[reason]||(isUncertain?'Le tarif ou sa portée reste à confirmer pour cette prise.':'');
     return '<div class="v9-tariff-review" style="grid-column:1/-1;font-size:12px;line-height:1.4" data-v9-tariff-uncertain="'+String(isUncertain)+'" data-v9-tariff-report="'+esc(JSON.stringify(report))+'">'+
-      (context?'<div class="v9-post-charge-base"><b>Recharge hors frais après charge : '+esc(formatCurrencyAmount(Math.max(context.base,context.minimumTotalEur??0),context.currency))+'</b>'+
+      (context?'<div class="v9-post-charge-base"><b>Recharge hors frais après charge : '+esc(formatCurrencyAmount(chargeOnly(context),context.currency))+'</b>'+
         (isUncertain?'<div>Supplément après charge : à confirmer.</div>':'')+'</div>':'')+
       (scopeNote?'<p style="margin:3px 0">'+esc(scopeNote)+'</p>':'')+
       (context?'<details class="v9-post-charge-controls" data-v9-scenario-key="'+esc(key)+'" data-v9-post-charge="'+esc(JSON.stringify(context))+'"><summary>Simuler les frais après charge</summary>'+
@@ -1313,9 +1342,9 @@ return {buildIndex,keyFor,TAG};
       const lanes=evaluationLanes(row.evaluation);
       for(const lane of cardLanes(selected)){
         const items=lanes.get(lane);
-        if(items?.length!==1||!items[0].postChargeScenario)continue;
+        if(!items?.[0]?.postChargeScenario||items.length>1&&text(items[0].connectorId))continue;
         const item=items[0];
-        const exact=scenarioEvse(row.station,item);
+        const exact=text(item.connectorId)?scenarioEvse(row.station,item):row.station?.evses?.[0];
         if(!exact)continue;
         const station={...row.station,evses:[exact]};
         const state=tariffLaneState(row.evaluation,station,lane,items);
@@ -1335,7 +1364,7 @@ return {buildIndex,keyFor,TAG};
       const {key,report,context}=review;
       const saved=board.assumptions.get(key),estimate=saved?.result;
       return {index,key,label:[report.station,report.pointIds[0],report.connectorIds[0],report.channel].filter(Boolean).join(' · '),
-        currency:context.currency,base:Math.max(context.base,context.minimumTotalEur??0),
+        currency:context.currency,base:chargeOnly(context),
         estimate:estimate?.complete?estimate.total:null,excludesFee:saved?.state.include===false};
     });
   }
@@ -1455,14 +1484,15 @@ return {buildIndex,keyFor,TAG};
       const calculated=value=>'Prix calculé · '+displayAmount(value,fxRates);
       const localEvses=new Set((station?.evses||[]).map(e=>text(e.id))),localConnectors=new Set((station?.evses||[]).flatMap(e=>(e.connectors||[]).map(c=>text(c.id))));
       const rawPending=state.status==='priced'?(station?.unparsedOffers||[]).filter(raw=>raw.calculationStatus==='not_evaluated'&&text(raw.channel).toLowerCase()===category.id&&localEvses.has(text(raw.scope?.evseId))&&(!raw.scope?.connectorId||localConnectors.has(text(raw.scope.connectorId)))):[];
-      const verifiedBase=!!scenarioForLane(state,station,category.id);
+      const verifiedBase=scenarioForLane(state,station,category.id);
       const amount=state.status==='priced'?calculated(displayItem)
-        :state.status==='missing'?'Prix non disponible':verifiedBase?'Total à confirmer':'Tarif incalculable';
+        :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+' hors frais après charge':'Tarif incalculable';
       const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':
         state.status!=='priced'&&!verifiedBase?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
       const congestionAttr=hasCongestion?' data-v9-congestion-key="'+esc(key)+'" data-v9-included-total="'+esc(item.total)+'" data-v9-excluded-total="'+esc(item.congestion.totalWithoutCongestion)+'" data-v9-included-amount="'+esc(calculated(item))+'" data-v9-excluded-amount="'+esc(calculated({...item,total:item.congestion.totalWithoutCongestion,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}))+'"':'';
       const totalAttr=state.status==='priced'&&num(total)!=null?' data-v9-effective-total="'+esc(total)+'"':'';
-      const names=[...new Set(state.offers.map(offer=>text(offer.provider)).filter(Boolean))];
+      const names=[...new Set((state.otherWays?[item]:state.offers).map(offer=>text(offer.provider)).filter(Boolean))];
+      const otherWays=(state.otherWays||[]).map(other=>text(other.provider)+' : '+displayAmount(other,fxRates)).join(' · ');
       const displayedOffer=item||(state.offers.length===1?state.offers[0]:null);
       const detail=displayedOffer&&station?.offers?.find(offer=>text(offer?.id||offer?.offerId)===text(displayedOffer.offerId));
       const rateLabels=detail?appliedTariffRateLabels(item,detail):[];
@@ -1495,6 +1525,7 @@ return {buildIndex,keyFor,TAG};
         (hasCongestion&&include==null?'<button type="button" class="v9-congestion-toggle" data-v9-congestion-key="'+esc(key)+'" aria-pressed="'+String(including)+'" title="Basculer les frais de congestion pour cette offre seulement" style="grid-column:1/-1;justify-self:end;background:#fff;color:#15171b;border:1px solid #555;border-radius:6px;padding:4px 8px;min-height:32px;font-size:12px;width:auto;cursor:pointer">'+(including?'Congestion incluse':'Congestion exclue')+'</button>':'')+
         (hasCongestion?'<span style="grid-column:1/-1;font-size:11px;line-height:1.3">À partir de '+esc(item.congestion.thresholdSoc)+' % de batterie'+(item.congestion.thresholdSource==='default_soc80'?' (hypothèse V9)':' (source)')+' · '+esc(num(item.congestion.minutes)?.toFixed(1)||'—')+' min au-delà du seuil</span>':'')+
         (label?'<span style="grid-column:1/-1;font-size:12px;line-height:1.3;opacity:.8;overflow-wrap:anywhere">'+esc(label)+(category.subscription?' · abonnement':'')+'</span>':'')+
+        (otherWays?'<span class="v9-other-ways" style="grid-column:1/-1;font-size:12px;line-height:1.4">Autre moyen de paiement · '+esc(otherWays)+'</span>':'')+
         (detail?.metadata?.electraDirectCongestionUnverified===true?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">Frais de congestion non vérifiés ; le prix énergie est confirmé, aucun total incluant une congestion possible ne sera calculé.</span>':'')+
         (stateExplanation?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">'+esc(stateExplanation)+'</span>':'')+
         (rawPending.length?'<span class="v9-raw-offers-notice" style="grid-column:1/-1;font-size:12px;line-height:1.4">Tarif incalculable · '+rawPending.length+' autre(s) offre(s) brute(s) conservée(s) pour ce PDC, sans montant simulé.</span>':'')+
@@ -1546,12 +1577,17 @@ return {buildIndex,keyFor,TAG};
     const bases=(station.offers||[]).filter(offer=>text(offer.id).startsWith('electra-direct-exact:')&&
       text(offer.kind)==='direct'&&text(offer.currency).toUpperCase()==='EUR'&&
       offer.metadata?.verified===true&&!offer.metadata?.tariffAmbiguous&&!offer.metadata?.incompletePricingReason);
-    if(bases.length!==1)return[]; // A station-level choice between tariffs has no EVSE attribution.
-    const base=bases[0],groups=base.pricing?.componentGroups;
+    // Two tariffs at one station: each one needs its own sockets, or its own kind of connector.
+    const apart=(a,b)=>['evseIds','connectorKinds'].some(key=>a[key]?.length&&b[key]?.length&&!a[key].some(value=>b[key].includes(value)));
+    return bases.filter(base=>bases.every(other=>other===base||apart(base,other))).flatMap(base=>electraPlusOffer(base,selected));
+  }
+  function electraPlusOffer(base,selected){
+    const list=pricing=>pricing?.type==='rules'?[pricing]:pricing?.componentGroups;
+    const groups=list(base.pricing);
     if(!Array.isArray(groups)||!groups.length)return[];
     return ELECTRA_PLUS_PLANS.filter(plan=>selected.includes(plan.id)).flatMap(plan=>{
       const pricing=JSON.parse(JSON.stringify(base.pricing));let energyRules=0;
-      for(const group of pricing.componentGroups){
+      for(const group of list(pricing)){
         if(!Array.isArray(group.rules)||!group.rules.length)return[];
         for(const rule of group.rules){
           const price=num(rule.pricePerKwh);
@@ -1597,21 +1633,107 @@ return {buildIndex,keyFor,TAG};
       // Never retain an alias that refers to a different PDC in this same
       // aggregate. Configuration identity is still available for existing
       // station/connector-scoped offers.
-      const allPdc=new Set(ids.flatMap(id=>[id,'irve-pdc:'+id]));
-      const shared=(evse.aliases||[]).map(text).filter(a=>!allPdc.has(a));
-      return [...groups.values()].map(group=>{
-        const local=new Set(group.flatMap(id=>[id,'irve-pdc:'+id]));
-        const aliases=[...new Set([...shared,originalId,...(evse.aliases||[]).map(text).filter(a=>local.has(a))])];
-        const out={...evse,id:originalId+':edirect:'+group[0],aliases,pdcIds:group,stalls:group.length};
-        // A grouped row's individual identity fields must not select a
-        // sibling after partitioning. The unchanged cfg alias covers the old
-        // configuration; each part keeps precisely its authoritative PDC IDs.
-        for(const key of ['evseId','officialEvseId','sourceEvseId','pdcId']){
-          if(allPdc.has(text(out[key]))&&!local.has(text(out[key])))delete out[key];
-        }
-        return out;
-      });
+      return pdcParts(evse,ids,[...groups.values()],originalId,':edirect:');
     });
+  }
+  function pdcParts(evse,ids,groups,originalId,mark){
+    const allPdc=new Set(ids.flatMap(id=>[id,'irve-pdc:'+id]));
+    const shared=(evse.aliases||[]).map(text).filter(a=>!allPdc.has(a));
+    return groups.map(group=>{
+      const local=new Set(group.flatMap(id=>[id,'irve-pdc:'+id]));
+      const aliases=[...new Set([...shared,originalId,...(evse.aliases||[]).map(text).filter(a=>local.has(a))])];
+      const out={...evse,id:originalId+mark+group[0],aliases,pdcIds:group,stalls:group.length};
+      // A grouped row's individual identity fields must not select a
+      // sibling after partitioning. The unchanged cfg alias covers the old
+      // configuration; each part keeps precisely its authoritative PDC IDs.
+      for(const key of ['evseId','officialEvseId','sourceEvseId','pdcId']){
+        if(allPdc.has(text(out[key]))&&!local.has(text(out[key])))delete out[key];
+      }
+      return out;
+    });
+  }
+
+  // A national row can hold several plugs, and a source can publish a price for each one.
+  // Separate the plugs when their own prices differ; otherwise the row stays whole.
+  function partitionPricedPdcGroups(evses,offerScopes){
+    if(!(evses||[]).some(evse=>evse.pdcIds?.length>1))return evses||[];
+    const scoped=offerScopes.filter(scope=>scope.evseIds.length);
+    if(scoped.length<2)return evses;
+    const priceKeys=new Map();
+    const priceKey=scope=>{
+      if(!priceKeys.has(scope))priceKeys.set(scope,[offerPriceCategory({...scope.offer,offerId:scope.id}),JSON.stringify([scope.offer.currency,scope.offer.pricing,scope.offer.metadata?.incompletePricingReason||null])]);
+      return priceKeys.get(scope);
+    };
+    return evses.flatMap(evse=>{
+      const ids=(evse.pdcIds||[]).map(text).filter(Boolean),originalId=text(evse.id||evse.evseId);
+      if(ids.length<2||new Set(ids).size!==ids.length||num(evse.stalls)!==ids.length||!originalId)return[evse];
+      const prices=new Map(ids.map(id=>[id,new Map()])),lanes=new Map();
+      for(const scope of scoped)for(const raw of scope.evseIds){
+        const id=raw.startsWith('irve-pdc:')?raw.slice(9):raw,own=prices.get(id);
+        if(!own)continue;
+        const [lane,price]=priceKey(scope);
+        if(!own.has(lane))own.set(lane,new Map());
+        const read=readingDay(scope.offer);
+        if(!(own.get(lane).get(price)>read))own.get(lane).set(price,read);
+        if(!lanes.has(lane))lanes.set(lane,new Set());lanes.get(lane).add(price);
+      }
+      const split=[...lanes].filter(([,values])=>values.size>1).map(([lane])=>lane);
+      if(!split.length)return[evse];
+      const groups=new Map();
+      for(const id of ids){
+        const key=JSON.stringify(split.map(lane=>[...(prices.get(id).get(lane)||[])].sort((a,b)=>a[1]===b[1]?a[0]<b[0]?-1:1:a[1]<b[1]?-1:1).map(([price])=>price)));
+        groups.set(key,[...(groups.get(key)||[]),id]);
+      }
+      return groups.size<2?[evse]:pdcParts(evse,ids,[...groups.values()],originalId,':pdc:');
+    });
+  }
+  // Day of the reading an offer comes from, when the source gives it.
+  const readingDay=offer=>{
+    const meta=offer?.metadata||{};
+    return [...(meta.fetchedAts||[]),meta.fetchedAt,meta.observedAt].map(value=>text(value).slice(0,10)).filter(day=>/^\d{4}-\d\d-\d\d$/u.test(day)).sort().pop()||'';
+  };
+  // One roaming source can hold several prices for one plug: one per socket (domestic, Type 2,
+  // CCS, CHAdeMO), or an older reading beside a newer one. Keep what applies to this socket:
+  // its type, then the published power closest to the registered one, then the latest reading.
+  const socketType=value=>{
+    const label=text(value).toUpperCase();
+    return /CHADEMO/u.test(label)?'CHADEMO':/CCS|COMBO/u.test(label)?'CCS':/\bEF\b|DOMESTIC|SCHUKO/u.test(label)?'EF':/TYPE 3|_T3/u.test(label)?'T3':/TYPE 2|_T2/u.test(label)?'T2':null;
+  };
+  const evseSocketLabel=evse=>text(evse?.label).replace(/^.*·\s*/u,'').replace(/\s*\d+(?:[.,]\d+)?\s*kW.*$/iu,'').trim();
+  function otherSocketOffers(scopes,evse,connector,kind,power){
+    const lanes=new Map(),dropped=[];
+    for(const scope of scopes){
+      if(!scope.evseIds.length)continue;
+      const lane=offerPriceCategory({...scope.offer,offerId:scope.id});
+      if(lane==='electroverse')lanes.set(lane,[...(lanes.get(lane)||[]),scope]);
+    }
+    const price=scope=>JSON.stringify([scope.offer.currency,scope.offer.pricing]);
+    const several=rows=>rows.length>1&&new Set(rows.map(price)).size>1;
+    for(const list of lanes.values()){
+      if(!several(list))continue;
+      const types=scope=>(scope.offer.metadata?.standards||[]).map(socketType).filter(Boolean);
+      const type=socketType(connector.plugName||connector.type||connector.plugType)||socketType(evseSocketLabel(evse));
+      const direct=value=>value==='CCS'||value==='CHADEMO';
+      let kept=list.filter(scope=>!types(scope).length||(type?types(scope).includes(type):types(scope).every(value=>direct(value)===(kind==='DC'))));
+      // A registered type the source does not name: at least never mix an AC price with a DC one.
+      if(!kept.length&&type)kept=list.filter(scope=>types(scope).every(value=>direct(value)===(kind==='DC')));
+      if(several(kept)){
+        const gap=scope=>Math.abs(num(scope.offer.metadata.powerKw)-power),known=kept.filter(scope=>num(scope.offer.metadata?.powerKw)>0);
+        const least=known.length?Math.min(...known.map(gap)):Infinity;
+        if(least<=power*.1)kept=kept.filter(scope=>!known.includes(scope)||gap(scope)<=least+1e-9);
+      }
+      if(several(kept)){
+        const days=new Map();
+        for(const scope of kept){const key=price(scope),day=readingDay(scope.offer);if(!(days.get(key)>day))days.set(key,day);}
+        const latest=[...days.values()].sort().pop();
+        if(![...days.values()].includes(''))kept=kept.filter(scope=>days.get(price(scope))===latest);
+      }
+      dropped.push(...list.filter(scope=>!kept.includes(scope)));
+      // A domestic socket never delivers the power registered for the whole plug.
+      const powers=type==='EF'?kept.map(scope=>num(scope.offer.metadata?.powerKw)).filter(value=>value>0&&value<power):[];
+      if(powers.length&&powers.length===kept.length)dropped.socketPowerKw=Math.max(...powers);
+    }
+    return dropped;
   }
 
   function guardElectraDirectPdcCoverage(offers,evses){
@@ -1802,13 +1924,14 @@ return {buildIndex,keyFor,TAG};
     for(const row of rows||[]){
       const station={...row.station,evses:partitionElectraDirectPdcGroups(row.station),sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
       const offerScopes=(station.offers||[]).map(preparedOfferScope);
+      station.evses=partitionPricedPdcGroups(station.evses,offerScopes);
       for(const [evseIndex,evse] of (station.evses||[]).entries()){
         const evseKey=text(evse.id||evse.evseId)||'evse-'+evseIndex;
         const evseTokens=new Set([evseKey,text(evse.evseId),...(evse.aliases||[]).map(text),...(evse.pdcIds||[]).map(text)].filter(Boolean));
         const evseScope=[...evseTokens];
         if(!(evse.connectors||[]).length)unknownEvses.set(evseIndex,[]);
         for(const [connectorIndex,raw] of (evse.connectors||[]).entries()){
-        const power=num(raw.powerKw??raw.power??evse.powerKw);
+        let power=num(raw.powerKw??raw.power??evse.powerKw);
         if(power==null||power<=0){
           const previous=unknownEvses.get(evseIndex)||[];previous.push(raw);unknownEvses.set(evseIndex,previous);
           if(raw.id||raw.connectorId)unknownConnectorIds.add(text(raw.id||raw.connectorId));
@@ -1816,10 +1939,14 @@ return {buildIndex,keyFor,TAG};
         }
         const connector={...raw,powerKw:power},kind=connectorKind(connector),connectorId=text(connector.id||connector.connectorId)||null,plug=text(connector.plugName||connector.type||connector.plugType)||null;
         const connectorTokens=new Set(connectorId?[connectorId]:[]);
-        const matching=offerScopes.filter(scope=>scopeMatches(scope,evseTokens,connectorTokens)&&
-          sessionEngine.offerMatchesChargingKind(scope.offer,kind,power,plug,connectorId,evseScope)).map(scope=>scope.id).sort();
+        const applicable=offerScopes.filter(scope=>scopeMatches(scope,evseTokens,connectorTokens)&&
+          sessionEngine.offerMatchesChargingKind(scope.offer,kind,power,plug,connectorId,evseScope));
+        const others=otherSocketOffers(applicable,evse,connector,kind,power);
+        if(others.socketPowerKw)power=connector.powerKw=others.socketPowerKw;
+        const matching=applicable.filter(scope=>!others.includes(scope)).map(scope=>scope.id).sort();
         const key=[kind,floorPower(power),matching.join(',')].join('|');
-        const group=groups.get(key)||{kind,powerKw:floorPower(power),offerIds:matching,evseConnectors:new Map(),evseKeys:new Set(),evseTokens:new Set(),connectorIds:new Set()};
+        const group=groups.get(key)||{kind,powerKw:floorPower(power),offerIds:matching,evseConnectors:new Map(),evseKeys:new Set(),evseTokens:new Set(),connectorIds:new Set(),otherSockets:new Set()};
+        others.forEach(scope=>group.otherSockets.add(scope));
         const connectors=group.evseConnectors.get(evseIndex)||[];
         connectors.push({connectorIndex,connector});group.evseConnectors.set(evseIndex,connectors);group.evseKeys.add(evseKey);
         evseTokens.forEach(id=>group.evseTokens.add(id));connectorTokens.forEach(id=>group.connectorIds.add(id));groups.set(key,group);
@@ -1831,7 +1958,7 @@ return {buildIndex,keyFor,TAG};
           const original=station.evses[evseIndex];
           evses.push({...original,connectors:connectors.map(item=>item.connector)});
         }
-        const scopedOffers=offerScopes.filter(scope=>scopeMatches(scope,group.evseTokens,group.connectorIds)).map(scope=>scope.offer);
+        const scopedOffers=offerScopes.filter(scope=>!group.otherSockets.has(scope)&&scopeMatches(scope,group.evseTokens,group.connectorIds)).map(scope=>scope.offer);
         const guardedOffers=guardElectraDirectPdcCoverage(guardUnverifiedPowerOffers(station,group.kind,group.powerKw,scopedOffers),evses);
         const unparsedOffers=(station.unparsedOffers||[]).filter(offer=>group.evseKeys.has(text(offer.scope?.evseId))&&
           (offer.scope?.connectorId==null||group.connectorIds.has(text(offer.scope.connectorId))));
@@ -2057,6 +2184,105 @@ return {buildIndex,keyFor,TAG};
     }
     return {old:members.old.id,current:members.current.id};
   }
+  // One physical site is often split into one source record per charge point.
+  // Same operator, same access, same postal address and same place: one card.
+  // Proximity alone never groups; tariffs stay on each original record.
+  const siteWords=value=>text(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/ß/gu,'ss')
+    .replace(/strasse\b|str\b\.?/gu,'str').replace(/\b(?:avenue|avda?)\b/gu,'av').replace(/\b(?:boulevard|blvd)\b/gu,'bd').replace(/\bwy\b/gu,'way')
+    .replace(/\b\d{5}\b/gu,' ').match(/\d+|\p{L}+/gu)||[];
+  function siteFacts(station){
+    const access=station.access||{},country=text(station.countryCode);
+    // A British or Dutch postcode is not a street number.
+    const address=country==='GB'?text(station.address).replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/giu,' '):
+      country==='NL'?text(station.address).replace(/\b\d{4}\s?[A-Z]{2}\b/giu,' '):text(station.address);
+    const all=siteWords(address),numbers=all.filter(word=>/^\d/u.test(word)),name=siteWords(station.name),label=name.join(' ')+' '+all.join(' ');
+    return{id:text(station.id),name,latitude:num(station.latitude),longitude:num(station.longitude),
+      words:new Set(all.filter(word=>!/^\d/u.test(word)&&!/^(?:france|deutschland|germany|italia|italy|nederland|netherlands)$/u.test(word))),
+      place:name.filter(word=>word.length>2&&!/^\d/u.test(word)&&!siteWords(station.physicalOperator?.name).includes(word)&&!/^(?:gmbh|sas|srl|spa|the|station|borne|bornes|parking)$/u.test(word)),
+      street:siteWords(address.split(',')[0]).join(''),numbers:numbers.sort().join(' '),civic:numbers.some(word=>word.length<4),
+      motorway:/\b(?:autobahn|bab|raststatte|rastplatz|rasthof|autostrada|autoroute|autopista|autovia|motorway|services|snelweg|verzorgingsplaats)\b|\baire d/u.test(label)||
+        /\b(?:a|ap|m)\W?\d{1,3}\b/iu.test(address),
+      side:[...new Set(label.match(/\b(?:nord|sud|est|ouest|ost|west|ovest|norte|sur|este|oeste|north|south|east|noord|zuid|oost|northbound|southbound|eastbound|westbound)\b/gu)||[])].sort().join(' '),
+      code:siteAccess(station),
+      access:[siteAccess(station),access.kind||'',access.parkingType||'',
+        JSON.stringify([access.parkingRestrictions||null,access.days||access.hours||access.schedule||null])].join('|')};
+  }
+  function samePhysicalSite(a,b){
+    const metres=Math.hypot((a.latitude-b.latitude)*111320,(a.longitude-b.longitude)*111320*Math.cos(a.latitude*Math.PI/180));
+    if(metres>100)return false;
+    // At one exact point, records that only word access differently are one stop.
+    if(a.access!==b.access&&(metres>1||a.code!==b.code&&[a.code,b.code].some(code=>['pmr','check','industrial','restricted','reviewed'].includes(code))))return false;
+    // The two sides of a motorway are two stops, even a few metres apart.
+    if(a.side!==b.side&&(a.motorway||b.motorway||metres>30)||(a.motorway||b.motorway)&&metres>20)return false;
+    if(metres<=1&&a.street.length>5&&a.street===b.street&&a.numbers===b.numbers)return true;
+    if(metres<=1&&a.place.length&&b.place.length){
+      // Same place name at one point, address written in two ways.
+      const [few,many]=a.place.length<=b.place.length?[a.place,b.place]:[b.place,a.place];
+      if(few.every(word=>many.includes(word))&&[...a.words].filter(word=>word.length>2&&b.words.has(word)).length>1)return true;
+    }
+    if(!a.words.size||!b.words.size)return metres<=1&&!a.words.size&&!b.words.size&&a.numbers===b.numbers&&a.name.length>0&&a.name.join(' ')===b.name.join(' ');
+    const [small,large]=a.words.size<=b.words.size?[a.words,b.words]:[b.words,a.words];
+    // "4 rue X, Paris" and "4 rue X" agree; another street or town does not.
+    if(small.size!==large.size&&small.size<2||[...small].some(word=>!large.has(word)))return false;
+    if(a.numbers===b.numbers&&(metres<=1||a.civic&&b.civic))return true;
+    // Plots of one street registered at one exact point.
+    if(a.numbers!==b.numbers)return metres<=1&&small.size===large.size&&[a,b].every(x=>!/\d{5}/u.test(x.numbers));
+    // No street number: adjacent posts only, unless their own names carry different numbers of that street.
+    if(metres>30||small.size<2)return false;
+    const own=x=>x.name.length>1&&(/^\d/u.test(x.name[0])||x.name.some(word=>word.length>3&&x.words.has(word)))?x.name.filter(word=>/^\d/u.test(word)).join(' '):'';
+    return own(a)===own(b);
+  }
+  // Public name of a grouped card when each record names its own post.
+  function sharedSiteName(stations){
+    const names=[...new Set(stations.map(stationDisplayName))];
+    if(names.length===1)return null;
+    const split=names.map(name=>name.split(/\s+/u));let shared=split[0];
+    for(const words of split){let i=0;while(i<shared.length&&i<words.length&&shared[i]===words[i])i++;shared=shared.slice(0,i);}
+    const generic=/^(?:via|viale|strada|piazza|corso|rue|avenue|calle|carrer|auf|und|and|the|des|les|del|della|station|borne|bornes|rangee|zone|laadpaal|paal|wallbox|connector|parking|parkplatz)$/u;
+    while(shared.length&&(!/\p{L}{3}/u.test(shared.at(-1))||siteWords(shared.at(-1)).every(word=>word.length<3||generic.test(word))))shared=shared.slice(0,-1);
+    const prefix=shared.join(' ').replace(/[\s\-–(/|:,]+$/u,''),known=new Set(siteWords(stations[0].physicalOperator?.name));
+    const place=siteWords(prefix).filter(word=>/^\p{L}{3,}$/u.test(word)&&!generic.test(word)&&!known.has(word));
+    if(!prefix.includes(' · ')&&place.length&&(place.length>1||/\s/u.test(prefix)))return prefix;
+    const complete=names.filter(name=>{const own=new Set(siteWords(name));return names.every(other=>siteWords(other).every(word=>own.has(word)));});
+    if(complete.length)return complete[0];
+    const operator=cleanStationLabel(stations[0].physicalOperator?.name),street=cleanStationLabel(stations[0].address).split(',')[0].trim();
+    return operator&&street?operator+' · '+street:null;
+  }
+  // stations: every record of the search. baseKey: the key each already has.
+  function physicalSiteGroups(stations,baseKey){
+    const parent=new Map(),members=new Map(),cells=new Map(),sites=new Map(),bases=new Map();
+    const root=id=>{while(parent.get(id)!==id){parent.set(id,parent.get(parent.get(id)));id=parent.get(id);}return id;};
+    for(const station of stations||[]){
+      const id=text(station?.id),key=text(baseKey?.(station)||id),latitude=num(station?.latitude),longitude=num(station?.longitude);
+      const operator=text(station?.physicalOperator?.name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+      if(!id||!operator||latitude==null||longitude==null||!latitude&&!longitude||isTeslaStation(station)||
+        parent.has(id)||key.startsWith('FR|site:')||key.startsWith('NL|reviewed-local-pdc:'))continue;
+      const member={id,station,key,x:Math.floor(latitude/.001),y:Math.floor(longitude/.002),bucket:text(station.countryCode)+'|'+operator};
+      parent.set(id,id);members.set(id,member);
+      if(bases.has(key))parent.set(root(id),root(bases.get(key)));else bases.set(key,id);
+      const cell=member.bucket+'|'+member.x+'|'+member.y;
+      if(!cells.has(cell))cells.set(cell,[]);cells.get(cell).push(member);
+    }
+    const facts=member=>member.facts||=siteFacts(member.station);
+    for(const member of members.values())for(let dx=-1;dx<2;dx++)for(let dy=-1;dy<2;dy++)
+      for(const other of cells.get(member.bucket+'|'+(member.x+dx)+'|'+(member.y+dy))||[])
+        if(other.id<member.id&&root(other.id)!==root(member.id)&&samePhysicalSite(facts(member),facts(other)))parent.set(root(member.id),root(other.id));
+    const grouped=new Map();
+    for(const [id,member] of members){const r=root(id);if(!grouped.has(r))grouped.set(r,[]);grouped.get(r).push(member);}
+    for(const group of grouped.values()){
+      if(group.length<2||new Set(group.map(member=>member.key)).size<2)continue;
+      const ids=group.map(member=>member.id).sort(),name=sharedSiteName(group.map(member=>member.station));
+      const mixed=new Set(group.map(member=>siteAccess(member.station))).size>1;
+      for(const id of ids)sites.set(id,{key:SITE_TAG+text(group[0].station.countryCode)+'|'+ids[0],name,mixed});
+    }
+    return sites;
+  }
+  const SITE_TAG='SITE|';
+  const officialPdcId=id=>/^[A-Z]{2}[\s*.-]?[A-Z0-9]{3}[\s*.-]?E[A-Z0-9\s*.-]{3,}$/iu.test(text(id));
+  function inPhysicalSite(row,sites){
+    const site=sites?.get(text(row.station?.id));
+    return site?{...row,station:{...row.station,siteGroupKey:site.key,...(site.name?{siteName:site.name}:{}),...(site.mixed?{siteAccessMixed:true}:{})}}:row;
+  }
   function venissieuxPdc(entry){
     const p=text(entry.id);
     // Only the ten audited pairs share a display key. Offers still evaluate
@@ -2076,13 +2302,14 @@ return {buildIndex,keyFor,TAG};
       // A missing identifier must never merge two stations by name or location.
       const isVenissieux=venissieux&&[venissieux.old,venissieux.current].includes(id);
       const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(station);
-      const key=!summaryOnly&&site?'FR|site:'+site.key:!summaryOnly&&station.sharedSiteKey?station.sharedSiteKey:id?text(station.countryCode)+'|'+id:'unidentified:'+index;
+      const key=!summaryOnly&&site?'FR|site:'+site.key:!summaryOnly&&station.siteGroupKey?station.siteGroupKey:!summaryOnly&&station.sharedSiteKey?station.sharedSiteKey:id?text(station.countryCode)+'|'+id:'unidentified:'+index;
       const scopedDisplayPdc=key.startsWith('NL|reviewed-local-pdc:');
       const scopedFrancePdc=key.startsWith(franceProof.TAG);
-      const configKey=evse=>scopedFrancePdc?
+      const scopedSite=key.startsWith(SITE_TAG);
+      const configKey=evse=>scopedSite?JSON.stringify([evse.siteStationId||id,text(evse.id||evse.evseId),[...(evse.pdcIds||[])].sort()]):scopedFrancePdc?
         JSON.stringify([text(evse.id||evse.evseId),[...(evse.pdcIds||[])].sort()]):text(evse.id||evse.evseId);
       let card=cards.get(key);
-      if(!card){card={station,stationKey:key,zoneIds:new Set(),variants:[],powerGroups:[],pdcIds:new Set(),bestChoice:null,rankingChoices:[],
+      if(!card){card={station:scopedSite?{...station,evses:(station.evses||[]).map(evse=>({...evse,siteStationId:id}))}:station,stationKey:key,zoneIds:new Set(),variants:[],powerGroups:[],pdcIds:new Set(),bestChoice:null,rankingChoices:[],
         evaluation:null,total:null,costPerKm:null,score:row.score,route:row.route,
         distanceKm:row.distanceKm,distanceEstimated:row.distanceEstimated,...(isVenissieux?{venissieux}:{})};cards.set(key,card);}
       // Keep the station-wide view independent from the selected cheapest PDC.
@@ -2095,7 +2322,7 @@ return {buildIndex,keyFor,TAG};
         if(!card.zoneIds.has(id))card.station={...card.station,evses:[...(card.station.evses||[]),...(station.evses||[])]};
       }else if(!summaryOnly&&card.variants.length){
         const evses=new Map((card.station.evses||[]).map(evse=>[configKey(evse),evse]));
-        for(const evse of station.evses||[]){
+        for(const evse of scopedSite?(station.evses||[]).map(evse=>({...evse,siteStationId:id})):station.evses||[]){
           const id=configKey(evse);
           if(!evses.has(id)){evses.set(id,evse);continue;}
           const previous=evses.get(id);
@@ -2121,7 +2348,7 @@ return {buildIndex,keyFor,TAG};
       const sharedRanking=summaryOnly&&station.evses?.length>0&&
         !(station.offers||[]).some(offer=>offer.metadata?.tariffAmbiguous)&&
         !rankable.some(lane=>grouped.get(lane).some(item=>item.congestion?.available));
-      const entries=sharedRanking?[{evses:station.evses}]:pdcEntries(row).map(entry=>scopedDisplayPdc?
+      const entries=sharedRanking?[{evses:station.evses}]:pdcEntries(row).map(entry=>scopedDisplayPdc||scopedSite&&!officialPdcId(entry.id)?
         {...entry,id:JSON.stringify([id,entry.id])}:isVenissieux?venissieuxPdc(entry):displayPdcForSite(entry,site));
       let group;
       if(!summaryOnly){
@@ -2210,7 +2437,12 @@ return {buildIndex,keyFor,TAG};
         return 'Prix calculé · '+displayAmount(states[0].item,fxRates)+(states[0].subscribed?' · avec abonnement':'')+note;
       }
     }
-    if(states.every(state=>state.status==='ambiguous'||state.status==='unresolved'))return'Tarif incalculable';
+    if(states.every(state=>state.status==='ambiguous'||state.status==='unresolved')){
+      // The charge itself has a price: only what the operator asks after it is unknown.
+      const bases=states.map(state=>(state.offers||[]).map(offer=>offer.postChargeScenario)).flat();
+      const known=bases.length&&bases.every(Boolean)?new Set(bases.map(base=>formatCurrencyAmount(chargeOnly(base),base.currency))):null;
+      return known?.size===1?[...known][0]+' hors frais après charge':known?'Total à confirmer':'Tarif incalculable';
+    }
     return'Tarifs selon PDC · voir détails';
   }
   function evseIdentityLabels(evses){
@@ -2224,12 +2456,18 @@ return {buildIndex,keyFor,TAG};
       internal.length?'Clé interne : '+internal.join(', '):null].filter(Boolean).join(' · ')||
       'Identifiant EVSE non fourni';
   }
+  // Lowest charge whose only unknown part is what the operator asks once the car stays plugged in.
+  function chargeOnlyLabel(rows){
+    const known=rows.flatMap(row=>row.evaluation?.incomplete||[]).map(item=>item.postChargeScenario).filter(base=>base&&Number.isFinite(base.base));
+    if(!known.length||new Set(known.map(base=>base.currency)).size!==1)return null;
+    return 'Dès '+formatCurrencyAmount(Math.min(...known.map(chargeOnly)),known[0].currency)+' hors frais après charge';
+  }
   function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
     const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
-        [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?'Tarif incalculable':'Prix non disponible';
+        [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?chargeOnlyLabel(card.variants)||'Tarif incalculable':'Prix non disponible';
     const locked=!!area?.query?.session?.disconnectAt||!!area?.hasEndTime;
     const keys=locked?[]:congestionKeys(card,subs);
     const toggle=keys.length?'<label style="display:inline-flex;align-items:center;gap:7px;min-height:36px;font-size:13px;cursor:pointer">'+
@@ -2256,11 +2494,12 @@ return {buildIndex,keyFor,TAG};
         const tariffs=variants.map(({row,pdc})=>{
           const scoped={...row.station,evses:pdc.evses};
           const plug=[...new Set(pdc.evses.flatMap(evse=>(evse.connectors||[]).map(connector=>
-            text(connector.plugName||connector.type||connector.standard||connector.plugType||connector.kind))))].filter(Boolean).join(' / ');
+            text(connector.plugName||connector.type||connector.standard||connector.plugType||({EF:'Prise domestique'}[evseSocketLabel(evse)])||evseSocketLabel(evse)||connector.kind))))].filter(Boolean).join(' / ');
           return(variants.length>1?'<div class="small" style="margin-top:8px">Prise : '+esc(plug||group.kind)+'</div>':'')+
             renderTariffs(row.evaluation,scoped,fx,subs,locked,include);
         }).join('');
         return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':group.kind+' '+group.powerKw+' kW'))+'</summary>'+
+          (variants[0].row.station.siteName&&text(variants[0].row.station.name)?'<div class="small">Borne : '+esc(cleanStationLabel(variants[0].row.station.name))+'</div>':'')+
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
           tariffs+'</details>';
       }).join('');
@@ -2273,7 +2512,7 @@ return {buildIndex,keyFor,TAG};
       '<div class="small" style="color:#9fa9b5">Base source : '+esc(stationBaseSource(station))+
       (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+
       (zoneIds.length>1?'<div class="small">'+zoneIds.length+' fiches source regroupées · positions d’origine conservées</div>':'')+
-      '<div class="small v9-site-access">'+esc(accessNotes[siteAccess(station)])+'</div>'+
+      '<div class="small v9-site-access">'+esc(accessNotes[station.siteAccessMixed?'mixed':siteAccess(station)])+'</div>'+
       renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+
       '<div class="v9-station-best"><b>Meilleure option du scénario</b> · '+esc(bestLabel)+'</div>'+powerHtml+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Durée de charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
@@ -2461,8 +2700,12 @@ return {buildIndex,keyFor,TAG};
             await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();
           }
         }
-        const suppressed=reviewedCatalogueSites(reviewedRows);
-        return{prepared,held,summaries:summaries.filter(row=>!suppressed.has(row.station.id)),venissieux:venissieuxPair(venissieuxRows),inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
+        const suppressed=reviewedCatalogueSites(reviewedRows),kept=summaries.filter(row=>!suppressed.has(row.station.id)),venissieux=venissieuxPair(venissieuxRows);
+        const sites=physicalSiteGroups(kept.map(row=>row.station),station=>{
+          const site=venissieux&&[venissieux.old,venissieux.current].includes(station.id)?venissieuxSite:reviewedPhysicalSite(station);
+          return site?'FR|site:'+site.key:station.sharedSiteKey||station.id;
+        });
+        return{prepared,held,sites,summaries:kept,venissieux,inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
       })();
       cached={key,pending,transport};searchRankingCache.set(engine,cached);
       pending.catch(()=>{if(searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);});
@@ -2479,26 +2722,26 @@ return {buildIndex,keyFor,TAG};
         const v=calculated.venissieux;
         const isVenissieux=v&&[v.old,v.current].includes(id);
         const site=isVenissieux?venissieuxSite:reviewedPhysicalSite(row.station);
-        const key=site?'FR|site:'+site.key:row.station.sharedSiteKey||id;
+        const key=site?'FR|site:'+site.key:calculated.sites.get(text(id))?.key||row.station.sharedSiteKey||id;
         const previous=sites.get(key);
         if(previous){
           previous.stationIds.push(id);
           if(isVenissieux&&id===v.current)previous.station=row.station;
           continue;
         }
-        const entry={...row,stationIds:[id]};
+        const entry={...inPhysicalSite(row,calculated.sites),stationIds:[id]};
         sites.set(key,entry);ranked.push(entry);
       }
       const ranks=new Map(ranked.map((row,index)=>[row.station.id,index]));
       calculated.order={mode:rankingMode,include,ranked,count:calculated.count,
-        inventory:calculated.inventory.filter(st=>ranks.has(st.id)).map(st=>({...st,page:Math.floor(ranks.get(st.id)/160)}))};
+        inventory:calculated.inventory.filter(st=>ranks.has(st.id)).map(st=>({...inPhysicalSite({station:st},calculated.sites).station,page:Math.floor(ranks.get(st.id)/160)}))};
     }
     orderResults();
     const snapshot=calculated.order,selectedRows=snapshot.ranked.slice(query.stationOffset,query.stationOffset+160);
     const stationIds=selectedRows.flatMap(row=>row.stationIds);
     const area=calculated.prepared?await calculated.prepared.page(stationIds,query.stationOffset):
       await engine.queryArea({...query,stationIds,omitMapInventory:true});
-    const byId=new Map((await evaluateRows(rowsFromArea(area,origin),area)).flatMap(row=>
+    const byId=new Map((await evaluateRows(rowsFromArea(area,origin).map(row=>inPhysicalSite(row,calculated.sites)),area)).flatMap(row=>
       (row.zoneIds?.length?row.zoneIds:[row.station.id]).map(id=>[id,row])));
     const rows=selectedRows.flatMap(row=>{
       const v=calculated.venissieux;
@@ -2587,7 +2830,7 @@ return {buildIndex,keyFor,TAG};
       '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ ou utilise « Position actuelle », puis règle le niveau de batterie, l’objectif et le profil de calcul. Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
       '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla uniquement » limite la recherche au réseau Tesla. « Choisir des réseaux » permet de rechercher puis de cocher les réseaux à inclure. « Tous les réseaux » efface cette sélection.</p>'+
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement. Appuie sur « Simuler » pour afficher les résultats.</p>'+
-      '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
+      '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable; « hors frais après charge » donne le prix de la recharge seule quand l’opérateur facture le temps branché ensuite sans publier son montant, et ce prix n’entre pas dans le classement. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
       '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande.</p>'+
       '<h3>6. Fraîcheur des données</h3><p>En bas de page, consulte la date d’extraction et les limites signalées pour les sources de la version utilisée.</p>'+
       '<p class="small">Les états de disponibilité en temps réel ne sont pas utilisés. Les tarifs non validés ou non comparables restent signalés comme indisponibles.</p></div>';
@@ -2618,7 +2861,7 @@ return {buildIndex,keyFor,TAG};
     panel.innerHTML='<div class="card"><h2>Parcours de validation TCC V9</h2>'+
       '<ol><li>Recherche une station ou utilise ta position, puis ouvre sa fiche sur la carte.</li>'+
       '<li>Vérifie les EVSE, les prises et les puissances AC/DC regroupées.</li>'+
-      '<li>Compare Direct, Electra et Electroverse. « Tarif incalculable » indique une offre sans calcul fiable.</li>'+
+      '<li>Compare Direct, Electra et Electroverse. « Tarif incalculable » indique une offre sans calcul fiable ; « hors frais après charge », le prix de la recharge seule quand les frais suivants ne sont pas publiés.</li>'+
       '<li>Règle batterie, objectif, consommation et puissance du véhicule ; vérifie coût, durée et coût/km lorsqu’ils sont calculables.</li>'+
       '<li>Essaie les filtres, abonnements et la vue mobile.</li></ol>'+
       '<label for="v9FeedbackText">Une anomalie ? Décris la station, le tarif ou le calcul observé.</label>'+
@@ -3158,6 +3401,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,sharedLocationKey,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,sharedLocationKey,physicalSiteGroups,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

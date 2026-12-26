@@ -51,6 +51,16 @@ DOC = {"schemaVersion": 1, "country": "FR", "generatedAt": AT, "locations": PLAC
 
 
 class Electra(unittest.TestCase):
+    def test_congestion_fee_names_the_fast_tariff(self):
+        slow, fast = tariff("slow", .49), tariff("fast", .64, ("CONGESTION_TIME", .4, {}))
+        kinds, profiles = {}, {("AC", 22.0), ("DC", 150.0)}
+        got = s.attribute(place("own", 44.1, [], slow, fast, plugs=BOTH, cpo="Electra"), profiles, kinds)
+        self.assertEqual({p: (t["chargeTariffId"], why) for p, (t, why) in got.items()},
+                         {p: ("fast" if p[0] == "DC" else "slow", "congestion_fee_on_fast_chargers_only") for p in profiles})
+        for tariffs, cpo in (((slow, fast), "Reveo"), ((tariff("a", .49), tariff("b", .64)), "Electra")):  # another operator, or no fee to tell them apart
+            other = s.attribute(place("own", 44.1, [], *tariffs, plugs=BOTH, cpo=cpo), profiles, kinds)
+            self.assertNotIn("congestion_fee_on_fast_chargers_only", [why for _, why in other.values()])
+
     def build(self, **more):
         places, dates = s.merge([({**DOC, **more}, None)])
         made, residual, summary = s.compile_electra(places, dates, ROWS, SERVED)
