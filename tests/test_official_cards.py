@@ -140,6 +140,20 @@ class Cards(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "A2A"):
             fee(application="weekdays")
 
+    def test_points_alike_share_the_national_price(self):
+        slow = lambda n: it(f"AM2*E{n}", "A2A e-moving", None, {"type": "kwh", "pricePerKwh": .65}, metadata={"occupancyPolicy": {}})
+        fast = lambda n, price=.72: it(f"A2M*E{n}", "A2A e-moving", None, {"type": "kwh", "pricePerKwh": price})
+        site = lambda *points: ["s", "", "", 45, 9, "A2A", 1, [], [[e, "", kind, kw, 1, [], []] for e, kind, kw in points]]
+        doc = {"directOffers": [slow(n) for n in range(30)] + [fast(n) for n in range(100, 130)] + [fast(200), fast(201, .9)], "subscriptionOffers": [], "emspOffers": []}
+        static = [site(*((f"IT*AM2*E{n}", "AC", 7) for n in range(31)), *((f"IT*A2M*E{n}", "DC", 50) for n in range(100, 131)), *((f"IT*A2M*E{n}", "DC", 150) for n in (200, 201, 202)),
+                       ("IT*A2M*E300", "AC", 22.144), ("IT*XXX*E1", "DC", 50))]
+        self.assertEqual(c.alike(doc, static), 3)
+        made = {o["evseIds"][0]: o["pricing"] for o in doc["directOffers"] if o["id"].startswith(c.ALIKE)}
+        self.assertEqual(made, {"IT*AM2*E30": {"type": "kwh", "pricePerKwh": .65}, "IT*A2M*E130": {"type": "kwh", "pricePerKwh": .72},
+                                "IT*A2M*E300": {"type": "kwh", "pricePerKwh": .65, "postChargeFeeUnknown": True}})
+        again = copy.deepcopy(doc)
+        self.assertEqual((c.alike(again, static), again), (3, doc))
+
     def test_register_selection(self):
         place = lambda operator, kind, kw, *evses: ["i", "n", "a", 1, 2, operator, 1, [], [["g", "s", kind, kw, len(evses), [], list(evses)]]]
         rows = [place("Free To X S.p.A.", "DC", 300, "B", "A"), place("Free To X S.p.A.", "DC", 150, "C"), place("Free To X S.p.A.", "AC", 300, "D"), place("Other", "DC", 300, "E")]
