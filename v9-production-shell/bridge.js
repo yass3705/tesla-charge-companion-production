@@ -2294,7 +2294,9 @@ return {buildIndex,keyFor,TAG};
     // Plots of one street registered at one exact point.
     if(a.numbers!==b.numbers)return metres<=1&&small.size===large.size&&[a,b].every(x=>!/\d{5}/u.test(x.numbers));
     // No street number: adjacent posts only, unless their own names carry different numbers of that street.
-    if(metres>30||small.size<2)return false;
+    // Further away, only one name and one street address, word for word.
+    if(metres>30)return small.size>2&&small.size===large.size&&a.name.length>1&&a.name.join(' ')===b.name.join(' ')&&a.street.length>5&&a.street===b.street;
+    if(small.size<2)return false;
     const own=x=>x.name.length>1&&(/^\d/u.test(x.name[0])||x.name.some(word=>word.length>3&&x.words.has(word)))?x.name.filter(word=>/^\d/u.test(word)).join(' '):'';
     return own(a)===own(b);
   }
@@ -2476,7 +2478,9 @@ return {buildIndex,keyFor,TAG};
           if(total==null)continue;
           const costPerKm=num(effective.costPerRecoveredKm);
           card.rankingChoices.push(summaryOnly?{costPerKm,score:row.score}:{row,pdc,lane,total,costPerKm,score:row.score});
-          if(!card.bestChoice||total<card.bestChoice.total){
+          // At the same price, the best option is the quickest one.
+          const gap=card.bestChoice?total-card.bestChoice.total:-1,minutes=choice=>num(choice?.plan?.chargingMinutes)??Infinity;
+          if(gap<-1e-6||Math.abs(gap)<=1e-6&&minutes(row)<minutes(card.bestChoice.row)){
             card.bestChoice={row,pdc,station:scoped,item:effective,lane,total};
             card.evaluation={...row.evaluation,best:effective};
             card.total=total;card.costPerKm=costPerKm;

@@ -61,6 +61,18 @@ test('distance limits: 100 m with a street number, 30 m without', () => {
   assert.equal(pair('Streathbourne Road, Wandsworth, SW17 8QZ', 25, ['48 Streathbourne Road', '33 Streathbourne Road'], 'GB'), 2);
 });
 
+test('Rome: one name and one street address without a number, 44 m apart, is one card', () => {
+  const it = { countryCode: 'IT', access: {} }, name = 'ENEL X WAY ITALIA SRL – Via del Melone incrocio Largo del Teatro', street = 'Via del Melone incrocio Largo del Teatro, Roma';
+  const post = (metres, n = name, address = street, more = {}) => st(n, address, 41.897098 + metresNorth(metres), 12.474469, 'ENEL X WAY ITALIA SRL', { ...it, ...more });
+  assert.equal(cards([post(44), post(44), post(0)]), 1);
+  assert.equal(cards([post(130), post(0)]), 2, 'too far');
+  assert.equal(cards([post(44, 'ENEL X WAY ITALIA SRL – Largo del Teatro'), post(0)]), 2, 'another name');
+  assert.equal(cards([post(44, name, 'Via del Melone, Roma'), post(0)]), 2, 'another address');
+  assert.equal(cards([post(44, name, street, { access: { siteAccess: 'restricted' } }), post(0)]), 2, 'another access');
+  assert.equal(cards([post(44, 'EWIVA – A 35', 'A 35, Caravaggio'), post(0, 'EWIVA – A 35', 'A 35, Caravaggio')]), 2, 'motorway');
+  assert.equal(cards([post(44, 'ENEL – PARIOLI', 'PARIOLI, Roma'), post(0, 'ENEL – PARIOLI', 'PARIOLI, Roma')]), 2, 'a district is not a street');
+});
+
 test('a different access wording at one point is shown as mixed, other limits stay separate', () => {
   const a = st('IONITY Boismandé Ouest', 'Aire de Boismandé Ouest, A20 - 87160 Saint-Sulpice', 46.2, 1.4, 'IONITY');
   const b = st('IONITY GmbH IONITY Boismandé Ouest', 'A20 Aire de Boismandé Ouest, 87160 Saint-Sulpice', 46.2, 1.4, 'IONITY', { access: { ...always, siteAccess: 'conditional' } });
@@ -104,6 +116,10 @@ test('the card keeps every charge point and each record keeps its own offers', (
   assert.equal(result[0].zoneIds.length, 4);
   assert.equal(result[0].total, 6, 'the best price is the cheapest record of the site');
   assert.equal(result[0].bestChoice.station.id, list[3].id);
+  // Same price on every record: the quickest charge is the best option, whatever the order.
+  const timed = minutes => list.map((x, i) => ({ ...inPhysicalSite(row(x, 9), sites), plan: { chargingMinutes: minutes[i] } }));
+  for (const [minutes, best] of [[[1281, 300, null, 900], 1], [[300, 1281, 900, null], 0], [[null, null, null, null], 0]])
+    assert.equal(stationCards(timed(minutes))[0].bestChoice.station.id, list[best].id);
   const html = renderStationCard(result[0], 0, {});
   assert.match(html, /4 fiches source regroupées/u);
   assert.match(html, /Borne : Lobau B/u);
