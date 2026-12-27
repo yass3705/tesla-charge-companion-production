@@ -585,6 +585,11 @@ try{
   assert.ok(await page.locator('#v9MapZones .v9-map-marker').filter({hasText:/\d+,\d{2} CHF/}).count()>0,
     'Swiss map markers must show the simulated session total in CHF');
   { // Two fingers spread over the real page's map: it zooms in, and the page itself does not.
+    // The page glides to the map: measure once it has stopped, with the whole map and its switch uncovered.
+    await page.waitForFunction(()=>{const y=scrollY,still=window.lastY===y;window.lastY=y;return still;},null,{polling:200,timeout:10000});
+    const view=await page.evaluate(()=>{const seen=node=>{const r=node.getBoundingClientRect();return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},r=document.querySelector('.v9-real-map').getBoundingClientRect();
+      return{list:seen(document.querySelector('.v9-view-list')),expand:seen(document.querySelector('.v9-map-expand')),top:r.top>=0,bottom:r.bottom<=innerHeight};});
+    assert.deepEqual(view,{list:true,expand:true,top:true,bottom:true},'Opening the map brings it fully on screen');
     const map=await page.locator('.v9-real-map').boundingBox(),x=map.x+map.width/2,y=map.y+map.height/2,zoom=()=>page.locator('#v9MapSummary').evaluate(el=>el._v9MapView.zoom);
     const client=await page.context().newCDPSession(page),touch=(type,...at)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:at.map((px,id)=>({x:px,y,id}))});
     const before=await zoom();await touch('touchStart',x-40,x+40);for(const span of [55,70,85])await touch('touchMove',x-span,x+span);await touch('touchEnd');await page.waitForTimeout(400);
