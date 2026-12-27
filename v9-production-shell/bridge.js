@@ -1016,101 +1016,341 @@ return {buildIndex,keyFor,TAG};
       return '<div class="small" style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><span>'+esc(line.kind)+' · <b>'+(unverifiedFranceDcPower(row?.station,line.kind,line.powerKw)||unverifiedAcPower(line.kind,line.powerKw)?'Puissance à vérifier':line.powerKw+' kW')+'</b>'+baseLine+'</span><span>'+line.count+' PDC</span></div>';
     }).join('')+'</div>';
   }
-  function renderMapSummary(w,area,rows){
-    const engine=w.TCCV9MapPriceEngine;if(!engine)return;
-    const host=w.document.getElementById('v9MapSummary')||w.document.createElement('section');host.id='v9MapSummary';host.className='box';host.style.cssText='margin:10px 0;background:#11151a;border:1px solid #28323d';
-    const bestByStation=new Map();for(const row of [...(area?.mapRankingRows||[]),...(rows||[])]){const id=text(row?.station?.id||row?.station?.canonicalId||row?.station?.stationId);if(!id)continue;const current=bestByStation.get(id),cost=num(pricedBest(row?.evaluation)?.total),previous=num(pricedBest(current?.evaluation)?.total);if(!current||current.summaryOnly&&!row.summaryOnly||(cost!=null&&(previous==null||cost<previous)))bestByStation.set(id,row);}
-    const currentPoints=[...bestByStation.values()],points=(area?.mapStations?.length?area.mapStations.map(st=>{const row=bestByStation.get(text(st.id));return row?{...row,mapPage:st.page}:{station:st,mapPage:st.page};}):currentPoints).filter(row=>Number.isFinite(Number(row?.station?.latitude))&&Number.isFinite(Number(row?.station?.longitude))),zoneRows=engine.summarizeZones(currentPoints,{precision:1}),visible=zoneRows.slice(0,12);
-    host.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Résultats V9</b><div role="group" aria-label="Mode d’affichage"><button type="button" class="secondary v9-view-list" style="width:auto;padding:6px 10px">☷ Liste</button><button type="button" class="secondary v9-view-map" style="width:auto;padding:6px 10px">⌖ Carte</button></div></div><div class="small" style="margin-top:6px">'+esc(area?.preproductionCandidate?'Carte OpenStreetMap · prix des offres calculables ; offres brutes sans prix simulé · les stations proches sont regroupées.':'Carte OpenStreetMap · étiquette = prix total simulé de la session, au meilleur tarif disponible · les stations proches sont regroupées.')+'</div><div id="v9MapZones" style="display:none;margin-top:8px"><div class="v9-real-map" role="region" aria-label="Carte interactive des stations V9 sur fond OpenStreetMap" style="position:relative;width:100%;height:380px;overflow:hidden;border:1px solid #34404c;border-radius:8px;background:#e5e3df;touch-action:none"><div class="v9-map-tiles" style="position:absolute;inset:0"></div><div class="v9-map-markers" style="position:absolute;inset:0;pointer-events:none"></div><div style="position:absolute;right:10px;top:10px;display:grid;gap:4px"><button type="button" class="v9-map-zoom-in" aria-label="Zoomer" style="width:34px;padding:5px;background:white;color:#111">+</button><button type="button" class="v9-map-zoom-out" aria-label="Dézoomer" style="width:34px;padding:5px;background:white;color:#111">−</button></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="position:absolute;bottom:2px;right:4px;background:#ffffffdd;color:#222;font-size:10px">© OpenStreetMap</a></div><div class="small" style="margin-top:5px">Déplacez la carte ou zoomez ; sélectionnez un prix pour voir les tarifs.</div><div id="v9MapSelected" class="box" style="display:none;margin-top:8px"></div></div><div id="v9MapZoneSummary" style="display:none;margin-top:8px">'+(visible.length?'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'+visible.map(z=>'<div style="padding:8px;border-radius:8px;background:#1a222b"><b>'+engine.formatPricePerKm(z.bestPricePerKm)+'</b><div class="small">'+esc(z.bestStation?stationDisplayName(z.bestStation):'Zone')+' · '+z.pricedStationCount+'/'+z.stationCount+' tarifée(s)</div></div>').join('')+'</div>':'<div class="small">Aucun prix/km vérifiable dans cette zone.</div>')+'</div>';
-    const results=w.document.getElementById('results');if(results&&host.parentNode!==results.parentNode)results.parentNode.insertBefore(host,results);
-    const listButton=host.querySelector('.v9-view-list'),mapButton=host.querySelector('.v9-view-map'),zones=host.querySelector('#v9MapZones'),summary=host.querySelector('#v9MapZoneSummary'),selected=host.querySelector('#v9MapSelected'),canvas=host.querySelector('.v9-real-map'),tiles=host.querySelector('.v9-map-tiles'),markers=host.querySelector('.v9-map-markers');
-    if(canvas){canvas.style.backgroundColor='#e5e3df';canvas.style.backgroundImage='linear-gradient(#c8d0d4 1px, transparent 1px),linear-gradient(90deg,#c8d0d4 1px, transparent 1px)';canvas.style.backgroundSize='64px 64px';}
-    const tileWarning=w.document.createElement('div');tileWarning.className='v9-map-tile-warning';tileWarning.setAttribute('role','status');tileWarning.textContent='Fond cartographique indisponible · les repères restent utilisables';tileWarning.style.cssText='display:none;position:absolute;left:8px;bottom:8px;z-index:2;padding:4px 7px;border-radius:4px;background:#fff;color:#222;font-size:11px';canvas?.appendChild(tileWarning);
-    tiles?.addEventListener('error',event=>{if(event.target?.tagName==='IMG')tileWarning.style.display='block';},true);
-    const project=(lat,lon,z)=>{const scale=256*2**z,clamped=Math.max(-85.0511,Math.min(85.0511,lat)),rad=clamped*Math.PI/180;return{x:(lon+180)/360*scale,y:(1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2*scale};};
-    const unproject=(x,y,z)=>{const scale=256*2**z,n=Math.PI-2*Math.PI*y/scale;return{lat:180/Math.PI*Math.atan(Math.sinh(n)),lon:x/scale*360-180};};
-    const mapViewKey=JSON.stringify({origin:area?.query?.origin,radiusKm:area?.query?.radiusKm,filters:area?.query?.filters}),savedView=host._v9MapView?.key===mapViewKey?host._v9MapView:null;
-    const lats=points.map(row=>Number(row.station.latitude)),lons=points.map(row=>Number(row.station.longitude));
-    let center=points.length?{lat:(Math.min(...lats)+Math.max(...lats))/2,lon:(Math.min(...lons)+Math.max(...lons))/2}:{lat:Number(area?.query?.origin?.lat)||46.6,lon:Number(area?.query?.origin?.lon)||2.2},zoom=12;
-    let viewInitialized=!!savedView;if(savedView){center=savedView.center;zoom=savedView.zoom;}
-    const fit=()=>{if(!points.length)return;const width=Math.max(320,canvas?.clientWidth||640),height=Math.max(260,canvas?.clientHeight||380);for(let z=16;z>=3;z--){const p=points.map(row=>project(Number(row.station.latitude),Number(row.station.longitude),z));if(Math.max(...p.map(v=>v.x))-Math.min(...p.map(v=>v.x))<width-70&&Math.max(...p.map(v=>v.y))-Math.min(...p.map(v=>v.y))<height-70){zoom=z;break;}}};
-    const draw=()=>{if(!canvas||!tiles||!markers||!canvas.clientWidth)return;host._v9MapView={key:mapViewKey,center:{...center},zoom};const width=canvas.clientWidth,height=canvas.clientHeight,mid=project(center.lat,center.lon,zoom),left=mid.x-width/2,top=mid.y-height/2,world=2**zoom;let tileHtml='';for(let tx=Math.floor(left/256);tx<=Math.floor((left+width)/256);tx++)for(let ty=Math.floor(top/256);ty<=Math.floor((top+height)/256);ty++){if(ty<0||ty>=world)continue;const wrapped=((tx%world)+world)%world;tileHtml+='<img src="https://tile.openstreetmap.org/'+zoom+'/'+wrapped+'/'+ty+'.png" alt="" draggable="false" loading="lazy" style="position:absolute;left:'+(tx*256-left).toFixed(1)+'px;top:'+(ty*256-top).toFixed(1)+'px;width:256px;height:256px;max-width:none">';}tiles.innerHTML=tileHtml;
-      const clusters=[],grid=new Map(),cell=zoom>=14?54:zoom>=10?70:90;
-      points.forEach((row,index)=>{const p=project(Number(row.station.latitude),Number(row.station.longitude),zoom),x=p.x-left,y=p.y-top;
-        if(x< -cell||y< -cell||x>width+cell||y>height+cell)return;
-        const key=Math.floor(x/cell)+','+Math.floor(y/cell);let group=grid.get(key);
-        if(!group){group={x,y,indices:[],best:null,hasRaw:false};grid.set(key,group);clusters.push(group);}
-        group.indices.push(index);const priced=pricedBest(row.evaluation);if(priced&&(!group.best||priced.total<group.best.total))group.best=priced;
-        if(!group.hasRaw)group.hasRaw=row.station?.hasRawOffer===true||(row.station?.unparsedOffers||[]).some(o=>o.calculationStatus==='not_evaluated');
-      });
-      markers.innerHTML=clusters.map((group,clusterIndex)=>{const first=points[group.indices[0]],count=group.indices.length,label=count===1?stationDisplayName(first.station):count+' stations proches',best=group.best,amount=best?formatCurrencyAmount(best.total,best.targetCurrency||currencyForCountry(first.station?.countryCode)):group.hasRaw?'Incalculable':'Sans prix';return'<button type="button" class="v9-map-marker" data-cluster="'+clusterIndex+'" title="'+esc(label)+'" aria-label="Sélectionner '+esc(label)+' · '+esc(best?'session dès '+amount:group.hasRaw?'tarif incalculable':'prix non disponible')+'" style="position:absolute;left:'+group.x.toFixed(1)+'px;top:'+group.y.toFixed(1)+'px;min-width:58px;width:auto;height:30px;transform:translate(-50%,-50%);border:2px solid white;border-radius:16px;box-shadow:0 2px 8px #111a;background:'+(best?'#f4a64a':'#737b82')+';pointer-events:auto;cursor:pointer;padding:2px 8px;color:#111;font-size:12px;font-weight:800;white-space:nowrap">'+esc(amount)+(count>1?' <span style="font-size:10px">· '+count+'</span>':'')+'</button>';}).join('');
-      canvas._v9Clusters=clusters;
+  const MAP_CSS=`
+    #v9MapSummary{margin:10px 0;background:#11151a;border:1px solid #28323d;color-scheme:dark}
+    #v9MapSummary .v9-map-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    #v9MapSummary .v9-map-head button{width:auto;min-height:42px;margin:0;padding:6px 16px;font-family:inherit;font-size:15px;font-weight:600;line-height:1.2}
+    .v9-map-modes{display:inline-flex;border:1px solid #333c46;border-radius:12px;overflow:hidden}
+    #v9MapSummary .v9-map-modes button{border:0;border-radius:0;background:#0d0f13;color:#d7dde4}
+    #v9MapSummary .v9-map-modes button.primary{background:#f4a64a;color:#17110a}
+    #v9MapSummary .v9-map-filters{border:0;background:none;color:#8fc7ff;padding:6px 4px}
+    .v9-map-note{margin-top:8px}
+    .v9-map-touch-help{display:none;margin-top:8px}
+    @media(pointer:coarse){.v9-map-touch-help{display:block}}
+    .v9-map-frame{position:relative;height:560px;height:clamp(380px,calc(100vh - 150px),760px);height:clamp(380px,calc(100dvh - 150px),760px);margin:10px 0 0;overflow:hidden;border-radius:14px;background:#e5e3df;isolation:isolate}
+    @media(max-width:700px){.v9-map-frame{margin-left:-6px;margin-right:-6px}}
+    .v9-map-frame.v9-map-full{position:fixed;inset:0;z-index:2147483000;height:auto;margin:0;border-radius:0}
+    .v9-map-open #v9FloatingNavigation{display:none}
+    .v9-map-locked{overflow:hidden!important}
+    .v9-real-map{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline-offset:-3px}
+    .v9-real-map.v9-map-dragging{cursor:grabbing}
+    .v9-map-tiles,.v9-map-markers,.v9-map-layer{position:absolute;left:0;top:0;width:0;height:0}
+    .v9-map-tiles{z-index:0;isolation:isolate}
+    .v9-map-layer{transform-origin:0 0;will-change:transform}
+    .v9-map-layer img{position:absolute;width:256px;height:256px;max-width:none;opacity:0;transition:opacity .15s;pointer-events:none}
+    .v9-map-layer img.v9-loaded{opacity:1}
+    .v9-map-ring{position:absolute;box-sizing:border-box;border:2px solid #1b6fd088;border-radius:50%;background:#1b6fd00d;pointer-events:none}
+    .v9-map-origin{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;box-sizing:border-box;border:3px solid #fff;border-radius:50%;background:#1b6fd0;box-shadow:0 0 0 1px #0004,0 1px 5px #0007;pointer-events:none}
+    #v9MapSummary .v9-map-marker{position:absolute;left:0;top:0;width:auto;height:32px;min-height:0;margin:0;padding:0 10px;border:2px solid #fff;border-radius:16px;background:#1d2732;color:#fff;box-shadow:0 1px 5px #0007;font-family:inherit;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;touch-action:none}
+    #v9MapSummary .v9-map-marker::before{content:"";position:absolute;inset:-7px}
+    #v9MapSummary .v9-map-marker small{margin:0 -5px 0 6px;padding:2px 6px;border-radius:9px;background:#ffffff2e;font-size:12px;font-weight:700}
+    #v9MapSummary .v9-map-marker.v9-map-best small{background:#17110a26}
+    #v9MapSummary .v9-map-marker.v9-map-unpriced{height:24px;min-width:24px;padding:0 6px;background:#6b747d;font-size:12px}
+    #v9MapSummary .v9-map-marker.v9-map-best{z-index:2;background:#f4a64a;color:#17110a}
+    #v9MapSummary .v9-map-marker.v9-map-selected{z-index:3;border-color:#1b6fd0;box-shadow:0 0 0 3px #1b6fd0,0 2px 8px #0008}
+    .v9-map-tools{position:absolute;right:10px;top:10px;z-index:4;display:grid;gap:8px}
+    .v9-map-full .v9-map-tools{top:calc(10px + env(safe-area-inset-top))}
+    .v9-map-tools>div{display:grid;border-radius:12px;overflow:hidden;box-shadow:0 1px 5px #0006}
+    #v9MapSummary .v9-map-tools button{display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:#fff;color:#17202a;font-family:inherit;font-size:24px;font-weight:400;line-height:1}
+    #v9MapSummary .v9-map-tools button+button{border-top:1px solid #d5dadf}
+    .v9-map-tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .v9-map-credit{position:absolute;left:0;bottom:0;z-index:1;padding:2px 6px;background:#ffffffd9;color:#222!important;font-size:11px}
+    .v9-map-tile-warning{display:none;position:absolute;left:10px;top:10px;z-index:1;max-width:60%;padding:6px 9px;border-radius:8px;background:#fff;color:#222;font-size:13px}
+    #v9MapSelected{display:none;position:absolute;z-index:5;left:0;right:0;bottom:0;box-sizing:border-box;max-height:56%;margin:0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:0;border-top:1px solid #333c46;border-radius:16px 16px 0 0;background:#151a20;color:#eef1f5;box-shadow:0 -4px 18px #0007}
+    @media(min-width:800px){#v9MapSelected{right:auto;top:0;width:360px;max-height:none;border:0;border-right:1px solid #333c46;border-radius:0}}
+    .v9-map-sheet-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
+    .v9-map-sheet-head b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:17px;line-height:1.3}
+    .v9-map-sheet-head strong{white-space:nowrap;font-size:20px;line-height:1.1;color:#f4a64a}
+    #v9MapSelected .v9-map-close{flex:none;width:44px;height:44px;min-height:0;margin:-10px -10px -10px 0;padding:0;border:0;background:none;color:#cdd5dd;font-size:26px;line-height:1}
+    .v9-map-actions{display:flex;gap:8px;margin:12px 0}
+    #v9MapSelected .v9-map-actions>*{flex:1;display:grid;place-items:center;box-sizing:border-box;min-height:44px;margin:0;padding:6px 10px;border:1px solid #333c46;border-radius:12px;background:#0d0f13;color:#eef1f5;font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none}
+    #v9MapSelected .v9-map-actions>.v9-map-open-row{border-color:#f4a64a;background:#f4a64a;color:#17110a}
+    .v9-map-choices{margin-top:6px}
+    #v9MapSelected .v9-map-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;margin:0;padding:8px 0;border:0;border-top:1px solid #29313a;border-radius:0;background:none;color:#eef1f5;font-family:inherit;font-size:15px;font-weight:500;line-height:1.3;text-align:left}
+    .v9-map-choice span{min-width:0;overflow-wrap:anywhere}
+    .v9-map-choice strong{white-space:nowrap;color:#f4a64a}
+    .v9-map-choice em{font-style:normal;white-space:nowrap;color:#a3acb6}
+  `;
+  // World coordinates run from 0 to 1 on both axes (Web Mercator), whatever the zoom.
+  const mapWorld=(lat,lon)=>{const rad=Math.max(-85.0511,Math.min(85.0511,Number(lat)))*Math.PI/180;return{x:(Number(lon)+180)/360,y:(1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2};};
+  const mapLatLon=(x,y)=>({lat:180/Math.PI*Math.atan(Math.sinh(Math.PI-2*Math.PI*y)),lon:x*360-180});
+  // Nearby points under one label. The cheapest carries it, so a price always sits on its own station,
+  // and moving the map never reshuffles the groups.
+  function mapGroups(points,zoom){
+    const size=256*2**zoom,wide=98,high=38,cells=new Map(),groups=[];
+    const order=points.map((point,index)=>index).sort((a,b)=>(points[a].value??Infinity)-(points[b].value??Infinity)||a-b);
+    for(const index of order){
+      const x=points[index].x*size,y=points[index].y*size,cx=Math.floor(x/wide),cy=Math.floor(y/high);let near=null,gap=Infinity;
+      for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++)for(const group of cells.get(i+','+j)||[]){
+        const dx=Math.abs(group.px-x),dy=Math.abs(group.py-y);if(dx<wide&&dy<high&&dx+dy<gap){gap=dx+dy;near=group;}
+      }
+      if(near){near.indices.push(index);continue;}
+      const group={lead:index,x:points[index].x,y:points[index].y,px:x,py:y,indices:[index]},key=cx+','+cy;
+      groups.push(group);if(cells.has(key))cells.get(key).push(group);else cells.set(key,[group]);
+    }
+    return groups;
+  }
+  // The moving map: fingers, mouse, wheel and keyboard change the view, `paint` follows every frame, `settle` once it rests.
+  function createMapView(w,canvas,{view,paint,settle,tap}){
+    const MIN=2,MAX=19,still=()=>w.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true,now=()=>w.performance.now();
+    const clamp=(value,low,high)=>Math.max(low,Math.min(high,value)),size=()=>256*2**view.z;
+    const tiles=canvas.querySelector('.v9-map-tiles'),layers=new Map();
+    let frame=0,motion=0,width=0,height=0;
+    const measure=()=>{width=canvas.clientWidth;height=canvas.clientHeight;return width>0&&height>0;};
+    const local=event=>{const rect=canvas.getBoundingClientRect();return{x:event.clientX-rect.left,y:event.clientY-rect.top};};
+    const toWorld=point=>({x:view.x+(point.x-width/2)/size(),y:view.y+(point.y-height/2)/size()});
+    const toScreen=point=>({x:(point.x-view.x)*size()+width/2,y:(point.y-view.y)*size()+height/2});
+    // Keeps the place `world` under the finger at `point` while the zoom changes.
+    const hold=(world,point,z)=>{view.z=clamp(z,MIN,MAX);view.x=clamp(world.x-(point.x-width/2)/size(),0,1);view.y=clamp(world.y-(point.y-height/2)/size(),0,1);draw();};
+    const drawTiles=()=>{
+      const level=clamp(Math.round(view.z),MIN,MAX),count=2**level,scale=2**(view.z-level)*256;
+      const left=view.x*size()-width/2,top=view.y*size()-height/2;
+      let layer=layers.get(level);
+      // Tiles are placed from a nearby corner: far from it, coordinates get too large to stay sharp.
+      if(layer&&(Math.abs(left/scale-layer.x)>300||Math.abs(top/scale-layer.y)>300)){layer.node.remove();layers.delete(level);layer=null;}
+      if(!layer){const node=w.document.createElement('div');node.className='v9-map-layer';tiles.appendChild(node);layer={node,x:Math.floor(left/scale),y:Math.floor(top/scale),images:new Map()};layers.set(level,layer);}
+      const wanted=new Set();
+      for(let tx=Math.floor(left/scale);tx<=Math.floor((left+width)/scale);tx++)for(let ty=Math.floor(top/scale);ty<=Math.floor((top+height)/scale);ty++){
+        if(ty<0||ty>=count)continue;const key=tx+'/'+ty;wanted.add(key);if(layer.images.has(key))continue;
+        const image=w.document.createElement('img');image.alt='';image.draggable=false;image.decoding='async';
+        image.style.left=(tx-layer.x)*256+'px';image.style.top=(ty-layer.y)*256+'px';
+        image.addEventListener('load',()=>{image.classList.add('v9-loaded');image._v9Done=true;canvas.dispatchEvent(new w.CustomEvent('v9tile',{detail:true}));tidy();});
+        image.addEventListener('error',()=>{image._v9Done=true;canvas.dispatchEvent(new w.CustomEvent('v9tile',{detail:false}));tidy();});
+        image.src='https://tile.openstreetmap.org/'+level+'/'+((tx%count)+count)%count+'/'+ty+'.png';
+        layer.images.set(key,image);layer.node.appendChild(image);
+      }
+      for(const [key,image] of layer.images)if(!wanted.has(key)){image.remove();layer.images.delete(key);}
+      for(const [step,item] of layers){const by=2**(view.z-step);item.node.style.zIndex=step===level?1:0;item.node.style.transform='translate3d('+(item.x*256*by-left).toFixed(2)+'px,'+(item.y*256*by-top).toFixed(2)+'px,0) scale('+by+')';}
+      layer.wanted=wanted.size;tidy();
     };
-    const setMode=mode=>{const map=mode==='map';if(zones)zones.style.display=map?'block':'none';if(summary)summary.style.display=map?'block':'none';if(results)results.style.display=map?'none':'';listButton?.classList.toggle('primary',!map);mapButton?.classList.toggle('primary',map);host.dataset.v9View=mode;if(map){if(!viewInitialized){fit();viewInitialized=true;}draw();}};
-    const selectPoint=index=>{
-      const row=points[index];if(!row||!selected)return;if((row.summaryOnly||!row.evaluation)&&Number.isInteger(row.mapPage)){if(row.mapPage!==(Number(area?.query?.stationOffset)||0)/(Number(area?.query?.stationLimit)||160)){area.navigateToPage?.(row.mapPage);return;}selected.style.display='block';selected.innerHTML='<b>'+esc(stationDisplayName(row.station))+'</b><div class="small">'+(row.station.hasRawOffer?'Tarif incalculable':'Prix non disponible')+' pour cette station.</div>';return;}
-      const st=row.station,price=num(row.costPerKm);
-      selected.style.display='block';
-      const selectedPower=row.bestChoice?.row?.powerLine||row.powerLine;
-      selected.innerHTML='<b>'+esc(stationDisplayName(st))+'</b><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div><div class="small">'+esc(st.physicalOperator?.name||'Opérateur inconnu')+(selectedPower?' · '+esc(selectedPower.kind||'')+' '+esc(selectedPower.powerKw||'')+' kW':'')+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees)+'<div class="small" style="margin-top:6px">'+(price==null?'Prix/km non disponible':esc(price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR')+'/km'))+'</div><button type="button" class="secondary v9-map-open-row" style="width:auto;margin-top:8px">Voir la fiche dans la liste</button>';
-      selected.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
-      for(const marker of markers.querySelectorAll('.v9-map-marker'))marker.style.outline=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices.includes(index)?'3px solid #fff':'none';
+    // The previous zoom level stays underneath until the new one is loaded: never a blank map.
+    const tidy=()=>{
+      const level=clamp(Math.round(view.z),MIN,MAX),layer=layers.get(level);
+      if(!layer||[...layer.images.values()].some(image=>!image._v9Done))return;
+      for(const [step,item] of layers)if(step!==level){item.node.remove();layers.delete(step);}
     };
-    markers?.addEventListener('click',event=>{const marker=event.target.closest('.v9-map-marker');if(!marker)return;event.stopPropagation();
-      const indices=canvas._v9Clusters?.[Number(marker.dataset.cluster)]?.indices||[];
-      if(indices.length===1){selectPoint(indices[0]);return;}
-      selected.style.display='block';const choices=indices.slice().sort((a,b)=>{const pa=pricedBest(points[a].evaluation)?.total,pb=pricedBest(points[b].evaluation)?.total;return(pa==null?Infinity:pa)-(pb==null?Infinity:pb);}).slice(0,20);
-      selected.innerHTML='<b>'+indices.length+' stations proches</b><div class="small">Zoomez pour séparer les stations ; les meilleures offres calculables sont présentées en premier.</div><div style="display:grid;gap:4px;margin-top:8px">'+choices.map(index=>'<button type="button" class="secondary v9-map-choice" data-index="'+index+'" style="width:100%;text-align:left">'+esc(stationDisplayName(points[index].station))+'</button>').join('')+'</div>'+(indices.length>20?'<button type="button" class="secondary v9-map-zoom-cluster">Zoomer sur ce groupe</button>':'');
-      selected.querySelectorAll('.v9-map-choice').forEach(button=>button.addEventListener('click',()=>selectPoint(Number(button.dataset.index))));
-      selected.querySelector('.v9-map-zoom-cluster')?.addEventListener('click',()=>{zoom=Math.min(18,zoom+2);draw();});
+    const render=()=>{frame=0;if(!measure())return;drawTiles();paint();};
+    const draw=()=>{if(!frame)frame=w.requestAnimationFrame(render);};
+    const stop=()=>{w.cancelAnimationFrame(motion);motion=0;};
+    const rest=()=>{stop();if(frame){w.cancelAnimationFrame(frame);}render();if(width)settle();};
+    const glide=(step,time)=>{
+      stop();if(still()||!measure()){step(1);rest();return;}
+      const from=now(),next=()=>{const part=Math.min(1,(now()-from)/time);step(1-(1-part)**3);if(part<1)motion=w.requestAnimationFrame(next);else rest();};
+      motion=w.requestAnimationFrame(next);
+    };
+    const zoomTo=(z,point={x:width/2,y:height/2})=>{measure();const world=toWorld(point),from=view.z,to=clamp(z,MIN,MAX);glide(part=>hold(world,point,from+(to-from)*part),240);};
+    const go=target=>{const from={...view};glide(part=>{view.x=from.x+(target.x-from.x)*part;view.y=from.y+(target.y-from.y)*part;view.z=from.z+(target.z-from.z)*part;draw();},320);};
+    // The view showing every point inside the part of the map left free by `pad`.
+    const frameOf=(list,pad={},max=16)=>{
+      measure();const box={left:46,right:62,top:46,bottom:46,...pad},xs=list.map(p=>p.x),ys=list.map(p=>p.y);
+      const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+      const free={w:Math.max(80,width-box.left-box.right),h:Math.max(80,height-box.top-box.bottom)};
+      const z=clamp(Math.min(max,Math.log2(free.w/256/Math.max(x1-x0,1e-9)),Math.log2(free.h/256/Math.max(y1-y0,1e-9))),MIN,MAX),scale=256*2**z;
+      return{z,x:(x0+x1)/2-(box.left-box.right)/2/scale,y:(y0+y1)/2-(box.top-box.bottom)/2/scale};
+    };
+    // ---- Gestures ----
+    const fingers=new Map();let grip=null,moved=false,trail=[],lastTap=null,pinchStart=0,pinched=false,ignoreClick=0,halted=false;
+    const middle=()=>{const [a,b]=[...fingers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(12,Math.hypot(b.x-a.x,b.y-a.y))}:a;};
+    const seize=()=>{const point=middle();grip=point?{point:{...point},world:toWorld(point),z:view.z}:null;trail=[];};
+    const beginMove=()=>{moved=true;seize();canvas.classList.add('v9-map-dragging');for(const id of fingers.keys())try{canvas.setPointerCapture(id);}catch{/* finger already lifted */}};
+    canvas.addEventListener('pointerdown',event=>{
+      if(event.pointerType==='mouse'&&event.button!==0||fingers.size>=2||!measure())return;
+      const gliding=!!motion;stop();
+      const point=local(event);
+      if(!fingers.size){halted=gliding;moved=gliding;pinched=false;ignoreClick=0;}
+      fingers.set(event.pointerId,point);
+      const onMarker=!!event.target.closest?.('.v9-map-marker');
+      if(fingers.size===2){pinched=true;pinchStart=moved&&!gliding?-Infinity:now();lastTap=null;}
+      seize();
+      grip.again=fingers.size===1&&!onMarker&&!!lastTap&&now()-lastTap.time<320&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<36;
+      grip.touch=event.pointerType!=='mouse';
+      if(gliding)moved=false;
     });
-    listButton?.addEventListener('click',()=>setMode('list'));mapButton?.addEventListener('click',()=>setMode('map'));
-    host.querySelector('.v9-map-zoom-in')?.addEventListener('click',()=>{zoom=Math.min(18,zoom+1);draw();});host.querySelector('.v9-map-zoom-out')?.addEventListener('click',()=>{zoom=Math.max(2,zoom-1);draw();});
-    const pointers=new Map();
-    const gesture=()=>{
-      const [first,second]=pointers.values();
-      return second?{x:(first.x+second.x)/2,y:(first.y+second.y)/2,
-        span:Math.hypot(second.x-first.x,second.y-first.y)}:first;
+    canvas.addEventListener('pointermove',event=>{
+      if(!fingers.has(event.pointerId)||!grip)return;
+      fingers.set(event.pointerId,local(event));
+      const point=middle();
+      if(grip.again&&grip.touch&&fingers.size===1){ // second tap held: slide up or down to zoom with one finger
+        const slide=point.y-grip.point.y;if(!grip.sliding&&Math.abs(slide)<8)return;
+        if(!grip.sliding){grip.sliding=true;moved=true;try{canvas.setPointerCapture(event.pointerId);}catch{/* finger already lifted */}}
+        hold(grip.world,grip.point,grip.z+slide/110);return;
+      }
+      const away=Math.hypot(point.x-grip.point.x,point.y-grip.point.y),spread=point.span&&grip.point.span?Math.abs(point.span-grip.point.span):0;
+      if(!moved){if(away<7&&spread<9)return;beginMove();return;}
+      hold(grip.world,point,point.span&&grip.point.span?grip.z+Math.log2(point.span/grip.point.span):grip.z);
+      if(fingers.size===1){trail.push({...point,time:now()});if(trail.length>12)trail.shift();}
+    });
+    const lift=event=>{
+      if(!fingers.has(event.pointerId))return;
+      const cancelled=event.type==='pointercancel',point=middle(),onMarker=!!event.target.closest?.('.v9-map-marker'),again=grip?.again,sliding=grip?.sliding;
+      fingers.delete(event.pointerId);
+      if(moved||pinched)ignoreClick=now();
+      if(fingers.size){
+        if(moved)seize();
+        else if(!cancelled&&now()-pinchStart<400){pinchStart=-Infinity;const out={x:point.x,y:point.y};moved=true;fingers.clear();grip=null;zoomTo(Math.round(view.z)-1,out);}
+        return;
+      }
+      canvas.classList.remove('v9-map-dragging');grip=null;
+      if(cancelled||sliding){lastTap=null;rest();return;}
+      if(moved){
+        const end=now(),recent=trail.filter(item=>end-item.time<90),first=recent[0],last=recent.at(-1);
+        const time=first?last.time-first.time:0,speed=time>8?{x:(last.x-first.x)/time,y:(last.y-first.y)/time}:{x:0,y:0};
+        if(!pinched&&Math.hypot(speed.x,speed.y)>.25){const from={x:view.x,y:view.y},scale=size();glide(part=>{view.x=clamp(from.x-speed.x*220*part/scale,0,1);view.y=clamp(from.y-speed.y*220*part/scale,0,1);draw();},650);}
+        else rest();
+        lastTap=null;return;
+      }
+      if(halted)rest();
+      if(pinched||onMarker){lastTap=null;return;}
+      ignoreClick=now(); // browsers may still send this tap's click to a price close by
+      if(again){lastTap=null;zoomTo(Math.round(view.z)+1,point);return;}
+      lastTap={x:point.x,y:point.y,time:now()};tap();
     };
-    let anchor=null;
-    const startGesture=()=>{
-      const point=gesture();
-      if(!point){anchor=null;return;}
-      const rect=canvas.getBoundingClientRect(),mid=project(center.lat,center.lon,zoom);
-      anchor={zoom,span:point.span,position:unproject(mid.x+point.x-rect.left-rect.width/2,
-        mid.y+point.y-rect.top-rect.height/2,zoom)};
-    };
-    const moveView=(point,position,level)=>{
-      zoom=Math.max(2,Math.min(18,level));
-      const rect=canvas.getBoundingClientRect(),world=project(position.lat,position.lon,zoom);
-      center=unproject(world.x-point.x+rect.left+rect.width/2,world.y-point.y+rect.top+rect.height/2,zoom);
-      draw();
-    };
-    canvas?.addEventListener('dblclick',event=>{
-      if(event.target.closest('button,a'))return;
+    for(const type of ['pointerup','pointercancel'])canvas.addEventListener(type,lift);
+    // A drag or a pinch started on a price must not open it.
+    canvas.addEventListener('click',event=>{if(ignoreClick&&now()-ignoreClick<500){event.stopPropagation();event.preventDefault();}},true);
+    // Safari would otherwise zoom the whole page.
+    for(const type of ['gesturestart','gesturechange','dblclick','contextmenu'])canvas.addEventListener(type,event=>event.preventDefault());
+    canvas.addEventListener('touchmove',event=>event.preventDefault(),{passive:false});
+    let wheelRest=0;
+    canvas.addEventListener('wheel',event=>{
+      event.preventDefault();stop();if(!measure())return;
+      const point=local(event),step=event.deltaY*(event.deltaMode===1?18:1);
+      hold(toWorld(point),point,view.z-clamp(step*(event.ctrlKey?.012:.004),-.8,.8));
+      w.clearTimeout(wheelRest);wheelRest=w.setTimeout(rest,160);
+    },{passive:false});
+    canvas.addEventListener('keydown',event=>{
+      if(event.target!==canvas)return;
+      const slide={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+      if(slide)go({x:clamp(view.x+slide[0]*110/size(),0,1),y:clamp(view.y+slide[1]*110/size(),0,1),z:view.z});
+      else if(event.key==='+'||event.key==='=')zoomTo(Math.round(view.z)+1);
+      else if(event.key==='-')zoomTo(Math.round(view.z)-1);
+      else return;
       event.preventDefault();
-      const rect=canvas.getBoundingClientRect(),mid=project(center.lat,center.lon,zoom);
-      const point={x:event.clientX,y:event.clientY};
-      moveView(point,unproject(mid.x+point.x-rect.left-rect.width/2,mid.y+point.y-rect.top-rect.height/2,zoom),zoom+1);
     });
-    canvas?.addEventListener('pointerdown',event=>{
-      if(event.button!==0||event.target.closest('button,a')||pointers.size>=2)return;
-      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-      canvas.setPointerCapture(event.pointerId);
-      startGesture();
-    });
-    canvas?.addEventListener('pointermove',event=>{
-      if(!pointers.has(event.pointerId)||!anchor)return;
-      pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-      const point=gesture();
-      const step=anchor.span&&point.span?Math.round(Math.log2(point.span/anchor.span)):0;
-      moveView(point,anchor.position,anchor.zoom+step);
-    });
-    const finishPointer=event=>{if(pointers.delete(event.pointerId))startGesture();};
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas?.addEventListener(type,finishPointer);
-    canvas?.addEventListener('wheel',event=>{event.preventDefault();zoom=Math.max(2,Math.min(18,zoom+(event.deltaY<0?1:-1)));draw();},{passive:false});
-    if(w.ResizeObserver&&canvas){new w.ResizeObserver(()=>{if(host.dataset.v9View==='map')draw();}).observe(canvas);}
-    setMode('list');
+    return{draw,rest,stop,zoomTo,go,frameOf,toScreen,size,box:()=>{measure();return{width,height};}};
+  }
+  function renderMapSummary(w,area,rows){
+    const engine=w.TCCV9MapPriceEngine,d=w.document;if(!engine)return;
+    if(!d.getElementById('v9MapStyle')){const style=d.createElement('style');style.id='v9MapStyle';style.textContent=MAP_CSS;d.head.appendChild(style);}
+    const host=d.getElementById('v9MapSummary')||d.createElement('section');host.id='v9MapSummary';host.className='box';host._v9MapStop?.();
+    const bestByStation=new Map();for(const row of [...(area?.mapRankingRows||[]),...(rows||[])]){const id=text(row?.station?.id||row?.station?.canonicalId||row?.station?.stationId);if(!id)continue;const current=bestByStation.get(id),cost=num(pricedBest(row?.evaluation)?.total),previous=num(pricedBest(current?.evaluation)?.total);if(!current||current.summaryOnly&&!row.summaryOnly||(cost!=null&&(previous==null||cost<previous)))bestByStation.set(id,row);}
+    const currentPoints=[...bestByStation.values()],points=(area?.mapStations?.length?area.mapStations.map(st=>{const row=bestByStation.get(text(st.id));return row?{...row,mapPage:st.page}:{station:st,mapPage:st.page};}):currentPoints).filter(row=>Number.isFinite(Number(row?.station?.latitude))&&Number.isFinite(Number(row?.station?.longitude)));
+    // Prices in several currencies are compared in euros, and shown in their own.
+    const inEuro=item=>{const total=num(item?.total);if(total==null)return null;const code=text(item.targetCurrency||'EUR').toUpperCase(),rate=num(area?.displayFxRates?.[code]);return code!=='EUR'&&rate>0?total/rate:total;};
+    const places=points.map(row=>{const best=pricedBest(row.evaluation);return{...mapWorld(row.station.latitude,row.station.longitude),best,value:inEuro(best),
+      raw:row.station?.hasRawOffer===true||(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')};});
+    const amountOf=index=>places[index].best?formatCurrencyAmount(places[index].best.total,places[index].best.targetCurrency||currencyForCountry(points[index].station?.countryCode)):null;
+    const lat=num(area?.query?.origin?.lat??area?.query?.origin?.latitude),lon=num(area?.query?.origin?.lon??area?.query?.origin?.lng??area?.query?.origin?.longitude);
+    const origin=lat!=null&&lon!=null?mapWorld(lat,lon):null,radiusKm=num(area?.query?.radiusKm);
+    const zones=engine.summarizeZones(currentPoints,{precision:1}).filter(zone=>num(zone.bestPricePerKm)!=null).slice(0,12);
+    const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>',grow='M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',shrink='M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5';
+    host.innerHTML='<div class="v9-map-head"><div class="v9-map-modes" role="group" aria-label="Mode d’affichage"><button type="button" class="v9-view-list">Liste</button><button type="button" class="v9-view-map">Carte</button></div><button type="button" class="v9-map-filters" hidden>Modifier la recherche</button></div>'+
+      '<div id="v9MapZones" style="display:none"><div class="v9-map-frame"><div class="v9-real-map" role="region" tabindex="0" aria-label="Carte interactive des stations V9 sur fond OpenStreetMap"><div class="v9-map-tiles"></div>'+(origin?'<div class="v9-map-ring"></div><div class="v9-map-origin" role="img" aria-label="Départ"></div>':'')+'<div class="v9-map-markers"></div></div>'+
+      '<div class="v9-map-tile-warning" role="status">Fond de carte indisponible. Les prix restent utilisables.</div>'+
+      '<div class="v9-map-tools"><div><button type="button" class="v9-map-expand" aria-label="Plein écran">'+icon(grow)+'</button></div><div><button type="button" class="v9-map-zoom-in" aria-label="Zoomer">+</button><button type="button" class="v9-map-zoom-out" aria-label="Dézoomer">−</button></div><div>'+(origin?'<button type="button" class="v9-map-home" aria-label="Revenir au départ">'+icon('M12 2v4M12 18v4M2 12h4M18 12h4M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12')+'</button>':'')+'<button type="button" class="v9-map-all" aria-label="Voir toutes les stations">'+icon('M4 7l5-3l6 3l5-3v13l-5 3l-6-3l-5 3zM9 4v13M15 7v13')+'</button></div></div>'+
+      '<a class="v9-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><div id="v9MapSelected" role="dialog" aria-label="Station sélectionnée"></div></div>'+
+      '<div class="small v9-map-touch-help">Pince pour zoomer. Un appui à deux doigts dézoome, deux appuis rapides zooment.</div></div>'+
+      '<div id="v9MapZoneSummary" style="display:none"><div class="small v9-map-note">Prix total de la session au meilleur tarif disponible'+(area?.preproductionCandidate?' ; en gris, sans prix simulé':'')+'. Le moins cher à l’écran est en orange.</div>'+
+      (zones.length?'<details class="v9-map-note"><summary>Meilleur prix au km par zone</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">'+zones.map(z=>'<div style="padding:8px;border-radius:8px;background:#1a222b"><b>'+engine.formatPricePerKm(z.bestPricePerKm)+'</b><div class="small">'+esc(z.bestStation?stationDisplayName(z.bestStation):'Zone')+' · '+z.pricedStationCount+'/'+z.stationCount+' tarifée(s)</div></div>').join('')+'</div></details>':'')+'</div>';
+    const results=d.getElementById('results');if(results&&host.parentNode!==results.parentNode)results.parentNode.insertBefore(host,results);
+    const find=selector=>host.querySelector(selector),frame=find('.v9-map-frame'),canvas=find('.v9-real-map'),markers=find('.v9-map-markers'),sheet=find('#v9MapSelected'),ring=find('.v9-map-ring'),home=find('.v9-map-origin'),warning=find('.v9-map-tile-warning'),expand=find('.v9-map-expand');
+    const viewKey=JSON.stringify({origin:area?.query?.origin,radiusKm:area?.query?.radiusKm,filters:area?.query?.filters}),saved=host._v9MapView?.key===viewKey?host._v9MapView:null;
+    const start=saved?mapWorld(saved.center.lat,saved.center.lon):origin||mapWorld(46.6,2.2),view={x:start.x,y:start.y,z:saved?.zoom??12};
+    let placed=!!saved,groups=[],groupZoom=null,selected=null;const shown=new Map();
+    const choose=()=>{const seen=[...shown.values()];for(const item of seen)item.node.classList.toggle('v9-map-selected',selected!=null&&item.group.indices.includes(selected));};
+    const paint=()=>{
+      const box=map.box();
+      if(groupZoom==null||Math.abs(view.z-groupZoom)>=.5){groups=mapGroups(places,view.z);groupZoom=view.z;}
+      const live=new Set();
+      for(const group of groups){
+        const at=map.toScreen(group);if(at.x< -80||at.y< -50||at.x>box.width+80||at.y>box.height+50)continue;
+        live.add(group.lead);let item=shown.get(group.lead);
+        if(!item){const node=d.createElement('button');node.type='button';markers.appendChild(node);item={node};shown.set(group.lead,item);}
+        if(item.group!==group){
+          item.group=group;const count=group.indices.length,amount=amountOf(group.lead),raw=!amount&&group.indices.some(index=>places[index].raw);
+          const label=count===1?stationDisplayName(points[group.lead].station):count+' stations proches';
+          item.node.className='v9-map-marker'+(amount?'':' v9-map-unpriced');item.node.title=label;
+          item.node.setAttribute('aria-label','Sélectionner '+label+' · '+(amount?'session dès '+amount:raw?'tarif incalculable':'prix non disponible'));
+          item.node.innerHTML=amount?esc(amount)+(count>1?'<small>'+count+'</small>':''):count>1?String(count):'–';
+        }
+        item.at=at;item.node.style.transform='translate('+at.x.toFixed(1)+'px,'+at.y.toFixed(1)+'px) translate(-50%,-50%)';
+      }
+      for(const [lead,item] of shown)if(!live.has(lead)){item.node.remove();shown.delete(lead);}
+      if(origin){const at=map.toScreen(origin),wide=radiusKm>0?radiusKm/(40075.017*Math.cos(lat*Math.PI/180))*map.size()*2:0;
+        home.style.transform='translate('+at.x.toFixed(1)+'px,'+at.y.toFixed(1)+'px)';
+        ring.style.display=wide>0&&wide<6000?'':'none';if(wide>0&&wide<6000){ring.style.width=ring.style.height=wide.toFixed(1)+'px';ring.style.left=(at.x-wide/2).toFixed(1)+'px';ring.style.top=(at.y-wide/2).toFixed(1)+'px';}}
+    };
+    const settle=()=>{
+      if(groupZoom!==view.z){groupZoom=null;paint();}
+      host._v9MapView={key:viewKey,center:mapLatLon(view.x,view.y),zoom:view.z};
+      const box=map.box();let best=null;
+      for(const item of shown.values()){const value=places[item.group.lead].value;item.node.classList.remove('v9-map-best');if(value!=null&&item.at.x>0&&item.at.y>0&&item.at.x<box.width&&item.at.y<box.height&&(!best||value<places[best.group.lead].value))best=item;}
+      best?.node.classList.add('v9-map-best');choose();
+    };
+    const closeSheet=()=>{selected=null;sheet.style.display='none';choose();};
+    const map=createMapView(w,canvas,{view,paint,settle,tap:closeSheet});
+    canvas.addEventListener('v9tile',event=>{warning.style.display=event.detail?'none':'block';});
+    const beside=()=>{const box=map.box(),wide=sheet.offsetWidth<box.width*.9;return sheet.style.display==='none'?{}:wide?{left:sheet.offsetWidth+46}:{bottom:sheet.offsetHeight+34};};
+    const showSheet=html=>{sheet.innerHTML=html;sheet.style.display='block';sheet.scrollTop=0;sheet.querySelector('.v9-map-close')?.addEventListener('click',closeSheet);};
+    const sheetHead=(title,amount)=>'<div class="v9-map-sheet-head"><b>'+esc(title)+'</b>'+(amount?'<strong>'+esc(amount)+'</strong>':'')+'<button type="button" class="v9-map-close" aria-label="Fermer">×</button></div>';
+    // Brings the chosen station back into the part of the map the sheet leaves free.
+    const reveal=index=>{const box=map.box(),pad={left:50,right:70,top:40,bottom:40,...beside()},at=map.toScreen(places[index]);
+      const dx=at.x<pad.left?at.x-pad.left:at.x>box.width-pad.right?at.x-box.width+pad.right:0,dy=at.y<pad.top?at.y-pad.top:at.y>box.height-pad.bottom?at.y-box.height+pad.bottom:0;
+      if(dx||dy)map.go({x:view.x+dx/map.size(),y:view.y+dy/map.size(),z:view.z});};
+    const currentPage=()=>(Number(area?.query?.stationOffset)||0)/(Number(area?.query?.stationLimit)||160);
+    const selectPoint=index=>{
+      const row=points[index];if(!row)return;selected=index;
+      const st=row.station,name=stationDisplayName(st),route='<a href="https://maps.google.com/maps?daddr='+encodeURIComponent(st.latitude+','+st.longitude)+'" target="_blank" rel="noopener noreferrer">Itinéraire</a>';
+      if((row.summaryOnly||!row.evaluation)&&Number.isInteger(row.mapPage)){
+        if(row.mapPage!==currentPage()&&area.navigateToPage){
+          // Its prices are on another page of results: load it, then reopen the same station.
+          host._v9MapPending=text(st.id);showSheet(sheetHead(name,amountOf(index))+'<div class="small" role="status">Chargement des tarifs…</div>');choose();reveal(index);
+          Promise.resolve().then(()=>area.navigateToPage(row.mapPage)).catch(()=>{host._v9MapPending=null;if(selected===index)showSheet(sheetHead(name,amountOf(index))+'<div class="small">Les tarifs n’ont pas pu être chargés. Réessaie dans un instant.</div><div class="v9-map-actions">'+route+'</div>');});
+          return;
+        }
+        showSheet(sheetHead(name)+'<div class="small">'+(st.hasRawOffer?'Tarif incalculable':'Prix non disponible')+' pour cette station.</div><div class="v9-map-actions">'+route+'</div>');choose();reveal(index);return;
+      }
+      const price=num(row.costPerKm),power=row.bestChoice?.row?.powerLine||row.powerLine;
+      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+
+        '<div class="v9-map-actions"><button type="button" class="v9-map-open-row">Voir la fiche</button>'+route+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees));
+      sheet.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
+      choose();reveal(index);
+    };
+    const openGroup=group=>{
+      const {indices}=group;if(indices.length===1){selectPoint(indices[0]);return;}
+      const list=indices.map(index=>places[index]),apart=map.frameOf(list,{},18).z>view.z+.4;selected=null;
+      if(indices.length>8&&apart){closeSheet();map.go(map.frameOf(list,{},18));return;}
+      showSheet(sheetHead(indices.length+' stations ici')+'<div class="v9-map-choices">'+indices.slice(0,40).map(index=>{const amount=amountOf(index);return'<button type="button" class="v9-map-choice" data-index="'+index+'"><span>'+esc(stationDisplayName(points[index].station))+'</span>'+(amount?'<strong>'+esc(amount)+'</strong>':'<em>'+(places[index].raw?'Incalculable':'Sans prix')+'</em>')+'</button>';}).join('')+'</div>'+(indices.length>40?'<div class="small">Les 40 moins chères sont affichées.</div>':''));
+      sheet.querySelectorAll('.v9-map-choice').forEach(button=>button.addEventListener('click',()=>selectPoint(Number(button.dataset.index))));
+      choose();if(apart)map.go(map.frameOf(list,beside(),18));else reveal(group.lead);
+    };
+    markers.addEventListener('click',event=>{const node=event.target.closest('.v9-map-marker'),item=node&&[...shown.values()].find(entry=>entry.node===node);if(item)openGroup(item.group);});
+    const everything=()=>map.frameOf([...places,...(origin?[origin]:[])],{},15);
+    const setFull=full=>{host._v9MapFull=full;frame.classList.toggle('v9-map-full',full);for(const node of [d.documentElement,d.body])node.classList.toggle('v9-map-locked',full);
+      expand.innerHTML=icon(full?shrink:grow);expand.setAttribute('aria-label',full?'Quitter le plein écran':'Plein écran');if(host.dataset.v9View==='map')map.rest();};
+    const setMode=mode=>{
+      const shownMap=mode==='map';find('#v9MapZones').style.display=find('#v9MapZoneSummary').style.display=shownMap?'block':'none';if(results)results.style.display=shownMap?'none':'';
+      for(const [button,on] of [[find('.v9-view-list'),!shownMap],[find('.v9-view-map'),shownMap]]){button.classList.toggle('primary',on);button.setAttribute('aria-pressed',String(on));}
+      find('.v9-map-filters').hidden=!shownMap||!d.getElementById('v9JumpFilters');d.body.classList.toggle('v9-map-open',shownMap);host.dataset.v9View=mode;
+      if(!shownMap){map.stop();setFull(false);return;}
+      if(!placed&&places.length)Object.assign(view,everything());placed=true;map.rest();
+      const pending=host._v9MapPending;host._v9MapPending=null;
+      if(pending){const index=points.findIndex(row=>text(row.station.id)===pending);if(index>=0)selectPoint(index);}
+    };
+    const on=(selector,action)=>find(selector)?.addEventListener('click',action);
+    on('.v9-view-list',()=>setMode('list'));
+    on('.v9-view-map',()=>{setMode('map');host.scrollIntoView?.({behavior:'smooth',block:'start'});});
+    on('.v9-map-filters',()=>d.getElementById('v9JumpFilters')?.click());
+    on('.v9-map-zoom-in',()=>map.zoomTo(Math.floor(view.z+.01)+1));on('.v9-map-zoom-out',()=>map.zoomTo(Math.ceil(view.z-.01)-1));
+    on('.v9-map-home',()=>map.go({...origin,z:Math.max(view.z,14)}));on('.v9-map-all',()=>{closeSheet();if(places.length)map.go(everything());});
+    on('.v9-map-expand',()=>setFull(!host._v9MapFull));
+    const escape=event=>{if(event.key!=='Escape'||host.dataset.v9View!=='map')return;if(sheet.style.display==='block')closeSheet();else if(host._v9MapFull)setFull(false);};
+    d.addEventListener('keydown',escape);
+    const resize=w.ResizeObserver?new w.ResizeObserver(()=>{if(host.dataset.v9View==='map')map.rest();}):null;resize?.observe(canvas);
+    host._v9MapStop=()=>{map.stop();resize?.disconnect();d.removeEventListener('keydown',escape);};
+    // A new sort or another page of results leaves the map open where it was.
+    const reopen=host.dataset.v9View==='map';if(reopen&&host._v9MapFull)setFull(true);
+    setMode(reopen?'map':'list');
   }
   function formatCurrencyAmount(value,currency){
     const amount=num(value);if(amount==null)return null;
@@ -3841,7 +4081,7 @@ return {buildIndex,keyFor,TAG};
         pendingResults?.setAttribute('aria-busy','true');
       }
       try{const engine=await enginePromise,run=await executeV9(w,engine,cfg,input);refreshOperatorOptions(w,run.area);renderSubscriptionSelector(w,subscriptionOptionsForArea(run.area,run.countryCode,await subscriptionCataloguePromise),run.countryCode,run.area?.stations||[]);renderCandidate(w,run.area,run.rows,input.originLabel||run.origin.label||input.originText);
-        let currentRun=run;const pageSize=160;const navigateToPage=async (page,revealCount)=>{const wasMap=w.document.getElementById('v9MapSummary')?.dataset.v9View==='map';const nextInput={...input,stationOffset:Math.max(0,page*pageSize)};currentRun=await executeV9(w,engine,cfg,nextInput,run);currentRun.area.navigateToPage=navigateToPage;currentRun.area.revealCount=revealCount;renderCandidate(w,currentRun.area,currentRun.rows,input.originLabel||currentRun.origin.label||input.originText);if(wasMap)w.document.querySelector('.v9-view-map')?.click();return currentRun.area;};run.area.navigateToPage=navigateToPage;const resultsNode=w.document.getElementById('results');resultsNode.onclick=async event=>{const button=event.target.closest('.v9-prev-page,.v9-next-page');if(!button)return;button.disabled=true;try{const delta=button.matches('.v9-prev-page')?-pageSize:pageSize,nextInput={...input,stationOffset:Math.max(0,(Number(currentRun.area?.query?.stationOffset)||0)+delta)};await navigateToPage(nextInput.stationOffset/pageSize);w.document.querySelector('#v9MapSummary')?.scrollIntoView?.({block:'start'});}catch(error){button.disabled=false;diagnosticStore(w,{mode:'candidate',outcome:'pagination-error',reason:error.message});}};diagnosticStore(w,{mode:'candidate',outcome:'v9-ok',countryCode:run.countryCode,stationCount:run.area?.stations?.length||0,rankedCount:run.rows.length,selectedSubscriptionCount:run.selectedSubscriptions.length,sourceErrors:run.area?.diagnostics?.errors?.length||0,routingErrors:run.area?.diagnostics?.routingErrorCount||0});return run.area;}catch(err){
+        let currentRun=run;const pageSize=160;const navigateToPage=async (page,revealCount)=>{const wasMap=w.document.getElementById('v9MapSummary')?.dataset.v9View==='map';const nextInput={...input,stationOffset:Math.max(0,page*pageSize)};currentRun=await executeV9(w,engine,cfg,nextInput,run);currentRun.area.navigateToPage=navigateToPage;currentRun.area.revealCount=revealCount;renderCandidate(w,currentRun.area,currentRun.rows,input.originLabel||currentRun.origin.label||input.originText);if(wasMap&&w.document.getElementById('v9MapSummary')?.dataset.v9View!=='map')w.document.querySelector('.v9-view-map')?.click();return currentRun.area;};run.area.navigateToPage=navigateToPage;const resultsNode=w.document.getElementById('results');resultsNode.onclick=async event=>{const button=event.target.closest('.v9-prev-page,.v9-next-page');if(!button)return;button.disabled=true;try{const delta=button.matches('.v9-prev-page')?-pageSize:pageSize,nextInput={...input,stationOffset:Math.max(0,(Number(currentRun.area?.query?.stationOffset)||0)+delta)};await navigateToPage(nextInput.stationOffset/pageSize);w.document.querySelector('#v9MapSummary')?.scrollIntoView?.({block:'start'});}catch(error){button.disabled=false;diagnosticStore(w,{mode:'candidate',outcome:'pagination-error',reason:error.message});}};diagnosticStore(w,{mode:'candidate',outcome:'v9-ok',countryCode:run.countryCode,stationCount:run.area?.stations?.length||0,rankedCount:run.rows.length,selectedSubscriptionCount:run.selectedSubscriptions.length,sourceErrors:run.area?.diagnostics?.errors?.length||0,routingErrors:run.area?.diagnostics?.routingErrorCount||0});return run.area;}catch(err){
         diagnosticStore(w,{mode:'candidate',outcome:'v9-error',reason:err.message,operatorIds:input.operatorIds||[]});
         if(err.code==='TCC_V9_REQUIRED_SOURCE_FAILED'){
           const engine=await enginePromise,status=w.document.getElementById('routeStatus'),results=w.document.getElementById('results');
@@ -3866,6 +4106,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

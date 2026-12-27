@@ -584,8 +584,17 @@ try{
   assert.ok(await page.locator('#v9MapZones .v9-map-marker').count()>0,'Geographic map must retain station markers');
   assert.ok(await page.locator('#v9MapZones .v9-map-marker').filter({hasText:/\d+,\d{2} CHF/}).count()>0,
     'Swiss map markers must show the simulated session total in CHF');
-  await page.locator('#v9MapZones .v9-map-marker').first().click();
+  { // Two fingers spread over the real page's map: it zooms in, and the page itself does not.
+    const map=await page.locator('.v9-real-map').boundingBox(),x=map.x+map.width/2,y=map.y+map.height/2,zoom=()=>page.locator('#v9MapSummary').evaluate(el=>el._v9MapView.zoom);
+    const client=await page.context().newCDPSession(page),touch=(type,...at)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:at.map((px,id)=>({x:px,y,id}))});
+    const before=await zoom();await touch('touchStart',x-40,x+40);for(const span of [55,70,85])await touch('touchMove',x-span,x+span);await touch('touchEnd');await page.waitForTimeout(400);
+    assert.ok(await zoom()>before+.4,'Pinching zooms the map');assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+    await page.locator('.v9-map-all').click();await page.waitForTimeout(500);
+  }
+  // A crowded label first spreads its stations, then a price opens one.
+  for(let i=0;i<8&&!await page.locator('#v9MapSelected').isVisible();i++){await page.locator('#v9MapZones .v9-map-best').click();await page.waitForTimeout(600);}
   if(await page.locator('#v9MapSelected .v9-map-choice').count())await page.locator('#v9MapSelected .v9-map-choice').first().click();
+  await page.locator('.v9-map-open-row').waitFor({timeout:120000});
   assert.equal(await page.locator('#v9MapSelected').isVisible(),true,'Selecting a marker reveals the charging station');
   assert.ok((await page.locator('#v9MapSelected').innerText()).length>20,'Selected map point includes tariff details');
   await page.locator('.v9-map-open-row').click();
