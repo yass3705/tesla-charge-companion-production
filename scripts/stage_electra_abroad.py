@@ -6,34 +6,17 @@ are only attached to charging points that TCC already shows. Two differences: a 
 gives, and the Dutch inventory shows its points by power: one of these lines has a price when all its points agree.
 A country that fails keeps its served prices and never blocks the others.
 """
-import argparse, copy, gzip, io, json, math, re, shutil, subprocess, tempfile, zipfile
+import copy, gzip, io, json, math, zipfile
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from itertools import islice
-from pathlib import Path
 import stage_electra_latest as france
-from stage_v9_collection import api, candidates, download, latest_candidates, sha, utc, verified_files
-from stage_verified_uk_pcpr import encode, verified_file
+from abroad_lane import COUNTRIES, Lane, command, key, publish, register, scope, zone
+from stage_v9_collection import api, candidates, download, latest_candidates, sha
 
-POLICY, SOURCE, NAME = "electra_abroad_v2", "FR:electra_platform", "tcc-v9-electra-abroad"
-COUNTRIES = ("BE", "CH", "DE", "ES", "GB", "IT", "NL")
-DATA, POINTER = "data-manifest.json", "current.json"
-REGISTRY, RENEWALS = "runtime/data/v9/source-registry.json", "snapshot-inputs/source-renewals.json"
-ROOT, ID = "runtime/data/v9/electra-abroad/", "electra-abroad"
-DUTCH, DUTCH_RECEIPT = "data/national/netherlands_dotnl/normalized.json.gz", "snapshot-inputs/NL/source-receipt.json"
+SOURCE, NAME = "FR:electra_platform", "tcc-v9-electra-abroad"
+LANE = Lane("electra-abroad", "Electra eMSP", "electra_abroad_v2", 82, "weekly", "Weekly Electra reading; exact charging point code, else the authorised station links; only points of the national inventories.")
 CURRENCIES = {"EUR", "CHF", "GBP"}
 MODES = {"exact_national_irve_evse": "exact_national_evse", france.LINKED: "linked_national_station"}
-CODE = re.compile(r"[A-Z]{2}[A-Z0-9]{3}[A-Z0-9]{2,}")
-key = lambda x: re.sub("[^A-Z0-9]", "", str(x or "").upper())
-source_id = lambda country: f"{ID}-{country.lower()}"
-folder = lambda country: f"{ROOT}{country}/"
-
-
-def route(country):
-    root = folder(country).removeprefix("runtime/")
-    return {"id": source_id(country), "label": f"Electra eMSP {country}", "adapter": "direct-offer-sharded-v1", "manifest": root + "manifest.json", "root": root, "countries": [country],
-            "capabilities": ["tariff"], "priority": {"tariff": 82}, "refresh": "weekly", "active": True, "optional": True,
-            "policy": "Weekly Electra reading; exact charging point code, else the authorised station links; only points of the national inventories."}
 
 
 def usable(manifest):
@@ -74,47 +57,6 @@ def newest(artifact=None):
     raise ValueError(f"no usable Electra reading: {refused}")
 
 
-def dutch(artifact):
-    """station -> [(code, {(kind, kW)})]: the points behind the lines of the served Dutch inventory."""
-    art = api(f"/artifacts/{int(artifact)}")
-    payload = verified_files(download(art["id"]), "NL:dotnl", art)[1]
-    return dutch_points(json.loads(gzip.decompress(payload[DUTCH]))["stations"])
-
-
-def dutch_points(stations):
-    fast = lambda c: str(c.get("powerType")).upper() == "DC" or any(w in str(c.get("standard")).upper() for w in ("CHADEMO", "COMBO", "CCS"))
-    return {s["stationId"]: [(e.get("evseId"), {("DC" if fast(c) else "AC", round(max(.1, float(c.get("powerKw") or 11)), 1)) for c in e.get("connectors") or []}) for e in s.get("evses") or []] for s in stations}
-
-
-def register(points, codes, lines=None):
-    """(rows in the form of the French register, code -> what the site calls this point). codes: those that Electra gives."""
-    rows, target, unnamed = [], {}, 0
-    for ident, name, address, lat, lon, operator, evses in points:
-        groups = defaultdict(list)
-        if lines is not None:
-            shown = defaultdict(list)
-            for evse, _, plugs in evses:
-                for kind, power in plugs:
-                    shown[kind, round(power, 1)].append(evse)
-            for raw, plugs in lines.get(ident.removeprefix("NL:national:"), ()):
-                if CODE.fullmatch(key(raw)) and len(plugs) == 1 and (plug := next(iter(plugs))) in shown:
-                    groups[plug].append(key(raw))
-                    target[key(raw)] = ((ident, *plug), tuple(sorted(set(shown[plug]))))
-        else:
-            for evse, aliases, plugs in evses:
-                named = [k for k in map(key, (evse, *aliases)) if CODE.fullmatch(k)]
-                raw = next((k for k in named if k in codes), named[0] if named else None)
-                if raw is None:  # a point without an international code can still be linked through its station
-                    unnamed += 1
-                    raw = f"TCC{unnamed}"
-                target[raw] = (None, (evse,))
-                for kind, power in {(k, p) for k, p in plugs if p > 0}:
-                    groups[kind, power].append(raw)
-        if groups:
-            rows.append([ident, name, address, lat, lon, operator, None, None, [[None, None, k, p, len(found), [], found] for (k, p), found in sorted(groups.items())]])
-    return rows, target
-
-
 def in_euros(places):
     """The same places written in euros, as the compiler expects, with the true currency of each one."""
     out, money, held = [], {}, 0
@@ -127,19 +69,6 @@ def in_euros(places):
         clean = [{**e, "evseId": key(e.get("evseId"))} for e in p.get("evses") or []]
         out.append({**p, "evses": clean, "chargeTariffs": [{**t, "currency": "EUR"} for t in p.get("chargeTariffs") or []]})
     return out, money, held
-
-
-ZONES = {"BE": "Europe/Brussels", "CH": "Europe/Zurich", "DE": "Europe/Berlin", "ES": "Europe/Madrid", "GB": "Europe/London", "IT": "Europe/Rome", "NL": "Europe/Amsterdam"}
-
-
-def zone(country, lat):
-    """Local time, which the price grids need and which the page does not know in every country."""
-    return "Atlantic/Canary" if country == "ES" and lat < 30 else ZONES[country]
-
-
-def scope(station, evses):
-    """Dutch lines have the same names in every station ("dotnl-0-ac-11_0"): such a price is told by station, current and power."""
-    return {"stationIds": [station[0]], "connectorKinds": [station[1]], "minPowerKw": station[2], "maxPowerKw": station[2]} if station else {"evseIds": evses}
 
 
 def free(place):
@@ -215,137 +144,15 @@ def compiled(country, places, points, stamp, lines=None):
     known = {raw for r in rows for g in r[8] for raw in g[6]}
     codes = {e["evseId"] for p in places for e in p["evses"] if e["evseId"]}
     return tiles, {"places": len(places), "codes": len(codes), "codesInInventory": len(codes & known), "offers": sum(map(len, tiles.values())), "points": stats["points with one price"], "pointsWithSeveralPrices": stats["points with several prices"],
-                   "heldPlacesByCurrency": held, "currencies": Counter(money[p["id"]] for p in places if p["chargeTariffs"]), "energyPrices": prices_of(o for t in tiles.values() for o in t), "unreadGrids": unread(places, [o for t in tiles.values() for o in t]), "detail": summary["detail"]}
-
-
-def pack(doc):
-    return gzip.compress(encode(doc), 9, mtime=0)
-
-
-def files_of(country, tiles, summary, receipt):
-    files, listed = {}, []
-    for name, offers in sorted(tiles.items()):
-        body = pack({"schemaVersion": 1, "country": country, "emspOffers": sorted(offers, key=lambda o: o["id"])})
-        a, b = map(int, name[2:].split("_"))
-        files[f"{folder(country)}{name}.json.gz"] = body
-        listed.append({"id": name, "file": name + ".json.gz", "minLat": a / 4, "maxLat": (a + 1) / 4, "minLon": b / 4, "maxLon": (b + 1) / 4, "count": len(offers), "bytes": len(body), "sha256": sha(body)})
-    files[folder(country) + "manifest.json"] = encode({"schemaVersion": 1, "country": country, "generatedAt": receipt["sourceRetrievedAt"], "offerCount": summary["offers"], "tiles": listed, "receipt": receipt, "summary": summary})
-    return files
-
-
-def connect(registry, renewals, receipts):
-    """The registry rows and the date shown at the bottom of the page."""
-    mine = {source_id(c) for c in receipts}
-    registry["sources"] = [*(r for r in registry["sources"] if r["id"] not in mine), *(route(c) for c in sorted(receipts))]
-    oldest = min(receipts.values(), key=lambda r: utc(r["sourceRetrievedAt"]))
-    renewals["sources"] = [*(r for r in renewals["sources"] if r["id"] != ID), {"id": ID, "countries": sorted(receipts), "disposition": "accepted", "operatorReceipts": {ID: {"policy": POLICY, "countries": receipts}},
-                           "served": {"source": "Electra eMSP hors de France", "sourceRetrievedAt": oldest["sourceRetrievedAt"], "runId": oldest["runId"], "artifactId": oldest["artifactId"], "state": "accepted"}}]
-
-
-def served_receipts(renewals):
-    state = next((r for r in renewals["sources"] if r["id"] == ID), {}).get("operatorReceipts", {}).get(ID) or {}
-    return state.get("countries", {}), state.get("policy")
-
-
-def points_of(assets, base, country):
-    with tempfile.TemporaryDirectory() as work:
-        out = Path(work) / "points.json"
-        done = subprocess.run(["node", "--max-old-space-size=3500", "scripts/abroad_points.cjs", str(assets), str(base), country, str(out)], text=True, capture_output=True)
-        if done.returncode:
-            raise ValueError("inventory: " + done.stderr[-800:])
-        return json.loads(out.read_bytes())
-
-
-def reached(assets, base, country):
-    done = subprocess.run(["node", "--max-old-space-size=3500", "scripts/abroad_points.cjs", str(assets), str(base), country, "--lane", source_id(country)], text=True, capture_output=True)
-    if done.returncode:
-        raise ValueError("lane: " + done.stderr[-800:])
-    return json.loads(done.stdout)
+                   "heldPlacesByCurrency": held, "unpriced": not any(p["chargeTariffs"] for p in places), "currencies": Counter(money[p["id"]] for p in places if p["chargeTariffs"]), "energyPrices": prices_of(o for t in tiles.values() for o in t), "unreadGrids": unread(places, [o for t in tiles.values() for o in t]), "detail": summary["detail"]}
 
 
 def evaluate(base, engine, assets, selection=None):
-    pointer, raw = json.loads((base / POINTER).read_bytes()), (base / DATA).read_bytes()
-    manifest = json.loads(raw)
-    if sha(raw) != pointer["manifestSha256"] or manifest["engine"] != engine:
-        raise ValueError("parent manifest or engine")
-    read = lambda p: verified_file(base, manifest, p)
-    renewals, registry = json.loads(read(RENEWALS)), json.loads(read(REGISTRY))
-    receipts, policy = served_receipts(renewals)
-    receipts = dict(receipts) if policy == POLICY else {}
     art, source, places = newest(selection and selection["artifactId"])
-    stamp, report, before = source["generatedAt"], {}, dict(manifest["files"])
-    if any(utc(r["sourceRetrievedAt"]) > utc(stamp) for r in receipts.values()):
-        return {"decision": "unchanged", "publication": False, "reason": "older than the served reading"}
-    with ThreadPoolExecutor(3) as pool:
-        inventories = dict(zip(COUNTRIES, pool.map(lambda c: points_of(assets, base, c), COUNTRIES)))
-    changed = []
-    for country in COUNTRIES:
-        prior = receipts.get(country)
-        inventory = sha(json.dumps(inventories[country], sort_keys=True).encode())
-        if prior and prior["artifactId"] == art["id"] and prior["inventorySha256"] == inventory:
-            report[country] = {"decision": "unchanged"}
-            continue
-        try:
-            lines = dutch(json.loads(read(DUTCH_RECEIPT))["artifactId"]) if country == "NL" else None
-            tiles, summary = compiled(country, places[country], inventories[country], stamp, lines)
-            if not summary["currencies"] and not prior:
-                report[country] = {"decision": "no_price", "places": summary["places"], "reason": "Electra shows these places without any price"}
-                continue
-            if not summary["points"] or prior and summary["points"] < .9 * prior["points"]:
-                raise ValueError(f"far fewer prices than served: {summary}")
-            summary["engine"] = france.engine_check(tiles)
-        except (ValueError, KeyError, TypeError, AttributeError) as error:
-            report[country] = {"decision": "kept", "reason": f"{type(error).__name__}: {error}"[:1500]}
-            continue
-        receipts[country] = {"source": SOURCE, "sourceRetrievedAt": stamp, "runId": art["workflow_run"]["id"], "artifactId": art["id"], "inventorySha256": inventory, "points": summary["points"]}
-        old = [p for p in manifest["files"] if p.startswith(folder(country))]
-        for p in old:
-            del manifest["files"][p]
-        shutil.rmtree(base / folder(country), ignore_errors=True)
-        for p, body in files_of(country, tiles, summary, receipts[country]).items():
-            if len(body) > 20_000_000:
-                raise ValueError("tile too large: " + p)
-            (base / p).parent.mkdir(parents=True, exist_ok=True)
-            (base / p).write_bytes(body)
-            manifest["files"][p] = sha(body)
-        changed.append(country)
-        report[country] = {"decision": "renewed", **summary}
-    if not changed:
-        return {"decision": "unchanged", "publication": False, "artifactId": art["id"], "countries": report}
-    connect(registry, renewals, receipts)
-    for p, doc in ((REGISTRY, registry), (RENEWALS, renewals)):
-        (base / p).write_bytes(encode(doc))
-        manifest["files"][p] = sha(encode(doc))
-    manifest["files"] = dict(sorted(manifest["files"].items()))
-    (base / DATA).write_bytes(encode(manifest))
-    moved = sorted(p for p in {*before, *manifest["files"]} if before.get(p) != manifest["files"].get(p))
-    if any(not p.startswith(ROOT) and p not in (REGISTRY, RENEWALS) for p in moved):
-        raise ValueError("publication scope")
-    # Read again by the engine of the site: every price must reach the points it was made for.
-    with ThreadPoolExecutor(3) as pool:
-        for country, seen in zip(changed, pool.map(lambda c: reached(assets, base, c), changed)):
-            told = report[country]["points"] + report[country]["pointsWithSeveralPrices"]
-            if not .98 * told <= seen["points"] <= 1.02 * told:
-                raise ValueError(f"{country}: {seen} instead of {told} points")
-            report[country]["seenBySite"] = seen
-    return {"decision": "accepted", "publication": False, "artifactId": art["id"], "retrievedAt": stamp, "countries": report, "changedPaths": len(moved), "parentRevision": pointer["revision"]}
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("select", "apply"))
-    parser.add_argument("--base", type=Path, required=True)
-    parser.add_argument("--engine", required=True)
-    parser.add_argument("--assets", type=Path, required=True)
-    parser.add_argument("--selection", type=Path)
-    a = parser.parse_args()
-    chosen = None
-    if a.mode == "apply":
-        chosen = json.loads(a.selection.read_bytes())
-        if chosen["decision"] != "accepted" or chosen["publication"] is not False:
-            raise ValueError("selection scope")
-    print(json.dumps(evaluate(a.base, a.engine, a.assets, chosen), sort_keys=True, ensure_ascii=False))
+    receipt = {"source": SOURCE, "sourceRetrievedAt": source["generatedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"]}
+    report = publish(LANE, base, engine, assets, {c: (art["id"], receipt) for c in COUNTRIES}, lambda country, points, lines: compiled(country, places[country], points, source["generatedAt"], lines), france.engine_check)
+    return {**report, "artifactId": art["id"]}
 
 
 if __name__ == "__main__":
-    main()
+    command(evaluate, __doc__)

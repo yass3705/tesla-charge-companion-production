@@ -19,6 +19,7 @@ from retain_belib_latest import retain as retain_belib
 from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_electra_latest import retain as retain_electra_latest
 from retain_electra_abroad import retain as retain_electra_abroad
+from retain_ev_abroad import retain as retain_ev_abroad
 from retain_electra_hold_requalification import retain as retain_electra_hold_requalification
 from retain_electra_local_hold import retain as retain_electra_local_hold
 from retain_electra_native_positive import retain as retain_electra_native_positive
@@ -223,6 +224,9 @@ def writer(target, source, *, delta=False):
             if electra_abroad_report:
                 print(json.dumps({'electraAbroadRetention':electra_abroad_report},separators=(',',':')))
         if old:
+            ev_abroad_report=retain_ev_abroad(target,source,old,manifest)
+            if ev_abroad_report:
+                print(json.dumps({'electroverseAbroadRetention':ev_abroad_report},separators=(',',':')))
             electra_report=preserve_electra_scopes(target,source,old,manifest)
             if electra_report:
                 print(json.dumps({'electraScopedRetention':electra_report},separators=(',',':')))
