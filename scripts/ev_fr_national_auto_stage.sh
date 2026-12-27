@@ -4,7 +4,7 @@
 set -euo pipefail
 mode=${1:?}; work=${2:?}; checkpoint=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ev_fr_national_checkpoint.mjs; cd "$work/code"
 lab=https://github.com/yass3705/tesla-charge-companion-data-lab.git
-national_issuer=5fa0f5ada4f0a71ccb6f5fdcd73bdae0bfdc38ec
+national_issuer=63bd214271eda59031ac92a9ee8f4126a79e40c8
 # One reader of whole price lists for the native lots and for stage_ev_fr_latest.py.
 export EV_LIST_READER="$(dirname "$checkpoint")/electroverse_grids.py"
 export NATIONAL_ADMISSION_ISSUER=$national_issuer
