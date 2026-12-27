@@ -69,6 +69,38 @@ jobs:
           python3 scripts/stage_reve_completion.py select --base base --engine "$engine" --assets "$RUNNER_TEMP/code/v9" | tee output/selection.json
           jq -e '.publication==false' output/selection.json
           echo "decision=$(jq -er .decision output/selection.json)" >> "$GITHUB_OUTPUT"
+          python3 - <<'DIAG'
+          import sys, json, gzip, collections, re
+          sys.path.insert(0, 'scripts')
+          import stage_reve_completion as s
+          from pathlib import Path
+          keep = []
+          real = s.verified_archive
+          s.verified_archive = lambda a: (lambda r: (keep.append(r[1]), r)[1])(real(a))
+          s.generations()
+          pts = s.points_of(Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__import__('os').environ['RUNNER_TEMP']) / 'code/v9', Path('base'), 'ES')
+          op = {e[0]: p[5] for p in pts for e in p[6]}
+          for n, b in enumerate(keep):
+              T, U = (json.loads(gzip.decompress(b[f])) for f in s.FILES[:2])
+              ids = collections.defaultdict(set)
+              for u in U.values(): ids[u.get('evse_id')].add(u.get('id'))
+              priced = {r['evse_id'] for r in T.values()}
+              named = {i for v in ids.values() for i in v}
+              print('DIAG', n, len(T), len(U), 'priced internal', len(priced), 'without code', len(priced - named))
+              for o in ('EDP Charge', 'TotalEnergies', 'Iberdrola | bp pulse', 'BONPREU, S.A.U.', 'P‑APP & WEB SERVICIOS DIGITALES S.L.U.', 'IBERDROLA CLIENTES S.A.U', 'Emovili Fast, S.L.'):
+                  c = [k for k, v in op.items() if v == o]
+                  print('DIAG  ', o, len(c), 'in status', sum(k in ids for k in c), 'one id', sum(len(ids.get(k, ())) == 1 for k in c), 'priced id', sum(bool(ids.get(k, set()) & priced) for k in c))
+              sig = collections.Counter(); when = collections.defaultdict(collections.Counter)
+              for r in T.values():
+                  if r['evse_id'] not in named:
+                      k = json.dumps(sorted({(p['type'], p['price']) for t in r['tariffs'] for e in t.get('elements', []) for p in e['price_components']}))
+                      sig[k] += 1; when[k][str(r['last_tariff_updated'])[:7]] += 1
+              for k, v in sig.most_common(14): print('DIAG   no code', v, k[:260], when[k].most_common(2))
+              ex = [k for k, v in op.items() if v == 'EDP Charge'][:3]
+              print('DIAG ex', ex, [[u for u in U.values() if u.get('evse_id') == k][:2] for k in ex])
+              prefix = collections.Counter(str(u.get('evse_id'))[:7] for u in U.values() if u.get('evse_id') not in op)
+              print('DIAG status codes absent from TCC', prefix.most_common(25))
+          DIAG
       - uses: actions/upload-artifact@v4
         with:
           name: native-reve-completion-${{ github.run_attempt }}
