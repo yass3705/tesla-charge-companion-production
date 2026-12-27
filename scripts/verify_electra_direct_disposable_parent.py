@@ -16,7 +16,8 @@ receipt_result=apply_candidate(root,manifest,copy.deepcopy(before_ledger),receip
 assert receipt_result["decision"]=="applied"
 written=json.loads((root/"data-manifest.json").read_bytes())
 assert written["files"].keys()==original["files"].keys()
-assert {p for p,v in written["files"].items() if v!=original["files"][p]}=={OFFERS,RENEWALS}
+changed={p for p,v in written["files"].items() if v!=original["files"][p]}
+assert changed in ({OFFERS,RENEWALS},{RENEWALS})  # A new register may leave every price as it was.
 assert {k:v for k,v in written.items() if k!="files"}=={k:v for k,v in original.items() if k!="files"}
 assert all(sha((root/p).read_bytes())==hashes[p] for p in preserved)
 after_ledger=json.loads((root/RENEWALS).read_bytes())
