@@ -23,8 +23,9 @@ const kindOf=(c,kw)=>{
     let stations=0,points=0,offers=0;
     for(const s of area.stations){
       const mine=(s.offers||[]).filter(o=>o.sourceId===lane);if(!mine.length)continue;
-      const wanted=new Set(mine.flatMap(o=>o.evseIds));stations++;offers+=mine.length;
-      points+=s.evses.filter(e=>[e.id,...(e.aliases||[])].some(x=>wanted.has(x))).length;
+      stations++;offers+=mine.length;
+      points+=s.evses.filter(e=>mine.some(o=>o.evseIds?.length?[e.id,...(e.aliases||[])].some(x=>o.evseIds.includes(x))
+        :(e.connectors||[]).some(c=>{const kw=Number(c.powerKw??e.powerKw);return o.connectorKinds.includes(kindOf(c,kw))&&kw>=o.minPowerKw&&kw<=o.maxPowerKw;}))).length;
     }
     return console.log(JSON.stringify({stations,points,offers,allStations:area.stations.length}));
   }

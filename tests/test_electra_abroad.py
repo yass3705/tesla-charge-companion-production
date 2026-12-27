@@ -55,9 +55,9 @@ class Abroad(unittest.TestCase):
         same = [place("a", 52.0, ["NLXXXE1*1", "NLXXXE2*1"], tariff("t", .4), country="NL"), place("b", 52.0, ["NLXXXE4*1"], tariff("f", .7), country="NL", plugs=("combo-ccs-eu",)),
                 place("c", 52.0, ["NLXXXE5*1"], tariff("g", .8), country="NL", plugs=("combo-ccs-eu",))]
         tiles, summary = s.compiled("NL", same, points, AT, s.dutch_points(raw))
-        slow = [o for o in offers(tiles) if o["evseIds"][0].endswith("11_0")]
-        self.assertEqual([(o["stationIds"], o["evseIds"], o["pricing"]["rules"][0]["pricePerKwh"]) for o in slow], [(["NL:national:NL:X:1"], ["dotnl-0-ac-11_0", "dotnl-1-ac-11_0"], .4)])
-        fast = [o for o in offers(tiles) if o["evseIds"] == ["dotnl-2-dc-150_0"]]  # two prices on one line: both are shown
+        slow = [o for o in offers(tiles) if o["connectorKinds"] == ["AC"]]
+        self.assertEqual([(o["stationIds"], o["minPowerKw"], o["maxPowerKw"], "evseIds" in o, o["pricing"]["rules"][0]["pricePerKwh"]) for o in slow], [(["NL:national:NL:X:1"], 11, 11, False, .4)])
+        fast = [o for o in offers(tiles) if o["connectorKinds"] == ["DC"]]  # two prices on one line: both are shown
         self.assertEqual((sorted(o["pricing"]["rules"][0]["pricePerKwh"] for o in fast), {o["metadata"]["tariffAttributionEvidence"] for o in fast}), ([.7, .8], {s.france.SEVERAL}))
         self.assertEqual((summary["points"], summary["pointsWithSeveralPrices"]), (2, 1))
 
