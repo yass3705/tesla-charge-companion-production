@@ -1,5 +1,6 @@
 // What a visitor of the public page really gets: the data revision it loads and the prices shown around several cities.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 const url='https://yass3705.github.io/tesla-charge-companion-production/v9-production-shell/';
 const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-production/';
@@ -9,9 +10,12 @@ const cities=[['DE','Stuttgart',48.7758,9.1829,5],['DE','Berlin',52.52,13.405,5]
 const current=async()=>(await(await fetch(raw+'v9-public-data/current.json',{cache:'no-store'})).json()).revision;
 const allowed=new Set([await current()]);
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-const failed=[];
+const failed=[],proposed=process.env.GITHUB_EVENT_NAME==='pull_request';
+// A pull request is judged on its own page script, with the public site and its data around it.
+const ownScript=page=>proposed?page.route('**/v9-production-shell/bridge.js*',route=>route.fulfill({contentType:'text/javascript',body:readFileSync(new URL('../v9-production-shell/bridge.js',import.meta.url),'utf8')})):null;
 try{
   const page=await(await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',locale:'fr-FR'})).newPage();
+  await ownScript(page);
   const revisions=new Set();
   page.on('response',r=>{const m=r.url().startsWith(raw)&&/^([a-f0-9]{40})\/data-manifest/u.exec(r.url().slice(raw.length));if(m)revisions.add(m[1]);});
   await page.route('https://router.project-osrm.org/**',route=>route.abort());
@@ -24,7 +28,7 @@ try{
   const sorts=await page.locator('#simRanking option').evaluateAll(list=>list.map(o=>[o.value,o.textContent.trim()]));
   console.log(JSON.stringify({sorts}));
   const says=Object.fromEntries(sorts);
-  if(process.env.GITHUB_EVENT_NAME!=='pull_request'&&!(says.price==='Prix uniquement'&&says.distance==='Distance uniquement'))failed.push('sort labels');
+  if(!proposed&&!(says.price==='Prix uniquement'&&says.distance==='Distance uniquement'))failed.push('sort labels');
   for(const [country,city,lat,lon,least] of cities){
     try{
       for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','5'],['#simNow','20'],['#simTarget','80']])await page.locator(field).fill(value,{timeout:10_000});
@@ -43,13 +47,13 @@ try{
           // Same name, operator and address on two cards: a station that should have been grouped. And prices the page cannot work out.
           const heads=[...document.querySelectorAll('#results .v9-result-card')].map(c=>(c.innerText||'').split('Base source')[0].replace(/^\s*\d+\.\s*/u,'').replace(/\d+ PDC/u,'').replace(/\s+/gu,' ').trim());
           const lanes=[...document.querySelectorAll('#results [data-v9-tariff-state]')];
-          window.__TCC_LIVE_PROOF__={stations:all.length,twins:heads.length-new Set(heads).size,twin:heads.find((h,i)=>heads.indexOf(h)!==i)||null,lanes:lanes.length,unworkable:lanes.filter(l=>/Tarif incalculable/u.test(l.innerText||l.textContent)).length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,sample:priced.slice(0,5),
+          window.__TCC_LIVE_PROOF__={stations:all.length,twins:heads.length-new Set(heads).size,twin:heads.find((h,i)=>heads.indexOf(h)!==i)||null,lanes:lanes.length,unworkable:lanes.filter(l=>/Tarif incalculable/u.test(l.innerText||l.textContent)).length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,missing:document.querySelector('#v9MissingSources p')?.textContent||null,sample:priced.slice(0,5),
             sources:Object.entries(sources).sort((a,b)=>b[1]-a[1]).slice(0,5),firstCard:(document.querySelector('#results .v9-result-card')?.innerText||'').replace(/\s+/gu,' ').slice(0,260)};
         }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
       },country);
       const seen=await(await page.waitForFunction(()=>window.__TCC_LIVE_PROOF__,null,{timeout:75_000})).jsonValue();
       console.log(JSON.stringify({city,...seen}));
-      if(seen.error||!seen.cards||seen.priced<least)failed.push(city);
+      if(seen.error||seen.missing||!seen.cards||seen.priced<least)failed.push(city);
     }catch(error){console.log(JSON.stringify({city,error:error.message}));failed.push(city);}
   }
   // Bump, 4 rue de Lobau in Paris: 215 records of the national register, one car park, one card.
@@ -64,6 +68,36 @@ try{
     console.log(JSON.stringify({lobau}));
     if(lobau.length!==1)failed.push('Paris Lobau: one card per station');
   }catch(error){console.log(JSON.stringify({lobau:error.message}));failed.push('Paris Lobau');}
+  // The German file fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
+  for(const outage of ['short','long'])try{
+    const other=await(await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'fr-FR'})).newPage();let down=true,refused=0;
+    await ownScript(other);
+    await other.route('https://router.project-osrm.org/**',route=>route.abort());
+    await other.route(address=>address.href.startsWith(raw)&&address.pathname.endsWith('/snapshot-inputs/DE/all.json.gz'),route=>{
+      if(!down)return route.continue();
+      refused++;if(outage==='short')down=false;
+      return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'}});
+    });
+    await other.addInitScript(()=>sessionStorage.setItem('tcc-v9-country:48.776,9.183','DE'));
+    await other.goto(url,{waitUntil:'domcontentloaded',timeout:45_000});
+    await other.waitForFunction(()=>window.__TCC_V9_SHELL__?.ready||window.__TCC_V9_SHELL__?.error,null,{timeout:120_000});
+    const look=async run=>other.evaluate(async start=>{
+      document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;});
+      if(start){
+        for(const [id,value] of [['simOrigin','48.7758, 9.1829'],['simMaxDistance','5'],['simNow','20'],['simTarget','80']])document.getElementById(id).value=value;
+        await window.compare();
+      }else{
+        const before=window.compare;await new Promise((done,fail)=>{window.compare=()=>before().then(done,fail);document.querySelector('#v9MissingSources button').click();});window.compare=before;
+      }
+      const box=document.getElementById('v9MissingSources'),place=box?.getBoundingClientRect();
+      return{cards:document.querySelectorAll('#results .v9-result-card').length,missing:box?.querySelector('p').textContent||null,fits:!box||place.width>0&&place.right<=innerWidth};
+    },run);
+    const first=await look(true);let repaired=null;
+    if(outage==='long'){if(process.env.SHOT)await other.screenshot({path:process.env.SHOT,fullPage:false});down=false;if(first.missing)repaired=await look(false);}
+    console.log(JSON.stringify({outage,refused,first,repaired}));
+    if(outage==='short'?refused!==1||first.missing||first.cards<5:!/bornes manquent \(Allemagne\)/u.test(first.missing||'')||!first.fits||repaired?.missing||!(repaired?.cards>=5))failed.push('outage '+outage);
+    await other.context().close();
+  }catch(error){console.log(JSON.stringify({outage,error:error.message}));failed.push('outage '+outage);}
   allowed.add(await current());
   console.log(JSON.stringify({url,revisionLoaded:[...revisions],published:[...allowed]}));
   assert.ok(revisions.size>0&&[...revisions].every(r=>allowed.has(r)),'the public page does not read the published revision');

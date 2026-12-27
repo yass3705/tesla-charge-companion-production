@@ -587,6 +587,44 @@ return {buildIndex,keyFor,TAG};
       }catch(_){return null;}
     })();
   }
+  // One bad answer from the network must not remove a whole country: two more tries, then the search says what is missing.
+  async function steadyFetch(w,url,{timeout=20000,signal,verify,promised=false,cache}={}){
+    const begun=Date.now(),wait=[400,1500];
+    for(let turn=0;;turn++){
+      let failed,error;
+      try{
+        const response=await w.fetch(url,{signal:signal||w.AbortSignal?.timeout?.(timeout),...(turn&&!cache?{cache:'reload'}:cache?{cache}:{})});
+        if(response.ok){
+          const bytes=await response.arrayBuffer();
+          if(!verify||await verify(bytes))return new Response(bytes);
+          error=new Error('Données TCC corrompues pour '+url);
+        }else failed=response;
+      }catch(reason){error=reason;}
+      const worthwhile=!failed||failed.status>=500||[408,425,429].includes(failed.status)||promised&&failed.status===404;
+      if(turn===wait.length||!worthwhile||signal?.aborted||Date.now()-begun>=timeout){if(failed)return failed;throw error;}
+      await new Promise(resolve=>setTimeout(resolve,wait[turn]));
+    }
+  }
+  function missingSourcesText(errors,sources,countryCode){
+    const failed=[...new Set((errors||[]).map(e=>e.sourceId))].map(id=>[id,sources?.get(id)]),can=(source,...names)=>names.some(n=>(source?.capabilities||[]).includes(n));
+    if(!failed.length)return'';
+    let country=countryCode||'';try{country=new Intl.DisplayNames(['fr'],{type:'region'}).of(countryCode)||country;}catch(_){ }
+    const says=[];
+    if(failed.some(([id])=>id==='tesla-global'))says.push('les stations Tesla manquent');
+    if(failed.some(([id,s])=>id!=='tesla-global'&&(!s||can(s,'inventory','connectors'))))says.push('des bornes manquent'+(country?' ('+country+')':''));
+    if(failed.some(([id,s])=>s&&!can(s,'inventory','connectors')&&(s.capabilities||[]).join()!=='status'))says.push('des prix manquent');
+    return says.length?'Une partie des données n’a pas pu être chargée : '+says.join(', ')+'.':'';
+  }
+  function renderMissingSources(w,area){
+    w.document.getElementById('v9MissingSources')?.remove();
+    const message=missingSourcesText(area?.failedSources,area?.sourceCatalogue,area?.query?.countryCode),results=w.document.getElementById('results');
+    if(!message||!results)return;
+    const box=w.document.createElement('div'),line=w.document.createElement('p'),button=w.document.createElement('button');
+    box.id='v9MissingSources';box.className='warn box';box.setAttribute('role','alert');
+    line.textContent=message;button.type='button';button.className='secondary';button.textContent='Réessayer';
+    button.onclick=()=>{button.disabled=true;button.textContent='Nouvel essai…';w.compare();};
+    box.append(line,button);results.before(box);
+  }
   async function loadVerifiedPublicData(w,cfg,base){
     const hex=/^[a-f0-9]{64}$/u;
     if(cfg.preproductionCandidateBase||!hex.test(cfg.publicDataEngine||'')||!w.crypto?.subtle)return null;
@@ -596,15 +634,14 @@ return {buildIndex,keyFor,TAG};
     const digest=async bytes=>Array.from(new Uint8Array(await w.crypto.subtle.digest('SHA-256',bytes)),
       b=>b.toString(16).padStart(2,'0')).join('');
     try{
-      const pointerResult=await w.fetch(repository+'v9-public-data/current.json',{cache:'no-store',signal:w.AbortSignal?.timeout?.(4500)});
+      const pointerResult=await steadyFetch(w,repository+'v9-public-data/current.json',{cache:'no-store',timeout:4500});
       if(!pointerResult.ok)return null;
       const pointer=await pointerResult.json();
       if(pointer.schemaVersion!==1||!/^[a-f0-9]{40}$/u.test(pointer.revision)||!hex.test(pointer.manifestSha256))return null;
       const immutable=repository+pointer.revision+'/';
-      const manifestResult=await w.fetch(immutable+'data-manifest.json',{signal:w.AbortSignal?.timeout?.(4500)});
+      const manifestResult=await steadyFetch(w,immutable+'data-manifest.json',{timeout:4500,promised:true,verify:async bytes=>await digest(bytes)===pointer.manifestSha256});
       if(!manifestResult.ok)return null;
       const encoded=await manifestResult.arrayBuffer();
-      if(await digest(encoded)!==pointer.manifestSha256)return null;
       const manifest=JSON.parse(new TextDecoder().decode(encoded));
       if(manifest.schemaVersion!==1||manifest.engine!==cfg.publicDataEngine||!manifest.files)return null;
       const fetchData=async (input,opts={})=>{
@@ -613,11 +650,7 @@ return {buildIndex,keyFor,TAG};
         const file=url.pathname.slice(siteRoot.pathname.length);
         const expected=Object.hasOwn(manifest.files,file)&&manifest.files[file];
         if(!hex.test(expected||''))return new Response(null,{status:404});
-        const response=await w.fetch(immutable+file,{signal:opts.signal||w.AbortSignal?.timeout?.(20000)});
-        if(!response.ok)return response;
-        const bytes=await response.arrayBuffer();
-        if(await digest(bytes)!==expected)throw new Error('Données TCC corrompues pour '+file);
-        return new Response(bytes);
+        return steadyFetch(w,immutable+file,{signal:opts.signal,promised:true,verify:async bytes=>await digest(bytes)===expected});
       };
       const [registry,profiles]=await Promise.all([
         fetchData(base+'/data/v9/source-registry.json'),
@@ -673,6 +706,7 @@ return {buildIndex,keyFor,TAG};
     const engine=w.TCCV9RuntimeEngine.createEngine({registry,loaders,routeProvider,vehicleProfiles});
     engine.__tccFranceProof=franceProofLoader(w,base,remote);
     engine.__tccFxRates=verifiedExchangeRates(exchange);
+    engine.__tccSources=new Map((registry.sources||[]).map(source=>[source.id,source]));
     engine.__tccPreparedCandidate=preparedCandidate;
     return engine;
   }
@@ -2682,6 +2716,7 @@ return {buildIndex,keyFor,TAG};
   function renderCandidate(w,area,rows,originLabel){
     const results=w.document.getElementById('results'),routeStatus=w.document.getElementById('routeStatus');if(!results)throw new Error('stable results container missing');
     if(routeStatus)routeStatus.innerHTML='<span class="good">Moteur V9 canary · '+rows.length+' station(s) classée(s) depuis '+esc(originLabel)+'.</span>';
+    renderMissingSources(w,area);
     visibleSearches.delete(w);
     const uncertain=[...new Set((area.held||[]).map(x=>[x.name,x.address,x.reason].filter(Boolean).join(' · ')))];
     const accessPanel=uncertain.length?'<details class="box v9-access-review"><summary>Accès à vérifier · hors classement</summary><ul>'+
@@ -2807,7 +2842,7 @@ return {buildIndex,keyFor,TAG};
     if(!cached||cached.key!==key||cached.transport!==transport){
       congestionSelections.clear();
       const pending=(async()=>{
-        const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map();let inventory=[],count=Infinity,lastYield=performance.now();
+        const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map(),failedSources=[];let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
         if(prepared?.full?.routes?.byStationId){
@@ -2823,6 +2858,7 @@ return {buildIndex,keyFor,TAG};
           const batch=prepared?{...prepared.full,stations:prepared.full.stations.slice(offset,offset+batchSize)}:
             await engine.queryArea({...query,stationOffset:offset,stationLimit:batchSize,skipSessionEvaluation:true,omitSubscriptionOptions:true,omitMapInventory:offset>0,omitLocalRoutingCandidates:true});
           if(offset===0){
+            failedSources.push(...(batch.diagnostics?.errors||[]));
             count=prepared?prepared.full.stations.length:Number(batch.diagnostics?.sourceStationCount)||batch.stations.length;
             inventory=prepared?prepared.full.stations.map(({id,name,latitude,longitude,countryCode,physicalOperator})=>({id,name,latitude,longitude,countryCode,physicalOperator})):batch.mapStations||[];
           }
@@ -2859,12 +2895,14 @@ return {buildIndex,keyFor,TAG};
           const site=venissieux&&[venissieux.old,venissieux.current].includes(station.id)?venissieuxSite:reviewedPhysicalSite(station);
           return site?'FR|site:'+site.key:station.sharedSiteKey||station.id;
         });
-        return{prepared,held,sites,summaries:kept,venissieux,inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
+        return{prepared,held,failedSources,sites,summaries:kept,venissieux,inventory,count,order:null,scenarioBoard:{reviews:new Map([...reviews].filter(([,review])=>review)),assumptions:new Map(),pages:{base:0,estimate:0}}};
       })();
       cached={key,pending,transport};searchRankingCache.set(engine,cached);
       pending.catch(()=>{if(searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);});
     }
     const calculated=await cached.pending;
+    // An incomplete search is not kept: the same search must load the missing file again.
+    if(calculated.failedSources.length&&searchRankingCache.get(engine)===cached)searchRankingCache.delete(engine);
     // Sorting does not change vehicle, EVSE, tariff or session inputs. Retain
     // those exact search results and rebuild only order + map page numbers.
     const rankingMode=input.rankingMode||DEFAULT_RANKING_MODE;
@@ -2905,7 +2943,7 @@ return {buildIndex,keyFor,TAG};
     });
     area.hasEndTime=Boolean(input.disconnectAt||input.hasEndTime);
     area.includeCongestionFees=include;
-    area.held=calculated.held;area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
+    area.held=calculated.held;area.failedSources=calculated.failedSources;area.sourceCatalogue=engine.__tccSources;area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
     area.diagnostics={...area.diagnostics,spatialStationCount:snapshot.count,sourceStationCount:snapshot.ranked.length,globallyRankedStationCount:snapshot.ranked.length};
     return{area,rows};
   }
@@ -3631,6 +3669,14 @@ return {buildIndex,keyFor,TAG};
       try{const engine=await enginePromise,run=await executeV9(w,engine,cfg,input);refreshOperatorOptions(w,run.area);renderSubscriptionSelector(w,subscriptionOptionsForArea(run.area,run.countryCode,await subscriptionCataloguePromise),run.countryCode,run.area?.stations||[]);renderCandidate(w,run.area,run.rows,run.origin.label||input.originText);
         let currentRun=run;const pageSize=160;const navigateToPage=async (page,revealCount)=>{const wasMap=w.document.getElementById('v9MapSummary')?.dataset.v9View==='map';const nextInput={...input,stationOffset:Math.max(0,page*pageSize)};currentRun=await executeV9(w,engine,cfg,nextInput,run);currentRun.area.navigateToPage=navigateToPage;currentRun.area.revealCount=revealCount;renderCandidate(w,currentRun.area,currentRun.rows,currentRun.origin.label||input.originText);if(wasMap)w.document.querySelector('.v9-view-map')?.click();return currentRun.area;};run.area.navigateToPage=navigateToPage;const resultsNode=w.document.getElementById('results');resultsNode.onclick=async event=>{const button=event.target.closest('.v9-prev-page,.v9-next-page');if(!button)return;button.disabled=true;try{const delta=button.matches('.v9-prev-page')?-pageSize:pageSize,nextInput={...input,stationOffset:Math.max(0,(Number(currentRun.area?.query?.stationOffset)||0)+delta)};await navigateToPage(nextInput.stationOffset/pageSize);w.document.querySelector('#v9MapSummary')?.scrollIntoView?.({block:'start'});}catch(error){button.disabled=false;diagnosticStore(w,{mode:'candidate',outcome:'pagination-error',reason:error.message});}};diagnosticStore(w,{mode:'candidate',outcome:'v9-ok',countryCode:run.countryCode,stationCount:run.area?.stations?.length||0,rankedCount:run.rows.length,selectedSubscriptionCount:run.selectedSubscriptions.length,sourceErrors:run.area?.diagnostics?.errors?.length||0,routingErrors:run.area?.diagnostics?.routingErrorCount||0});return run.area;}catch(err){
         diagnosticStore(w,{mode:'candidate',outcome:'v9-error',reason:err.message,operatorIds:input.operatorIds||[]});
+        if(err.code==='TCC_V9_REQUIRED_SOURCE_FAILED'){
+          const engine=await enginePromise,status=w.document.getElementById('routeStatus'),results=w.document.getElementById('results');
+          if(status)status.innerHTML='<span class="warn">Recherche incomplète.</span>';
+          if(results)results.innerHTML='';
+          renderMissingSources(w,{failedSources:err.failures,sourceCatalogue:engine.__tccSources});
+          return null;
+        }
+        w.document.getElementById('v9MissingSources')?.remove();
         if(cfg.preproductionCandidateBase||input.operatorIds?.length){
           const status=w.document.getElementById('routeStatus'),results=w.document.getElementById('results');
           if(status)status.innerHTML='<span class="warn">'+(cfg.preproductionCandidateBase?'Le candidat de préproduction isolé n’a pas pu être chargé.':'Le calcul V9 a échoué pour le filtre opérateur sélectionné.')+'</span>';
@@ -3645,6 +3691,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

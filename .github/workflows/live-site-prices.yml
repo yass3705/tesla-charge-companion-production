@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/live-site-prices.yml"
       - "tests/live-site-prices.mjs"
+      - "v9-production-shell/bridge.js"
       - "scripts/check_served_extractions.py"
       - "tests/test_served_extractions.py"
   schedule:
