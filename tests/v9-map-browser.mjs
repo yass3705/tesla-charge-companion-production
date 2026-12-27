@@ -11,7 +11,7 @@ const {mapGroups}=createRequire(import.meta.url)('../v9-production-shell/bridge.
   assert.equal(far.length,2);assert.equal(far[0].lead,1);assert.deepEqual([...far[0].indices].sort(),[0,1,2]);
   assert.equal(near.length,4);assert.deepEqual(near.flatMap(group=>group.indices).sort(),[0,1,2,3]);
 }
-const html=`<!doctype html><html lang="fr"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0b0b0c;color:#eee;font:16px system-ui}main{padding:12px}.box{padding:12px;border-radius:14px}.small{font-size:13px;color:#aaa}button{width:100%;padding:12px;border-radius:14px;font-weight:700;border:1px solid #333;background:#111;color:#fff}</style></head><body><main><section id="compare"><div id="results"></div></section></main></body></html>`;
+const html=sticky=>`<!doctype html><html lang="fr"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0b0b0c;color:#eee;font:16px system-ui}main{padding:12px}.box{padding:12px;border-radius:14px}.small{font-size:13px;color:#aaa}button{width:100%;padding:12px;border-radius:14px;font-weight:700;border:1px solid #333;background:#111;color:#fff}</style></head><body>${sticky}<main><section id="compare"><div id="results"></div></section></main></body></html>`;
 const tile=(z,x,y)=>`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef0ea" stroke="#d3d8cf"/><path d="M0 ${60+(x*37+y*11)%90}L256 ${90+(x*37+37+y*11)%90}" stroke="#fff" stroke-width="12"/><path d="M${70+(y*53)%110} 0V256" stroke="#fbd58a" stroke-width="7"/><text x="8" y="20" font-size="11" fill="#9aa">${z}/${x}/${y}</text></svg>`;
 const browser=await chromium.launch({...(process.env.TCC_CHROME?{}:{channel:'chrome'}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 await mkdir('artifacts',{recursive:true});
@@ -20,7 +20,7 @@ try{
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,locale:'fr-FR',hasTouch:true,isMobile:name!=='desktop'}),page=await context.newPage(),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.route('**/*',route=>{const url=route.request().url(),part=url.match(/tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/);
-      return part?route.fulfill({contentType:'image/svg+xml',body:tile(...part.slice(1).map(Number))}):url==='https://tcc.test/'?route.fulfill({contentType:'text/html; charset=utf-8',body:html}):route.abort();});
+      return part?route.fulfill({contentType:'image/svg+xml',body:tile(...part.slice(1).map(Number))}):url==='https://tcc.test/'?route.fulfill({contentType:'text/html; charset=utf-8',body:html(name==='desktop'?'<header style="position:sticky;top:0;z-index:100;height:100px;background:#111">TCC</header>':'')}):route.abort();});
     await page.goto('https://tcc.test/');
     await page.evaluate(()=>{window.__TCC_V9_SHELL__={ready:true};window.TCCV9MapPriceEngine={summarizeZones:()=>[],formatPricePerKm:String};});
     await page.addScriptTag({path:fileURLToPath(new URL('../v9-production-shell/bridge.js',import.meta.url))});
@@ -38,8 +38,9 @@ try{
     const near=(value,wanted,by,label)=>assert.ok(Math.abs(value-wanted)<by,`${name}: ${label} (${value} / ${wanted})`);
     await page.locator('.v9-view-map').click();let now=await rest();
     const box=await page.locator('.v9-real-map').boundingBox();
-    assert.ok(box.y>=0&&box.y+box.height<=height,name+': the whole map fits on the screen');
-    assert.ok(box.height>=(name==='small'?380:560),name+': a tall map');
+    assert.ok(box.y>=(name==='desktop'?100:0)&&box.y+box.height<=height,name+': the whole map fits on the screen');
+    assert.equal(await page.evaluate(()=>{const r=document.querySelector('.v9-view-list').getBoundingClientRect();return document.elementFromPoint(r.x+9,r.y+r.height/2).className.includes('v9-view-list');}),true,name+': the list/map switch is not under the header');
+    assert.ok(box.height>=({small:380,phone:560,desktop:560}[name]),name+': a tall map');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     const spot=(id)=>page.evaluate(id=>{const node=[...document.querySelectorAll('.v9-map-marker')].find(el=>el.title.includes(id));if(!node)return null;const r=node.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};},id);
     // Every station and the departure are in view, and the cheapest one on screen stands out: 14 CHF is 28 €.
@@ -92,7 +93,7 @@ try{
     const paris=await page.evaluate(()=>{const node=[...document.querySelectorAll('.v9-map-marker')].filter(el=>/stations proches/.test(el.title)).sort((a,b)=>parseInt(b.title)-parseInt(a.title))[0];const r=node.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,count:parseInt(node.title)};});
     level=(await view()).zoom;await touch('touchStart',[paris.x,paris.y]);await touch('touchEnd');assert.ok((await rest()).zoom>level+1,name+': the crowd is spread out');
     // Full screen and back.
-    await page.locator('.v9-map-expand').click();await rest();const full=await page.locator('.v9-map-frame').boundingBox();assert.deepEqual([full.x,full.y,full.width,full.height],[0,0,width,height]);
+    await page.locator('.v9-map-expand').click();await rest();const full=await page.locator('.v9-map-frame').boundingBox();assert.deepEqual([full.x,full.y,full.width,full.height],[0,0,width,height]);assert.equal(await page.evaluate(()=>!!document.elementFromPoint(innerWidth-32,32)?.closest('.v9-map-expand')),true);
     await page.keyboard.press('Escape');assert.equal(await page.locator('.v9-map-full').count(),0);
     // A station of another page of results: its prices load, then the same station opens.
     await page.evaluate(()=>{const kept=rows;area.mapStations=[...kept.map(r=>({...r.station,page:0})),away];area.navigateToPage=async page=>{window.wentTo=page;await new Promise(r=>setTimeout(r,50));
