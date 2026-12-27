@@ -710,6 +710,20 @@ return {buildIndex,keyFor,TAG};
       }
       return labels;
     }
+    if(pricing.type==='stay_schedule'){
+      const currency=offer?.currency,money=value=>formatCurrencyAmount(value,currency),long=n=>n%60?n+' min':n/60+' h';
+      for(const period of pricing.periods||[]){
+        const hours=pricing.periods.length>1?' ('+text(period.start)+'–'+text(period.end)+')':'';
+        (period.tiers||[]).forEach(([from,price,block],index,all)=>{
+          const until=all[index+1]?.[0],once=until!=null&&until-from===block;
+          if(price>0)labels.push(money(price)+(once?(from?' de '+long(from)+' à '+long(until)+' de connexion':' les '+long(until).replace(/^1 h$/,'60 min')+' premières de connexion'):' par '+long(block)+' de connexion entamée'+(from?' après '+long(from):''))+hours);
+        });
+        if(num(period.flatEur)>0)labels.push(money(period.flatEur)+' de forfait'+hours);
+        if(period.extraKwh)labels.push(formatRate(period.extraKwh.eurPerKwh,currency,'kWh')+' au-delà de '+period.extraKwh.over+' kWh'+hours);
+        if(num(period.capEur)>0)labels.push('Plafond '+money(period.capEur)+hours);
+      }
+      return labels;
+    }
     if(pricing.type==='electroverse_restrictions'){
       const rates=pricing.fallbackRates||{},currency=pricing.currency||offer?.currency||'EUR';
       const add=(value,unit)=>{const label=formatRate(value,currency,unit);if(label&&!labels.includes(label))labels.push(label);};
@@ -807,13 +821,20 @@ return {buildIndex,keyFor,TAG};
       const label=formatRate(longFee.eurPerHourAfterThreshold,pricing.currency||offer?.currency,'h')+' après '+longFee.thresholdMinutes+' min';
       if(!seen.has(label)){seen.add(label);labels.push(label);}
     }
+    const parked=pricing.postChargeFee,minuteFee=pricing.minuteFeeUnknown;
+    if(labels.length&&parked){
+      const price=num(parked.blockEur)>0&&num(parked.blockMinutes)>0?formatCurrencyAmount(parked.blockEur,offer?.currency)+' par '+parked.blockMinutes+' min '+(parked.rounding==='started_block'?'entamées ':''):num(parked.eurPerMinute)>0?formatRate(parked.eurPerMinute,offer?.currency,'min')+' ':null;
+      if(price)labels.push(price+'après la charge'+(num(parked.connectedMinutes)>0?', dès '+parked.connectedMinutes+' min de connexion':'')+(num(parked.graceMinutes)>0?', '+parked.graceMinutes+' min offertes':'')+
+        (parked.exemptLocalWindows||[]).map(span=>', gratuit '+text(span.start)+'–'+text(span.end)).join(''));
+    }
+    if(labels.length&&minuteFee)labels.push(formatRate(minuteFee.eurPerMinute,offer?.currency,'min')+(minuteFee.fromMinute>0?' après '+minuteFee.fromMinute+' min':'')+', portée non précisée');
     if(labels.length&&num(pricing.maximumTotalEur)>0)labels.push('Plafond '+formatCurrencyAmount(pricing.maximumTotalEur,pricing.currency||offer?.currency)+' par session');
     if(!labels.length&&rules.some(rule=>num(rule?.pricePerKwh)===0))labels.push(formatRate(0,pricing.currency||offer?.currency,'kWh'));
     return labels;
   }
   function appliedTariffRateLabels(item,offer){
     const result=item?.result||{},components=result.components||{};
-    if(components.powerMinute)return tariffRateLabels(offer);
+    if(components.powerMinute||offer?.pricing?.type==='stay_schedule')return tariffRateLabels(offer);
     const charged=(value,key)=>{
       if(!value||typeof value!=='object')return false;
       if((num(value[key])??num(value[key]?.totalEur)??0)>0)return true;
@@ -1083,6 +1104,12 @@ return {buildIndex,keyFor,TAG};
     }
     return null;
   }
+  // Every tariff published for this plug has its amount, but nothing says which one applies: both ends are shown, and neither is ranked.
+  function publishedSpan(offers){
+    const ordered=offers.every(pricedItem)&&new Set(offers.map(item=>text(item.currency))).size===1?[...offers].sort((a,b)=>Number(a.total)-Number(b.total)):[];
+    return ordered.length>1?{low:ordered[0],high:ordered.at(-1)}:null;
+  }
+  const spanLabel=(span,fxRates)=>displayAmount(span.low,fxRates)+' à '+displayAmount(span.high,fxRates);
   function tariffLaneState(evaluation,station,category,laneOffers){
     const offers=laneOffers??evaluationLanes(evaluation).get(category)??[];
     if(!offers.length){
@@ -1126,7 +1153,7 @@ return {buildIndex,keyFor,TAG};
       });
       descriptions.add(signature);
     }
-    if(descriptions.size>1)return settledLane(offers,sourceOffers,category,exact=>tariffLaneState(evaluation,station,category,exact))||{status:'ambiguous',item:null,offers,diagnostics};
+    if(descriptions.size>1)return settledLane(offers,sourceOffers,category,exact=>tariffLaneState(evaluation,station,category,exact))||{status:'ambiguous',item:null,offers,diagnostics,span:publishedSpan(offers)};
     const priced=offers.find(pricedItem);
     if(priced)return{status:'priced',item:priced,offers,diagnostics};
     return{status:'unresolved',item:null,offers,diagnostics};
@@ -1241,7 +1268,7 @@ return {buildIndex,keyFor,TAG};
       ['connectedTimeAfterFree','Temps connecté après franchise'],
       ['connectedTimeInitialTier','Temps connecté par palier'],
       ['connectedTimeComponent','Forfait de connexion'],['parkingTime','Stationnement'],
-      ['idleSupplement','Supplément après charge'],['postCharge','Frais après charge'],
+      ['longConnection','Connexion prolongée'],['idleSupplement','Supplément après charge'],['postCharge','Frais après charge'],
       ['conditionalSessionFees','Frais conditionnels'],['afterMinutes','Frais après seuil']])add(key,label,cost(components[key]));
     if(!omitCongestion)add('congestionTime','Congestion',cost(components.congestionTime));
     add('minimumSession','Complément au minimum de session',components.minimumSession?.topUpEur);
@@ -1295,6 +1322,7 @@ return {buildIndex,keyFor,TAG};
   const postChargeLabels={
     conflicting_a2a_post_charge_grace:'Franchise contradictoire après la charge.',
     post_charge_fee_unknown_for_station:'Frais après la charge non confirmés.',
+    minute_fee_scope_unknown:'Prix à la minute dont la portée n’est pas précisée : pendant la charge, après, ou les deux.',
     post_charge_duration_required:'Durée après la charge non renseignée.',
     post_charge_grace_required:'Délai avant facturation non renseigné.',
     reve_parking_phase_unverified:'Facturation du stationnement après charge non vérifiée.',
@@ -1313,6 +1341,7 @@ return {buildIndex,keyFor,TAG};
     return [e.evseId,e.pdcId,e.id,...(e.aliases||[]),...(e.pdcIds||[])].some(value=>normalize(value)===identity)?e:null;
   }
   const chargeOnly=context=>Math.max(context.base,context.minimumTotalEur??0);
+  const withoutFee=context=>context?.minuteFee?' hors frais à la minute':' hors frais après charge';
   function scenarioForLane(state,station,lane){
     // Several offers of one provider can cover the plugs of a row at the same price.
     const offers=state.offers||[],item=offers[0],context=item?.postChargeScenario;
@@ -1348,10 +1377,10 @@ return {buildIndex,keyFor,TAG};
     const {report,isUncertain,reason,context,key}=review;
     const scopeNote=postChargeLabels[reason]||(isUncertain?'Le tarif ou sa portée reste à confirmer pour cette prise.':'');
     return '<div class="v9-tariff-review" style="grid-column:1/-1;font-size:12px;line-height:1.4" data-v9-tariff-uncertain="'+String(isUncertain)+'" data-v9-tariff-report="'+esc(JSON.stringify(report))+'">'+
-      (context?'<div class="v9-post-charge-base"><b>Recharge hors frais après charge : '+esc(formatCurrencyAmount(chargeOnly(context),context.currency))+'</b>'+
-        (isUncertain?'<div>Supplément après charge : à confirmer.</div>':'')+'</div>':'')+
+      (context?'<div class="v9-post-charge-base"><b>Recharge'+withoutFee(context)+' : '+esc(formatCurrencyAmount(chargeOnly(context),context.currency))+'</b>'+
+        (isUncertain&&!context.minuteFee?'<div>Supplément après charge : à confirmer.</div>':'')+'</div>':'')+
       (scopeNote?'<p style="margin:3px 0">'+esc(scopeNote)+'</p>':'')+
-      (context?'<details class="v9-post-charge-controls" data-v9-scenario-key="'+esc(key)+'" data-v9-post-charge="'+esc(JSON.stringify(context))+'"><summary>Simuler les frais après charge</summary>'+
+      (context&&!context.minuteFee?'<details class="v9-post-charge-controls" data-v9-scenario-key="'+esc(key)+'" data-v9-post-charge="'+esc(JSON.stringify(context))+'"><summary>Simuler les frais après charge</summary>'+
         '<div style="display:grid;gap:4px;padding-top:5px"><label><input class="v9-post-charge-include" type="checkbox" checked> Appliquer les frais après charge</label>'+
         '<label>Délai avant frais après la fin de charge (min) <input class="v9-post-charge-grace" type="number" inputmode="decimal" step="any" min="0" max="10080" value="'+esc(context.grace??'')+'" placeholder="À renseigner" style="width:7em;max-width:100%"></label>'+
         (context.reportedGrace?'<small>Valeurs contradictoires : '+esc(context.reportedGrace.join(' / '))+' min.</small>':'')+
@@ -1534,8 +1563,9 @@ return {buildIndex,keyFor,TAG};
       const rawPending=state.status==='priced'?(station?.unparsedOffers||[]).filter(raw=>raw.calculationStatus==='not_evaluated'&&text(raw.channel).toLowerCase()===category.id&&localEvses.has(text(raw.scope?.evseId))&&(!raw.scope?.connectorId||localConnectors.has(text(raw.scope.connectorId)))):[];
       const verifiedBase=scenarioForLane(state,station,category.id);
       const amount=state.status==='priced'?calculated(displayItem)
-        :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+' hors frais après charge':'Tarif incalculable';
+        :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+withoutFee(verifiedBase.context):state.span?spanLabel(state.span,fxRates):'Tarif incalculable';
       const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':
+        state.span?'Plusieurs prix sont publiés pour cette prise, sans dire lequel s’applique. Aucun n’entre dans le classement.':
         state.status!=='priced'&&!verifiedBase?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
       const congestionAttr=hasCongestion?' data-v9-congestion-key="'+esc(key)+'" data-v9-included-total="'+esc(item.total)+'" data-v9-excluded-total="'+esc(item.congestion.totalWithoutCongestion)+'" data-v9-included-amount="'+esc(calculated(item))+'" data-v9-excluded-amount="'+esc(calculated({...item,total:item.congestion.totalWithoutCongestion,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}))+'"':'';
       const totalAttr=state.status==='priced'&&num(total)!=null?' data-v9-effective-total="'+esc(total)+'"':'';
@@ -2549,7 +2579,8 @@ return {buildIndex,keyFor,TAG};
       // The charge itself has a price: only what the operator asks after it is unknown.
       const bases=states.map(state=>(state.offers||[]).map(offer=>offer.postChargeScenario)).flat();
       const known=bases.length&&bases.every(Boolean)?new Set(bases.map(base=>formatCurrencyAmount(chargeOnly(base),base.currency))):null;
-      return known?.size===1?[...known][0]+' hors frais après charge':known?'Total à confirmer':'Tarif incalculable';
+      const spans=states.map(state=>state.span),shown=new Set(spans.map(span=>span&&spanLabel(span,fxRates)));
+      return known?.size===1?[...known][0]+withoutFee(bases[0]):known?'Total à confirmer':shown.size===1&&spans[0]?[...shown][0]+' · plusieurs prix publiés':'Tarif incalculable';
     }
     return'Tarifs selon PDC · voir détails';
   }
@@ -2568,14 +2599,20 @@ return {buildIndex,keyFor,TAG};
   function chargeOnlyLabel(rows){
     const known=rows.flatMap(row=>row.evaluation?.incomplete||[]).map(item=>item.postChargeScenario).filter(base=>base&&Number.isFinite(base.base));
     if(!known.length||new Set(known.map(base=>base.currency)).size!==1)return null;
-    return 'Dès '+formatCurrencyAmount(Math.min(...known.map(chargeOnly)),known[0].currency)+' hors frais après charge';
+    return 'Dès '+formatCurrencyAmount(Math.min(...known.map(chargeOnly)),known[0].currency)+withoutFee(known[0]);
+  }
+  // The narrowest answer the card can give when each tariff has its amount but none is known to apply.
+  function spanOnlyLabel(rows,subs,fxRates){
+    const spans=rows.flatMap(row=>(row.pdcEntries||[]).flatMap(pdc=>cardLanes(subs).map(lane=>tariffLaneState(row.evaluation,{...row.station,evses:pdc.evses},lane).span))).filter(Boolean);
+    const [lowest]=spans.sort((a,b)=>Number(a.low.total)-Number(b.low.total));
+    return lowest?spanLabel(lowest,fxRates)+' · plusieurs prix publiés':null;
   }
   function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
     const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
-        [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?chargeOnlyLabel(card.variants)||'Tarif incalculable':'Prix non disponible';
+        [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?chargeOnlyLabel(card.variants)||spanOnlyLabel(card.variants,subs,fx)||'Tarif incalculable':'Prix non disponible';
     const locked=!!area?.query?.session?.disconnectAt||!!area?.hasEndTime;
     const keys=locked?[]:congestionKeys(card,subs);
     const toggle=keys.length?'<label style="display:inline-flex;align-items:center;gap:7px;min-height:36px;font-size:13px;cursor:pointer">'+
@@ -2978,7 +3015,7 @@ return {buildIndex,keyFor,TAG};
     panel.innerHTML='<div class="card"><h2>Parcours de validation TCC V9</h2>'+
       '<ol><li>Recherche une station ou utilise ta position, puis ouvre sa fiche sur la carte.</li>'+
       '<li>Vérifie les EVSE, les prises et les puissances AC/DC regroupées.</li>'+
-      '<li>Compare Direct, Electra et Electroverse. « Tarif incalculable » indique une offre sans calcul fiable ; « hors frais après charge », le prix de la recharge seule quand les frais suivants ne sont pas publiés.</li>'+
+      '<li>Compare Direct, Electra et Electroverse. « Tarif incalculable » indique une offre sans calcul fiable ; « plusieurs prix publiés », des montants dont la source ne dit pas lequel s’applique, hors classement ; « hors frais après charge » ou « hors frais à la minute », le prix de la recharge seule quand la règle de ces frais n’est pas publiée.</li>'+
       '<li>Règle batterie, objectif, consommation et puissance du véhicule ; vérifie coût, durée et coût/km lorsqu’ils sont calculables.</li>'+
       '<li>Essaie les filtres, abonnements et la vue mobile.</li></ol>'+
       '<label for="v9FeedbackText">Une anomalie ? Décris la station, le tarif ou le calcul observé.</label>'+

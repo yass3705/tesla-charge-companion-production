@@ -124,7 +124,8 @@ jobs:
           artifact=$(jq -er .receipt.artifactId "$report")
           [[ "$artifact" =~ ^[0-9]+$ ]]
           mapfile -t changes < <(git -C "$work" diff --name-only | sort)
-          [[ "${changes[*]}" == "data-manifest.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json snapshot-inputs/source-renewals.json" ]]
+          # A new register may leave every price as it was: only the ledger then moves.
+          [[ "${changes[*]}" == "data-manifest.json snapshot-inputs/FR/direct/electra_exact_direct_offers.json snapshot-inputs/source-renewals.json" || "${changes[*]}" == "data-manifest.json snapshot-inputs/source-renewals.json" ]]
           # The publication lock is shared with the other native producers.
           # Re-read live bridge before commit and normal CAS push; a stale
           # branch never receives a force-push.
