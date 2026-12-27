@@ -51,12 +51,20 @@ def current(tariff, today):
                                    for e in tariff["elements"] if dates(e)[0] <= today < dates(e)[1]]}
 
 
+def at_once(tariff):
+    """EnBW writes that energy is due "from one second" on: that is from the start."""
+    limits = [e.get("restrictions") or {} for e in tariff.get("elements") or []]
+    if not any(r.get("minDuration") == 1 for r in limits) or any(r.get("maxDuration") == 1 for r in limits):
+        return tariff
+    return {**tariff, "elements": [{**e, "restrictions": {k: v for k, v in (e.get("restrictions") or {}).items() if k != "minDuration" or v != 1}} for e in tariff["elements"]]}
+
+
 def compile_all(places, former=None):
     """Tariff content -> engine pricing, compiled once by the collector's own code. former: the form served before a rewrite."""
     distinct, today = {}, datetime.date.today().isoformat()
     for p in places:
         for t in p.get("chargeTariffs") or []:
-            distinct.setdefault(content(t), current(t, today))
+            distinct.setdefault(content(t), at_once(current(t, today)))
     done = subprocess.run(["node", str(Path(__file__).with_name("electra_tariff_compiler.mjs"))], input=json.dumps(list(distinct.values())), text=True, capture_output=True)
     if done.returncode:
         raise ValueError("tariff compiler: " + done.stderr[-800:])
