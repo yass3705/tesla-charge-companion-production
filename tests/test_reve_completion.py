@@ -76,6 +76,11 @@ class Completion(unittest.TestCase):
         out, report, _ = self.run_on(tariffs, two, points, taken=["ES*ABC*E4"])
         self.assertEqual((out, report["without"]), ({}, {"cables_with_different_prices": 1, "several_prices_on_one_cable": 1, "no_charge_price": 1, "no price line": 2, "held": 1}))
 
+    def test_a_day_that_ends_at_midnight(self):
+        day = ENERGY(.372, restrictions={"start_time": "00:00", "end_time": "00:00"})
+        _, _, [o] = self.run_on(line("a", "in", day), codes(**{"in": "ES*PAV*92*1"}), [point("ES*PAV*92*1", operator="PAVAPARK")])
+        self.assertEqual(o["pricing"]["componentGroups"][0]["rules"], [{"scope": "allDay", "pricePerKwh": .372, "energyStepWh": 1}])
+
     def test_one_price_per_power_and_hour(self):
         grid = [{"price_components": [{"type": "ENERGY", "price": price, "step_size": 1}], "restrictions": {"max_power": kw, "start_time": a, "end_time": b}} for kw, prices in ((22, (.3, .35)), (450, (.4, .5)))
                 for a, b, price in (("00:00", "06:59", prices[0]), ("07:00", "22:59", prices[1]), ("23:00", "23:59", prices[0]))]

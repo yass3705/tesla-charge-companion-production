@@ -88,7 +88,7 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
     served = taken | {key(e) for _, doc in tiles.values() for o in doc["directOffers"] for e in o["evseIds"]}
     card = {o["metadata"]["officialCard"]["tariffClass"]: o["metadata"]["officialCard"] for _, doc in tiles.values() for o in doc["directOffers"] if o["provider"] == repsol.PROVIDER and o["metadata"].get("officialCard")}
     found, seen = priced(tariffs, statuses), Counter(e[0] for p in points for e in p[6])
-    why, added, changed, unread, samples = Counter(), [], set(), Counter(), {}
+    why, added, changed, whose, samples = Counter(), [], set(), defaultdict(Counter), {}
     for _, _, _, lat, lon, operator, evses in points:
         cell = (math.floor(lat), math.floor(lon))
         zone = tariff_zone({"minLat": lat, "maxLat": lat, "minLon": lon, "maxLon": lon})
@@ -97,13 +97,15 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
                 continue
             rows = found.get(code)
             if rows is None or seen[code] > 1 or not operator or re.search("zunder", operator, re.I):
-                why["no price line" if rows is None else "held"] += 1
+                reason = "no price line" if rows is None else "held"
+                why[reason] += 1
+                whose[reason][operator] += 1
                 continue
             price, reason = price_of(rows, retrieved, zone)
             if price is None:
                 why[reason] += 1
+                whose[reason][operator] += 1
                 if reason == "unread":
-                    unread[operator] += 1
                     samples.setdefault(operator, [code, rows[0]["last_tariff_updated"], rows[0]["tariffs"]])
                 continue
             first = max(rows, key=lambda r: utc(r["last_tariff_updated"]))
@@ -141,7 +143,7 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
         index["offerCount"] = sum(t["count"] for t in index["tiles"])
         out[INDEX] = json.dumps(index, sort_keys=True, separators=(",", ":")).encode()
     return out, {"added": sum(operators.values()), "offers": index["offerCount"], "byOperator": dict(operators.most_common(30)), "byCables": dict(cables), "without": dict(why),
-                 "unreadByOperator": dict(unread.most_common(12)), "unreadSamples": {o: samples[o] for o, _ in unread.most_common(4)}}
+                 "withoutByOperator": {k: dict(v.most_common(9)) for k, v in whose.items()}, "unreadSamples": {o: samples[o] for o, _ in whose["unread"].most_common(3)}}
 
 
 def elsewhere(read, registry):

@@ -119,6 +119,8 @@ def convert(tariff, retrieved_at, time_zone=None):
         base["scope"] = "allDay"
         if "start_time" in restrictions or "end_time" in restrictions:
             start, end = restrictions.get("start_time", "00:00"), restrictions.get("end_time", "24:00")
+            if (start, end) == ("00:00", "00:00"):  # OCPI ends a day at 00:00: this is the whole day.
+                end = "24:00"
             if not CLOCK.fullmatch(start) or not (CLOCK.fullmatch(end) or end == "24:00") or start == end:
                 return None
             if (start, end) != ("00:00", "24:00"):
