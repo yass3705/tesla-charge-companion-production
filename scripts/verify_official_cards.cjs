@@ -1,8 +1,15 @@
 // Every distinct price written from an official card, evaluated by the exact deployed engine.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const folder=process.env.TCC_DEPLOYED_ENGINE_DIR||path.join(__dirname,'../runtime-overrides/assets/v9');
+// The files the site serves, or this checkout's own modules over the inherited ones, as they are packaged.
+const folder=process.env.TCC_DEPLOYED_ENGINE_DIR||fs.mkdtempSync(path.join(require('node:os').tmpdir(),'tcc-engine-'));
 assert.ok(path.isAbsolute(folder));
-const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),engine=require(path.join(folder,'pricing-engine.js'));
+if(!process.env.TCC_DEPLOYED_ENGINE_DIR){
+  for(const part of ['runtime-owned','runtime-overrides'])fs.cpSync(path.join(__dirname,'..',part,'assets/v9'),folder,{recursive:true});
+  process.on('exit',()=>fs.rmSync(folder,{recursive:true,force:true}));
+}
+const adapter=require(path.join(folder,'adapters/direct-offers.js')),dataEngine=require(path.join(folder,'data-engine.js')),pricing=require(path.join(folder,'pricing-engine.js')),sessions=require(path.join(folder,'session-engine.js'));
+// As the application does: a stay across two published hours is read again as a whole when the first reading refuses it.
+const engine={evaluateOffer(offer,session){const quote=pricing.evaluateOffer(offer,session);const whole=quote.complete?null:sessions.evaluateAcrossWindows(offer,session,quote);return whole?.complete?{currency:offer.currency,...whole}:quote;}};
 const {cards,samples}=JSON.parse(fs.readFileSync(0,'utf8'));
 const close=(a,b,m)=>assert.ok(Math.abs(a-b)<0.011,`${m}: ${a} != ${b}`);
 // Tuesday 12 January 2027, winter: Rome and Zurich are UTC+1.
@@ -10,10 +17,29 @@ const at=(hour,day=12)=>new Date(Date.UTC(2027,0,day,hour-1)).toISOString();
 const KWH=20,out={};
 // Public networks: the published terms counted minute by minute, apart from the engine.
 const within=(clock,from,to)=>from<to?clock>=from&&clock<to:clock>=from||clock<to;
+// A price of the time plugged in. Null where the page can be read in several ways that do not give the same total.
+function stayed(t,clock,charging,total){
+  const span=m=>t.stay.findIndex(h=>h.from==='00:00'&&h.to==='24:00'||within(clock(m),h.from,h.to));
+  const read=(again,whole)=>{
+    let sum=0,paid=0,cost=0,kwh=0,start=0;
+    for(let m=0;m<=total;m++){
+      const here=m<total?span(m):-1,before=m?span(m-1):here;
+      if(m===total||here!==before){const h=t.stay[before];sum+=Math.min(cost,h.cap??Infinity)+(h.flat||0)+(h.extraKwh?Math.max(0,whole?Math.min(kwh,KWH-h.extraKwh.over):kwh-h.extraKwh.over)*h.extraKwh.eurPerKwh:0);cost=kwh=0;start=m;}
+      if(m===total)break;
+      const tiers=t.stay[here].tiers;
+      if(tiers&&m>=paid){const [,price,block]=tiers.filter(x=>x[0]<=m-(again?start:0)).pop();cost+=price;paid=m+block;}
+      if(m<charging)kwh+=KWH/charging;
+    }
+    return sum;
+  };
+  const totals=[[false,false],[false,true],...(t.stayFromPlugIn?[]:[[true,false],[true,true]])].map(way=>read(...way));
+  return Math.max(...totals)-Math.min(...totals)>.005?null:totals[0];
+}
 function published(t,hour,charging,total,date=12){
   const weekday=m=>new Date(Date.UTC(2027,0,date,hour)+m*60000).getUTCDay();
-  if(t.afterUnknown)total=charging; // The published fee after charging is not settled: only the charge itself is counted.
+  // A fee after charging that is not settled is in neither count: the application says that it is left out.
   const clock=m=>{const x=(hour*60+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');};
+  if(t.stay)return stayed(t,clock,charging,total);
   const step=t.startedKwh?1:(t.unitWh||0)/1000,kwh=step?Math.ceil(KWH/step-1e-9)*step:KWH;
   if(t.startedBetween&&!within(clock(0),...t.startedBetween))t={...t,late:[]};
   let sum=(t.sessionFee||0)+(t.perMinute||0)*total+(t.kwh||0)*kwh;
@@ -21,15 +47,15 @@ function published(t,hour,charging,total,date=12){
   for(const f of t.late||[]){
     if(f.stepMinutes){sum+=Math.ceil(Math.max(0,total-f.afterMinutes)/f.stepMinutes)*f.stepMinutes*f.eurPerMinute;continue;}
     let fee=0;const nights={};
-    for(let m=f.phase==='idle'?Math.max(charging,f.afterMinutes):f.afterMinutes;m<total;m++){if(f.from&&!within(clock(m),f.from,f.to))continue;
+    for(let m=f.phase==='idle'?Math.max(charging,f.afterMinutes):f.afterMinutes;m<Math.min(total,f.untilMinutes||Infinity);m++){if(f.from&&!within(clock(m),f.from,f.to))continue;
       if(f.nightCap&&within(clock(m),f.nightCap.from,f.nightCap.to)){const n=Math.floor((hour*60+m-Number(f.nightCap.from.slice(0,2))*60)/1440);nights[n]=(nights[n]||0)+f.eurPerMinute;}else fee+=f.eurPerMinute;}
     sum+=Math.min(fee,f.maximumEur||Infinity)+Object.values(nights).reduce((a,b)=>a+Math.min(b,f.nightCap.eur),0);}
   if(t.idle?.hours)for(let m=charging;m<total;m++)sum+=t.idle.hours.find(h=>within(clock(m),h.from,h.to)).eurPerMinute;
-  else if(t.idle){let minutes=0;for(let m=charging+t.idle.graceMinutes;m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
+  else if(t.idle){let minutes=0;for(let m=Math.max(charging+t.idle.graceMinutes,t.idle.connectedMinutes||0);m<total;m++)if(!t.idle.exempt||!within(clock(m),...t.idle.exempt))minutes++;
     sum+=t.idle.blockEur?Math.ceil(minutes/t.idle.blockMinutes)*t.idle.blockEur:minutes*t.idle.eurPerMinute;}
   return Math.min(Math.max(sum,(t.minimumKwh||0)*(t.kwh||0)),t.maximum||Infinity);
 }
-const STAYS=[[9,30,30],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400],[7,120,300,16]]; // Hour, minutes charging, minutes plugged, day (a Tuesday unless said).
+const STAYS=[[9,30,30],[9,30,130],[21,90,500],[8,60,4000],[9,30,300],[13,60,900],[16,120,120],[21,60,700],[3,45,400],[7,120,300,16]]; // Hour, minutes charging, minutes plugged, day (a Tuesday unless said).
 // French offers: price of 20 kWh at three moments, then the same session left plugged for five hours.
 function french(card,part,offer,rule,zone){
   const t=cards[card].tariff,id=offer.id,power={'bp-pulse-standard-0-44':22,'bp-pulse-rapid-45-149':50}[id]||150;
@@ -42,9 +68,12 @@ function french(card,part,offer,rule,zone){
   if(t.zones||t.points){
     const who=id.replace('official-card-fr-','').split('-')[1],prices=(t.points||Object.values(t.zones).flat()).map(x=>x.prices[who]).filter(Boolean);
     const total=(hour,charging,all,date)=>{const start=at(hour,date),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
-      postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
+      postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});
+      if(r.reason==='stay_schedule_reading_open')return null;
+      assert.equal(r.complete,true,`${id}: ${r.reason}`);assert.equal(r.currency,'EUR',id);return r.totalEur??r.total;};
+    const same=(a,b)=>a===null||b===null?a===b:Math.abs(a-b)<0.02;
     const found=STAYS.map(stay=>total(...stay));
-    assert.ok(prices.some(p=>STAYS.every((stay,i)=>Math.abs(published(p,...stay)-found[i])<0.02)),`${id}: ${JSON.stringify(offer.pricing)} gives ${found} and equals no published price`);
+    assert.ok(prices.some(p=>STAYS.every((stay,i)=>same(published(p,...stay),found[i]))),`${id}: ${JSON.stringify(offer.pricing)} gives ${found} and equals no published price`);
     if(part==='subscriptionOffers')assert.ok(offer.monthlyFeeEur>=0,id);
     return;
   }

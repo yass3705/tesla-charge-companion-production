@@ -132,15 +132,49 @@ class Networks(unittest.TestCase):
         done, held = f.exact(doc, cards, Register(rows), f.taken_by([{"directOffers": [{"evseIds": ["FRPKGE3"]}]}]))
         found = {code: next((p["rules"][0]["pricePerKwh"] for p in [*price(doc, code).values(), *price(doc, code, "subscriptionOffers").values()]), None) for _, _, _, _, _, _, _, _, groups, *_ in rows for g in groups for code in g[6]}
         self.assertEqual(found, {"FREMOE1": .75, "FREMOE2": None, "FREMOE3": None, "FRLDLE1": .39, "FRSAEE1": found["FRSAEE1"], "FRSWSE1": .4, "FRDREE1": .5, "FRECHE1": .41, "FRECHE2": .51, "FRECHE3": None, "FRECHE4": .42, "FRECHE5": None, "FRECHE6": .43, "FRECHE7": None, "FRMGPE1": .45, "FRMGPE2": .44, "FRMGPE3": .6,
-                                 "FRMGPE4": None, "FRS88E1": .29, "FRS88E2": None, "FRPKGE1": .3, "FRPKGE2": None, "FRPKGE3": .45, "FRP01E1": .4, "FRP01E2": None, "FRCAGE1": None, "FRCAGE2": None})
-        self.assertEqual(held, {"emotum_fr: power_outside_grid": 1, "indigo_fr: next_to_a_town_with_its_own_price": 1, "effia_fr: car_park_not_in_the_list": 1, "easycharge_fr: power_outside_grid": 1, "easycharge_fr: commune_with_its_own_tariff": 2, "metropolis_fr: express_station_in_neuilly": 1, "cagmetz_fr: started_kwh_within_hours": 1, **({"cagmetz_fr" + f.NOTHING: 1} if "cagmetz_fr" + f.NOTHING in held else {})})
+                                 "FRMGPE4": None, "FRS88E1": .29, "FRS88E2": None, "FRPKGE1": .3, "FRPKGE2": None, "FRPKGE3": .45, "FRP01E1": .4, "FRP01E2": None, "FRCAGE1": .4, "FRCAGE2": None})
+        self.assertEqual(held, {"emotum_fr: power_outside_grid": 1, "indigo_fr: next_to_a_town_with_its_own_price": 1, "effia_fr: car_park_not_in_the_list": 1, "easycharge_fr: power_outside_grid": 1, "easycharge_fr: commune_with_its_own_tariff": 2, "metropolis_fr: express_station_in_neuilly": 1})
         self.assertEqual(list(price(doc, "FRLDLE1")), ["Lidl sans l'application (carte bancaire)"])
         self.assertEqual([(o["provider"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"]], [("E-Motum Abonné", 10), ("INDIGO Recharge À la Carte", 0), ("INDIGO Recharge À la Carte", 0), ("Métropolis Recharge Abonné", 9)])
         proof = c.engine_check({c.FR: doc}, cards)
-        self.assertEqual(set(proof), set(tariffs) - {"cagmetz_fr"})
+        self.assertEqual(set(proof), set(tariffs))
         cards["sowatt_fr"]["tariff"]["zones"]["all"][0]["prices"]["direct"]["late"][0]["eurPerMinute"] = .1
         with self.assertRaisesRegex(ValueError, "equals no published price"):
             c.engine_check({c.FR: doc}, cards)
+
+    def test_prices_of_the_time_plugged_in(self):
+        """Lyon, Nice, WiiiZ and Haute-Marne, on the points whose zone is known, against the published terms."""
+        day = lambda start, end, *tiers: {"from": start, "to": end, "tiers": [list(t) for t in tiers]}
+        night = {"from": "20:00", "to": "08:00", "flat": 6, "extraKwh": {"over": 15, "eurPerKwh": .38}}
+        dark = {"from": "23:00", "to": "07:00", "flat": 3}
+        late = [{"afterMinutes": 180, "eurPerMinute": .16, "from": "08:30", "to": "20:00", "phase": "idle"}]
+        fast = tier("DC", 49, 51, direct={"kwh": .4})
+        tariffs = {
+            "grandlyon_fr": {"zones": {"all": [tier("AC", 0, 24.1, direct={"stay": [day("08:00", "20:00", (0, .1, 1)), night]})]}, "plans": {}},
+            "wiiiz_fr": {"zones": {"urban": [tier("AC", 0, 22.2, direct={"stay": [day("07:00", "23:00", (0, 3, 60), (60, 2, 30)), dark]}), fast],
+                                   "other": [tier("AC", 0, 22.2, direct={"stay": [day("07:00", "23:00", (0, 3, 60), (60, 3, 60), (240, 2, 30)), dark]}), fast]}, "plans": {}},
+            "nice_fr": {"zones": {"all": [tier("AC", 0, 22.2, direct={"stay": [day("08:00", "20:00", (0, 3.5, 60), (60, 4, 60), (180, 5, 60), (300, 7, 60)), {**day("20:00", "08:00", (0, 2, 60)), "cap": 12}], "stayFromPlugIn": True})]}, "plans": {}},
+            "sded52_fr": {"zones": {"all": [tier("AC", 0, 22.2, direct={"kwh": .49, "startedKwh": True, "idle": {"graceMinutes": 0, "connectedMinutes": 150, "blockMinutes": 15, "blockEur": 2, "exempt": ["21:00", "08:00"]}})]}, "plans": {}},
+            "cagpompey_fr": {"zones": {"all": [tier("AC", 0, 29.9, direct={"startedKwh": True, "hours": [{"from": "08:30", "to": "20:00", "kwh": .27, "perMinute": .025}, {"from": "20:00", "to": "08:30", "kwh": .25}], "late": late}),
+                                               tier("DC", 30, 400, direct={"kwh": .45, "startedKwh": True, "perMinute": .025, "late": late})]}, "plans": {}}}
+        cards = {k: {"url": "https://example.org", "fetchedAt": AT, "tariff": t, "runId": 1, "artifactId": 2} for k, t in tariffs.items()}
+        rows = [place("a", "69000 LYON", ("AC", 22, "FRGLYE1")), place("b", "06000", ("AC", 22, "FRWIZEABNN1")), place("c", "06000", ("AC", 22, "FRWIZEZZZZ1"), ("DC", 50, "FRWIZEZZZZ2")),
+                place("d", "06000 NICE", ("AC", 22, "FRM06ENICE1")), ["e", "Nice - Vauban  P+R", *place("e", "66 rue Roquebillière 06300 Nice", ("AC", 22, "FRM06ENICE2"))[2:]],
+                place("f", "52000", ("AC", 22, "FRS52E1")), place("g", "54340", ("AC", 22, "FRCAGE1"), ("DC", 60, "FRCAGE2"), brand="AIP Pompey")]
+        doc = copy.deepcopy(OLD)
+        _, held = f.exact(doc, cards, Register(rows), frozenset())
+        self.assertEqual({k: v for k, v in held.items() if not k.endswith(f.NOTHING)}, {"wiiiz_fr: zone_not_settled": 1, "nice_fr: park_and_ride": 1})
+        kind = lambda code: next((p["type"] for p in price(doc, code).values()), None)
+        self.assertEqual([kind(c) for c in ("FRGLYE1", "FRWIZEABNN1", "FRWIZEZZZZ1", "FRWIZEZZZZ2", "FRM06ENICE1", "FRM06ENICE2", "FRS52E1", "FRCAGE1", "FRCAGE2")],
+                         ["stay_schedule", "stay_schedule", None, "rules", "stay_schedule", None, "rules", "rules", "rules"])
+        self.assertEqual(set(c.engine_check({c.FR: doc}, cards)), set(tariffs))
+        for key, change in (("grandlyon_fr", lambda t: t["stay"][1].update(flat=7)), ("nice_fr", lambda t: t["stay"][0]["tiers"][1].__setitem__(1, 4.5)), ("sded52_fr", lambda t: t["idle"].update(connectedMinutes=120))):
+            other = copy.deepcopy(cards)
+            change(next(iter(other[key]["tariff"]["zones"].values()))[0]["prices"]["direct"])
+            with self.subTest(key), self.assertRaisesRegex(ValueError, "equals no published price"):
+                c.engine_check({c.FR: doc}, other)
+        with self.assertRaisesRegex(ValueError, "not understood"):
+            n.pricing({"stay": [night], "kwh": .4})
 
 
 if __name__ == "__main__":
