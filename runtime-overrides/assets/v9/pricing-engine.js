@@ -474,8 +474,11 @@
     if(end>start)return minute>=start&&minute<end;
     return minute>=start||minute<end;
   }
-  function postChargeBillableMinutes(fee,{postChargeMinutes=0,postChargeStartAt=null}={},timeZone=null){
-    const duration=Math.max(0,num(postChargeMinutes)??0),grace=Math.max(0,num(fee?.graceMinutes)??0),afterGrace=Math.max(0,duration-grace);
+  function postChargeBillableMinutes(fee,{postChargeMinutes=0,postChargeStartAt=null,chargingMinutes=null}={},timeZone=null){
+    const duration=Math.max(0,num(postChargeMinutes)??0),stay=num(fee?.connectedMinutes);
+    // Some fees after the charge also wait until the car has been plugged in for a published time.
+    if(stay!=null&&num(chargingMinutes)==null)return{complete:false,reason:'post_charge_connected_time_required',duration};
+    const grace=Math.max(0,num(fee?.graceMinutes)??0,stay==null?0:stay-chargingMinutes),afterGrace=Math.max(0,duration-grace);
     const windows=Array.isArray(fee?.exemptLocalWindows)?fee.exemptLocalWindows.filter(Boolean):[];
     if(afterGrace<=0)return{complete:true,duration,grace,afterGrace,billableMinutes:0,exemptMinutes:0};
     if(!windows.length)return{complete:true,duration,grace,afterGrace,billableMinutes:afterGrace,exemptMinutes:0};
@@ -739,6 +742,62 @@
     }
     return{complete:true,totalEur:money(total),components:{segmentedPricing:{segments,totalEur:money(total)}},segmented:segments.length>1};
   }
+  // Prices of the stay itself, whatever the car takes: published hours of the day, each with its price per started
+  // block since the plug-in, or one fixed price, or a ceiling. A started block costs the price of its first minute.
+  // Two things the pages leave open are read both ways, and priced only when both readings agree:
+  // whether the first hour starts again in the morning (unless the source says it does not), and which kWh a night counts when it also saw some of the day.
+  function evaluateStaySchedule(offer,session,timeZone){
+    const p=offer.pricing,fail=reason=>({complete:false,reason,offerId:offer.id||null,timeZone}),periods=p.periods;
+    const start=Date.parse(session.startAt),post=Math.max(0,num(session.postChargeMinutes)??0),charging=num(session.chargingMinutes);
+    const duration=num(session.durationMinutes)??(charging==null?null:charging+post),energy=num(session.energyKwh);
+    if(!timeZone||!Number.isFinite(start))return fail('stay_schedule_local_clock_required');
+    if(duration==null||duration<0||duration>10080||energy==null||energy<0)return fail('stay_schedule_invalid_session');
+    if(!Array.isArray(periods)||!periods.length||periods.some(x=>hm(x.start,null)==null||hm(x.end,null)==null||!x.tiers&&!(num(x.flatEur)>=0)||
+      (x.tiers||[]).some((t,i,all)=>t.length!==3||!(t[0]===0||i&&t[0]>all[i-1][0])||!(num(t[1])>=0)||!(num(t[2])>0))))return fail('stay_schedule_invalid');
+    const spans=[];
+    for(let pos=0;pos<duration-1e-9||!spans.length;){
+      const clock=minuteOfDay(new Date(start+Math.round(pos*60000)),timeZone);
+      const period=periods.find(x=>exemptWindowContains({start:x.start,end:x.end},clock));if(!period)return fail('stay_schedule_gap');
+      // To the end of the period, never past a full hour: the clocks may change there.
+      const left=((hm(period.end,null)%1440-clock)%1440+1440)%1440||1440,next=Math.min(duration,pos+left,pos+60-(start/60000+pos)%60);
+      const last=spans[spans.length-1];
+      if(last?.period===period)last.to=next;else spans.push({period,from:pos,to:next});
+      if(next<=pos)break;pos=next;
+    }
+    const rows=(Array.isArray(session.chargeTimeline)?session.chargeTimeline:[]).map(r=>[num(r.offsetMinutes)??0,num(r.durationMinutes)??0,num(r.energyKwh)??0]);
+    const known=Math.abs(rows.reduce((sum,r)=>sum+r[2],0)-energy)<=.01*energy+1e-6?rows:charging>0?[[0,charging,energy]]:[[0,0,energy]];
+    const taken=(from,to)=>known.reduce((sum,[at,span,kwh])=>sum+(span>0?kwh*Math.max(0,Math.min(to,at+span)-Math.max(from,at))/span:at>=from&&at<to?kwh:0),0);
+    const read=(again,wholeSession)=>{
+      let done=0,total=0;const segments=[];
+      for(const span of spans){
+        const {period}=span,extra=period.extraKwh;let cost=num(period.flatEur)??0,blocks=0;
+        const at=[...(period.tiers||[])];
+        for(let pos=Math.max(done,span.from);at.length&&(pos<span.to-1e-9||duration===0&&!blocks);blocks++){
+          const elapsed=pos-(again?span.from:0),tier=at.reduce((found,t)=>t[0]<=elapsed+1e-6?t:found,at[0]);
+          cost+=tier[1];pos+=tier[2];done=pos;
+        }
+        if(period.capEur!=null)cost=Math.min(cost,period.capEur);
+        // The kWh inside may be counted from the start of the stay or of the night; only energy taken at night is ever added.
+        const dark=extra?taken(span.from,span.to):0;
+        if(extra)cost+=Math.max(0,wholeSession?Math.min(dark,energy-extra.over):dark-extra.over)*extra.eurPerKwh;
+        total+=cost;
+        segments.push({totalEur:money(cost),durationMinutes:money(span.to-span.from),components:{connectedTimeBlocks:{blocks,costEur:money(cost)}},rule:{scope:periods.length>1?'timeWindow':'allDay',start:period.start,end:period.end,currency:offer.currency||'EUR'}});
+      }
+      return{total,segments};
+    };
+    const quote=read(false,false);
+    const again=p.tiersFromPlugIn!==true;
+    if([[again,false],[false,true],[again,true]].some(way=>Math.abs(read(...way).total-quote.total)>.005))return fail('stay_schedule_reading_open');
+    const finalized=applyMinimumTotal(p,quote.total,{segmentedPricing:{segments:quote.segments,totalEur:money(quote.total)}});
+    return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer.id||null,currency:offer.currency||'EUR',segmented:quote.segments.length>1,timeZone};
+  }
+  // Belib': past the published hours, each started hour is due.
+  function longConnection(pricing,duration){
+    const fee=pricing?.longConnectionFee,limit=num(fee?.thresholdMinutes),rate=num(fee?.eurPerHourAfterThreshold);
+    if(limit==null||rate==null||!(duration>limit+1e-9))return null;
+    const hours=Math.ceil((duration-limit)/60-1e-9);
+    return{thresholdMinutes:limit,startedHours:hours,rateEurPerHour:rate,costEur:money(hours*rate)};
+  }
   const iziviaFecampProofSha='ff2ace1eeb4a33f54ea0e0f11c3f46863af70b078c9c9846576cf133cae9c420';
   const iziviaFecampEvseIds=new Set(['FRIZFEFAST9711','FRIZFEFAST9713']);
   function evaluateIziviaFecamp(offer,session,timeZone){
@@ -790,6 +849,10 @@
       return fail('after_minutes_additional_terms_unverified');
     let bands,rate,cap=null,base,night=null;
     const r=rules[0];
+    // Several published time fees, or one whose minutes are not said: none is due before the first of them starts.
+    if(!terms&&(rules.length!==1||!r.afterMinutesComponent)&&rules.some(rule=>num(rule.pricePerKwh)>0)&&
+      duration<=Math.min(...rules.filter(rule=>num(rule.afterMinutesRate)>0).map(rule=>num(rule.afterMinutesThreshold)??0)))
+      return evaluateOffer({...offer,pricing:{...offer.pricing,rules:rules.map(rule=>({...rule,afterMinutesRate:0,afterMinutesThreshold:0}))}},session);
     if(terms){
       [rate,bands]=terms;
       if(!rules.every(rule=>rule.pricePerKwh===rate)||!bands.length)return fail('after_minutes_grid_mismatch');
@@ -1057,6 +1120,7 @@
       return{...base,offerId:offer?.id||null,currency:offer?.currency||'EUR',timeZone};
     }
     if(pricing.type==='exact_grid')return evaluateExactGrid(offer,session,timeZone);
+    if(pricing.type==='stay_schedule')return evaluateStaySchedule(offer,session,timeZone);
     const elapsed=elapsedGrid(offer,session);if(elapsed)return evaluateExactGrid(offer,session,elapsed.timeZone,elapsed);
     if(pricing.type==='connected_kerb_midhope_guest_verified')return evaluateVerifiedMidhope(offer,session);
     if(pricing.type==='izivia_fast_fecamp_exact_20261205')return evaluateIziviaFecamp(offer,session,timeZone);
@@ -1087,6 +1151,11 @@
     if(peak)return{...peak,offerId:offer.id,currency:offer.currency,timeZone};
     const match=matchingRuleDetailed(pricing,session.startAt,timeZone,session);if(match.unknown)return{complete:false,reason:match.reason,offerId:offer?.id||null,timeZone};const rule=match.rule;if(!rule)return{complete:false,reason:'no_matching_time_rule',offerId:offer?.id||null,timeZone};
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=minutesUntilRuleBoundary(rule,session.startAt,timeZone);
+    // Rounding steps keep the published hours from being read as one list; a stay inside one of them needs that rule only.
+    if(limited(rule)&&rule.scope==='timeWindow'&&boundary!=null&&duration<=boundary+1e-9){
+      const {days,daysOfWeek,...inside}=rule,only=elapsedGrid({...offer,pricing:{...pricing,rules:[{...inside,scope:'allDay'}]}},session);
+      if(only)return evaluateExactGrid(offer,session,timeZone,only);
+    }
     let base,segmented=false;
     // An explicit session-start tariff remains fixed for the whole connection;
     // do not segment across clock-time window boundaries.
@@ -1110,17 +1179,14 @@
       base=evaluateSegmentedRules(pricing,session,timeZone);if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone,boundaryMinutes:boundary};segmented=true;
     }else base=evaluateRule(rule,{...session,tariffDurationMinutes:duration});
     if(base.complete===false)return{...base,offerId:offer?.id||null,timeZone};
-    const longFee=pricing.longConnectionFee;let longConnection=null,total=base.totalEur;
-    if(longFee&&duration>(num(longFee.thresholdMinutes)??Infinity)){
-      const rate=num(longFee.eurPerHourAfterThreshold);if(rate!=null){const excess=duration-Number(longFee.thresholdMinutes);longConnection={complete:false,reason:'hourly_rounding_unspecified',excessMinutes:excess,rateEurPerHour:rate};}
-    }
+    const long=longConnection(pricing,duration);let total=base.totalEur+(long?.costEur||0);
     const conditional=evaluateConditionalSessionFees(pricing.conditionalSessionFees,session);if(conditional.complete===false)return{complete:false,reason:conditional.reason,offerId:offer?.id||null,timeZone,conditionKind:conditional.conditionKind||null};
     total+=conditional.totalEur;
     const post=evaluatePostChargeFee(pricing.postChargeFee,session,timeZone);if(post.complete===false)return{complete:false,reason:post.reason,offerId:offer?.id||null,timeZone};
     total+=post.totalEur;
-    const components={...base.components,...(conditional.component?{conditionalSessionFees:conditional.component}:{}),...(post.component?{postCharge:post.component}:{})};
+    const components={...base.components,...(long?{longConnection:long}:{}),...(conditional.component?{conditionalSessionFees:conditional.component}:{}),...(post.component?{postCharge:post.component}:{})};
     const finalized=applyMinimumTotal(pricing,total,components);
-    return{complete:!longConnection,totalEur:finalized.totalEur,components:finalized.components,longConnection,offerId:offer?.id||null,currency:offer?.currency||'EUR',matchedRule:rule,segmented,timeZone};
+    return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:offer?.id||null,currency:offer?.currency||'EUR',matchedRule:rule,segmented,timeZone};
   }
-  return{elapsedGrid,evaluateExactGrid,congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
+  return{longConnection,evaluateStaySchedule,elapsedGrid,evaluateExactGrid,congestionBillableMinutes,congestionFee,evaluateOffer,offerTimeZone,evaluateRule,evaluateSegmentedRules,evaluateComponentGroups,segmentableRule,ruleThresholdStatus,ruleThresholdMatches,matchingRuleDetailed,evaluateConditionalSessionFees,evaluatePostChargeFee,postChargeBillableMinutes,exemptWindowContains,matchingRule,ruleContains,ruleDayMatches,localDateParts,isHoliday,italianHolidayKeys,minuteOfDay,minutesUntilRuleBoundary,applyMinimumTotal};
 });

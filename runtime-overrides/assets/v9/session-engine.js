@@ -164,13 +164,13 @@
     if(rule.billing==='powerMinute')return null;
     const duration=Math.max(0,num(session.durationMinutes)??0),boundary=PricingEngine.minutesUntilRuleBoundary(rule,session.startAt,timeZone);
     if(boundary==null||!Number.isFinite(boundary)||duration<=boundary+1e-9)return null;
-    const threshold=num(pricing.longConnectionFee?.thresholdMinutes);if(threshold!=null&&duration>threshold)return null;
     const timeBase=PricingEngine.evaluateSegmentedRules(pricing,{...session,energyKwh:0},timeZone);if(timeBase.complete===false)return{...timeBase,offerId:text(offer?.id||offer?.offerId),timeZone};
     const energyBase=timelineEnergy(pricing,session,timeZone);if(!energyBase||energyBase.complete===false)return energyBase?{...energyBase,offerId:text(offer?.id||offer?.offerId),timeZone}:null;
     const conditional=PricingEngine.evaluateConditionalSessionFees(pricing.conditionalSessionFees,session);if(conditional.complete===false)return{complete:false,reason:conditional.reason,offerId:text(offer?.id||offer?.offerId),timeZone};
     const post=PricingEngine.evaluatePostChargeFee(pricing.postChargeFee,session,timeZone);if(post.complete===false)return{complete:false,reason:post.reason,offerId:text(offer?.id||offer?.offerId),timeZone};
-    const total=timeBase.totalEur+energyBase.totalEur+conditional.totalEur+post.totalEur;
-    const components={...timeBase.components,energyTimeline:{segments:energyBase.segments,costEur:energyBase.totalEur},...(conditional.component?{conditionalSessionFees:conditional.component}:{}),...(post.component?{postCharge:post.component}:{})};
+    const long=PricingEngine.longConnection(pricing,duration);
+    const total=timeBase.totalEur+energyBase.totalEur+conditional.totalEur+post.totalEur+(long?.costEur||0);
+    const components={...timeBase.components,...(long?{longConnection:long}:{}),energyTimeline:{segments:energyBase.segments,costEur:energyBase.totalEur},...(conditional.component?{conditionalSessionFees:conditional.component}:{}),...(post.component?{postCharge:post.component}:{})};
     const finalized=PricingEngine.applyMinimumTotal(pricing,total,components);
     return{complete:true,totalEur:finalized.totalEur,components:finalized.components,offerId:text(offer?.id||offer?.offerId),currency:offer?.currency||'EUR',matchedRule:rule,segmented:true,energyTimelineApplied:true,timeZone};
   }
@@ -209,8 +209,8 @@
     // Quarter hours of connection, billed when they start (Belib'): each one at the price of its first minute.
     if(ACROSS_WINDOWS.has(failure?.reason)&&pricing.type==='rules'&&pricing.rules?.some(rule=>num(rule.connectedTimeBlockEur)>0)){
       const size=new Set(pricing.rules.filter(rule=>num(rule.connectedTimeBlockEur)>0).map(rule=>rule.connectedTimeBlockRounding==='started_block'?num(rule.connectedTimeBlockMinutes):null)),[block]=size;
-      const duration=num(session.durationMinutes),limit=num(pricing.longConnectionFee?.thresholdMinutes),timeZone=PricingEngine.offerTimeZone(offer,session);
-      if(size.size!==1||!(block>0)||!(duration>0)||duration>10080||pricing.longConnectionFee&&!(duration<=limit)||pricing.minimumTotalEur>0||pricing.maximumTotalEur>0)return null;
+      const duration=num(session.durationMinutes),timeZone=PricingEngine.offerTimeZone(offer,session);
+      if(size.size!==1||!(block>0)||!(duration>0)||duration>10080||pricing.minimumTotalEur>0||pricing.maximumTotalEur>0)return null;
       const plain=pricing.rules.map(({connectedTimeBlockEur,connectedTimeBlockMinutes,connectedTimeBlockRounding,connectedTimeComponentEur,...rule})=>rule);
       if(pricing.rules.some(rule=>num(rule.connectedTimeComponentEur)>0))return null;
       const {longConnectionFee,...terms}=pricing;
@@ -220,20 +220,21 @@
         const rule=PricingEngine.matchingRule(pricing,addMinutes(session.startAt,i*block),timeZone);if(!rule)return null;
         const price=num(rule.connectedTimeBlockEur)??0;fee+=price;if(price>0)paid++;
       }
-      return{...base,totalEur:money(base.totalEur+fee),components:{...base.components,connectedTimeBlocks:{blocks:paid,blockMinutes:block,costEur:money(fee)}}};
+      const long=PricingEngine.longConnection(pricing,duration);
+      return{...base,totalEur:money(base.totalEur+fee+(long?.costEur||0)),components:{...base.components,...(long?{longConnection:long}:{}),connectedTimeBlocks:{blocks:paid,blockMinutes:block,costEur:money(fee)}}};
     }
     if(!ACROSS_WINDOWS.has(failure?.reason)||!Array.isArray(pricing.type==='rules'?pricing.rules:pricing.componentGroups))return null;
     const steps=[new Set(),new Set(),new Set(),new Set()];let marked=false,refused=false;
     const convert=rule=>{
       const out={...rule},bands=[...(rule.ocpiDurationBands||[])];
-      const whole=num(rule.connectedTimePerMinuteEur)??0,after=num(rule.connectedTimePerMinuteAfterFreeEur)??0,free=num(rule.connectedTimeFreeMinutes)??0;
+      const whole=num(rule.pricePerMinute)??num(rule.connectedTimePerMinuteEur)??0,after=num(rule.connectedTimePerMinuteAfterFreeEur)??0,free=num(rule.connectedTimeFreeMinutes)??0;
       if(whole>0||after>0){
         // Plugged-in time is due during and after the charge alike.
         if(num(rule.chargePerMinute)>0||num(rule.chargingTimePerMinuteEur)>0||num(rule.idlePerMinute)>0||bands.length||!(free>=0))refused=true;
         out.chargePerMinute=out.idlePerMinute=free>0?whole:whole+after;
         if(free>0&&after>0)bands.push(['TIME',free*60,null,whole+after],['PARKING_TIME',free*60,null,whole+after]);
       }
-      for(const key of ['connectedTimePerMinuteEur','connectedTimePerMinuteAfterFreeEur','connectedTimeFreeMinutes'])delete out[key];
+      for(const key of ['pricePerMinute','connectedTimePerMinuteEur','connectedTimePerMinuteAfterFreeEur','connectedTimeFreeMinutes'])delete out[key];
       for(const [field,kind,name,prices] of TIME_KINDS){
         const price=Math.max(0,...prices.map(key=>num(out[key])??0)),step=num(out[field]);
         if(step>1&&(price>0||bands.some(band=>band?.[0]===name&&band[3]>0)))steps[kind].add(step);
@@ -286,6 +287,9 @@
       if(exact&&profile.powerKw!=null)currentSession.powerKw=Math.min(num(currentSession.powerKw)??profile.powerKw,profile.powerKw);
       const postChargeMinutes=Math.max(0,num(currentSession.postChargeMinutes)??0);
       const unknownPostCharge=offer?.pricing?.postChargeFeeUnknown===true||offer?.metadata?.postChargeFeeUnknown===true;
+      // A price per minute whose scope the register does not say: the price stands until those minutes start.
+      const minuteFee=offer?.pricing?.minuteFeeUnknown,stay=num(currentSession.durationMinutes)??0;
+      const openMinutes=Boolean(minuteFee)&&stay>num(minuteFee.fromMinute)+1e-9;
       const validity=evaluateOfferValidity(offer,currentSession);
       const deferred=offer.pricing?.rules?.some(rule=>rule.afterMinutesRate>0)||Boolean(PricingEngine.elapsedGrid(offer,currentSession));
       const locked=validity.complete&&!deferred?evaluateSessionStartLockedOffer(offer,currentSession):null;
@@ -295,6 +299,8 @@
         ?validity
         :unknownPostCharge&&postChargeMinutes>0
         ?{complete:false,reason:'post_charge_fee_unknown_for_station',offerId:text(offer.id||offer.offerId),postChargeMinutes}
+        :openMinutes
+        ?{complete:false,reason:'minute_fee_scope_unknown',offerId:text(offer.id||offer.offerId)}
         :feeRules.length
         ?PricingEngine.evaluateOffer(offer,{...currentSession,includeCongestionFees:true})
         :(locked||timeline||PricingEngine.evaluateOffer(offer,currentSession));
@@ -322,6 +328,10 @@
         const minutes=num(currentSession.chargingMinutes);
         const quote=minutes>0?PricingEngine.evaluateOffer(offer,{...currentSession,durationMinutes:minutes,postChargeMinutes:0}):null;
         if(quote?.complete&&quote.totalEur>0)postChargeScenario={base:quote.totalEur,currency,postChargeMinutes,canEnterRate:true};
+      }
+      if(openMinutes&&validity.complete&&!pricingWarning){
+        const quote=PricingEngine.evaluateOffer(offer,currentSession);
+        if(quote.complete&&quote.totalEur>0)postChargeScenario={base:quote.totalEur,currency,postChargeMinutes,minuteFee};
       }
       evaluations.push({postChargeScenario,
         offerId:text(offer.id||offer.offerId),provider:text(offer.provider),kind:text(offer.kind),subscriptionId:text(offer.subscriptionId),selectionId:text(offer.selectionId)||null,

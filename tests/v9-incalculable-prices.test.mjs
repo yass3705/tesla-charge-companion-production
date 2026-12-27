@@ -36,6 +36,11 @@ test('two different tariffs that cost the same for this session give that amount
   const same=two(.4),apart=two(.41);
   assert.equal(lane(evaluate(same),same,'direct').item.total,8);
   assert.equal(lane(evaluate(apart),apart,'direct').status,'ambiguous','nothing tells which one applies');
+  const open=lane(evaluate(apart),apart,'direct');
+  assert.deepEqual([open.item,open.span.low.total<open.span.high.total],[null,true],'both amounts are known, neither is chosen');
+  const html=shell.renderTariffs(evaluate(apart),apart,{EUR:1});
+  assert.match(html,/\d,\d\d\s€ à \d+,\d\d\s€/u);assert.match(html,/Plusieurs prix sont publiés/);
+  assert.doesNotMatch(html,/Tarif incalculable|MEILLEUR TARIF|data-v9-effective-total/);
 });
 test('one page, one price per way of paying: the lowest shows and the others are listed',()=>{
   const page={source:'https://operator.example/prices'};
@@ -116,13 +121,17 @@ test('a missing minute between two windows is not a gap in the price',()=>{
   assert.equal(typeof total(cut('19:30','20:00','08:00','08:00'),{startAt:'2027-01-12T19:10:00+01:00'}),'string','half an hour without a price stays unknown');
 });
 test('Belib’: a started quarter hour costs the price of its first minute',()=>{
-  const belib={type:'rules',longConnectionFee:{thresholdMinutes:840,eurPerHour:10},rules:[
+  const belib={type:'rules',longConnectionFee:{thresholdMinutes:840,eurPerHourAfterThreshold:10},rules:[
     {scope:'timeWindow',start:'08:00',end:'20:00',pricePerKwh:.25,connectedTimeBlockEur:.5,connectedTimeBlockMinutes:15,connectedTimeBlockRounding:'started_block'},
     {scope:'timeWindow',start:'20:00',end:'08:00',pricePerKwh:.25,connectedTimeBlockEur:.1,connectedTimeBlockMinutes:15,connectedTimeBlockRounding:'started_block'}]};
   const paris={country:'FR',zone:'Europe/Paris'};
   // Quarters start at 19:35, 19:50, 20:05 and 20:20.
   assert.equal(total(belib,{startAt:'2027-01-12T19:35:00+01:00'},paris),5+2*.5+2*.1);
-  assert.equal(typeof total(belib,{startAt:'2027-01-12T19:35:00+01:00',durationMinutes:900,postChargeMinutes:840},paris),'string','beyond 14 hours the published rounding is unknown');
+  // Until 10:35: 12 quarters by day, 48 by night, then each hour started beyond 14 hours costs 10 euros.
+  const long=minutes=>total(belib,{startAt:'2027-01-12T19:35:00+01:00',durationMinutes:minutes,postChargeMinutes:minutes-60},paris);
+  assert.equal(long(840),5+8*.5+48*.1);
+  assert.equal(long(900),5+12*.5+48*.1+10);
+  assert.equal(long(901),5+13*.5+48*.1+20);
 });
 test('a country with one legal time needs no published time zone',()=>{
   const site=station([offer('o',windows(.6,.4),{countries:['IT'],metadata:{timeZone:null}})],{country:'IT'});
@@ -144,4 +153,12 @@ test('British feeds: power in kilowatts, and one tariff cut in two by hours',()=
   assert.deepEqual([quote('12'),quote('22')],[15.8,11.8]);
   for(const other of [tariff('off',.59,'21:00','07:00'),tariff('off',.59,'19:00','07:00'),tariff('off',.59,'20:00','07:00',[{price_components:[component('FLAT',1)]}])])
     assert.equal(read([day,other],150).offers.length,2,'hours that do not add up, or another fee: left as published');
+});
+
+test('a price per minute whose minutes are not said is left out and named',()=>{
+  const site=station([offer('reg',{...kwh(.4235),minuteFeeUnknown:{fromMinute:240,eurPerMinute:.0121}},{metadata:{verifiedScope:'exact_evse'},evseIds:['FRA','FRB']})]);
+  assert.equal(lane(evaluate(site),site,'direct').status,'priced','the fee has not started');
+  const long={chargingMinutes:300,durationMinutes:300},html=shell.renderTariffs(evaluate(site,long),site,{EUR:1});
+  assert.equal(lane(evaluate(site,long),site,'direct').status,'unresolved');
+  assert.match(html,/8,47\s€ hors frais à la minute/u);
 });
