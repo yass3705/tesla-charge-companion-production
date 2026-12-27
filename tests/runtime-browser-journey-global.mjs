@@ -301,7 +301,7 @@ async function checkFreshBois(page){
   const offers=JSON.parse(sourceBytes).offers;
   const exact=offers.filter(o=>(whole?o.metadata?.scopePolicy===r.derived.policy:o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0'))&&o.evseIds?.includes('FRELCE2EV6'));
   assert.ok(exact.length>0,'verified exact Bois PDC scope missing');
-  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();
   for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
@@ -351,7 +351,7 @@ async function checkFreshBois(page){
 
 async function checkBois(page){
   if(process.env.TCC_EXACT_FRESH_ELECTRA==='1')return checkFreshBois(page);
-  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();
   for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-12',simTime:'09:45'}))
@@ -499,8 +499,8 @@ try{
     document.getElementById('compare')?.classList.add('active');
     document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;});
   });
-  assert.equal(await page.locator('#v9TeslaOnly').textContent(),'Tesla uniquement');
-  assert.equal(await page.locator('#v9AllNetworks').textContent(),'Tous les réseaux');
+  assert.equal(await page.locator('#v9TeslaOnly').textContent(),'Tesla');
+  assert.equal(await page.locator('#v9AllNetworks').textContent(),'Tous');
   assert.equal(await page.evaluate(()=>window.TCCV9ProductionShell.readInputs(window).operatorMode),'all','All networks are selected on first page load');
   assert.equal(await page.locator('#v9OperatorDropdown').count(),1,'operator dropdown is available');
   assert.equal(await page.locator('#v9OperatorDropdown > summary').isVisible(),true,'CPO multi-selection summary is visible');
@@ -513,13 +513,18 @@ try{
   for (const width of [320,390,1280]){
     const viewport=page.viewportSize();
     await page.setViewportSize({width,height:viewport.height});
+    // On the real page: every filter in sight at its full width, nothing cut, the main button within reach.
     const layout=await page.evaluate(()=>{
-      const a=document.querySelector('.v9-inline-filters .v9-power-filter'),b=document.querySelector('.v9-inline-filters #simRanking');
-      if(!a||!b)return null;
-      const left=a.getBoundingClientRect(),right=b.parentElement.getBoundingClientRect();
-      return {inline:Math.abs(left.top-right.top)<=1&&left.right<=right.left,visible:left.width>0&&right.width>0,overflow:right.right>innerWidth};
+      scrollTo(0,0);
+      const seen=el=>!!el&&el.getBoundingClientRect().width>0,cut=[...document.querySelectorAll('#compare .v9-search :is(button,summary,b,select),#compare .v9-run')]
+        .filter(el=>seen(el)&&(el.scrollWidth>el.clientWidth+1||el.getBoundingClientRect().right>innerWidth)).map(el=>el.id||el.textContent.trim());
+      const small=[...document.querySelectorAll('#compare .v9-search :is(input,select):not([type=checkbox]):not([type=range])')].filter(el=>parseFloat(getComputedStyle(el).fontSize)<16).map(el=>el.id);
+      const run=document.querySelector('#compare .v9-run');document.querySelector('#compare .v9-search').scrollIntoView();
+      const at=run.getBoundingClientRect();
+      return {visible:['simOrigin','v9UseCurrentPosition','simMaxDistance','simNow','simTarget','simMinPowerKw','simRanking'].filter(id=>!seen(document.getElementById(id))),
+        cut,small,reach:at.top>=0&&at.bottom<=innerHeight,overflow:document.documentElement.scrollWidth>innerWidth};
     });
-    assert.deepEqual(layout,{inline:true,visible:true,overflow:false},'Recharge and ranking stay side by side at '+width+'px');
+    assert.deepEqual(layout,{visible:[],cut:[],small:[],reach:true,overflow:false},'Search panel at '+width+'px');
     await page.setViewportSize(viewport);
   }
   assert.equal(await page.locator('details.v9-filter-group #simRanking').count(),0);
@@ -541,7 +546,7 @@ try{
   await page.waitForFunction(()=>{
     const status=document.querySelector('#routeStatus')?.textContent||'';
     const list=document.querySelector('#results')?.textContent||'';
-    return status.includes('Moteur V9 canary')&&list.length>30;
+    return /station.* classée/u.test(status)&&list.length>30;
   },null,{timeout:120000,polling:1000});
   const result=await page.evaluate(()=>({
     status:document.getElementById('routeStatus')?.textContent,

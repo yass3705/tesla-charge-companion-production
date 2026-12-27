@@ -55,7 +55,7 @@ try{
   await page.waitForFunction(()=>{
     const status=document.querySelector('#routeStatus')?.textContent||'';
     const list=document.querySelector('#results')?.textContent||'';
-    return status.includes('Moteur V9 canary')&&list.length>30;
+    return /station.* classée/u.test(status)&&list.length>30;
   },null,{timeout:120000,polling:1000});
   const result=await page.evaluate(()=>({
     status:document.getElementById('routeStatus')?.textContent,
