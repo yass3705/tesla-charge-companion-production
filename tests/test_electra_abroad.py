@@ -75,7 +75,7 @@ class Abroad(unittest.TestCase):
         self.assertEqual((rule["ocpiCongestionDurationBands"][1], policy["graceMinutes"], policy["rateEurPerMinute"], policy["capEur"], policy["dcOnly"]), ([300, 12300, .5], 5, .5, 100, True))
 
     def test_local_time(self):
-        self.assertEqual((s.zone("GB", 52), s.zone("ES", 28), s.zone("ES", 40), s.zone("DE", 50)), ("Europe/London", "Atlantic/Canary", None, None))
+        self.assertEqual((s.zone("GB", 52), s.zone("ES", 28), s.zone("ES", 40), s.zone("DE", 50)), ("Europe/London", "Atlantic/Canary", "Europe/Madrid", "Europe/Berlin"))
 
     def test_only_a_whole_reading(self):
         good = {"schemaVersion": 1, "dataset": "electra-platform-abroad", "coverage": COVERAGE}

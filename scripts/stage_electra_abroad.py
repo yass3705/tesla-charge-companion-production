@@ -129,8 +129,12 @@ def in_euros(places):
     return out, money, held
 
 
+ZONES = {"BE": "Europe/Brussels", "CH": "Europe/Zurich", "DE": "Europe/Berlin", "ES": "Europe/Madrid", "GB": "Europe/London", "IT": "Europe/Rome", "NL": "Europe/Amsterdam"}
+
+
 def zone(country, lat):
-    return "Europe/London" if country == "GB" else "Atlantic/Canary" if country == "ES" and lat < 30 else None
+    """Local time, which the price grids need and which the page does not know in every country."""
+    return "Atlantic/Canary" if country == "ES" and lat < 30 else ZONES[country]
 
 
 def scope(station, evses):
@@ -170,12 +174,11 @@ def gathered(country, made, target, rows, money, places, stamp):
             m, pricing = o["metadata"], copy.deepcopy(o["pricing"])
             for r in pricing["rules"]:
                 r["currency"] = money[m["electraLocationId"]]
-            local = zone(country, found[0][2][0])
             made_one = {"id": f"electra-emsp:{country}:{m['electraLocationId']}:{sha(json.dumps([station, evses, m['tariffId']]).encode())[:12]}", "provider": "Electra", "countries": [country],
                         "currency": money[m["electraLocationId"]], "priority": 82, **scope(station, evses), "pricing": pricing,
                         "metadata": {"verified": True, "verifiedScope": "station_power" if station else m["verifiedScope"], "identityMode": MODES[m["identityMode"]], "electraLocationId": m["electraLocationId"], "cpo": m["cpo"], "source": m["source"],
-                                     "tariffId": m["tariffId"], "tariffAttributionEvidence": m["tariffAttributionEvidence"] if alone else france.SEVERAL, "checkedAt": stamp, "collectedAt": stamp,
-                                     **({"associationEvidence": m["associationEvidence"]} if m.get("associationEvidence") else {}), **({"timeZone": local} if local else {}),
+                                     "tariffId": m["tariffId"], "tariffAttributionEvidence": m["tariffAttributionEvidence"] if alone else france.SEVERAL, "checkedAt": stamp, "collectedAt": stamp, "timeZone": zone(country, found[0][2][0]),
+                                     **({"associationEvidence": m["associationEvidence"]} if m.get("associationEvidence") else {}),
                                      **({"verifiedZeroEnergy": True} if free(by_place[m["electraLocationId"]]) else {})}}
             tiles[f"t_{a}_{b}"].append(made_one)
     ids = Counter(o["id"] for t in tiles.values() for o in t)
@@ -192,6 +195,17 @@ def prices_of(offers, count=12):
     return {str(cpo): dict(found.most_common(3)) for cpo, found in sorted(seen.items(), key=lambda x: -sum(x[1].values()))[:count]}
 
 
+def unread(places, offers):
+    """Published grids that a long stay cannot bill, as Electra writes them."""
+    wanted = {(o["metadata"]["electraLocationId"], o["metadata"]["tariffId"]): o["metadata"]["cpo"] for o in offers if any(r.get("afterMinutesRate") and not r.get("afterMinutesComponent") for r in o["pricing"].get("rules") or [])}
+    seen = {}
+    for p in places:
+        for t in p["chargeTariffs"]:
+            if cpo := wanted.get((p["id"], t.get("chargeTariffId"))):
+                seen.setdefault((cpo, json.dumps(t.get("elements"))), None)
+    return [[cpo, json.loads(e)] for cpo, e in list(seen)[:4]]
+
+
 def compiled(country, places, points, stamp, lines=None):
     """(offers by tile, summary) of one country."""
     places, money, held = in_euros(places)
@@ -201,7 +215,7 @@ def compiled(country, places, points, stamp, lines=None):
     known = {raw for r in rows for g in r[8] for raw in g[6]}
     codes = {e["evseId"] for p in places for e in p["evses"] if e["evseId"]}
     return tiles, {"places": len(places), "codes": len(codes), "codesInInventory": len(codes & known), "offers": sum(map(len, tiles.values())), "points": stats["points with one price"], "pointsWithSeveralPrices": stats["points with several prices"],
-                   "heldPlacesByCurrency": held, "currencies": Counter(money[p["id"]] for p in places if p["chargeTariffs"]), "energyPrices": prices_of(o for t in tiles.values() for o in t), "detail": summary["detail"]}
+                   "heldPlacesByCurrency": held, "currencies": Counter(money[p["id"]] for p in places if p["chargeTariffs"]), "energyPrices": prices_of(o for t in tiles.values() for o in t), "unreadGrids": unread(places, [o for t in tiles.values() for o in t]), "detail": summary["detail"]}
 
 
 def pack(doc):
