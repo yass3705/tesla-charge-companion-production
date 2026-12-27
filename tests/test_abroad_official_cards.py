@@ -102,6 +102,20 @@ class Abroad(unittest.TestCase):
             with self.assertRaises(abroad.Held, msg=str(prices)):
                 said("PluginCompany", *prices)
 
+    def test_the_city_page_says_which_minutes_the_register_means_in_antwerp(self):
+        """0.73 EUR/kWh and 0.25 EUR/min in both places: the page adds that they start ten minutes after charging."""
+        cards = {"antwerp_be": {**CARDS["interparking_be"], "tariff": grid(("DC", 50, 150, {"direct": {"kwh": .73, "idle": {"graceMinutes": 10, "eurPerMinute": .25}}}))}}
+        kwh, minute = .73 / 1.21, .25 / 1.21
+        same, dearer = rate(("kwh", kwh), ("min", minute)), rate(("kwh", .79 / 1.21), ("min", minute))
+        places = [belgian("TotalEnergies", "BE-TCB-E1", "DC", 150, same, "Antwerpen", postcode="2600"), belgian("TotalEnergies", "BE-TCB-E2", "DC", 150, dearer, "Antwerpen", postcode="2600"),
+                  belgian("TotalEnergies", "BE-TCB-E3", "DC", 150, same, "Brecht", postcode="2960"), belgian("TotalEnergies", "BE-TCB-E4", "AC", 22, same, "Antwerpen", postcode="2600")]
+        files = {**FILES, "snapshot-inputs/BE/pages/nap-belgium-000000.json.gz": {"locations": places}}
+        doc, done, _, _ = abroad.build("BE", cards, files.__getitem__, frozenset())
+        by = {e: o["pricing"] for o in doc["directOffers"] for e in o["evseIds"]}
+        self.assertEqual((by["BE-TCB-E1"]["postChargeFee"], by["BE-TCB-E1"].get("minuteFeeUnknown")), ({"graceMinutes": 10, "eurPerMinute": .25}, None))
+        self.assertTrue(all("minuteFeeUnknown" in by[e] for e in ("BE-TCB-E2", "BE-TCB-E3", "BE-TCB-E4")))
+        self.assertEqual(done["antwerp_be"], 1)
+
     def test_dutch_areas_come_from_the_address(self):
         doc, done, held, _ = build("NL")
         self.assertEqual(short(doc), {("TotalEnergies direct", ("NL:national:NL:1",)): .38, ("TotalEnergies direct", ("NL:national:NL:2",)): .37, ("TotalEnergies direct", ("NL:national:NL:3",)): .41,

@@ -42,12 +42,14 @@ OWN_PAGE = {"aral": "aral_de"}
 OWN_IDS = {"DEEWE": ("ewego_adhoc_de", "flat", {"ewe"}), "DE2GO": ("ewego_adhoc_de", "flat", {"ewe"}), "DEEHT": ("ewego_adhoc_de", "flat", {"ewe"}), "DESAE": ("sachsenenergie_de", "flat", {"sachsenenergie"}),
            "DEPWA": ("pfalzwerke_de", "kind", {"pfalzwerke"}), "DENEW": ("newenergie_de", "kind", {"new"}), "DEALD": ("aldisued_de", "station", {"aldi"}),
            "DEALN": ("aldinord_de", "station", {"aldi"}), "DEEZE": ("eze_de", "flat", {"eze"}), "DE961": ("leipzig_de", "kind", {"leipzig"}), "NLLMS": ("entega_de", "kind", {"entega"}), "DEALL": ("allego_de", "kind", {"allego"})}
-LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de", "aldinord_de", "leipzig_de", "allego_de"}
+LATE_FEE_NOT_PRINTED = {"ewego_adhoc_de", "pfalzwerke_de", "aldisued_de", "aldinord_de", "leipzig_de", "allego_de", "contipark_de"}
 POINTS = "qwello_de"  # One published price per exact charging point.
+# One page and one price per car park; config/ links the car-park part of the charging point codes to its page.
+PARKS, PARK_PAGES = "contipark_de", json.loads((Path(__file__).resolve().parents[1] / "config/contipark-parks.json").read_text())["pages"]
 # The feed repeats these operators' blocking fee without its hours: they are printed on their own page.
 FEE_HOURS = [({"berliner", "stadtwerke"}, "berlinerstadtwerke_de"), ({"bonn", "wasserversorgung"}, "swbbonn_de"), ({"n", "ergie"}, "nergie_de"), ({"regensburger", "wasserversorgung"}, "rewag_de")]
 NO_LATE_FEE = {"ewego_adhoc_de": "ewego_late_de"}  # The page that prints that there is none.
-CARDS = {POINTS, *OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values()), *(c for _, c in FEE_HOURS), *NO_LATE_FEE.values()}
+CARDS = {POINTS, PARKS, *OWN_PAGE.values(), *(c for c, _, _ in OWN_IDS.values()), *(c for _, c in FEE_HOURS), *NO_LATE_FEE.values()}
 # Last state published by the operator: the point cannot be used.
 STOPPED = {"INOPERATIVE", "OUTOFORDER", "FAULTED"}
 # chargecloud leaves the tax basis empty. Westfalen was never confirmed on a page of the operator, nor any figure too high
@@ -354,13 +356,15 @@ def point_tariff(terms):
 def page_feed(doc, sites, cards):
     """The operators' own pages as a last feed, for every point of their identifiers in the register or in a feed."""
     read = {key(e["id"]): connector(e) for f in doc["feeds"].values() for p in f["locations"] for e in p["evses"]}
-    fresh = [{"id": p["original_id"], "operator": label(p), "coordinates": dict(zip(("latitude", "longitude"), p["coordinates"])), "evseIds": [e["id"] for e in p["evses"]], "sourceStationIds": [0],
+    fresh = [{"id": p["original_id"], "address": {"postalCode": p.get("postal_code")}, "operator": label(p), "coordinates": dict(zip(("latitude", "longitude"), p["coordinates"])), "evseIds": [e["id"] for e in p["evses"]], "sourceStationIds": [0],
               "maxConnectionPowerKw": max((c[1] for c in map(connector, p["evses"]) if c), default=None)} for f in doc["feeds"].values() for p in f["locations"]]
     feed, chosen, seen = {"name": "Preisseiten der Betreiber", "offer": "", "licence": "public page", "updatedAt": doc["retrievedAt"], "locations": [], "tariffs": {}, "links": []}, defaultdict(list), set()
     cards = {name: {**card, "tariff": in_force(card["tariff"], doc["retrievedAt"][:10])} for name, card in cards.items()}
     points = {key(code): n for n, p in enumerate(cards[POINTS]["tariff"]["points"]) for code in p["evses"]} if POINTS in cards else {}
+    parks = {p["page"]: p for p in cards[PARKS]["tariff"]["parks"]} if PARKS in cards else {}
     for site in (*sites, *fresh):
         power, evses = site.get("maxConnectionPowerKw"), []
+        postcode = (site.get("address") or {}).get("postalCode")
         for evse in site.get("evseIds") or []:
             ident = key(evse)
             if ident in points and ident not in seen and power:
@@ -368,6 +372,16 @@ def page_feed(doc, sites, cards):
                 kind, kw = read.get(ident) or ("AC" if power <= 22 else None, power)
                 evses.append({"id": evse, "connectors": [{"type": kind, "power": kw}], "anyKind": True})
                 chosen[POINTS, points[ident]].append(evse)
+                continue
+            park = parks.get(PARK_PAGES.get(ident[6:-4])) if ident.startswith("DECTPE") else None
+            if park and ident not in seen:
+                known = (site.get("nativeConnectorProfiles") or {}).get(evse)
+                kind, kw = read.get(ident) or ((known["kind"], known["powerKw"]) if known else ("AC" if power and power <= 22 else None, power))
+                # The page names one power: a stronger charger beside it is not what it prices. Two entrances can have two postcodes.
+                if kind == "AC" and kw and kw <= max(park["upToKw"], 22) and str(postcode)[:3] == park["postcode"][:3]:
+                    seen.add(ident)
+                    evses.append({"id": evse, "connectors": [{"type": kind, "power": kw}], "anyKind": True})
+                    chosen[PARKS, park["page"]].append(evse)
                 continue
             name, how, who = OWN_IDS.get(ident[:5], (None, None, set()))
             if name not in cards or ident in seen or not who & set(words(site["operator"])) or not power:
@@ -389,7 +403,7 @@ def page_feed(doc, sites, cards):
         if evses:
             feed["locations"].append({"original_id": site["id"], "operator": {"name": site["operator"]}, "coordinates": [site["coordinates"]["latitude"], site["coordinates"]["longitude"]], "evses": evses})
     for (name, tier), evses in sorted(chosen.items(), key=str):
-        feed["tariffs"][f"{name}:{tier}"] = point_tariff(cards[name]["tariff"]["points"][tier]["prices"]["direct"]) if name == POINTS else page_tariff(cards[name]["tariff"], name, tier)
+        feed["tariffs"][f"{name}:{tier}"] = point_tariff(cards[name]["tariff"]["points"][tier]["prices"]["direct"]) if name == POINTS else page_tariff(parks[tier] if name == PARKS else cards[name]["tariff"], name, "flat" if name == PARKS else tier)
         feed["links"].append({"tariff": f"{name}:{tier}", "audience": "AD_HOC_PAYMENT", "evses": sorted(evses)})
     doc["feeds"][PAGE] = feed
     return doc

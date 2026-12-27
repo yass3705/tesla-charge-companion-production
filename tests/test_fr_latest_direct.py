@@ -233,6 +233,10 @@ class Latest(unittest.TestCase):
                "pcardTariff": {"eurPerKwh": .45, "monthlyFeeEur": 0, "activationFeeEur": 0, "connectionFeeEur": 0}}
         prices, _, fees = self.compiled("interparking", {"interparking_tariff_rules_france.json": doc}, [place("K", "INTERPARKING FRANCE", "k", ("AC", 22, ["FRITPE1"]))])
         self.assertEqual(({c: v["FRITPE1"]["rules"][0]["pricePerKwh"] for c, v in prices.items()}, fees), ({"direct": .5, "pcard": .45}, {"pcard": 0}))
+        # The same car parks, run by another company under the codes FRIPK.
+        other = lambda code, name: [code, name, *place(code, "TOTALENERGIES MARKETING FRANCE", code, ("AC", 22, [code + "E1"]))[2:]]
+        prices, _, _ = self.compiled("interparking", {"interparking_tariff_rules_france.json": doc}, [other("FRIPK", "INTERPARKING - Nice Grimaldi"), other("FRIPKX", "Parking")])
+        self.assertEqual(set(prices["direct"]), {"FRIPKE1"})
 
     def test_older_file_of_the_same_operator_is_switched_off_only_when_covered(self):
         register = s.Register([place("O", "OZECAR", "o", ("AC", 22, [f"FROZEE{n}" for n in range(100, 130)]))])
