@@ -75,19 +75,6 @@ jobs:
           python3 scripts/stage_electra_abroad.py select --base base --engine "$engine" --assets "$RUNNER_TEMP/code/v9" | tee output/selection.json
           jq -e '.publication==false' output/selection.json
           echo "decision=$(jq -er .decision output/selection.json)" >> "$GITHUB_OUTPUT"
-          python3 - <<'DIAG'
-          import sys, json, re, collections
-          sys.path.insert(0, 'scripts')
-          import stage_electra_abroad as s
-          _, _, places = s.newest()
-          es = places['ES']
-          cpo = lambda p: str((p.get('cpo') or {}).get('name')) + ' | ' + str((p.get('operator') or {}).get('name'))
-          print('DIAG', len(es), json.dumps(collections.Counter(map(cpo, es)).most_common(70), ensure_ascii=False))
-          print('DIAG acciona', json.dumps([p for p in es if re.search('acciona|cargacoches', json.dumps(p), re.I)][:3], ensure_ascii=False)[:3000], sum(bool(re.search('acciona', json.dumps(p), re.I)) for p in es))
-          print('DIAG ARE', sum('ESARE' in s.key(e.get('evseId')) for p in es for e in p.get('evses') or []))
-          near = [p for p in es if abs(p['coordinates']['latitude'] - 38.9066) < .02 and abs(p['coordinates']['longitude'] + 6.3527) < .03]
-          for p in near: print('DIAG near', cpo(p), p.get('name'), p.get('address'), p['coordinates'], [e.get('evseId') for e in p.get('evses') or []][:8])
-          DIAG
       - uses: actions/upload-artifact@v4
         with:
           name: native-electra-abroad-${{ github.run_attempt }}

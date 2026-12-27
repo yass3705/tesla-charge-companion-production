@@ -23,30 +23,29 @@ SERVICES = ("electra", "electroverse", "spain-reve-offers")
 
 
 def generations():
-    """The newest verified checkpoint, over the last one of the cycle before, which read every page."""
-    listed = [a for page in (1, 2, 3) for a in document(f"actions/artifacts?name={NAME}&per_page=100&page={page}")["artifacts"] if a["expired"] is False]
+    """The newest verified checkpoint, over the last one of the cycle before; one of them has read every price page."""
+    listed = [a for page in (1, 2) for a in document(f"actions/artifacts?name={NAME}&per_page=100&page={page}")["artifacts"] if a["expired"] is False]
     listed.sort(key=lambda a: -a["workflow_run"]["id"])
-    found = []
+    found, tried = [], 0
     for a in listed:
         ident = a["workflow_run"]["id"]
-        if found and (ident >= found[0][1]["cycleId"] or len(found) == 2):
+        if found and ident >= found[0][1]["cycleId"]:
             continue
+        tried += 1
         proof = prove_run(ident)
-        if proof is None:
-            continue
-        _, blobs, receipt = verified_archive(proof[1])
-        if found and not receipt["complete"]:
-            continue
-        found.append((blobs, receipt))
-        if receipt["complete"]:
+        if proof:
+            _, blobs, receipt = verified_archive(proof[1])
+            found.append((blobs, receipt, json.loads(blobs[FILES[2]])))
+        if len(found) == 2 or tried == 6:
             break
-    if not found or not found[-1][1]["complete"]:
-        raise ValueError("no complete reading of the Spanish register")
+    whole = [state["nextTariffPage"] > state["tariffTotalPages"] for _, _, state in found]
+    if not any(whole):
+        raise ValueError(f"no reading of every Spanish price page: {[(s['nextTariffPage'], s['tariffTotalPages']) for _, _, s in found]}")
     tariffs, statuses = {}, {}
-    for blobs, _ in reversed(found):
+    for blobs, *_ in reversed(found):
         tariffs.update(json.loads(gzip.decompress(blobs[FILES[0]])))
         statuses.update(json.loads(gzip.decompress(blobs[FILES[1]])))
-    return tariffs, statuses, [{k: r[k] for k in ("runId", "artifactId", "sourceRetrievedAt", "complete")} for _, r in found]
+    return tariffs, statuses, [{**{k: r[k] for k in ("runId", "artifactId", "sourceRetrievedAt", "cycleId")}, **{k: state[k] for k in ("nextTariffPage", "tariffTotalPages", "nextStatusPage", "statusTotalPages")}} for _, r, state in found]
 
 
 def priced(tariffs, statuses):
