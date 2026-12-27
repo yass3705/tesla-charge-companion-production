@@ -119,6 +119,8 @@ def convert(tariff, retrieved_at, time_zone=None):
         base["scope"] = "allDay"
         if "start_time" in restrictions or "end_time" in restrictions:
             start, end = restrictions.get("start_time", "00:00"), restrictions.get("end_time", "24:00")
+            if (start, end) == ("00:00", "00:00"):  # OCPI ends a day at 00:00: this is the whole day.
+                end = "24:00"
             if not CLOCK.fullmatch(start) or not (CLOCK.fullmatch(end) or end == "24:00") or start == end:
                 return None
             if (start, end) != ("00:00", "24:00"):
@@ -273,8 +275,10 @@ def overlay_verified(directory, tariffs, statuses, receipt, *, bridge=None):
             if key in identities:
                 raise ValueError("Duplicate live REVE offer identity")
             identities.add(key)
-            row = tariffs.get(connector_id)
-            if row is None:
+            # A point with several cables has one price line per cable (stage_reve_completion.py): all must agree.
+            cables = [tariffs.get(c) for c in meta.get("reveConnectorIds") or [connector_id]]
+            row = cables[0]
+            if None in cables:
                 counts["absent_preserved"] += 1
                 continue
             internal = row["evse_id"]
@@ -290,13 +294,16 @@ def overlay_verified(directory, tariffs, statuses, receipt, *, bridge=None):
             mismatch = {"connector_id_disagrees": row["connector_id"] != connector_id,
                         "national_identity_unresolved_or_conflicting": len(national) != 1
                             or set(offer["evseIds"]) != national or len(offer["evseIds"]) != 1,
-                        "multiple_tariff_connectors_per_evse": connector_counts[internal] != 1}
+                        "multiple_tariff_connectors_per_evse": connector_counts[internal] != len(cables)
+                            or any(c["evse_id"] != internal for c in cables)}
             if any(mismatch.values()):
                 counts["identity_review_preserved"] += 1
                 identity_details.update(k for k,v in mismatch.items() if v)
                 continue
             try:
-                price = convert(row["tariffs"][0], retrieved, time_zone) if len(row["tariffs"]) == 1 else None
+                prices = [convert(c["tariffs"][0], retrieved, time_zone) if len(c["tariffs"]) == 1 else None for c in cables]
+                price = prices[0] if all(p == prices[0] for p in prices) else None
+                row = max(cables, key=lambda c: utc(c["last_tariff_updated"]))
                 updated = utc(row["last_tariff_updated"])
                 prior = utc(meta["sourceTariffUpdatedAt"])
                 if (price is not None and price.get("validThrough")

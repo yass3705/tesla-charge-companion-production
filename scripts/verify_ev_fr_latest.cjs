@@ -10,10 +10,14 @@ const session=(startAt,energyKwh,charging,parked=0)=>({startAt,energyKwh,duratio
   postChargeMinutes:parked,postChargeStartAt:new Date(Date.parse(startAt)+charging*60000).toISOString(),timeZone:'Europe/Paris',stationTimeZone:'Europe/Paris'});
 const cases=[session('2026-12-21T10:00:00Z',20,35),session('2026-12-21T22:45:00Z',20,35),session('2026-12-22T01:00:00Z',5,15),session('2026-12-26T14:00:00Z',30,120),
   session('2026-12-26T20:05:00Z',30,125,18),session('2026-12-27T23:10:00Z',20,45,33),session('2026-12-22T06:55:00Z',15,22,10),session('2026-12-22T11:00:00Z',30,241,17)];
-const calculable=offer=>cases.every(s=>{const r=engine.evaluateOffer(offer,s);return r.complete===true&&Number.isFinite(r.totalEur)&&r.totalEur>0;});
+const paid=r=>r?.complete===true&&Number.isFinite(r.totalEur)&&r.totalEur>0;
+const calculable=offer=>cases.every(s=>paid(engine.evaluateOffer(offer,s)));
+// With the power of the point: tariffs with one price per power, and stays read again as a whole, as the application does.
+const atPower=(offer,powerKw)=>cases.every(c=>{const s={...c,powerKw,connectorPowerKw:powerKw},r=engine.evaluateOffer(offer,s);
+  return paid(r.complete?r:require(path.join(folder,'session-engine.js')).evaluateAcrossWindows(offer,s,r));});
 if(mode==='tariffs'){
   assert.equal(engine.evaluateOffer({id:'control',pricing:{}},cases[0]).complete,false);
-  const usable=[];input.tariffs.forEach((pricing,i)=>{if(calculable({id:'t'+i,provider:'Electroverse',currency:'EUR',pricing}))usable.push(i);});
+  const usable=[];input.tariffs.forEach((pricing,i)=>{const offer={id:'t'+i,provider:'Electroverse',currency:'EUR',pricing};if(input.powers?atPower(offer,input.powers[i]):calculable(offer))usable.push(i);});
   console.log(JSON.stringify({usable}));
 }else if(mode==='offers'){
   const rules=adapter.normalizePayload(input.document).offerRules,raws=input.document.emspOffers,seen=new Set();
