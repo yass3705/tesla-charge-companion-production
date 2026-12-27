@@ -39,6 +39,10 @@ def former(sid, tariff="t0", congestion=False, **more):
 def world():
     rows = [station("FRX1", ["FR*ELC*EA1", "FRELCEA2"], ["FRELCED1", "FRELCED2"]), station("FRX2", [], ["FRELCED9"]), station("FRX3", ["FRELCEA7"], ["FRELCED7"]), station("FRLIDL", [], ["FRLIDE1"], "LIDL")]
     offers = [platform("t", ["FRELCEA1", "FRELCED1"], pricing(.54, True)), platform("u", ["FRLIDE1"], pricing(.4), cpo="Lidl"), platform("w", ["FRLIDE1", "FRUNKNOWN1"], pricing(.4))]
+    # A point given every tariff of its location has no price of its own.
+    for tariff, price in (("y", .3), ("z", .5)):
+        offers.append(platform(tariff, ["FRELCEA7"], pricing(price)))
+        offers[-1]["metadata"]["tariffAttributionEvidence"] = "one_of_several_tariffs"
     old = [former("FRX1"), former("FRX2"), former("FRX3", "slow"), former("FRX3", "fast", True)]
     prior = {"offers": old, "directOffers": copy.deepcopy(old), "stats": {}}
     return rows, offers, prior

@@ -237,7 +237,8 @@ def by_station(name):
         codes = {re.sub(r"\d+$", "", re.sub(r"[^A-Z0-9]", "", str(code).upper())) for r in rows for g in r[8] for code in g[6]}
         found = {zone_of.get(code) for code in codes}
         # Without a zone, only the prices common to all of them: those of the fast chargers.
-        return found.pop() if len(found) == 1 and None not in found else (next(iter(zones)), "AC", "zone_not_settled")
+        # A card read before the zones were understood has other names: it is served the same way.
+        return found.pop() if len(found) == 1 and found <= set(zones) else (next(iter(zones)), "AC", "zone_not_settled")
     return place
 
 

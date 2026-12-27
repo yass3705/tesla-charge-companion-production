@@ -50,6 +50,19 @@ SERVED = [offer("a1", "FR*RVE*E1", .3), offer("a2", "FR*RVE*E2", .32), offer("cu
 DOC = {"schemaVersion": 1, "country": "FR", "generatedAt": AT, "locations": PLACES}
 
 
+def told(made):
+    """The points whose own tariff is known."""
+    return {o["evseIds"][0]: o for t in made.values() for o in t if o["metadata"]["tariffAttributionEvidence"] != s.SEVERAL}
+
+
+def untold(made):
+    """The others: every price that the point can have."""
+    out = {}
+    for o in (o for t in made.values() for o in t if o["metadata"]["tariffAttributionEvidence"] == s.SEVERAL):
+        out.setdefault(o["evseIds"][0], []).append(o["pricing"]["rules"][0]["pricePerKwh"])
+    return {code: sorted(prices) for code, prices in out.items()}
+
+
 class Electra(unittest.TestCase):
     def test_congestion_fee_names_the_fast_tariff(self):
         slow, fast = tariff("slow", .49), tariff("fast", .64, ("CONGESTION_TIME", .4, {}))
@@ -64,14 +77,16 @@ class Electra(unittest.TestCase):
     def build(self, **more):
         places, dates = s.merge([({**DOC, **more}, None)])
         made, residual, summary = s.compile_electra(places, dates, ROWS, SERVED)
-        return {o["evseIds"][0]: o for t in made.values() for o in t}, residual, summary, made
+        return told(made), residual, summary, made
 
     def test_latest_prices(self):
         by, residual, summary, made = self.build()
         self.assertEqual({e: o["pricing"]["rules"][0]["pricePerKwh"] for e, o in by.items()}, {
             "FR*RVE*E1": .32, "FR*RVE*E2": .32, "FR*RVE*E3": .55, "FR*RVE*E4": .55, "FR*RVE*E5*1": .55, "FR*RVE*E5*2": .32, "FR*RVE*E6*1": .6, "FR*RVE*E6*2": .32, "FR*RVE*E7*1": .6,
             "FR*RVE*E8*2": .3, "FR*C*E1": .41, "FR*ELC*E1": .49, "FR*RVE*E11*1": .5, "FR*RVE*E11*2": .3})
-        self.assertEqual(summary["changes"], {"new": 10, "price updated": 2, "same price": 2, "withdrawn": 2})
+        self.assertEqual(summary["changes"], {"new": 20, "price updated": 2, "same price": 2, "withdrawn": 2})
+        # Nothing tells which tariff applies: every price of the location, never one alone.
+        self.assertEqual(untold(made), {"FR*RVE*E7*2": [.32, .6], "FR*RVE*E7*3": [.32, .6], "FR*RVE*E8*1": [.3, .4], "FR*RVE*E9*1": [.2, .32], "FR*RVE*E9*2": [.2, .32]})
         self.assertEqual((by["FR*C*E1"]["metadata"]["identityMode"], by["FR*C*E1"]["metadata"]["checkedAt"]), ("curated_irve_location", AT))
         own = by["FR*ELC*E1"]["pricing"]
         self.assertEqual((own["priceSelectionBasis"], own["verifiedTimeBands"], own["rules"][0]["afterMinutesComponent"]), ("session_start_local_time", [.49, [[0, 1440, 3600, 6, None]], 0], "CONNECTED_TIME"))
@@ -102,13 +117,14 @@ class Electra(unittest.TestCase):
             p["address"] = "Mairie"
         build = lambda served, there=places: s.compile_electra(there, {p["id"]: AT for p in there}, rows, served)
         made, _, summary = build([])
-        by = {o["evseIds"][0]: o for t in made.values() for o in t}
+        by = told(made)
+        self.assertEqual(untold(made), {"FRGRFE1": [.3, .4], "FRGRFE2": [.3, .4]})
         self.assertEqual({e: (o["pricing"]["rules"][0]["pricePerKwh"], (o["metadata"]["associationEvidence"] or {}).get("method")) for e, o in by.items() if not e.startswith("FRTWN")}, {
             "FRREVE12345": (.32, "code_variant"), "FRREVE22222": (.32, None), "FRREVE33333": (.32, "same_station"), "FRREVE55555": (.32, None), "FRDRIE1": (.4, None), "FRDRIE2": (.3, None)})
         self.assertEqual(sum(e.startswith("FRTWN") for e in by), 24)
         self.assertEqual({(o["metadata"]["identityMode"], o["metadata"]["associationEvidence"]["method"]) for e, o in by.items() if e.startswith("FRTWN")}, {(s.LINKED, "operator_and_place")})
         again = build([o for t in made.values() for o in t])
-        self.assertEqual((again[0], again[2]["changes"]), (made, {"same price": len(by), "withdrawn": 0}))
+        self.assertEqual((again[0], again[2]["changes"]), (made, {"same price": len(by) + 4, "withdrawn": 0}))
         # Eleven coincidences are not enough to say that two names are one network.
         self.assertFalse(any(e.startswith("FRTWN") for t in build([], places[1:])[0].values() for o in t for e in o["evseIds"]))
         # Two locations claiming one point at two prices: no price.
@@ -124,7 +140,7 @@ class Electra(unittest.TestCase):
         elsewhere = [place(f"f{i}", 46 + i / 10, [f"FR*XXX*E1{i}"], x, plugs=BOTH[:1], cpo="Alize") for i in range(4)]
         def prices(reference=None, there=places):
             made, _, summary = s.compile_electra(there, {p["id"]: AT for p in there}, rows, [], reference)
-            return {o["evseIds"][0]: (o["pricing"]["rules"][0]["pricePerKwh"], o["metadata"]["tariffAttributionEvidence"]) for t in made.values() for o in t}
+            return {o["evseIds"][0]: (o["pricing"]["rules"][0]["pricePerKwh"], o["metadata"]["tariffAttributionEvidence"]) for o in told(made).values()}
         by = prices()
         self.assertEqual({c: by[c][0] for c in ("FRBE3E2001", "FRBE3E2002")}, {"FRBE3E2001": .3, "FRBE3E2002": .6})
         self.assertNotIn("FRZZZE1", by)
