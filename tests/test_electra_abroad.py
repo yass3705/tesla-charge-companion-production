@@ -67,6 +67,13 @@ class Abroad(unittest.TestCase):
         self.assertEqual({o["metadata"]["tariffAttributionEvidence"] for o in offers(tiles)}, {s.france.SEVERAL})
         self.assertEqual({tuple(o["evseIds"]) for o in offers(tiles)}, {("ES*XXX*E1", "ES*XXX*E2")})
 
+    def test_the_fee_of_a_full_station_is_the_one_of_the_tariff(self):
+        own = tariff("t", .54, "EUR", *({"restrictions": {**({"minDuration": a} if a else {}), "maxDuration": b}, "priceComponents": [{"type": "CONGESTION_TIME", "price": fee}]} for a, b, fee in ((0, 300, 0), (300, 12300, 30))))
+        tiles, _ = s.compiled("BE", [place("a", 50.0, ["BE*ELC*E11"], own, cpo="Electra", plugs=("combo-ccs-eu",))], [point("S", 50.0, ("BE*ELC*E11", DC))], AT)
+        [rule] = offers(tiles)[0]["pricing"]["rules"]
+        policy = rule["electraCongestionPolicy"]
+        self.assertEqual((rule["ocpiCongestionDurationBands"][1], policy["graceMinutes"], policy["rateEurPerMinute"], policy["capEur"], policy["dcOnly"]), ([300, 12300, .5], 5, .5, 100, True))
+
     def test_local_time(self):
         self.assertEqual((s.zone("GB", 52), s.zone("ES", 28), s.zone("ES", 40), s.zone("DE", 50)), ("Europe/London", "Atlantic/Canary", None, None))
 
