@@ -74,8 +74,16 @@ class Abroad(unittest.TestCase):
         policy = rule["electraCongestionPolicy"]
         self.assertEqual((rule["ocpiCongestionDurationBands"][1], policy["graceMinutes"], policy["rateEurPerMinute"], policy["capEur"], policy["dcOnly"]), ([300, 12300, .5], 5, .5, 100, True))
 
+    def test_energy_due_from_one_second_hides_nothing_of_the_grid(self):
+        element = lambda kind, price, start: {"restrictions": {"minDuration": start}, "priceComponents": [{"type": kind, "price": price}]}
+        grid = {"chargeTariffId": "t", "currency": "EUR", "currentPricePerKwh": .79, "elements": [element("ENERGY", .79, 1), element("TIME", 14.28, 1800), element("PARKING_TIME", 14.28, 1800)]}
+        tiles, summary = s.compiled("DE", [place("a", 50.0, ["DEEBWE11"], grid, country="DE", cpo="EnBW", plugs=("combo-ccs-eu",))], [point("S", 50.0, ("DE*EBW*E11", DC))], AT)
+        [rule] = offers(tiles)[0]["pricing"]["rules"]
+        self.assertEqual((rule["pricePerKwh"], rule["afterMinutesRate"], rule["afterMinutesThreshold"], rule["afterMinutesComponent"], summary["unreadGrids"]), (.79, .238, 30, "CONNECTED_TIME", []))
+        self.assertEqual(s.france.engine_check(tiles)["longStay"], {})
+
     def test_local_time(self):
-        self.assertEqual((s.zone("GB", 52), s.zone("ES", 28), s.zone("ES", 40), s.zone("DE", 50)), ("Europe/London", "Atlantic/Canary", None, None))
+        self.assertEqual((s.zone("GB", 52), s.zone("ES", 28), s.zone("ES", 40), s.zone("DE", 50)), ("Europe/London", "Atlantic/Canary", "Europe/Madrid", "Europe/Berlin"))
 
     def test_only_a_whole_reading(self):
         good = {"schemaVersion": 1, "dataset": "electra-platform-abroad", "coverage": COVERAGE}
