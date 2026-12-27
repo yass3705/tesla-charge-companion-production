@@ -7,11 +7,18 @@ const raw='https://raw.githubusercontent.com/yass3705/tesla-charge-companion-pro
 // [country, city, latitude, longitude, stations of other networks with a price, at least]
 const cities=[['DE','Stuttgart',48.7758,9.1829,5],['DE','Berlin',52.52,13.405,5],['DE','Munich',48.1372,11.5755,5],['DE','Hambourg',53.5511,9.9937,5],
   ['CH','Zurich',47.3769,8.5417,3],['FR','Lille',50.6292,3.0573,3],['FR','Montpellier',43.6108,3.8767,3],
-  ['BE','Bruxelles',50.8467,4.3525,3],['NL','Utrecht',52.0907,5.1214,3],['IT','Milan',45.4642,9.19,3],['ES','Madrid',40.4168,-3.7038,3]];
+  ['BE','Bruxelles',50.8467,4.3525,3],['NL','Utrecht',52.0907,5.1214,3],['IT','Milan',45.4642,9.19,3],['ES','Madrid',40.4168,-3.7038,3],['GB','Londres',51.5074,-.1278,3]];
 // Countries where the Electra application gives its own prices.
 const electraIn=new Set(['BE','CH','DE','ES','FR','IT','NL']);
 const current=async()=>(await(await fetch(raw+'v9-public-data/current.json',{cache:'no-store'})).json()).revision;
 const allowed=new Set([await current()]);
+// Countries where Electroverse gives prices: France, and each other country once its first reading is finished.
+const electroverseIn=new Set(['FR']);
+for(const country of new Set(cities.map(c=>c[0]))){
+  const r=await fetch(`${raw}${[...allowed][0]}/runtime/data/v9/electroverse-abroad/${country}/manifest.json`);
+  if(r.ok&&(await r.json()).summary?.wholeReading)electroverseIn.add(country);
+}
+console.log(JSON.stringify({electroverseIn:[...electroverseIn]}));
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const failed=[],proposed=process.env.GITHUB_EVENT_NAME==='pull_request';
 // A pull request is judged on its own page script, with the public site and its data around it.
@@ -50,14 +57,14 @@ try{
           // Same name, operator and address on two cards: a station that should have been grouped. And prices the page cannot work out.
           const heads=[...document.querySelectorAll('#results .v9-result-card')].map(c=>(c.innerText||'').split('Base source')[0].replace(/^\s*\d+\.\s*/u,'').replace(/\d+ PDC/u,'').replace(/\s+/gu,' ').trim());
           const lanes=[...document.querySelectorAll('#results [data-v9-tariff-state]')];
-          window.__TCC_LIVE_PROOF__={stations:all.length,electra:lanes.filter(l=>/^Electra/u.test(l.dataset.v9LaneLabel||'')&&/\d[.,]\d\d/u.test(l.innerText||l.textContent)).length,twins:heads.length-new Set(heads).size,twin:heads.find((h,i)=>heads.indexOf(h)!==i)||null,lanes:lanes.length,unworkable:lanes.filter(l=>/Tarif incalculable/u.test(l.innerText||l.textContent)).length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,missing:document.querySelector('#v9MissingSources p')?.textContent||null,sample:priced.slice(0,5),
+          window.__TCC_LIVE_PROOF__={stations:all.length,...Object.fromEntries(['Electra','Electroverse'].map(name=>[name.toLowerCase(),lanes.filter(l=>(l.dataset.v9LaneLabel||'').startsWith(name)&&/\d[.,]\d\d/u.test(l.innerText||l.textContent)).length])),twins:heads.length-new Set(heads).size,twin:heads.find((h,i)=>heads.indexOf(h)!==i)||null,lanes:lanes.length,unworkable:lanes.filter(l=>/Tarif incalculable/u.test(l.innerText||l.textContent)).length,priced:priced.length,cards:document.querySelectorAll('#results .v9-result-card').length,missing:document.querySelector('#v9MissingSources p')?.textContent||null,sample:priced.slice(0,5),
             sources:Object.entries(sources).sort((a,b)=>b[1]-a[1]).slice(0,5),firstCard:(document.querySelector('#results .v9-result-card')?.innerText||'').replace(/\s+/gu,' ').slice(0,260)};
         }).catch(error=>{window.__TCC_LIVE_PROOF__={error:error.message};});
       },country);
       const seen=await(await page.waitForFunction(()=>window.__TCC_LIVE_PROOF__,null,{timeout:75_000})).jsonValue();
       console.log(JSON.stringify({city,...seen}));
       if(seen.error||seen.missing||!seen.cards||seen.priced<least)failed.push(city);
-      else if(!proposed&&electraIn.has(country)&&!seen.electra)failed.push(city+': no Electra price');
+      else if(!proposed)for(const [name,where] of [['electra',electraIn],['electroverse',electroverseIn]])if(where.has(country)&&!seen[name])failed.push(`${city}: no ${name} price`);
     }catch(error){console.log(JSON.stringify({city,error:error.message}));failed.push(city);}
   }
   // Bump, 4 rue de Lobau in Paris: 215 records of the national register, one car park, one card.
