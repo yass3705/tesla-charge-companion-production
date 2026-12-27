@@ -18,6 +18,15 @@ on:
       - "tests/test_ev_abroad.py"
   schedule:
     - cron: "22 1-22/3 * * *"
+  # GitHub drops many schedules: these ones really run several times a day.
+  workflow_run:
+    workflows:
+      - "REVE Spain verified data delta"
+      - "Native verified Bélib exact tariff grid"
+      - "Native exact UK CPO tariffs"
+      - "Native exact Atlante FR IT CPO tariffs"
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -82,7 +91,7 @@ jobs:
           retention-days: 7
   publish:
     needs: qualify
-    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish == true) && needs.qualify.outputs.decision == 'accepted'
+    if: github.repository == 'yass3705/tesla-charge-companion-production' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || inputs.publish == true) && needs.qualify.outputs.decision == 'accepted'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     concurrency:
