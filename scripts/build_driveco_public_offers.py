@@ -36,6 +36,19 @@ def nonnegative_number(value):
     return type(value) in (float, int) and math.isfinite(value) and value >= 0
 
 
+def parking_fee(matrix):
+    """`matrixOSF` for the two shapes that both intermediaries bill alike: a price per minute, 15 minutes after the charge.
+
+    0.20 and 0.30 EUR are the prices they show, on every point compared (2026-12-27). Any other shape stays unknown."""
+    first = {"duration": 0, "interval": 1, "gracePeriodBeforeOSF": 900}
+    end = {"duration": 15, "interval": 1, "price": 0, "gracePeriodBeforeOSF": 0}
+    shapes = {.2: ([], [end]), .3: ([],)}
+    for price, tails in shapes.items():
+        if any(matrix == [{**first, "price": price}, *tail] for tail in tails):
+            return {"graceMinutes": 15, "eurPerMinute": price}
+    return None
+
+
 def compile_offers(source_file, national_file):
     document = json.loads(source_file.read_bytes())
     supported = {row["evseId"]: row for row in document["resolved"]}
@@ -61,10 +74,13 @@ def compile_offers(source_file, national_file):
         if (location[0] != source["stationId"] or str(location[5]).strip().upper() != "DRIVECO"
                 or point[2] not in ("AC", "DC") or abs(float(point[3]) - float(source["powerKw"])) > 0.1):
             continue
-        unknown_post_charge = bool(tariff.get("matrixOSF"))
+        fee = parking_fee(tariff.get("matrixOSF") or [])
+        unknown_post_charge = bool(tariff.get("matrixOSF")) and not fee
         pricing = {"type": "rules", "timeZone": "Europe/Paris",
                    "rules": [{"scope": "allDay", "pricePerKwh": amounts[0], "sessionFeeEur": amounts[1]}],
                    "minimumTotalEur": amounts[2]}
+        if fee:
+            pricing["postChargeFee"] = fee
         if unknown_post_charge:
             pricing["postChargeFeeUnknown"] = True
         offers.append({

@@ -1,71 +1,74 @@
 {
   "receipt": {
-    "branchTip": "089d05920324caa5dd7e846586aae193d7c8bb66",
-    "candidateManifestSHA": "02314c2460682ef42d46b155aac110d26ce3c90c11f6fb46e23a858a49d549fb",
-    "exactPublicFilesSHA": "d24648f2bcefb33df6413679836ef4f7c96ec399d260555a41e009c99de2eac5",
-    "newBridgeSHA": "c454bac17685ae263eb683aa5ce3ae182203887237bb4afb17779d7df6a01725",
-    "newEngine": "d1e77895e17e34962b1734cdd6e4c47626335971381efa4f3d4126d3b3242d84",
-    "newPublicManifestSHA": "47ac1b7cf95b46152ef8167480e97ccd50367525804c8c8cfecd50da36738cae",
-    "oldEngine": "c5c9b551922df587cbe9d484158c12914d730c229b1aed89e33e6dd5e9275efc",
+    "branchTip": "d73720759066882937cc7bb0e73533fffcc4ef40",
+    "candidateManifestSHA": "4b90ef8e440a74f790bc361c30a053c10e5b0b7867bfa1a279a7d8d29c1e3b33",
+    "changedRuntimeAssets": {
+      "runtime/assets/v9/pricing-engine.js": {
+        "new": "36655a2c79e15ef994f1089829dcdda21b0c345d001b7d29eb3997691b016b9f",
+        "old": "a61570bb390e23f8b5169ed55e20fecfe30323d64266f9e0d3cd1dfe64d38624",
+        "source": "runtime-overrides/assets/v9/pricing-engine.js"
+      },
+      "runtime/assets/v9/session-engine.js": {
+        "new": "bf14e39cdb4cf5dbb697076692fbc5e4da81074db7d1d1a7902b3d80aba8e668",
+        "old": "c4801c411dadfe0f9b4a271f5d1818c08c020205c4c26878b6da4d175f301661",
+        "source": "runtime-overrides/assets/v9/session-engine.js"
+      }
+    },
+    "exactPublicFilesSHA": "1ecdc948dfa27e247e091884a015e35bfc8a2d45529fcde52a56427a062a3d06",
+    "newBridgeSHA": "af9ea60c45dc7f1217143b65e0b406d4fae8e1017bd23c1f86853208c88accee",
+    "newEngine": "3edb6c3047a15aa73f32785aada68ab11f103153bc511bdd3fb35d97229822d0",
+    "newPublicManifestSHA": "c6c66844bfbd32d34155e6f13573cd741dff7c3cf938e3f39de066c98a3ce076",
+    "oldEngine": "3b9c5830dd06389dd889331f40dde03a9ce0a1115252d404030ceb96838dbc09",
     "oldRuntimeFingerprint": "sha256:455b371c14342a83d55fdfde0e3f2a63e7e3f967c2c84fb3fc31b6fe7bffd697",
     "oldShellHashes": {
-      "v9-production-shell/bridge.js": "e051c82d5fadf7f0b42c72a590592a174e5e5e50bac96d38eaee65e4d0c09f18",
+      "v9-production-shell/bridge.js": "af9ea60c45dc7f1217143b65e0b406d4fae8e1017bd23c1f86853208c88accee",
       "v9-production-shell/index.html": "acb2a2fbee34cc196dc4f679b97eedbc0d3c9da0c99bfdf179c68664912df425",
-      "v9-production-shell/shell-config.json": "a4b93045b82e861bde053ab06c29144040812fe82824cccfc0837fb2226d181e"
+      "v9-production-shell/shell-config.json": "fab0c79a8a1233ee1e766f636af0a327213340fc7d769e8db0e2bfdab864b35d"
     },
-    "oldSiteManifestSHA": "fd72ac261700dc5653123230897a2c64b61e33f78f18b6f271ed81e9c55b637b",
+    "oldSiteManifestSHA": "62a05d9d0529c1d20d4db05e43776395cf8e8f74af1d714516d0e4438855ba81",
     "oldStableCandidateSha": "00ebfce0985ea9237c1a66fcd62256f46b84e3d9",
     "pointer": {
-      "manifestSha256": "f7ae84ed15b1e4902b38dd8034fa661324b71811ce1840ff199929cca80f06f9",
-      "revision": "7258afc1147f0af93020015f06052d7663e38b3a",
+      "manifestSha256": "188192758c3599505adf2e95ea07dd8d8c2fc1225058c5f7620dc87890734a9a",
+      "revision": "d126e644d5b667f4ea11273852dc5d4e262e4452",
       "schemaVersion": 1
     },
     "publicDataFileCount": 2197,
     "publication": false,
-    "resumed": {
-      "prepRun": 52023010366,
-      "shellHashes": {
-        "v9-production-shell/bridge.js": "c454bac17685ae263eb683aa5ce3ae182203887237bb4afb17779d7df6a01725",
-        "v9-production-shell/index.html": "acb2a2fbee34cc196dc4f679b97eedbc0d3c9da0c99bfdf179c68664912df425",
-        "v9-production-shell/shell-config.json": "e73cc7473c5aceff9f6f6b2a517dc7927e916c7a973553eb9e0799ab40c52b69"
-      },
-      "siteManifestSHA": "6858b8e0ca29a34e8431c544a26501be87dd956e8207ae8d07e0ffbff20faedf"
-    },
-    "runtimeAssetsPreserved": 53,
+    "runtimeAssetsPreserved": 51,
     "schemaVersion": 1,
-    "scope": "all_current_public_data_exact_shell_only",
-    "snapshotId": "2026-12-27-r52023306963",
+    "scope": "all_current_public_data_exact_reviewed_engine_only",
+    "snapshotId": "2026-12-27-r52097029910",
     "sourceArtifact": {
-      "archive_download_url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17939075946/zip",
-      "created_at": "2026-12-26T22:13:46Z",
-      "digest": "sha256:67e9adcbadfe6c43c55bca3c93967dc3845f63f6a768dff3f4539259b9f127b7",
+      "archive_download_url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17970108153/zip",
+      "created_at": "2026-12-27T10:36:39Z",
+      "digest": "sha256:57bcf3d830c8982dc45c6fcd612362a1ddaea36d42cee240a88b9681a8d31790",
       "expired": false,
-      "expires_at": "2027-01-02T22:13:37Z",
-      "id": 17939075946,
+      "expires_at": "2027-01-03T10:36:28Z",
+      "id": 17970108153,
       "name": "guarded-reve-ui-handoff-not-published",
-      "node_id": "MDg6QXJ0aWZhY3QxNzkzOTA3NTk0Ng==",
-      "size_in_bytes": 143051706,
-      "updated_at": "2026-12-26T22:13:46Z",
-      "url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17939075946",
+      "node_id": "MDg6QXJ0aWZhY3QxNzk3MDEwODE1Mw==",
+      "size_in_bytes": 142801074,
+      "updated_at": "2026-12-27T10:36:39Z",
+      "url": "https://api.github.com/repos/yass3705/tesla-charge-companion-production/actions/artifacts/17970108153",
       "workflow_run": {
         "head_branch": "main",
         "head_repository_id": 1389080856,
-        "head_sha": "de0d7ed8215b7bef4240b6026b8578c6d2d0bb70",
-        "id": 52016350634,
+        "head_sha": "9f988f1d758269919050dd002434e1abb17ca52d",
+        "id": 52095743968,
         "repository_id": 1389080856
       }
     },
-    "unchangedRuntimeAssetSHA": "62970e772e9354a0293d085c130ab9b29e99b8c8bf4be2259ec1619b5375c90a"
+    "unchangedRuntimeAssetSHA": "e3abf60ff5e484a04eceedda3ff3a47339afff90611844be598ddd21d5ef9e2f"
   },
-  "prepRun": 52023306963,
-  "deployRun": 52023484448,
-  "deployHead": "41a77f9d57e4360cbb68b2359433fb061775467c",
-  "prepArtifact": 17941611229,
-  "prepArtifactDigest": "sha256:e0a41109a697516241a5999dd01eae74be96c719d5909c17cea71338c4f58c92",
-  "rebindRevision": "4a48a79bc4cbf4c78f3e38b051503939861935ae",
+  "prepRun": 52097029910,
+  "deployRun": 52097849451,
+  "deployHead": "9f988f1d758269919050dd002434e1abb17ca52d",
+  "prepArtifact": 17971900756,
+  "prepArtifactDigest": "sha256:919646e3ba894e0e1414ec7e68186a990ce57429b80cd14a61c2351b78b9eaf1",
+  "rebindRevision": "66ab3334ec54ee0bde2fc820f0a65a35e109a19d",
   "engineBase": {
     "run": 51116760632,
     "head": "21274cb7dd8864a5eeef7b15d9d0e0f83a9c686e"
   },
-  "engineReleases": 6
+  "engineReleases": 7
 }

@@ -4,8 +4,10 @@ A card holds {"zones": {zone: [tier]}, "plans"}; a tier is one current and one p
 file of the same name). Here a network is a list of exact register codes, and a function choosing the zone of
 one charging point. Whatever the card or the register does not settle is held and counted.
 """
+import json
 import math
 import re
+from pathlib import Path
 from fr_latest_direct_sources import EXCEPTION_CITIES, Held, hold, kwh, money, plain
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
@@ -26,9 +28,31 @@ def inside(clock, span):
     return a <= clock < b if a < b else clock >= a or clock < b
 
 
+def stay(terms, zone):
+    """A price of the time plugged in, by hours of the day."""
+    if set(terms) - {"stay", "stayFromPlugIn"}:
+        raise ValueError(f"tariff terms not understood: {sorted(terms)}")
+    periods = []
+    for hours in terms["stay"]:
+        if set(hours) - {"from", "to", "tiers", "flat", "cap", "extraKwh"} or not {"tiers", "flat"} & set(hours):
+            raise ValueError(f"hours not understood: {sorted(hours)}")
+        period = {"start": hours["from"], "end": hours["to"]}
+        if "tiers" in hours:
+            period["tiers"] = [[start, money(price, 30), block] for start, price, block in hours["tiers"]]
+        for name, field in (("flat", "flatEur"), ("cap", "capEur")):
+            if name in hours:
+                period[field] = money(hours[name], 30)
+        if "extraKwh" in hours:
+            period["extraKwh"] = {"over": hours["extraKwh"]["over"], "eurPerKwh": kwh(hours["extraKwh"]["eurPerKwh"])}
+        periods.append(period)
+    return {"type": "stay_schedule", "timeZone": zone, "periods": periods, **({"tiersFromPlugIn": True} if terms.get("stayFromPlugIn") else {})}
+
+
 def pricing(terms, zone="Europe/Paris", currency="EUR"):
     """One published price in the words of the pricing engine."""
-    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum", "minimumKwh", "afterUnknown"}
+    if "stay" in terms:
+        return stay(terms, zone)
+    known = {"kwh", "startedKwh", "unitWh", "perMinute", "sessionFee", "late", "hours", "idle", "maximum", "minimumKwh", "afterUnknown", "minuteUnknown"}
     stay_only = {"late"} <= set(terms) <= {"late", "maximum"}  # Billed by connected time alone.
     if set(terms) - known or not stay_only and sum(k in terms for k in ("kwh", "hours")) + ("perMinute" in terms and "kwh" not in terms) != 1:
         raise ValueError(f"tariff terms not understood: {sorted(terms)}")
@@ -41,14 +65,14 @@ def pricing(terms, zone="Europe/Paris", currency="EUR"):
     if "perMinute" in terms:
         own["pricePerMinute"] = money(terms["perMinute"])
     price = {"pricePerKwh": kwh(terms["kwh"])} if "kwh" in terms else {}
-    special = [f for f in fees if set(f) - {"afterMinutes", "eurPerMinute", "from", "to", "phase"}]
+    special = [f for f in fees if set(f) - {"afterMinutes", "untilMinutes", "eurPerMinute", "from", "to", "phase"}]
     # Fees that only count the minutes after charging, by the length of the stay or by the hour.
     parked = [f for f in fees if "phase" in f] + [{**h, "afterMinutes": 0, "phase": "idle"} for h in idle.get("hours") or []]
     if any(f["phase"] != "idle" for f in parked) or idle.get("hours") and (idle["graceMinutes"] or set(idle) != {"graceMinutes", "hours"}):
         raise ValueError("fee after charging not understood")
     for fee in fees + parked:
         money(fee["eurPerMinute"])
-    if spans is None and len(fees) <= 1 and not parked:
+    if spans is None and len(fees) <= 1 and not parked and not any("untilMinutes" in f for f in fees):
         rule = {**whole, **price, **own}
         for fee in fees:
             if "nightCap" in fee:
@@ -67,9 +91,7 @@ def pricing(terms, zone="Europe/Paris", currency="EUR"):
         out["verifiedTimeBands"] = [price["pricePerKwh"], [[minute(fee["from"]), minute(fee["to"]), fee["afterMinutes"] * 60, round(fee["eurPerMinute"] * 60, 6), None]],
                                     own.get("sessionFeeEur", 0), money(fee["maximumEur"], 100)]
         rules = [{"scope": "allDay", **price, "afterMinutesRate": fee["eurPerMinute"], "afterMinutesThreshold": fee["afterMinutes"]}]
-    elif step and (parked or terms.get("hours")):
-        hold("started_kwh_within_hours")  # The engine cannot round a charge that crosses two prices.
-    elif special or "perMinute" in terms and spans:
+    elif special or "perMinute" in terms and spans and [f for f in fees if "phase" not in f]:
         hold("capped_fee_within_hours")
     else:
         rules = []
@@ -85,14 +107,22 @@ def pricing(terms, zone="Europe/Paris", currency="EUR"):
                 if "days" in hour:
                     rule["days"] = hour["days"]
                 for fee in bands:
-                    rule["ocpiDurationBands"] = [[kind, fee["afterMinutes"] * 60, None, fee["eurPerMinute"]] for kind in (("PARKING_TIME",) if "phase" in fee else ("TIME", "PARKING_TIME"))]
+                    rule["ocpiDurationBands"] = [[kind, fee["afterMinutes"] * 60, fee["untilMinutes"] * 60 if "untilMinutes" in fee else None, fee["eurPerMinute"]] for kind in (("PARKING_TIME",) if "phase" in fee else ("TIME", "PARKING_TIME"))]
                 rules.append(rule)
-        if price and spans:
+        if any("ocpiDurationBands" in r for r in rules):
+            # A price of the whole stay goes on beside the fee: said as two prices, while charging and after.
+            for rule in [r for r in rules if "pricePerMinute" in r]:
+                if any(kind != "PARKING_TIME" for kind, *_ in rule.get("ocpiDurationBands") or []):
+                    hold("late_fee_beside_a_price_of_the_stay")
+                rule["chargePerMinute"] = rule["idlePerMinute"] = always = rule.pop("pricePerMinute")
+                if "ocpiDurationBands" in rule:
+                    rule["ocpiDurationBands"] = [[kind, a, b, money(round(always + rate, 6))] for kind, a, b, rate in rule["ocpiDurationBands"]]
+        if price and spans and "perMinute" not in terms:
             # Hours without a late fee follow the all-day rule, which also carries the rounding.
             rules = [{**whole, **price, **own}] + [r for r in rules if "ocpiDurationBands" in r]
     out["rules"] = rules
     if idle and not idle.get("hours"):
-        fee = {"graceMinutes": idle["graceMinutes"]}
+        fee = {"graceMinutes": idle["graceMinutes"], **({"connectedMinutes": idle["connectedMinutes"]} if "connectedMinutes" in idle else {})}
         if fees:
             hold("late_fee_and_idle_fee")
         if "blockEur" in idle:
@@ -106,6 +136,10 @@ def pricing(terms, zone="Europe/Paris", currency="EUR"):
         if fees or idle:
             raise ValueError("a fee both known and unknown")
         out["postChargeFeeUnknown"] = True
+    if "minuteUnknown" in terms:  # A price per minute that may be due while charging, after, or both: never in a total.
+        if fees or idle or terms.get("afterUnknown") or "perMinute" in terms:
+            raise ValueError("a price per minute both known and unknown")
+        out["minuteFeeUnknown"] = {"fromMinute": terms["minuteUnknown"]["afterMinutes"], "eurPerMinute": money(terms["minuteUnknown"]["eurPerMinute"])}
     if "minimumKwh" in terms:  # The least energy billed; the engine knows it as an amount.
         if set(terms) - {"kwh", "minimumKwh", "afterUnknown"}:
             raise ValueError("a minimum beside other fees")
@@ -136,7 +170,7 @@ def strongest(rows, kind):
 def reveo(rows, zones):
     zone = by_department(rows, zones)
     # In the Lot a normal socket on an ultra-fast station is dearer than what their payment application says.
-    return (zone, "AC") if zone == "46" and strongest(rows, "DC") > 50.5 else zone
+    return (zone, "AC", "normal_socket_on_a_fast_station") if zone == "46" and strongest(rows, "DC") > 50.5 else zone
 
 
 def te80(rows, zones):
@@ -194,6 +228,28 @@ def developer(*names):
     return lambda row: plain(row[10]).startswith(wanted)
 
 
+def by_station(name):
+    """Zones that only the list kept in config/ settles, by the station part of the code."""
+    lists = json.loads((Path(__file__).resolve().parents[1] / "config/french-tariff-zones.json").read_text())[name]
+    zone_of = {station: zone for zone, stations in lists["zones"].items() for station in stations}
+
+    def place(rows, zones):
+        codes = {re.sub(r"\d+$", "", re.sub(r"[^A-Z0-9]", "", str(code).upper())) for r in rows for g in r[8] for code in g[6]}
+        found = {zone_of.get(code) for code in codes}
+        # Without a zone, only the prices common to all of them: those of the fast chargers.
+        # A card read before the zones were understood has other names: it is served the same way.
+        return found.pop() if len(found) == 1 and found <= set(zones) else (next(iter(zones)), "AC", "zone_not_settled")
+    return place
+
+
+PARK_AND_RIDE = r"\bP R\b|\bPARCS? RELAIS\b|\bPEM\b"
+
+
+def nice(rows, zones):
+    """Park-and-ride car parks: a price "from the second hour", which does not say what the first one costs."""
+    return hold("park_and_ride") if any(re.search(PARK_AND_RIDE, plain(f"{r[1]} {r[2]}")) for r in rows) else "all"
+
+
 SOREGIES = {"SOREGIES", "SOREGIES MOBILITES"}
 # card: (offer name, code prefixes, zone, extra test on a register row, {who pays: (offer name, plan)})
 NETWORKS = {
@@ -236,7 +292,9 @@ NETWORKS = {
     "labornebleue_fr": ("La Borne Bleue", r"FRSIP", everywhere, None, {}),
     "simone_fr": ("Simone", r"FRS13", everywhere, developer("Territoire d'Énergie Bouches-du-Rhône"), {"abonnement": ("Simone Abonné", "simone-abonne")}),
     "ccvba_fr": ("Vallée des Baux-Alpilles", r"FRABA", everywhere, None, {"abonnement": ("Vallée des Baux-Alpilles Abonné", "ccvba-abonne")}),
-    "wiiiz_fr": ("WiiiZ", r"FRWIZ", everywhere, None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
+    "wiiiz_fr": ("WiiiZ", r"FRWIZ", by_station("wiiiz_fr"), None, {"abonnement": ("WiiiZ Abonné", "wiiiz-abonne")}),
+    "nice_fr": ("Prise de Nice", r"FRM06", nice, None, {"abonnement": ("Prise de Nice Abonné", "prise-de-nice-abonne")}),
+    "sded52_fr": ("SDED 52", r"FRS52", everywhere, None, {}),
     "indigo_fr": ("INDIGO", r"FRPKG", indigo, lambda r: r[5] == "GROUPE INDIGO", {"carte": ("INDIGO Recharge À la Carte", "indigo-recharge-carte")}),
     "effia_fr": ("EFFIA", r"FRP01", listed, developer("EFFIA STATIONNEMENT"), {"direct": ("EFFIA (hors frais de votre carte)", None)}),
     "emotum_fr": ("E-Motum", r"FREMO", everywhere, lambda r: "FRIANT" in plain(f"{r[1]} {r[2]}"), {"abonnement": ("E-Motum Abonné", "emotum-abonne")}),
@@ -278,9 +336,9 @@ def write(key, card, out, taken):
 
     def price(kind, power, rows):
         zone = place(rows, card["tariff"] if "stations" in card["tariff"] else zones)
-        zone, unsettled = zone if isinstance(zone, tuple) else (zone, None)
+        zone, unsettled, reason = zone if isinstance(zone, tuple) else (zone, None, None)
         if kind == unsettled:
-            hold("normal_socket_on_a_fast_station")
+            hold(reason)
         fits = [t for t in zones[zone] if t["kind"] == kind and t["over"] < power <= t["upTo"]]
         if len(fits) != 1:
             hold("power_outside_grid")

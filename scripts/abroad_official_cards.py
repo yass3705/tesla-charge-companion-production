@@ -52,9 +52,34 @@ def interparking_zone(point, zones):
     return "Brussels Airport" if re.search(r"\b1930\b|ZAVENTEM|BRUSSELS AIRPORT", where) else "Oudean" if re.search("OUDEAN|OUDAEN", where) else "all"
 
 
-# When the minute fee of the Belgian register runs is only said by the operator: read page by page. "after": only once the
-# car is charged or the station is full, so the price is given without it; "always": the whole time connected.
-MINUTES = {"Interparking": "always", "Blink Charging": "after", "Electra": "after", "Allego": "after", "IONITY": "sixty"}
+# When the minute fee of the Belgian register runs, by the operator's own page where it says so. "after": only once the
+# car is charged or the station is full, so the price is given without it; "always": the whole time connected, however low.
+# The register says the rest: a price written twice is that of the minutes while charging and of the minutes parked, as the
+# pages of Allego and TotalEnergies confirm. Written once, it does not say which ones: shown apart, from its first minute.
+MINUTES = {"Interparking": "always", "Blink Charging": "after", "Electra": "after", "IONITY": "sixty", "MobilityPlus": "low", "Allego": "allego"}
+
+
+def minute_fee(operator, minutes):
+    """Terms for the paid minutes of the register: [(euros, first minute, last minute or None)], one per printed price."""
+    if len({m for m in minutes}) > 1:
+        hold("several_prices_without_their_hours")
+    (rate, start, end), when, twice = minutes[0], MINUTES.get(operator), len(minutes) % 2 == 0
+    late = {"afterMinutes": start, "eurPerMinute": rate, **({"untilMinutes": end} if end else {})}
+    if when == "always" or when == "low" and not twice and not start and rate <= .04:  # "Bezettingskost ... voor de duur van de laadsessie".
+        return {"perMinute": rate}
+    if when == "after":
+        return {"afterUnknown": True}
+    if when == "sixty" and rate in (.1, .0999):  # IONITY: after 60 minutes, for a charge started between 6:00 and 22:00, 50.02 € at most.
+        return {"late": [{"afterMinutes": 60, "eurPerMinute": .1, "maximumEur": 50.02}], "startedBetween": ["06:00", "22:00"]}
+    if when == "sixty":
+        hold("minute_fee_without_its_rule")
+    if when == "allego" and (rate, start, twice) == (.25, 45, False):  # Fast chargers: only the minutes without charging.
+        return {"late": [{**late, "phase": "idle"}]}
+    if when == "allego" and rate == .05 and start in (300, 360):  # Normal chargers: "also when you are still charging", never by night.
+        return {"late": [{**late, "untilMinutes": end or start + 1440, "from": "07:00", "to": "23:00"}]}
+    if twice and not end:
+        return {"late": [late]} if start else {"perMinute": rate}
+    return {"minuteUnknown": {"afterMinutes": start, "eurPerMinute": rate}}
 
 
 def cents(value):
@@ -68,31 +93,44 @@ def register_terms(point):
     prices = point.get("prices") or []
     if not prices:
         return None
-    if len({p.get("rateId") for p in prices}) != 1 or any(p.get("ratePolicy") != "adHoc" or p.get("currency") != "EUR" or p.get("taxIncluded") is not False or p.get("taxRate") != 21
+    if len({p.get("rateId") for p in prices}) != 1 or any(p.get("ratePolicy") != "adHoc" or p.get("currency") != "EUR" or p.get("taxIncluded") is not False or p.get("taxRate") not in (21, .21)
                                                           or not isinstance(p.get("value"), (int, float)) or p["value"] < 0 for p in prices):
         hold("register_price_not_understood")
     seen = {kind: {cents(p["value"]) for p in prices if p["priceType"] == kind} for kind in ("pricePerKWh", "flatRate", "pricePerMinute")}
+    # The same price said again from some minute on changes nothing; one that only starts later leaves the beginning open.
+    if any(all(p.get("fromMinute") for p in prices if p["priceType"] == kind) for kind in ("pricePerKWh", "flatRate") if seen[kind]):
+        hold("several_prices_without_their_hours")
     if {p["priceType"] for p in prices} - set(seen):
         hold("register_price_not_understood")
-    energy, flat, minute = seen["pricePerKWh"], seen["flatRate"], seen["pricePerMinute"] - {0}
-    if not energy or energy == {0}:
-        hold("register_without_energy_price")
-    if len(energy) > 1 or len(flat) > 1 or len(minute) > 1:
+    energy, flat = seen["pricePerKWh"], seen["flatRate"]
+    minutes = [(cents(p["value"]), p.get("fromMinute") or 0) for p in prices if p["priceType"] == "pricePerMinute"]
+    ends = lambda start: min((at for rate, at in minutes if not rate and at > start), default=None)  # Free again.
+    paid = [(rate, start, ends(start)) for rate, start in minutes if rate]
+    if not energy - {0}:
+        # Time alone: only when the register says it of every minute.
+        only = minute_fee(point["operator"], paid) if paid and not flat - {0} else {}
+        return only if set(only) == {"perMinute"} else hold("register_without_energy_price")
+    if not .05 <= min(energy) <= 1.5:
+        hold("register_price_out_of_range")
+    if len({round(value, 2) for value in energy}) == 1:
+        energy = {max(energy)}  # 0.4504 and 0.4507: one price, rounded twice.
+    if len(energy) > 1 or len(flat) > 1:
         hold("several_prices_without_their_hours")
     terms = {"kwh": min(energy)}
     if flat - {0}:
         terms["sessionFee"] = min(flat)
-    if minute:
-        when = MINUTES.get(point["operator"]) or hold("minute_fee_without_its_rule")
-        if when == "always":
-            terms["perMinute"] = min(minute)
-        elif when == "after":
-            terms["afterUnknown"] = True
-        elif min(minute) in (.1, .0999):  # IONITY: after 60 minutes, for a charge started between 6:00 and 22:00, 50.02 € at most.
-            terms.update(late=[{"afterMinutes": 60, "eurPerMinute": .1, "maximumEur": 50.02}], startedBetween=["06:00", "22:00"])
-        else:
-            hold("minute_fee_without_its_rule")
+    if paid:
+        terms.update(minute_fee(point["operator"], paid))
     return terms
+
+
+def register_prices(evse):
+    """The prices of one point, with the minute from which each applies: only the raw reading of the register keeps it."""
+    prices = evse.get("prices") or []
+    raw = [p for update in (evse.get("statusRaw") or {}).get("energyRateUpdate") or [] for p in update.get("energyPrice") or []]
+    if [(p["priceType"], p.get("value")) for p in prices] != [(p["priceType"]["value"], p.get("value")) for p in raw]:
+        return prices
+    return [{**p, **({"fromMinute": r["timeBasedApplicability"]["fromMinute"]} if (r.get("timeBasedApplicability") or {}).get("fromMinute") else {})} for p, r in zip(prices, raw)]
 
 
 def engine_terms(terms, zone):
@@ -139,7 +177,7 @@ def points(country, load):
                     for evse in site["evses"]:
                         power = max((c.get("maxPowerW") or 0 for c in evse["connectors"]), default=0) or max(evse.get("availableChargingPowerW") or [0])
                         yield {"station": f"BE:national:{place['id']}", "evse": evse["id"], "kind": str(evse.get("currentType") or "").upper(), "kw": power / 1000, "operator": site.get("operator") or place["operator"],
-                               "name": place.get("brand") or "", "address": where, "prices": evse.get("prices") or [], "priced": len(evse.get("prices") or []) == 1 and evse["prices"][0]["priceType"] == "pricePerKWh"}
+                               "name": place.get("brand") or "", "address": where, "prices": register_prices(evse), "priced": len(evse.get("prices") or []) == 1 and evse["prices"][0]["priceType"] == "pricePerKWh"}
         return
     for row in load(source):
         for plug in row[8]:
@@ -181,7 +219,7 @@ def build(country, cards, load, taken=frozenset()):
                     if who == "direct" and own or elsewhere and not plans[who][1]:
                         held[f"{key}: already_priced_by_the_operator"] += 1
                         continue
-                    if said and said["kwh"] < terms.get("kwh", 0):
+                    if said and said.get("kwh", 9) < terms.get("kwh", 0):
                         held[f"{key}: register_cheaper_than_the_card"] += 1
                         continue
                     group = key, *plans[who], json.dumps(engine_terms(terms, zone), sort_keys=True), NETWORKS[key][1] if country == "BE" else None

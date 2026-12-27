@@ -27,6 +27,7 @@ RENEWALS = "snapshot-inputs/source-renewals.json"
 SCOPE_FAMILY = "electra_direct_energy_scope_"
 SCOPE_MARKER = SCOPE_FAMILY + "v2"
 OPERATOR = "Electra"
+SEVERAL = "one_of_several_tariffs"  # given by stage_electra_latest.py: the price of the point is not told
 
 
 def norm(x):
@@ -65,7 +66,7 @@ def select_scopes(platform_offers, rows):
     prices = collections.defaultdict(dict)
     counts = collections.Counter()
     for o in platform_offers:
-        if o["metadata"].get("cpo") != OPERATOR:
+        if o["metadata"].get("cpo") != OPERATOR or o["metadata"].get("tariffAttributionEvidence") == SEVERAL:
             continue
         for code in o["evseIds"]:
             found = place.get(norm(code), [])

@@ -1565,7 +1565,7 @@ return {buildIndex,keyFor,TAG};
       const amount=state.status==='priced'?calculated(displayItem)
         :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+withoutFee(verifiedBase.context):state.span?spanLabel(state.span,fxRates):'Tarif incalculable';
       const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':
-        state.span?'Plusieurs prix sont publiés pour cette prise, sans dire lequel s’applique. Aucun n’entre dans le classement.':
+        state.span?'Plusieurs prix sont publiés ici, sans dire lequel s’applique à cette prise. Aucun n’entre dans le classement.':
         state.status!=='priced'&&!verifiedBase?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
       const congestionAttr=hasCongestion?' data-v9-congestion-key="'+esc(key)+'" data-v9-included-total="'+esc(item.total)+'" data-v9-excluded-total="'+esc(item.congestion.totalWithoutCongestion)+'" data-v9-included-amount="'+esc(calculated(item))+'" data-v9-excluded-amount="'+esc(calculated({...item,total:item.congestion.totalWithoutCongestion,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}))+'"':'';
       const totalAttr=state.status==='priced'&&num(total)!=null?' data-v9-effective-total="'+esc(total)+'"':'';

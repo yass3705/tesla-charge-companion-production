@@ -66,16 +66,41 @@ class Abroad(unittest.TestCase):
         doc, done, held, _ = build("BE")
         self.assertEqual(short(doc), {
             ("Interparking", ("BE-IPK-E1",)): .6, ("Interparking", ("BE-IPK-E2",)): .29, ("Interparking direct", ("BE-IPK-E3",)): .6, ("Interparking Pcard+ (gratuite)", ("BE-IPK-E1", "BE-IPK-E3")): .55,
-            ("TotalEnergies (application ChargeEurope)", ("BE-TCB-E1",)): .55, ("Allego", ("BEALLEGO1",)): .75, ("Allego Plus", ("BEALLEGO1",)): .49, ("IONITY", ("BEIOYE1",)): .75, ("CenEnergy", ("BE-CEN-E1",)): .7865, ("Shell Recharge", ("BE-SHE-E1",)): .56})
-        self.assertEqual(done, {"register_be": 6, "interparking_be": 2, "allego_be": 1, "chargebrussels_be": 1})
-        self.assertEqual({k: v for k, v in held.items() if k.startswith("register")}, {"register MobilityPlus: minute_fee_without_its_rule": 1, "register Eneco: register_without_energy_price": 1,
+            ("TotalEnergies (application ChargeEurope)", ("BE-TCB-E1",)): .55, ("Allego", ("BEALLEGO1",)): .75, ("Allego Plus", ("BEALLEGO1",)): .49, ("IONITY", ("BEIOYE1",)): .75, ("CenEnergy", ("BE-CEN-E1",)): .7865, ("Shell Recharge", ("BE-SHE-E1",)): .56, ("MobilityPlus", ("BE-MOB-E1",)): .605})
+        self.assertEqual(done, {"register_be": 7, "interparking_be": 2, "allego_be": 1, "chargebrussels_be": 1})
+        self.assertEqual({k: v for k, v in held.items() if k.startswith("register")}, {"register Eneco: register_without_energy_price": 1,
                                                                                          "register Eneco: several_prices_without_their_hours": 1, "register Foreign: register_price_not_understood": 1})
         rule = {o["provider"]: o["pricing"] for o in doc["directOffers"]}
         self.assertEqual((rule["CenEnergy"]["rules"][0]["sessionFeeEur"], rule["Interparking direct"]["rules"][0]["pricePerMinute"], rule["Allego"]["rules"][0].get("pricePerMinute")), (.605, .01, None))
         self.assertEqual(rule["TotalEnergies (application ChargeEurope)"]["rules"][0]["minimumSessionEur"], 2.75)
-        self.assertTrue(rule["Allego"]["postChargeFeeUnknown"])
+        self.assertEqual(rule["Allego"]["minuteFeeUnknown"], {"fromMinute": 0, "eurPerMinute": .25})  # Not the usual words of Allego.
+        self.assertEqual(rule["MobilityPlus"]["rules"][0]["pricePerMinute"], .0121)
         self.assertEqual([r.get("connectedTimeFreeMinutes") for r in rule["IONITY"]["rules"]], [None, 60, None])
         self.assertEqual([o["monthlyFeeEur"] for o in doc["subscriptionOffers"]], [9.99])
+
+    def test_minutes_of_the_belgian_register(self):
+        def said(operator, *prices):
+            raw = [{"priceGroupIndex": i, "priceType": p["priceType"], "value": p["value"], **({"timeBasedApplicability": {"fromMinute": at}} if at is not None else {})} for i, (p, at) in enumerate(
+                (rate((kind, value))[0], at) for kind, value, at in prices)]
+            for p in raw:
+                p["priceType"] = {"value": p["priceType"]}
+            evse = {"prices": rate(*((kind, value) for kind, value, _ in prices)), "statusRaw": {"energyRateUpdate": [{"energyPrice": raw}]}}
+            terms = abroad.register_terms({"operator": operator, "prices": abroad.register_prices(evse)})
+            abroad.engine_terms(terms, "Europe/Brussels")
+            return {k: v for k, v in terms.items() if k != "kwh"}
+        kwh, twice = ("kwh", .5, None), lambda price, at: [("min", price, at)] * 2
+        self.assertEqual(said("PluginCompany", kwh, ("kwh", .5, 60), *twice(.1, 60)), {"late": [{"afterMinutes": 60, "eurPerMinute": .121}]})
+        self.assertEqual(said("50five", kwh, *twice(.03, None)), {"perMinute": .0363})
+        self.assertEqual(said("TotalEnergies", kwh, *twice(0, None), *twice(.3306, 30)), {"late": [{"afterMinutes": 30, "eurPerMinute": .4}]})
+        self.assertEqual(said("ENGIE Vianeo", kwh, ("min", 0, 0), ("min", .01, 240)), {"minuteUnknown": {"afterMinutes": 240, "eurPerMinute": .0121}})
+        self.assertEqual(said("MobilityPlus", kwh, ("min", .1835, None)), {"minuteUnknown": {"afterMinutes": 0, "eurPerMinute": .222}})
+        self.assertEqual(said("Allego", kwh, ("min", 0, 0), ("min", .2066, 45), ("min", 0, 345)), {"late": [{"afterMinutes": 45, "eurPerMinute": .25, "untilMinutes": 345, "phase": "idle"}]})
+        self.assertEqual(said("Allego", kwh, *twice(0, 0), *twice(.0413, 360), *twice(0, 1800)), {"late": [{"afterMinutes": 360, "eurPerMinute": .05, "untilMinutes": 1800, "from": "07:00", "to": "23:00"}]})
+        self.assertEqual(said("Allego", kwh, ("min", 0, None), ("min", .0413, 300)), {"late": [{"afterMinutes": 300, "eurPerMinute": .05, "untilMinutes": 1740, "from": "07:00", "to": "23:00"}]})
+        self.assertEqual(said("PluginCompany", *twice(.12, None)), {"perMinute": .1452})
+        for prices in ([kwh, ("kwh", .7, 60)], [("kwh", .5, 60)], [("min", .12, None)], [kwh, ("min", .1, None), ("min", .2, 60)], [("kwh", 1.4, None)]):
+            with self.assertRaises(abroad.Held, msg=str(prices)):
+                said("PluginCompany", *prices)
 
     def test_dutch_areas_come_from_the_address(self):
         doc, done, held, _ = build("NL")

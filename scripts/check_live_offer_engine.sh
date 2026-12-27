@@ -9,7 +9,7 @@ engine=$(jq -er .publicDataEngine <<<"$running")
 runtime=$(jq -er .runtimeBase <<<"$running")
 [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
 mkdir -p "$dest/adapters"
-for file in adapters/direct-offers.js data-engine.js pricing-engine.js; do
+for file in adapters/direct-offers.js data-engine.js pricing-engine.js offer-engine.js session-engine.js; do
   curl -fsS --retry 2 --max-time 25 "$site/$runtime/assets/v9/$file" > "$dest/$file"
   test -s "$dest/$file"
 done
