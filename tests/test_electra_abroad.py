@@ -2,6 +2,7 @@ import gzip, io, json, sys, tempfile, unittest, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import abroad_lane as lane
 import stage_electra_abroad as s
 from retain_electra_abroad import retain
 from stage_v9_collection import sha
@@ -50,11 +51,11 @@ class Abroad(unittest.TestCase):
 
     def test_dutch_points_are_shown_by_power(self):
         raw = [{"stationId": "NL:X:1", "evses": [{"evseId": f"NLXXXE{n}*1", "connectors": [{"powerType": "DC" if n > 3 else "AC_3_PHASE", "standard": "IEC_62196_T2", "powerKw": 150 if n > 3 else 11.04}]} for n in range(1, 6)]}]
-        self.assertEqual(s.dutch_points(raw)["NL:X:1"][0], ("NLXXXE1*1", {("AC", 11.0)}))
+        self.assertEqual(lane.dutch_points(raw)["NL:X:1"][0], ("NLXXXE1*1", {("AC", 11.0)}))
         points = [point("NL:national:NL:X:1", 52.0, ("dotnl-0-ac-11_0", ("AC", 11)), ("dotnl-1-ac-11_0", ("AC", 11)), ("dotnl-2-dc-150_0", ("DC", 150)))]
         same = [place("a", 52.0, ["NLXXXE1*1", "NLXXXE2*1"], tariff("t", .4), country="NL"), place("b", 52.0, ["NLXXXE4*1"], tariff("f", .7), country="NL", plugs=("combo-ccs-eu",)),
                 place("c", 52.0, ["NLXXXE5*1"], tariff("g", .8), country="NL", plugs=("combo-ccs-eu",))]
-        tiles, summary = s.compiled("NL", same, points, AT, s.dutch_points(raw))
+        tiles, summary = s.compiled("NL", same, points, AT, lane.dutch_points(raw))
         slow = [o for o in offers(tiles) if o["connectorKinds"] == ["AC"]]
         self.assertEqual([(o["stationIds"], o["minPowerKw"], o["maxPowerKw"], "evseIds" in o, o["pricing"]["rules"][0]["pricePerKwh"]) for o in slow], [(["NL:national:NL:X:1"], 11, 11, False, .4)])
         fast = [o for o in offers(tiles) if o["connectorKinds"] == ["DC"]]  # two prices on one line: both are shown
@@ -112,21 +113,21 @@ class Abroad(unittest.TestCase):
 
     def test_global_build_keeps_the_served_prices(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            target, source, name = Path(a), Path(b), s.folder("CH") + "manifest.json"
+            target, source, name = Path(a), Path(b), s.LANE.folder("CH") + "manifest.json"
             receipts = {"CH": {"sourceRetrievedAt": AT, "runId": 7, "artifactId": 5}}
             empty = {"sources": [{"id": "x"}]}
             old, new = {}, {}
             served = [json.loads(json.dumps(empty)) for _ in range(2)]
-            s.connect(*served, receipts)
+            s.LANE.connect(*served, receipts)
             for root, files, docs in ((target, old, served), (source, new, [empty, empty])):
-                for p, doc in zip((s.REGISTRY, s.RENEWALS, *([name] if root == target else [])), (*docs, {"tiles": []})):
+                for p, doc in zip((lane.REGISTRY, lane.RENEWALS, *([name] if root == target else [])), (*docs, {"tiles": []})):
                     (root / p).parent.mkdir(parents=True, exist_ok=True)
-                    (root / p).write_bytes(s.encode(doc))
-                    files[p] = sha(s.encode(doc))
+                    (root / p).write_bytes(lane.encode(doc))
+                    files[p] = sha(lane.encode(doc))
             self.assertEqual(retain(target, source, {"files": old}, {"files": new})["keptFiles"], 1)
             self.assertEqual(new, old)
-            self.assertEqual([r["id"] for r in json.loads((source / s.REGISTRY).read_bytes())["sources"]], ["x", "electra-abroad-ch"])
-            self.assertIsNone(retain(source, source, {"files": {s.RENEWALS: sha(s.encode(empty))}}, {"files": new}) if (source / s.RENEWALS).write_bytes(s.encode(empty)) else None)
+            self.assertEqual([r["id"] for r in json.loads((source / lane.REGISTRY).read_bytes())["sources"]], ["x", "electra-abroad-ch"])
+            self.assertIsNone(retain(source, source, {"files": {lane.RENEWALS: sha(lane.encode(empty))}}, {"files": new}) if (source / lane.RENEWALS).write_bytes(lane.encode(empty)) else None)
 
 
 if __name__ == "__main__":

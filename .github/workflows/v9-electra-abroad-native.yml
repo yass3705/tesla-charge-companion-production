@@ -5,6 +5,7 @@ on:
       - ".github/workflows/v9-electra-abroad-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_electra_abroad.py"
+      - "scripts/abroad_lane.py"
       - "scripts/abroad_points.cjs"
       - "scripts/stage_electra_latest.py"
       - "scripts/electra_links.py"
