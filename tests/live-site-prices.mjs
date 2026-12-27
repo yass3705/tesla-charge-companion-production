@@ -68,12 +68,12 @@ try{
     console.log(JSON.stringify({lobau}));
     if(lobau.length!==1)failed.push('Paris Lobau: one card per station');
   }catch(error){console.log(JSON.stringify({lobau:error.message}));failed.push('Paris Lobau');}
-  // The German file fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
+  // The list of German tiles fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
   for(const outage of ['short','long'])try{
     const other=await(await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'fr-FR'})).newPage();let down=true,refused=0;
     await ownScript(other);
     await other.route('https://router.project-osrm.org/**',route=>route.abort());
-    await other.route(address=>address.href.startsWith(raw)&&address.pathname.endsWith('/snapshot-inputs/DE/all.json.gz'),route=>{
+    await other.route(address=>address.href.startsWith(raw)&&address.pathname.endsWith('/snapshot-inputs/DE/tiles/manifest.json'),route=>{
       if(!down)return route.continue();
       refused++;if(outage==='short')down=false;
       return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'}});
