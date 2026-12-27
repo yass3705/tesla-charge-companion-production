@@ -29,7 +29,6 @@ SUPERSEDED = ("nativeHomogeneousScopeReceipts", "nativeScheduledHomogeneousRecei
 NEAR, PROOF_STATIONS, ATTEMPTS = 1000, 2, 3
 SEVERAL, MOST = "one_of_several_tariffs", 4
 SESSION_START = {"priceSelectionBasis": "session_start_local_time", "tariffStartLockEvidence": "electra_official_2026-10-10"}
-CONGESTION = {"requiresSaturation": True, "startsAtSoc": 80, "graceMinutes": 5, "rateEurPerMinute": .4, "capEur": 50, "dcOnly": True}
 key = core.norm
 KIND = lambda connector: "DC" if any(w in connector for w in ("ccs", "chademo", "type4", "combo")) else "AC"
 cpo = lambda place: ((place.get("cpo") or {}).get("name") or "")
@@ -195,12 +194,22 @@ def possible(place, profile, kinds, compiled):
     return [out[k] for k in sorted(out)] if 2 <= len(out) <= MOST else []
 
 
+def congestion(pricing):
+    """Electra asks this fee on direct current only, after 80 % and when the station is full; the amounts are those of the tariff itself."""
+    bands = [b for r in pricing["rules"] for b in r.get("ocpiCongestionDurationBands") or [] if b[2] and b[2] > 0]
+    if not bands:
+        return None
+    start, end, rate = bands[0]
+    return {"requiresSaturation": True, "startsAtSoc": 80, "graceMinutes": start / 60, "rateEurPerMinute": rate, "capEur": round((end - start) / 60 * rate, 2) if end else None, "dcOnly": True}
+
+
 def offer(p, here, tariff, pricing, proof, dates, mode, evidence, ident=None):
     pricing = copy.deepcopy(pricing)
     if cpo(p) == "Electra":
         pricing.update(SESSION_START)
-        for r in pricing["rules"]:
-            r["electraCongestionPolicy"] = CONGESTION
+        if policy := congestion(pricing):
+            for r in pricing["rules"]:
+                r["electraCongestionPolicy"] = policy
     return {"id": ident or f"electra-platform:{p['id']}:{key(here['raw'])}", "provider": "Electra", "countries": ["FR"], "currency": pricing["rules"][0]["currency"], "priority": 82, "evseIds": [here["raw"]], "pricing": pricing,
             "metadata": {"verified": True, "verifiedScope": "station" if mode == LINKED else "exact_evse", "identityMode": mode, "associationEvidence": evidence, "electraLocationId": p["id"], "nationalEvseId": here["raw"], "cpo": cpo(p) or None,
                          "operator": (p.get("operator") or {}).get("name"), "source": "Electra eMSP GraphQL", "tariffId": tariff.get("chargeTariffId"), "tariffAttributionEvidence": proof, "checkedAt": dates[p["id"]]}}
