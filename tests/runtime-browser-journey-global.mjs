@@ -182,7 +182,7 @@ async function checkRobRoyDisplay(page){
     assert.equal(proof.cards.length,1);
     assert.equal(proof.cards[0].points,4);
     assert.deepEqual(proof.cards[0].zones,proof.rows.map(x=>x.id).sort());
-    assert.match(proof.cards[0].price,/Direct.*GBP/u);
+    assert.match(proof.cards[0].price,/Direct[\s\S]*GBP/u);
     assert.equal(proof.neighbor,true);
     assert.equal(proof.overflow,false);
   }finally{await page.setViewportSize(viewport);}
