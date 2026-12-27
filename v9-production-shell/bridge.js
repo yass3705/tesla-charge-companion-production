@@ -27,7 +27,7 @@
   const unverifiedFranceDcPower=(station,kind,power)=>text(station?.countryCode).toUpperCase()==='FR'&&text(kind).toUpperCase()==='DC'&&num(power)>1000;
   // No car socket gives more than 47 kW in alternating current: such a figure belongs to the direct current plug, or is wrong.
   const unverifiedAcPower=(kind,power)=>text(kind).toUpperCase()==='AC'&&num(power)>47;
-  const powerLabel=(kind,power)=>unverifiedAcPower(kind,power)?'AC, puissance à vérifier':power+' kW '+kind;
+  const powerLabel=(kind,power)=>unverifiedAcPower(kind,power)?'AC, puissance à vérifier':String(power).replace('.',',')+' kW '+kind;
   function guardUnverifiedPowerOffers(station,kind,power,offers){
     if(!unverifiedFranceDcPower(station,kind,power))return offers;
     return(offers||[]).map(offer=>({...offer,metadata:{...offer.metadata,incompletePricingReason:'irve_dc_nominal_power_unverified'}}));
@@ -1688,7 +1688,7 @@ return {buildIndex,keyFor,TAG};
   function renderCostPerKm(row){
     const evaluation=row?.evaluation,best=pricedBest(evaluation),cost=num(best?.costPerRecoveredKm),km=num(evaluation?.recoveredKm??row?.recoveredKm);
     if(cost==null)return'<div class="small warn">Coût au km récupéré : non calculable</div>';
-    return'<div class="small">Coût au km récupéré : <b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc(best?.targetCurrency||'EUR')+'/km</b>'+(km!=null?' · '+km.toFixed(1)+' km récupérés':'')+departureBatteryLabel(row?.bestChoice?.row?.plan||row?.plan)+'</div>';
+    return'<div class="small v9-station-cost"><b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc((best?.targetCurrency||'EUR').replace('EUR','€'))+'/km</b>'+(km!=null?' · '+km.toFixed(1).replace('.',',')+' km récupérés':'')+departureBatteryLabel(row?.bestChoice?.row?.plan||row?.plan)+'</div>';
   }
   // Charge reached when the car leaves this charger, from the plan that priced it.
   // A charge cut short by the unplug time is never rounded up to its target.
@@ -1699,16 +1699,22 @@ return {buildIndex,keyFor,TAG};
   }
   function departureBatteryLabel(plan){
     const soc=departureSoc(plan);
-    return soc==null?'':' · <b>'+soc+' %</b> de batterie au départ de la borne';
+    return soc==null?'':' · <b>'+soc+' %</b> de batterie au départ';
   }
   // Each power charges at its own speed, so each gives its own level.
   function powerBatteryLabel(group){
     const levels=(group.variants||[]).map(row=>departureSoc(row.plan)).filter(soc=>soc!=null);
     if(!levels.length)return'';
     const low=Math.min(...levels),high=Math.max(...levels);
-    return'<span class="v9-power-battery"> · '+(low===high?low:low+' à '+high)+' % de batterie au départ</span>';
+    return'<span class="v9-power-battery" title="Batterie au départ de la borne"> · '+(low===high?low:low+' à '+high)+' % au départ</span>';
   }
 
+  // The amount first, its value in euros and any note after it.
+  function amountHtml(label){
+    const [,amount,euro,note]=/^(?:Prix calculé · )?(.*?)(?: \((≈ [^)]*)\))?((?: · .*)?)$/u.exec(label);
+    return'<span class="v9-amount">'+esc(amount)+'</span>'+(euro?' <span class="v9-amount-note">'+esc(euro)+'</span>':'')+
+      (note?' <span class="v9-amount-note">'+esc(note.slice(3))+'</span>':'');
+  }
   function offerAppliesToEvseGroup(offer,evseTokens,connectorIds){
     const evseIds=(offer?.evseIds||[]).map(text).filter(Boolean),offerConnectorIds=(offer?.connectorIds||[]).map(text).filter(Boolean);
     if(evseIds.length&&![...evseTokens||[]].some(id=>evseIds.includes(text(id))))return false;
@@ -2677,7 +2683,7 @@ return {buildIndex,keyFor,TAG};
   function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
-    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+powerLabel(best.row.powerLine?.kind,best.row.powerLine?.powerKw):
+    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+powerLabel(best.row.powerLine?.kind,best.row.powerLine?.powerKw):
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
         [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?chargeOnlyLabel(card.variants)||spanOnlyLabel(card.variants,subs,fx)||'Tarif incalculable':'Prix non disponible';
     const locked=!!area?.query?.session?.disconnectAt||!!area?.hasEndTime;
@@ -2688,8 +2694,11 @@ return {buildIndex,keyFor,TAG};
       '<small style="flex-basis:100%">Simulation en cas de congestion · classement inchangé</small>':'';
     const powerHtml=card.powerGroups.map(group=>{
       const lanes=[['direct','Direct','#f4a64a'],['electra','Electra','#74d7ec'],['electroverse','Electroverse','#c9b3f4']];
-      const summary='<span class="v9-power-lane-grid">'+lanes.map(([id,label,color])=>
-        '<span class="v9-power-lane" style="border-color:'+color+'"><b>'+label+'</b><small>'+esc(powerLaneSummary(group,id,fx,include,subs))+'</small></span>').join('')+'</span>';
+      const holdsBest=!!best&&group.variants.some(row=>row.powerLine===best.row.powerLine&&row.evaluation===best.row.evaluation),bestLane=best?.lane.startsWith('subscription:')?'direct':best?.lane;
+      const summary='<span class="v9-power-lane-grid">'+lanes.map(([id,label,color])=>{
+        const amount=powerLaneSummary(group,id,fx,include,subs);
+        return'<span class="v9-power-lane'+(holdsBest&&id===bestLane?' v9-lane-best':'')+(amount==='Prix non disponible'?' v9-lane-none':'')+'" style="border-color:'+color+'"><b>'+label+'</b><small>'+amountHtml(amount)+'</small></span>';
+      }).join('')+'</span>';
       const byPdc=new Map();
       for(const row of group.variants)for(const pdc of row.pdcEntries){
         const variants=byPdc.get(pdc.id)||[];variants.push({row,pdc});byPdc.set(pdc.id,variants);
@@ -2721,15 +2730,17 @@ return {buildIndex,keyFor,TAG};
     return'<article class="box v9-result-card" data-v9-card-key="'+esc(card.stationKey)+'" data-v9-station-id="'+esc(station.id||station.canonicalId||station.stationId||'')+'" data-v9-zone-ids="'+esc(zoneIds.join(' '))+'" style="margin-top:10px">'+
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap"><b>'+(index+1)+'. '+esc(stationDisplayName(station))+'</b>'+toggle+'</div><div class="small">'+esc(station.physicalOperator?.name||'Opérateur inconnu')+' · '+(card.pointCount>0?card.pointCount+' PDC':'Nombre de PDC non renseigné')+'</div>'+
       '<div class="small">'+esc(station.address||station.countryCode||'Localisation non renseignée')+'</div>'+
-      '<div class="small" style="color:#9fa9b5">Base source : '+esc(stationBaseSource(station))+
+      '<div class="v9-station-meta"><div class="small">Base source : '+esc(stationBaseSource(station))+
       (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+
       (zoneIds.length>1?'<div class="small">'+zoneIds.length+' fiches source regroupées · positions d’origine conservées</div>':'')+
       '<div class="small v9-site-access">'+esc(accessNotes[station.siteAccessMixed?'mixed':siteAccess(station)])+'</div>'+
-      renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+
-      '<div class="v9-station-best"><b>Meilleure option du scénario</b> · '+esc(bestLabel)+'</div>'+powerHtml+
-      (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Durée de charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
-      (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1)+(card.distanceEstimated==='road'?' km (distance estimée)':card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
-      renderCostPerKm(card)+'</article>';
+      renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+'</div>'+
+      '<div class="v9-station-best"><span><b>Meilleure option</b><br>'+esc(bestLabel)+'</span>'+
+      (best?'<span class="v9-best-amount">'+amountHtml(displayAmount({...best.item,total:best.total},fx))+'</span>':'')+'</div>'+powerHtml+
+      '<div class="v9-station-facts">'+
+      (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
+      (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1).replace('.',',')+(card.distanceEstimated==='road'?' km (distance estimée)':card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
+      '</div>'+renderCostPerKm(card)+'</article>';
   }
 
   function renderStationLinks(station){
@@ -3245,7 +3256,7 @@ return {buildIndex,keyFor,TAG};
     const style=d.createElement('style');
     style.id='v9MobileLayoutStyle';
     style.textContent='html,body{width:100%!important;max-width:none!important;overflow-x:hidden!important}body{zoom:1!important}#compare,#compare .card,#compare .grid,#results{width:100%!important;max-width:720px!important;box-sizing:border-box!important;margin-left:auto!important;margin-right:auto!important}#v9OperatorControls{align-items:center!important}#v9OperatorDropdown{min-width:200px}#v9UsageHelp{max-width:720px;margin:0 auto}#v9UsageHelp .card{line-height:1.55}#v9UsageHelp h2{margin-top:0}#v9BaseUpdates{width:calc(100% - 20px)}@media(max-width:600px){body{font-size:16px!important}#compare{padding-left:10px!important;padding-right:10px!important}#v9OperatorControls{display:grid!important;grid-template-columns:1fr 1fr}#v9OperatorControls select{grid-column:1/-1;width:100%;box-sizing:border-box}.v9-select-dropdown{grid-column:1/-1;width:100%;box-sizing:border-box}.v9-select-dropdown select{max-height:230px;overflow:auto}.v9-dropdown-panel{max-height:240px;overflow:auto}.v9-dropdown-value{float:right;color:#aaa;font-weight:400;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#compare .v9-filter-group .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;min-width:0!important}#compare .v9-filter-group .grid>div{min-width:0!important}#compare input#simDate,#compare input#simTime,#compare input#simUnplugTime{display:block!important;width:100%!important;max-width:160px!important;min-width:0!important;height:42px!important;min-height:42px!important;padding:6px 8px!important;font-size:15px!important;line-height:1.2!important;box-sizing:border-box!important;-webkit-appearance:none!important;appearance:none!important}#compare input#simTime,#compare input#simUnplugTime{text-align:center!important}}';
-    style.textContent+='body{box-sizing:border-box!important}.v9-result-card{min-width:0;overflow-wrap:anywhere}.v9-station-best{margin:10px 0;padding:8px 10px;border-radius:8px;background:#232b34}.v9-power-group{margin:8px 0;border:1px solid #34404c;border-radius:8px;padding:8px}.v9-power-group>summary,.v9-pdc-detail>summary{cursor:pointer}.v9-power-group>summary::marker,.v9-pdc-detail>summary::marker{color:#f4a64a}.v9-power-lane-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}.v9-power-lane{display:flex;flex-direction:column;gap:3px;min-width:0;padding:6px;border:1px solid;border-radius:6px}.v9-power-lane small{overflow-wrap:anywhere}.v9-power-content{padding:4px 0}.v9-pdc-detail{margin:7px 0;padding:8px;border-radius:6px;background:#171e26}.v9-pdc-detail .v9-tariffs{max-width:100%}@media(max-width:600px){.v9-power-lane-grid{grid-template-columns:1fr}.v9-power-lane{flex-direction:row;justify-content:space-between;gap:8px}.v9-pdc-detail .v9-tariff-row{grid-template-columns:minmax(0,1fr)!important}.v9-pdc-detail .v9-lane-amount{text-align:left}}';
+    style.textContent+='body{box-sizing:border-box!important}.v9-result-card{min-width:0;overflow-wrap:anywhere}.v9-result-card a{color:#8ec5ff}.v9-station-links a{display:inline-block;padding:4px 0;font-size:13px}.v9-station-meta,.v9-station-meta .small{color:#9fa9b5;font-size:12px}.v9-station-meta{margin-top:4px;line-height:1.45}.v9-station-facts,.v9-station-cost{font-size:13px;line-height:1.45}.v9-station-meta>div,.v9-station-facts>div{display:inline}.v9-station-meta>div+div::before,.v9-station-facts>div+div::before{content:" · "}.v9-station-best{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0;padding:8px 10px;border-radius:8px;background:#232b34;line-height:1.35}.v9-best-amount{flex:none;max-width:55%;text-align:right}.v9-best-amount .v9-amount{font-size:1.25em;font-weight:700}.v9-best-amount .v9-amount-note{display:block}.v9-amount{white-space:nowrap}.v9-amount-note{color:#aeb8c4;font-size:.85em;font-weight:400}.v9-power-group{margin:8px 0;border:1px solid #34404c;border-radius:8px;padding:8px}.v9-power-group>summary,.v9-pdc-detail>summary{cursor:pointer}.v9-power-group>summary{font-weight:400}.v9-power-group>summary::marker,.v9-pdc-detail>summary::marker{color:#f4a64a}.v9-power-lane-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}.v9-power-lane{display:flex;flex-direction:column;gap:3px;min-width:0;padding:6px 8px;border:0 solid;border-left-width:4px;border-radius:6px;background:#171e26}.v9-power-lane>b{flex:none;font-weight:500}.v9-power-lane small{font-size:15px;min-width:0}.v9-lane-best{background:#2a3541}.v9-lane-best>b,.v9-lane-best .v9-amount{font-weight:700}.v9-lane-none{opacity:.62}.v9-lane-none small{font-size:13px}.v9-power-content{padding:4px 0}.v9-pdc-detail{margin:7px 0;padding:8px;border-radius:6px;background:#171e26}.v9-pdc-detail .v9-tariffs{max-width:100%}@media(max-width:600px){.v9-power-lane-grid{grid-template-columns:1fr}.v9-power-lane-grid{gap:4px}.v9-power-lane{flex-direction:row;justify-content:space-between;align-items:center;gap:10px}.v9-power-lane small{text-align:right}.v9-pdc-detail .v9-tariff-row{grid-template-columns:minmax(0,1fr)!important}.v9-pdc-detail .v9-lane-amount{text-align:left}}';
     style.textContent+='#v9FloatingNavigation{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));z-index:999;display:flex;gap:8px;max-width:calc(100vw - 24px)}#v9FloatingNavigation button{width:auto;min-width:72px;padding:10px 12px;border-radius:999px;background:#202c39;color:#fff;border:1px solid #8796a8;box-shadow:0 3px 12px #0008;cursor:pointer}#v9FloatingNavigation button:focus-visible{outline:3px solid #f4a64a;outline-offset:3px}#compare .v9-filter-group{margin:6px 0;padding:8px 10px}#compare .v9-filter-group>summary{cursor:pointer;font-weight:600}#compare .v9-filter-group .grid{gap:8px}@media(max-width:600px){#v9FloatingNavigation{right:10px;bottom:max(10px,env(safe-area-inset-bottom));gap:6px}#v9FloatingNavigation button{min-width:62px;padding:8px 10px;font-size:13px}#compare .v9-filter-group{padding:7px 8px}}@media(prefers-reduced-motion:reduce){#v9FloatingNavigation *{scroll-behavior:auto}}';
     d.head.appendChild(style);
   }

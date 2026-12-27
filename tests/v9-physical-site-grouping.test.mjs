@@ -160,7 +160,7 @@ test('a station without a road route gets an estimated one, energy included', ()
   assert.equal(shared[missing.id], routes[routed[0].id], 'a real route of the site wins');
   const rows = rowsFromArea({ stations: [routed[0], missing], routes: { byStationId: all } }, origin);
   assert.deepEqual(rows.map(x => x.distanceEstimated), [false, 'road']);
-  assert.match(renderStationCard({ station: missing, zoneIds: [missing.id], variants: [], powerGroups: [], pointCount: 1, evaluation: null, bestChoice: null, distanceKm: 7.4, distanceEstimated: 'road' }, 0, {}), /7\.4 km \(distance estimée\)/u);
+  assert.match(renderStationCard({ station: missing, zoneIds: [missing.id], variants: [], powerGroups: [], pointCount: 1, evaluation: null, bestChoice: null, distanceKm: 7.4, distanceEstimated: 'road' }, 0, {}), /7,4 km \(distance estimée\)/u);
 });
 
 test('price and distance announce the single value they sort on', () => {
@@ -177,7 +177,7 @@ test('the card gives the battery level when leaving the charger, next to the km'
     evaluation: { best: { total: 6, costPerRecoveredKm: 0.03, result: { complete: true } }, recoveredKm: 200 },
     bestChoice: { row: { plan, powerLine: { kind: 'AC', powerKw: 11 } }, station, lane: 'direct', total: 6, item: { total: 6 } } }, 0, {});
   const text = plan => html(plan).replace(/<[^>]+>/gu, '');
-  assert.match(text({ actualTargetSoc: 63.4, targetReached: false, chargingMinutes: 180 }), /200\.0 km récupérés · 63 % de batterie au départ de la borne/u);
+  assert.match(text({ actualTargetSoc: 63.4, targetReached: false, chargingMinutes: 180 }), /200,0 km récupérés · 63 % de batterie au départ/u);
   assert.match(text({ actualTargetSoc: 99.8, targetReached: false, chargingMinutes: 180 }), / 99 % de batterie/u, 'a cut charge is not shown as full');
   assert.match(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: 180 }), / 80 % de batterie/u);
   assert.doesNotMatch(text({ actualTargetSoc: 80, targetReached: true, chargingMinutes: null }), /% de batterie/u, 'unknown duration, unknown level');
@@ -193,6 +193,23 @@ test('each power of the card gives its own battery level', () => {
     group('DC', 50, { actualTargetSoc: 70.2, targetReached: false, chargingMinutes: 60 }, { actualTargetSoc: 72, targetReached: false, chargingMinutes: 60 }),
     group('UNKNOWN', null, undefined)] }, 0, {});
   const lines = [...html.matchAll(/<summary>(.*?)<span class="v9-power-lane-grid">/gu)].map(m => m[1].replace(/<[^>]+>/gu, ''));
-  assert.deepEqual(lines, ['22 kW AC · 1 PDC · 61 % de batterie au départ', '200 kW DC · 1 PDC · 100 % de batterie au départ',
-    '50 kW DC · 1 PDC · 70 à 72 % de batterie au départ', 'Puissance non renseignée · 1 PDC']);
+  assert.deepEqual(lines, ['22 kW AC · 1 PDC · 61 % au départ', '200 kW DC · 1 PDC · 100 % au départ',
+    '50 kW DC · 1 PDC · 70 à 72 % au départ', 'Puissance non renseignée · 1 PDC']);
+});
+
+test('the card puts the amount first, marks the best tariff and never cuts a tariff name', () => {
+  const station = { ...st('Freilager Zürich', 'Freilagerstrasse 57 8047 Zürich', 47.379337, 8.48909, 'swisscharge.ch AG'), countryCode: 'CH',
+    evses: [{ id: 'E1', pdcIds: ['P1'], connectors: [{ kind: 'AC', powerKw: 7.4 }] }] };
+  const offer = (offerId, provider, kind, total) => ({ offerId, provider, kind, total, currency: 'CHF', targetCurrency: 'CHF', comparable: true, result: { complete: true, totalEur: total } });
+  const offers = [offer('own', 'swisscharge', 'direct', 19.6), offer('electra-1', 'Electra', 'roaming', 30.62)];
+  const [card] = stationCards([{ station: { ...station, offers: offers.map(o => ({ id: o.offerId, pricing: { type: 'simple', pricePerKwh: 0.4 } })) },
+    powerLine: { kind: 'AC', powerKw: 7.4, count: 1 }, displayPowerKw: 7.4, distanceKm: 5.4, evaluation: { best: offers[0], alternatives: offers.slice(1), incomplete: [] } }]);
+  const html = renderStationCard(card, 0, { displayFxRates: { CHF: 0.925 } });
+  assert.match(html, /v9-best-amount"><span class="v9-amount">19,60 CHF<\/span> <span class="v9-amount-note">≈ 21,19 €</u);
+  assert.match(html, /7,4 kW AC/u);
+  assert.deepEqual([...html.matchAll(/class="v9-power-lane([^"]*)"[^>]*><b>(\w+)/gu)].map(m => [m[2], m[1].trim()]),
+    [['Direct', 'v9-lane-best'], ['Electra', ''], ['Electroverse', 'v9-lane-none']]);
+  const style = { textContent: '' };
+  createRequire(import.meta.url)('../v9-production-shell/bridge.js').installV9MobileLayout({ document: { getElementById: () => null, createElement: () => style, head: { appendChild() {} } } });
+  assert.match(style.textContent, /\.v9-power-lane>b\{flex:none/u);
 });
