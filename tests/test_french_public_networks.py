@@ -176,6 +176,33 @@ class Networks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not understood"):
             n.pricing({"stay": [night], "kwh": .4})
 
+    def test_stations_whose_class_only_the_kept_list_settles(self):
+        hour, normal = {"afterMinutes": 840, "eurPerMinute": .2 / 60, "stepMinutes": 60}, [day(180, .08, to="21:00"), {"afterMinutes": 180, "eurPerMinute": .02, "from": "21:00", "to": "07:00"}]
+        parking = lambda eur: {"kwh": .38, "late": [{"afterMinutes": 1440, "eurPerMinute": round(eur / 1440, 6), "stepMinutes": 1440}]}
+        whole = lambda kwh, late: {"kwh": kwh, "startedKwh": True, "late": late}
+        tariffs = {
+            "passpass_fr": {"zones": {"normal": [tier("AC", 0, 44, direct=whole(.38, normal))], "normal and rapid": [tier("AC", 0, 44, direct=whole(.38, normal)), tier("DC", 20, 200, direct=whole(.51, [{"afterMinutes": 90, "eurPerMinute": .4}]), abonne=whole(.44, [{"afterMinutes": 90, "eurPerMinute": .2}]))],
+                                      "long stay": [tier("AC", 0, 44, direct=whole(.38, [hour]))]}, "plans": {"abonne": {"monthlyEur": 0}}},
+            "lyonairport_fr": {"zones": {"P2": [tier("AC", 0, 7.5, direct=parking(5))], "P5": [tier("AC", 0, 7.5, direct=parking(1))]}, "plans": {}},
+            "gmob_fr": {"zones": {"all": [tier("DC", 20, 30, direct={"kwh": .58, "late": [{"afterMinutes": 120, "eurPerMinute": .1}]})]}, "plans": {}},
+            "montsaintmichel_fr": {"zones": {"all": [tier("AC", 7, 22.2, direct={"kwh": .45, "afterUnknown": True})]}, "plans": {}},
+            "metpark_fr": {"zones": {"all": [tier("AC", 0, 7.5, abonnement={"hours": [{"from": "08:00", "to": "20:00", "kwh": .4}, {"from": "20:00", "to": "08:00", "kwh": .35}], "idle": {"graceMinutes": 30, "eurPerMinute": .04, "exempt": ["20:00", "08:00"]}})]}, "plans": {"abonnement": {"monthlyEur": 5}}}}
+        cards = {k: {"url": "https://example.org", "fetchedAt": AT, "tariff": t, "runId": 1, "artifactId": 2} for k, t in tariffs.items()}
+        lists = json.loads((ROOT / "config/french-tariff-zones.json").read_text())["passpass_fr"]["zones"]
+        named = lambda code, name, evse, kw, brand="Y": [code, name, *place(code, "x", ("AC", kw, evse), brand=brand)[2:]]
+        rows = [place(lists["normal"][0], "x", ("AC", 22, "FRH01E1")), place(lists["normal and rapid"][0], "x", ("DC", 25, "FRH01E2")), place(lists["long stay"][0], "x", ("AC", 7, "FRH01E3")), place("FRH01P99999999", "x", ("AC", 22, "FRH01E4")),
+                named("FRHXWP05682", "Aéroport de Lyon - P2", "FRHXWEADLP20011", 7), named("FRHXWP03054", "Aéroport de Lyon - P5 Libre-Service", "FRHXWEADLP5LS0011", 7), named("FRHXWP05687", "Aéroport de Lyon - PR3", "FRHXWEADLPR30011", 7),
+                place("m", "x", ("AC", 2.3, "FRETIE50042A311"), ("AC", 22, "FRETIE50042A11")), named("b", "METPARK | TotalEnergies | Parking Arena", "FRHXWEMETARE0011", 7),
+                place("g", "x", ("DC", 24, "FRGOBEIES1"), brand="SYNDICAT MIXTE D'ELECTRICITE DE LA GUADELOUPE (SY.MEG)"), place("h", "x", ("DC", 24, "FRGOBEIES2"), brand="SUPERMARCHE")]
+        doc = copy.deepcopy(OLD)
+        _, held = f.exact(doc, cards, Register(rows), frozenset())
+        self.assertEqual({k: v for k, v in held.items() if not k.endswith(f.NOTHING)}, {"passpass_fr: station_class_not_settled": 1, "lyonairport_fr: station_class_not_settled": 1, "montsaintmichel_fr: power_outside_grid": 1})
+        self.assertEqual({o["subscriptionId"]: (o["evseIds"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"] if o["subscriptionId"].startswith(("passpass", "charge-metpark"))},
+                         {"passpass-electrique-abonne": (["FRH01E2"], 0), "charge-metpark": (["FRHXWEMETARE0011"], 5)})
+        self.assertEqual([len(price(doc, code)) for code in ("FRH01E1", "FRH01E2", "FRH01E3", "FRH01E4", "FRHXWEADLP20011", "FRHXWEADLP5LS0011", "FRHXWEADLPR30011", "FRETIE50042A311", "FRETIE50042A11", "FRHXWEMETARE0011", "FRGOBEIES1", "FRGOBEIES2")],
+                         [1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0])
+        self.assertEqual(set(c.engine_check({c.FR: doc}, cards)), set(tariffs))
+
 
 if __name__ == "__main__":
     unittest.main()

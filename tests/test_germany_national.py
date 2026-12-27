@@ -217,6 +217,17 @@ class Germany(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not understood"):
             g.point_tariff({"kwh": .5, "sessionFee": 1})
 
+    def test_each_car_park_has_the_price_of_its_own_page(self):
+        pages = json.loads((ROOT / "config/contipark-parks.json").read_text())["pages"]
+        cards = {"contipark_de": {"tariff": {"parks": [{"page": pages["30210"], "postcode": "80331", "street": "Oberanger 27", "pricePerKwh": .55, "upToKw": 11}, {"page": pages["1900"], "postcode": "80331", "street": "Rindermarkt 16", "pricePerKwh": .6, "upToKw": 11}]}}}
+        park = lambda ident, lat, evses, code, kw=11.0: {**site(ident, lat, "Servipark Deutschland GmbH", evses, kw=kw), "address": {"postalCode": code}}
+        stored = {**STORED, "sites": [park("a", 49.0, ["DECTPE302100011"], "80331"), park("b", 49.1, ["DE*CTP*E1900*001*1"], "80331"), park("c", 49.2, ["DECTPE19000021"], "10115"),
+                                      park("d", 49.3, ["DECTPE19000031"], "80331", 150.0), park("e", 49.4, ["DECTPE999990011"], "80331"), park("f", 49.5, ["DECTPE302200011"], "45128")]}
+        doc = {"retrievedAt": AT, "feeds": {}}
+        _, made, _ = g.compile_germany(doc, stored, None, cards)
+        self.assertEqual({e: (o["pricing"]["rules"][0]["pricePerKwh"], o["pricing"]["postChargeFeeUnknown"]) for o in made["directOffers"] for e in o["evseIds"]}, {"DECTPE302100011": (.55, True), "DE*CTP*E1900*001*1": (.6, True)})
+        self.assertEqual(g.engine_check(made, doc), {"prices": 2})
+
     def test_points_out_of_order_without_a_price_are_hidden_and_come_back(self):
         def doc(*states):
             spot = place("1", 49.0, "Werk", *((f"DE*WRK*E{n}", AC) for n in range(len(states))))

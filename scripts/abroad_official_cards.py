@@ -124,6 +124,12 @@ def register_terms(point):
     return terms
 
 
+def settled_by(said, terms):
+    """The register and the page print the same two figures; only the page says that the minutes are those after charging."""
+    unknown = said.get("minuteUnknown") or {}
+    return set(said) == {"kwh", "minuteUnknown"} and set(terms) == {"kwh", "idle"} and (said["kwh"], unknown["eurPerMinute"]) == (terms["kwh"], terms["idle"]["eurPerMinute"])
+
+
 def register_prices(evse):
     """The prices of one point, with the minute from which each applies: only the raw reading of the register keeps it."""
     prices = evse.get("prices") or []
@@ -150,12 +156,15 @@ code = lambda prefix, *names: lambda p: re.match(prefix, code_of(p["evse"])) and
 ALLEGO = {"direct": ("Allego direct", None), "app": ("Allego Smart (application)", None), "plus": ("Allego Plus", "allego-plus")}
 # Street chargers of the Brussels concession; the register also lists chargers in stock at a depot.
 brussels = lambda p: code("BETCB", "TOTALENERGIES")(p) and re.search(r", (1[01]\d\d|120\d|1210), ", p["address"]) and not plain(p["name"]).startswith("STOCK")
+# Fast chargers of the city's concession.
+antwerp = lambda p: p["kind"] == "DC" and plain(p["operator"]).startswith("TOTALENERGIES") and re.search(r", 2\d{3}, Antwerpen$", p["address"])
 # card: (country, name, test on a point, zone, {who pays: (offer name, plan)}). "direct" stays silent where the operator's own price is known.
 NETWORKS = {
     "totalenergies_nl": ("NL", "TotalEnergies", operator("TOTALENERGIES"), dutch_zone, {"direct": ("TotalEnergies direct", None)}),
     "interparking_be": ("BE", "Interparking", code("BEIPK", "INTERPARKING"), interparking_zone, {"direct": ("Interparking direct", None), "pcard": ("Interparking Pcard+ (gratuite)", None)}),
     "allego_be": ("BE", "Allego", code("BEALLEGO", "ALLEGO"), everywhere, ALLEGO),
     "chargebrussels_be": ("BE", "Charge.Brussels", brussels, everywhere, {"app": ("TotalEnergies (application ChargeEurope)", None)}),
+    "antwerp_be": ("BE", "TotalEnergies", antwerp, everywhere, {"direct": ("TotalEnergies Antwerpen direct", None)}),
     "iplanet_it": ("IT", "IPlanet", code("ITIPE", "IPLANET"), everywhere, {"direct": ("IPlanet (carte bancaire)", None), "app": ("IPlanet (application)", None)}),
     "fastway_it": ("IT", "FastWay", code("ITFWY", "FASTWAY"), everywhere, {"direct": ("FastWay direct", None)}),
     "acciona_es": ("ES", "ACCIONA Recarga", code("ESARE", "ACCIONA"), everywhere, {"direct": ("ACCIONA Recarga", None)}),
@@ -197,6 +206,9 @@ def build(country, cards, load, taken=frozenset()):
         if country == "BE" and not own:
             try:
                 said = register_terms(point)
+                page = mine.get("antwerp_be")
+                if said and page and antwerp(point) and any(settled_by(said, t["prices"]["direct"]) for t in page["tariff"]["zones"]["all"]):
+                    said = None
                 if said:
                     own = True
                     beside = next((n[1] for k, n in NETWORKS.items() if k in mine and n[2](point)), None)

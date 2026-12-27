@@ -242,6 +242,17 @@ def by_station(name):
     return place
 
 
+def by_register(name):
+    """Zones settled station by station in config/, by the national station code. A station out of the list has no price."""
+    lists = json.loads((Path(__file__).resolve().parents[1] / "config/french-tariff-zones.json").read_text())[name]["zones"]
+    zone_of = {station: zone for zone, stations in lists.items() for station in stations}
+
+    def place(rows, zones):
+        found = {zone_of.get(re.sub(r"[^A-Z0-9]", "", str(r[0]).upper())) for r in rows}
+        return found.pop() if len(found) == 1 and found <= set(zones) else hold("station_class_not_settled")
+    return place
+
+
 PARK_AND_RIDE = r"\bP R\b|\bPARCS? RELAIS\b|\bPEM\b"
 
 
@@ -301,6 +312,11 @@ NETWORKS = {
     "sowatt_fr": ("SOWATT", r"FRSWS", everywhere, None, {}),
     "leplein_fr": ("Le Plein", r"FRUSC", everywhere, None, {}),
     "dream_fr": ("DREAM Energy", r"FRDRE", everywhere, None, {}),
+    "passpass_fr": ("Pass Pass Électrique", r"FRH01", by_register("passpass_fr"), None, {"abonne": ("Pass Pass Électrique Abonné", "passpass-electrique-abonne")}),
+    "metpark_fr": ("METPARK", r"FRHXWE?MET", everywhere, lambda r: plain(r[1]).startswith("METPARK "), {"abonnement": ("Charge METPARK", "charge-metpark")}),
+    "lyonairport_fr": ("Aéroport de Lyon", r"FRHXWEADL|FRTCB", by_register("lyonairport_fr"), lambda r: "AEROPORT DE LYON P" in plain(r[1]), {}),
+    "gmob_fr": ("G-MOB", r"FRGOB", everywhere, developer("SYNDICAT MIXTE D'ELECTRICITE DE LA GUADELOUPE"), {"direct": ("G-MOB (application, carte bancaire)", None)}),
+    "montsaintmichel_fr": ("e-Totem Mont-Saint-Michel", r"FRETIE50042A", everywhere, None, {}),
     "adp_fr": ("ADP", r"FRADP", everywhere, developer("ADP Public"), {}),
     "eranovum_fr": ("Eranovum", r"FRERA", everywhere, None, {"app": ("Eranovum (application)", None)}),
     **{f"cag{place}_fr": ("connect&go", r"FRCAG", everywhere, developer(*names), {"abonnement": ("connect&go Abonné", "connect-and-go-abonne")}) for place, names in {

@@ -379,7 +379,7 @@ def interparking(files, out):
         if card["monthlyFeeEur"] != 0 or card["activationFeeEur"] != 0 or card["connectionFeeEur"] != 0:
             raise ValueError("Interparking Pcard terms changed")
         prices["pcard"] = energy(card["eurPerKwh"])
-    out.grid(out.register.scope(lambda r, c: r[5] == "INTERPARKING FRANCE" and c.startswith("FRITP")), lambda *_: prices, checked)
+    out.grid(out.register.scope(lambda r, c: r[5] == "INTERPARKING FRANCE" and c.startswith("FRITP") or c.startswith("FRIPK") and r[1].upper().startswith("INTERPARKING")), lambda *_: prices, checked)
     return {"pcard": 0} if card else {}
 
 
