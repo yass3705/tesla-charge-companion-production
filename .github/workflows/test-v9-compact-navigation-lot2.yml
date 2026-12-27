@@ -7,6 +7,7 @@ on:
       - 'tests/v9-compact-navigation-browser.mjs'
       - 'tests/v9-version-watch-browser.mjs'
       - 'tests/v9-load-failure.test.mjs'
+      - 'tests/v9-false-ac-power.test.mjs'
       - '.github/workflows/test-v9-compact-navigation-lot2.yml'
   workflow_dispatch:
 permissions:
@@ -21,7 +22,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check v9-production-shell/bridge.js
-      - run: node --test tests/v9-compact-navigation-lot2.test.mjs tests/v9-station-card-lot1.test.mjs tests/v9-shell-grouping.test.mjs tests/v9-tariff-lanes.test.mjs tests/v9-load-failure.test.mjs
+      - run: node --test tests/v9-compact-navigation-lot2.test.mjs tests/v9-station-card-lot1.test.mjs tests/v9-shell-grouping.test.mjs tests/v9-tariff-lanes.test.mjs tests/v9-load-failure.test.mjs tests/v9-false-ac-power.test.mjs
       - run: npm install --no-save --no-package-lock playwright@1.55.1
       - run: node tests/v9-compact-navigation-browser.mjs
       - run: node tests/v9-version-watch-browser.mjs

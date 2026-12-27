@@ -25,6 +25,9 @@
   const pricedBest=evaluation=>pricedItem(evaluation?.best)?evaluation.best:null;
   const floorPower=v=>{const n=num(v);return n==null?null:Math.round(n*100)/100;};
   const unverifiedFranceDcPower=(station,kind,power)=>text(station?.countryCode).toUpperCase()==='FR'&&text(kind).toUpperCase()==='DC'&&num(power)>1000;
+  // No car socket gives more than 47 kW in alternating current: such a figure belongs to the direct current plug, or is wrong.
+  const unverifiedAcPower=(kind,power)=>text(kind).toUpperCase()==='AC'&&num(power)>47;
+  const powerLabel=(kind,power)=>unverifiedAcPower(kind,power)?'AC, puissance à vérifier':power+' kW '+kind;
   function guardUnverifiedPowerOffers(station,kind,power,offers){
     if(!unverifiedFranceDcPower(station,kind,power))return offers;
     return(offers||[]).map(offer=>({...offer,metadata:{...offer.metadata,incompletePricingReason:'irve_dc_nominal_power_unverified'}}));
@@ -719,10 +722,28 @@ return {buildIndex,keyFor,TAG};
   function rowsFromArea(area,origin=area?.query?.origin){return(area.rankedStations||area.stations||[]).map(st=>{const evaluation=area.sessionEvaluations?.[st.id],best=pricedBest(evaluation),score=area.stationScores?.[st.id],route=area.routes?.byStationId?.[st.id],routedDistance=num(score?.distanceKm??route?.distanceKm);return{station:st,evaluation,score,route,total:num(best?.total),costPerKm:num(best?.costPerRecoveredKm),recoveredKm:num(evaluation?.recoveredKm??best?.result?.recoveredKm),distanceKm:routedDistance??straightLineDistanceKm(origin,st),distanceEstimated:routedDistance==null||(route?.estimated===true?'road':false)};});}
   function maxPower(st){let max=0;for(const evse of st?.evses||[])for(const c of evse?.connectors||[])max=Math.max(max,num(c?.powerKw)||0);return max;}
   function connectorKind(c={}){const raw=text(c.kind||c.currentType||c.powerType||c.plugName||c.plugType).toUpperCase();if(raw.includes('DC')||raw.includes('CCS')||raw.includes('CHADEMO'))return'DC';if(raw.includes('AC')||raw.includes('TYPE2')||raw.includes('TYPE 2'))return'AC';const power=num(c.powerKw);return power!=null&&power>22?'DC':'AC';}
+  // The French register gives one power for a point with two plugs. A point that also has a direct current plug keeps that plug only.
+  function realEvses(station){
+    const all=station?.evses||[],power=(evse,c)=>c.powerKw??c.power??evse.powerKw,wrong=(evse,c)=>unverifiedAcPower(connectorKind(c),power(evse,c));
+    if(!all.some(evse=>(evse.connectors||[]).some(c=>wrong(evse,c))))return all;
+    const direct=evse=>(evse.connectors||[]).some(c=>connectorKind(c)==='DC'),dc=new Set(all.filter(direct).flatMap(evse=>evse.pdcIds||[]).map(text));
+    return all.flatMap(evse=>{
+      const right=(evse.connectors||[]).filter(c=>!wrong(evse,c));
+      if(right.length===(evse.connectors||[]).length)return[evse];
+      if(direct(evse))return[{...evse,connectors:right}];
+      const ids=evse.pdcIds||[],gone=new Set(ids.map(text).filter(id=>dc.has(id)));
+      if(right.length||!gone.size)return[evse];
+      if(gone.size===ids.length)return[];
+      const kept=ids.filter(id=>!gone.has(text(id)));
+      return[{...evse,pdcIds:kept,stalls:kept.length,aliases:(evse.aliases||[]).filter(alias=>!gone.has(text(alias).replace(/^irve-pdc:/u,'')))}];
+    });
+  }
+  // Belib' sells its rapid points at one price whatever the plug; its list only names the plug of the old register.
+  const everyPlugOffer=offer=>offer?.metadata?.network==='Belib'&&offer.metadata.chargerClass==='boostPlus'?{...offer,connectorKinds:[]}:offer;
   function powerLines(row){
     if(row?.powerLine)return[row.powerLine];
     const map=new Map(),station=row?.station||{};
-    for(const [evseIndex,evse] of (station.evses||[]).entries())for(const connector of evse.connectors||[]){
+    for(const [evseIndex,evse] of realEvses(station).entries())for(const connector of evse.connectors||[]){
       const power=floorPower(connector.powerKw??connector.power??evse.powerKw);if(power==null||power<=0)continue;
       const kind=connectorKind(connector),key=kind+':'+power,current=map.get(key)||{kind,powerKw:power,evseIds:new Set()};
       current.evseIds.add(text(evse.id||evse.evseId||evse.idTag)||'evse-'+evseIndex);map.set(key,current);
@@ -978,7 +999,7 @@ return {buildIndex,keyFor,TAG};
         :row?.evaluation?.best
           ?'<div class="small" style="color:#c7d0d9">Tarif unitaire appliqué non détaillé · prix final ci-dessous</div>'
           :'<div class="small" style="color:#c7d0d9">Tarif de base non disponible</div>';
-      return '<div class="small" style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><span>'+esc(line.kind)+' · <b>'+(unverifiedFranceDcPower(row?.station,line.kind,line.powerKw)?'Puissance à vérifier':line.powerKw+' kW')+'</b>'+baseLine+'</span><span>'+line.count+' PDC</span></div>';
+      return '<div class="small" style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><span>'+esc(line.kind)+' · <b>'+(unverifiedFranceDcPower(row?.station,line.kind,line.powerKw)||unverifiedAcPower(line.kind,line.powerKw)?'Puissance à vérifier':line.powerKw+' kW')+'</b>'+baseLine+'</span><span>'+line.count+' PDC</span></div>';
     }).join('')+'</div>';
   }
   function renderMapSummary(w,area,rows){
@@ -1354,6 +1375,7 @@ return {buildIndex,keyFor,TAG};
     return fees;
   }
   const postChargeLabels={
+    ac_power_unverified:'La puissance déclarée ne peut pas être celle d’une prise AC : le prix, qui dépend de la durée, n’est pas calculé.',
     conflicting_a2a_post_charge_grace:'Franchise contradictoire après la charge.',
     post_charge_fee_unknown_for_station:'Frais après la charge non confirmés.',
     minute_fee_scope_unknown:'Prix à la minute dont la portée n’est pas précisée : pendant la charge, après, ou les deux.',
@@ -2052,7 +2074,7 @@ return {buildIndex,keyFor,TAG};
     if(!planner?.planStation||!sessionEngine?.evaluateStation||!sessionEngine?.offerMatchesChargingKind||!scoreEngine?.scoreStation)throw new Error('per-power pricing engines unavailable');
     const variants=[];
     for(const row of rows||[]){
-      const station={...row.station,evses:partitionElectraDirectPdcGroups(row.station),sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
+      const station={...row.station,...(row.station?.offers?{offers:row.station.offers.map(everyPlugOffer)}:{}),evses:partitionElectraDirectPdcGroups({...row.station,evses:realEvses(row.station)}),sharedSiteKey:franceProof.keyFor(row.station,diagnosticOptions.franceIndex)||sharedLocationKey(row.station||{})},groups=new Map(),unknownEvses=new Map(),unknownConnectorIds=new Set();
       const offerScopes=(station.offers||[]).map(preparedOfferScope);
       station.evses=partitionPricedPdcGroups(station.evses,offerScopes);
       for(const [evseIndex,evse] of (station.evses||[]).entries()){
@@ -2095,7 +2117,18 @@ return {buildIndex,keyFor,TAG};
         const variant={...station,evses,offers:guardedOffers.concat(electraPlusOffers({...station,offers:guardedOffers},selectedSubscriptions)),unparsedOffers},routeMap={[text(station.id||station.canonicalId||station.stationId)]:row.route||{}};
         const plan=planner.planStation(variant,session,{route:{byStationId:routeMap}});
         variant.offers=guardElectraDirectCongestion(variant.offers,plan.effectiveSession,diagnosticOptions.electraDirectIncludeCongestion!==false,session);
-        const rawEvaluation=sessionEngine.evaluateStation(variant,plan.effectiveSession,{...diagnosticOptions,selectedSubscriptions,targetCurrency:session.targetCurrency||'EUR',fxRates:session.fxRates||{}});
+        const evaluate=used=>sessionEngine.evaluateStation(variant,used,{...diagnosticOptions,selectedSubscriptions,targetCurrency:session.targetCurrency||'EUR',fxRates:session.fxRates||{}});
+        let rawEvaluation=evaluate(plan.effectiveSession);
+        if(unverifiedAcPower(group.kind,group.powerKw)){
+          // Alternating or direct current: only a price that is the same for both is certain.
+          const totals=result=>new Map([result.best,...(result.alternatives||[])].filter(Boolean).map(item=>[item.offerId,num(item.total)]));
+          const other=planner.planStation({...variant,evses:evses.map(evse=>({...evse,connectors:evse.connectors.map(c=>({...c,kind:'DC'}))}))},session,{route:{byStationId:routeMap}});
+          const slow=totals(rawEvaluation),fast=totals(evaluate(other.effectiveSession)),unsure=new Set([...slow.keys()].filter(id=>slow.get(id)!==fast.get(id)));
+          if(unsure.size){
+            variant.offers=variant.offers.map(offer=>unsure.has(text(offer.id||offer.offerId))?{...offer,metadata:{...offer.metadata,incompletePricingReason:'ac_power_unverified'}}:offer);
+            rawEvaluation=evaluate(plan.effectiveSession);
+          }
+        }
         const evaluation=consistentLaneEvaluation(rawEvaluation,variant,selectedSubscriptions);
         const score=scoreEngine.scoreStation(variant,evaluation,plan.effectiveSession,{route:{byStationId:routeMap},plan});
         const line={kind:group.kind,powerKw:group.powerKw,count:group.evseKeys.size};
@@ -2644,7 +2677,7 @@ return {buildIndex,keyFor,TAG};
   function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
     const laneNames={direct:'Direct',electra:'Electra',electroverse:'Electroverse'};
-    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+best.row.powerLine?.powerKw+' kW '+best.row.powerLine?.kind:
+    const bestLabel=best?(laneNames[best.lane]||(best.lane.startsWith('subscription:')?(ELECTRA_PLUS_PLANS.find(plan=>plan.id===best.item.subscriptionId)?.label||text(best.item.provider)||best.lane.slice(13))+' · abonnement':best.lane))+' · '+displayAmount({...best.item,total:best.total},fx)+' · '+powerLabel(best.row.powerLine?.kind,best.row.powerLine?.powerKw):
       card.variants.some(row=>(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')||
         [row.evaluation?.best,...(row.evaluation?.alternatives||[]),...(row.evaluation?.incomplete||[])].some(Boolean))?chargeOnlyLabel(card.variants)||spanOnlyLabel(card.variants,subs,fx)||'Tarif incalculable':'Prix non disponible';
     const locked=!!area?.query?.session?.disconnectAt||!!area?.hasEndTime;
@@ -2665,7 +2698,7 @@ return {buildIndex,keyFor,TAG};
         const pdc=variants[0].pdc,allEvses=variants.flatMap(item=>item.pdc.evses);
         const connectors=[...new Set(allEvses.flatMap(evse=>(evse.connectors||[]).map(connector=>
           [text(connector.plugName||connector.type||connector.standard||connector.plugType||connector.kind||'Prise'),
-            num(connector.powerKw)!=null?connector.powerKw+' kW':''].filter(Boolean).join(' · '))))];
+            unverifiedAcPower(connector.kind,connector.powerKw)?'puissance à vérifier':num(connector.powerKw)!=null?connector.powerKw+' kW':''].filter(Boolean).join(' · '))))];
         const evseIdentity=evseIdentityLabels(allEvses);
         const status=allEvses.map(evse=>text(evse.status?.state||evse.status?.value||
           (typeof evse.status==='string'?evse.status:null)||variants[0].row.station.status?.state)).filter(Boolean);
@@ -2677,12 +2710,12 @@ return {buildIndex,keyFor,TAG};
           return(variants.length>1?'<div class="small" style="margin-top:8px">Prise : '+esc(plug||group.kind)+'</div>':'')+
             renderTariffs(row.evaluation,scoped,fx,subs,locked,include);
         }).join('');
-        return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':group.kind+' '+group.powerKw+' kW'))+'</summary>'+
+        return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':unverifiedAcPower(group.kind,group.powerKw)?powerLabel(group.kind,group.powerKw):group.kind+' '+group.powerKw+' kW'))+'</summary>'+
           (variants[0].row.station.siteName&&text(variants[0].row.station.name)?'<div class="small">Borne : '+esc(cleanStationLabel(variants[0].row.station.name))+'</div>':'')+
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
           tariffs+'</details>';
       }).join('');
-      return'<details class="v9-power-group"><summary><b>'+esc(group.powerKw==null?'Puissance non renseignée':group.powerKw+' kW '+group.kind)+'</b> · '+(group.pointCount>0?group.pointCount+' PDC':'Nombre de PDC non renseigné')+powerBatteryLabel(group)+summary+'</summary>'+
+      return'<details class="v9-power-group"><summary><b>'+esc(group.powerKw==null?'Puissance non renseignée':powerLabel(group.kind,group.powerKw))+'</b> · '+(group.pointCount>0?group.pointCount+' PDC':'Nombre de PDC non renseigné')+powerBatteryLabel(group)+summary+'</summary>'+
         '<div class="v9-power-content">'+pdcs+'</div></details>';
     }).join('');
     return'<article class="box v9-result-card" data-v9-card-key="'+esc(card.stationKey)+'" data-v9-station-id="'+esc(station.id||station.canonicalId||station.stationId||'')+'" data-v9-zone-ids="'+esc(zoneIds.join(' '))+'" style="margin-top:10px">'+
@@ -3691,6 +3724,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
