@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
-  "generated_at": "2026-12-26T23:05:27.608373+00:00",
-  "source_generated_at": "2026-12-26T23:05:27.608373+00:00",
+  "generated_at": "2026-12-27T02:36:02.100776+00:00",
+  "source_generated_at": "2026-12-27T02:36:02.100776+00:00",
   "source_report": "reports/morocco/evgo/latest-pin-hydration.json",
   "source_host": "cp.evgo.ma",
   "source_api_version": "v2",
@@ -140,7 +140,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 4,
@@ -226,7 +226,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 19,
@@ -312,7 +312,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 11,
@@ -398,7 +398,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 24,
@@ -484,7 +484,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 10,
@@ -570,7 +570,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 6,
@@ -656,7 +656,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 25,
@@ -742,7 +742,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 9,
@@ -828,7 +828,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 13,
@@ -838,7 +838,7 @@
       "longitude": -5.8444332,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-26 22:36:26.000",
+      "updatedAt": "2026-12-27 01:06:14.000",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1004,7 +1004,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 22,
@@ -1090,7 +1090,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 17,
@@ -1100,7 +1100,7 @@
       "longitude": -9.5816053,
       "geo_source": "EVGO native public /app/pins geo",
       "timezone": "Africa/Casablanca",
-      "updatedAt": "2026-12-26 22:00:02.000",
+      "updatedAt": "2026-12-27 00:05:03.003",
       "site_brand": "Marjane",
       "operator_cpo_candidate": "Nareva Services / EVGO",
       "platform_provider": "AMPECO",
@@ -1176,7 +1176,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 12,
@@ -1262,7 +1262,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 27,
@@ -1348,7 +1348,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 5,
@@ -1554,7 +1554,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 3,
@@ -1640,7 +1640,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 18,
@@ -1786,7 +1786,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 14,
@@ -1872,7 +1872,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 16,
@@ -1958,7 +1958,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 23,
@@ -2044,7 +2044,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 15,
@@ -2130,7 +2130,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 26,
@@ -2216,7 +2216,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     },
     {
       "locationId": 7,
@@ -2302,7 +2302,7 @@
           ]
         }
       ],
-      "status_source_generated_at": "2026-12-26T23:05:27.608373+00:00"
+      "status_source_generated_at": "2026-12-27T02:36:02.100776+00:00"
     }
   ],
   "source_status_overlay": "reports/morocco/evgo/latest-status-overlay.json"
