@@ -197,7 +197,7 @@
     },
     "renewal": {
       "status": "preserved_last_good",
-      "candidateDataLabSha": "6590dcee9c9b9a5a6916555d49d4a332c3cee870",
+      "candidateDataLabSha": "63bd214271eda59031ac92a9ee8f4126a79e40c8",
       "candidateIonitySha256": "cd71cc4a842d8030056a1e5671b6e22dbadd949e77dba037ff4fbaeee77d8e7a"
     }
   }
