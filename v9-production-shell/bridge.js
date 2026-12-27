@@ -3537,7 +3537,6 @@ return {buildIndex,keyFor,TAG};
     const filters=nav.querySelector('#v9JumpFilters');
     const top=nav.querySelector('#v9JumpTop');
     filters.addEventListener('click',()=>{
-      clearStickyTop(w);
       const form=d.querySelector('#compare .v9-search');
       const panel=form?null:d.querySelector('#compare .v9-filter-group');
       const target=form||panel||compare;
@@ -4014,6 +4013,7 @@ return {buildIndex,keyFor,TAG};
       if(summary)summary.textContent=(km?' · '+km+' km':'')+(now!=null?' · '+now+' → '+(goal??100)+' %':'');
     };
     for(const type of ['input','change'])grid.addEventListener(type,sync);
+    clearStickyTop(w);w.addEventListener?.('resize',()=>clearStickyTop(w));
     grid._v9Sync=sync;sync();
     grid.dataset.v9Progressive='true';
   }
