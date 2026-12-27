@@ -88,7 +88,7 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
     served = taken | {key(e) for _, doc in tiles.values() for o in doc["directOffers"] for e in o["evseIds"]}
     card = {o["metadata"]["officialCard"]["tariffClass"]: o["metadata"]["officialCard"] for _, doc in tiles.values() for o in doc["directOffers"] if o["provider"] == repsol.PROVIDER and o["metadata"].get("officialCard")}
     found, seen = priced(tariffs, statuses), Counter(e[0] for p in points for e in p[6])
-    why, added, changed = Counter(), [], set()
+    why, added, changed, unread, samples = Counter(), [], set(), Counter(), {}
     for _, _, _, lat, lon, operator, evses in points:
         cell = (math.floor(lat), math.floor(lon))
         zone = tariff_zone({"minLat": lat, "maxLat": lat, "minLon": lon, "maxLon": lon})
@@ -102,6 +102,9 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
             price, reason = price_of(rows, retrieved, zone)
             if price is None:
                 why[reason] += 1
+                if reason == "unread":
+                    unread[operator] += 1
+                    samples.setdefault(operator, [code, rows[0]["last_tariff_updated"], rows[0]["tariffs"]])
                 continue
             first = max(rows, key=lambda r: utc(r["last_tariff_updated"]))
             offer = {"countries": ["ES"], "currency": "EUR", "directOperatorOnly": True, "evseIds": [code], "id": "es:reve:direct:" + rows[0]["connector_id"],
@@ -137,7 +140,8 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
         index["tiles"] = [tiles[name][0] for name in sorted(tiles)]
         index["offerCount"] = sum(t["count"] for t in index["tiles"])
         out[INDEX] = json.dumps(index, sort_keys=True, separators=(",", ":")).encode()
-    return out, {"added": sum(operators.values()), "offers": index["offerCount"], "byOperator": dict(operators.most_common(30)), "byCables": dict(cables), "without": dict(why)}
+    return out, {"added": sum(operators.values()), "offers": index["offerCount"], "byOperator": dict(operators.most_common(30)), "byCables": dict(cables), "without": dict(why),
+                 "unreadByOperator": dict(unread.most_common(12)), "unreadSamples": {o: samples[o] for o, _ in unread.most_common(4)}}
 
 
 def elsewhere(read, registry):
