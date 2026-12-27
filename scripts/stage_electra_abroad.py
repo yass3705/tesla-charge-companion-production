@@ -184,6 +184,14 @@ def gathered(country, made, target, rows, money, places, stamp):
     return tiles, stats
 
 
+def prices_of(offers, count=12):
+    """Per operator, the energy prices most often asked: what a reader compares with the official price pages."""
+    seen = defaultdict(Counter)
+    for o in offers:
+        seen[o["metadata"]["cpo"]]["/".join(str(x) for x in sorted({r["pricePerKwh"] for r in o["pricing"]["rules"] if r.get("pricePerKwh")}))] += 1
+    return {str(cpo): dict(found.most_common(3)) for cpo, found in sorted(seen.items(), key=lambda x: -sum(x[1].values()))[:count]}
+
+
 def compiled(country, places, points, stamp, lines=None):
     """(offers by tile, summary) of one country."""
     places, money, held = in_euros(places)
@@ -193,7 +201,7 @@ def compiled(country, places, points, stamp, lines=None):
     known = {raw for r in rows for g in r[8] for raw in g[6]}
     codes = {e["evseId"] for p in places for e in p["evses"] if e["evseId"]}
     return tiles, {"places": len(places), "codes": len(codes), "codesInInventory": len(codes & known), "offers": sum(map(len, tiles.values())), "points": stats["points with one price"], "pointsWithSeveralPrices": stats["points with several prices"],
-                   "heldPlacesByCurrency": held, "currencies": Counter(money.values()), "detail": summary["detail"]}
+                   "heldPlacesByCurrency": held, "currencies": Counter(money[p["id"]] for p in places if p["chargeTariffs"]), "energyPrices": prices_of(o for t in tiles.values() for o in t), "detail": summary["detail"]}
 
 
 def pack(doc):
@@ -266,6 +274,9 @@ def evaluate(base, engine, assets, selection=None):
         try:
             lines = dutch(json.loads(read(DUTCH_RECEIPT))["artifactId"]) if country == "NL" else None
             tiles, summary = compiled(country, places[country], inventories[country], stamp, lines)
+            if not summary["currencies"] and not prior:
+                report[country] = {"decision": "no_price", "places": summary["places"], "reason": "Electra shows these places without any price"}
+                continue
             if not summary["points"] or prior and summary["points"] < .9 * prior["points"]:
                 raise ValueError(f"far fewer prices than served: {summary}")
             summary["engine"] = france.engine_check(tiles)
