@@ -15,7 +15,7 @@ import stage_electra_latest as france
 from stage_v9_collection import api, candidates, download, latest_candidates, sha, utc, verified_files
 from stage_verified_uk_pcpr import encode, verified_file
 
-POLICY, SOURCE, NAME = "electra_abroad_v1", "FR:electra_platform", "tcc-v9-electra-abroad"
+POLICY, SOURCE, NAME = "electra_abroad_v2", "FR:electra_platform", "tcc-v9-electra-abroad"
 COUNTRIES = ("BE", "CH", "DE", "ES", "GB", "IT", "NL")
 DATA, POINTER = "data-manifest.json", "current.json"
 REGISTRY, RENEWALS = "runtime/data/v9/source-registry.json", "snapshot-inputs/source-renewals.json"
