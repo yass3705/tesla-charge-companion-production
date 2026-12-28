@@ -2682,7 +2682,7 @@ return {buildIndex,keyFor,TAG};
   }
   // stations: every record of the search. baseKey: the key each already has.
   function physicalSiteGroups(stations,baseKey){
-    const parent=new Map(),members=new Map(),cells=new Map(),sites=new Map(),bases=new Map();
+    const parent=new Map(),members=new Map(),cells=new Map(),sites=new Map(),bases=new Map(),twins=new Map();
     const root=id=>{while(parent.get(id)!==id){parent.set(id,parent.get(parent.get(id)));id=parent.get(id);}return id;};
     for(const station of stations||[]){
       const id=text(station?.id),key=text(baseKey?.(station)||id),latitude=num(station?.latitude),longitude=num(station?.longitude);
@@ -2692,6 +2692,8 @@ return {buildIndex,keyFor,TAG};
       const member={id,station,key,x:Math.floor(latitude/.001),y:Math.floor(longitude/.002),bucket:text(station.countryCode)+'|'+operator};
       parent.set(id,id);members.set(id,member);
       if(bases.has(key))parent.set(root(id),root(bases.get(key)));else bases.set(key,id);
+      const twin=text(station.twinSiteKey);
+      if(twin){if(twins.has(twin))parent.set(root(id),root(twins.get(twin)));else twins.set(twin,id);}
       const cell=member.bucket+'|'+member.x+'|'+member.y;
       if(!cells.has(cell))cells.set(cell,[]);cells.get(cell).push(member);
     }
@@ -2710,6 +2712,93 @@ return {buildIndex,keyFor,TAG};
     return sites;
   }
   const SITE_TAG='SITE|';
+  // Operators change: the French register then keeps a charging point twice, under the former operator's code and the new one's.
+  // The terminal number after the operator's prefix is the same. One plug is one point, with the prices published under either code.
+  // Some numbers start with the town's code and are used again by another network of the same town: beyond 100 m, only the
+  // successions known from the register count, whose former records are sometimes placed a few hundred metres off.
+  const TWIN_METRES=100,SUCCESSION_METRES=2500,SUCCESSIONS=[/^(?:FRALLEGO|FREVCE)$/u,/^(?:FRGSPP?E?|FR5GSE)$/u,/^(?:FRLMSE|FRSRGE|FRZEEE)$/u];
+  function terminalCode(id){
+    // Allego and Greenspot also used prefixes of their own.
+    const code=/^(FRALLEGO|FRGSPPE?(?=\d)|[A-Z]{2}[A-Z0-9]{3}E)([A-Z0-9]+)$/u.exec(id);
+    return code&&code[2].replace(/\D/gu,'').length>=6?{owner:code[1],terminal:code[2]}:null;
+  }
+  // The stations of one search are its own copies: they are completed in place, and those left without a point are removed.
+  function mergeTwinPoints(stations){
+    const points=new Map();
+    for(const station of stations||[]){
+      if(station?.countryCode!=='FR'||isTeslaStation(station)||num(station.latitude)==null||num(station.longitude)==null)continue;
+      for(const evse of station.evses||[])for(const raw of evse.pdcIds||[]){
+        const id=text(raw),code=terminalCode(id);if(!code)continue;
+        if(!points.has(code.terminal))points.set(code.terminal,[]);
+        const list=points.get(code.terminal),known=list.find(p=>p.id===id&&p.station===station),power=Math.max(0,...(evse.connectors||[]).map(c=>num(c.powerKw)||0));
+        if(known)known.power=Math.max(known.power,power);
+        else list.push({id,...code,station,power,day:text(station.updatedAt||station.status?.updatedAt).slice(0,10)});
+      }
+    }
+    const near=(p,q)=>{
+      const a=p.station,b=q.station,metres=Math.hypot((a.latitude-b.latitude)*111320,(a.longitude-b.longitude)*111320*Math.cos(a.latitude*Math.PI/180));
+      return metres<=TWIN_METRES||metres<=SUCCESSION_METRES&&SUCCESSIONS.some(names=>names.test(p.owner)&&names.test(q.owner));
+    };
+    const held=station=>{const code=siteAccess(station);return['restricted','reviewed','industrial','check'].includes(code)?code:'';};
+    const parent=new Map(),root=s=>{while(parent.get(s)&&parent.get(s)!==s)s=parent.get(s);return s;},touched=new Set();
+    for(const found of points.values()){
+      if(new Set(found.map(p=>p.owner)).size<2)continue;
+      // The record that knows the power describes the point, then the latest one.
+      found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||
+        Number(/^FR(?:ALLEGO|GSPP)$/u.test(a.owner))-Number(/^FR(?:ALLEGO|GSPP)$/u.test(b.owner))||(a.id<b.id?1:-1));
+      const host=found[0];
+      for(const twin of found.slice(1)){
+        if(!near(host,twin)||held(host.station)!==held(twin.station))continue;
+        const a=root(host.station),b=root(twin.station);
+        if(!parent.has(a))parent.set(a,a);
+        if(a!==b)parent.set(b,a);
+        if(!touched.has(twin))touched.add(Object.assign(twin,{host}));
+      }
+    }
+    if(!touched.size)return stations;
+    const byStation=new Map(),emptied=new Set();
+    for(const twin of touched){
+      const list=byStation.get(twin.station)||new Map();list.set(twin.id,twin.host);byStation.set(twin.station,list);
+      (twin.host.station.twinCodes||={})[twin.host.id]=[...new Set([...(twin.host.station.twinCodes?.[twin.host.id]||[]),twin.id].filter(id=>id!==twin.host.id))];
+    }
+    const bare=value=>text(value).replace(/^irve-pdc:/u,''),laneOf=offer=>offerPriceCategory({...offer,offerId:offer.id||offer.offerId});
+    // What the describing record already carries, before anything is added to it.
+    const own=new Map([...new Set([...touched].map(twin=>twin.host.station))].map(station=>{
+      const wide=new Set(),exact=new Set();
+      for(const offer of station.offers||[])if(offer.evseIds?.length)for(const id of offer.evseIds)exact.add(bare(id)+'|'+laneOf(offer));else wide.add(laneOf(offer));
+      const local=new Map((station.evses||[]).flatMap(evse=>(evse.pdcIds||[]).map(id=>[text(id),text(evse.id)])));
+      return[station,(id,lane)=>wide.has(lane)||exact.has(id+'|'+lane)||exact.has(local.get(id)+'|'+lane)];
+    }));
+    for(const [station,twins] of byStation){
+      const group=new Map((station.evses||[]).map(evse=>[text(evse.id),(evse.pdcIds||[]).map(text)]));
+      for(const offer of station.offers||[]){
+        if(offer.connectorIds?.length)continue;
+        const lane=laneOf(offer),scope=offer.evseIds?.length?new Set(offer.evseIds.flatMap(id=>group.get(text(id))||[bare(id)])):null,targets=new Map();
+        for(const [id,host] of twins)if((!scope||scope.has(id))&&!own.get(host.station)(host.id,lane)){
+          if(!targets.has(host.station))targets.set(host.station,[]);targets.get(host.station).push(host.id);
+        }
+        for(const [target,ids] of targets){
+          const key=text(offer.id||offer.offerId),same=(target.offers||[]).findIndex(o=>text(o.id||o.offerId)===key);
+          if(same<0)target.offers=[...(target.offers||[]),{...offer,evseIds:ids}];
+          else if(target.offers[same].evseIds?.length)
+            target.offers=target.offers.map((o,i)=>i===same?{...o,evseIds:[...new Set([...o.evseIds,...ids])]}:o);
+        }
+      }
+      station.evses=(station.evses||[]).flatMap(evse=>{
+        const ids=evse.pdcIds||[],kept=ids.filter(id=>!twins.has(text(id)));
+        if(kept.length===ids.length)return[evse];
+        return kept.length?[{...evse,pdcIds:kept,stalls:kept.length,aliases:(evse.aliases||[]).filter(alias=>!twins.has(bare(alias)))}]:[];
+      });
+      if(!station.evses.length)emptied.add(station);
+    }
+    // What is left of each record stays on the card of the same place.
+    const names=new Map();
+    for(const station of new Set([...touched].flatMap(twin=>[twin.station,twin.host.station]))){
+      const r=root(station);if(!names.has(r))names.set(r,text(r.id));station.twinSiteKey=names.get(r);
+    }
+    for(let i=stations.length-1;i>=0;i--)if(emptied.has(stations[i]))stations.splice(i,1);
+    return stations;
+  }
   // One card is one arrival. Records of a site sit a few metres apart, so their
   // own road routes differ by minutes and by battery used: the same tariff then
   // gave two prices. Every record of the site takes its shortest known route.
@@ -2970,6 +3059,7 @@ return {buildIndex,keyFor,TAG};
           [text(connector.plugName||connector.type||connector.standard||connector.plugType||connector.kind||'Prise'),
             unverifiedAcPower(connector.kind,connector.powerKw)?'puissance à vérifier':num(connector.powerKw)!=null?connector.powerKw+' kW':''].filter(Boolean).join(' · '))))];
         const evseIdentity=evseIdentityLabels(allEvses);
+        const formerCodes=[...new Set(variants.flatMap(item=>item.row.station.twinCodes?.[item.pdc.label]||[]))];
         const status=allEvses.map(evse=>text(evse.status?.state||evse.status?.value||
           (typeof evse.status==='string'?evse.status:null)||variants[0].row.station.status?.state)).filter(Boolean);
         const source=text(allEvses[0]?.sourceId||allEvses[0]?.provenance?.sourceId)||stationBaseSource(variants[0].row.station);
@@ -2983,6 +3073,7 @@ return {buildIndex,keyFor,TAG};
         return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':unverifiedAcPower(group.kind,group.powerKw)?powerLabel(group.kind,group.powerKw):group.kind+' '+group.powerKw+' kW'))+'</summary>'+
           (variants[0].row.station.siteName&&text(variants[0].row.station.name)?'<div class="small">Borne : '+esc(cleanStationLabel(variants[0].row.station.name))+'</div>':'')+
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
+          (formerCodes.length?'<div class="small">Prise aussi déclarée sous le code '+esc(formerCodes.join(', '))+' : une seule prise, prix réunis.</div>':'')+
           tariffs+'</details>';
       }).join('');
       return'<details class="v9-power-group"><summary><b>'+esc(group.powerKw==null?'Puissance non renseignée':powerLabel(group.kind,group.powerKw))+'</b> · '+(group.pointCount>0?group.pointCount+' PDC':'Nombre de PDC non renseigné')+powerBatteryLabel(group)+summary+'</summary>'+
@@ -3099,7 +3190,7 @@ return {buildIndex,keyFor,TAG};
   const searchRankingCache=new WeakMap();
   function rankingSummary(card){
     const st=card.station,best=pricedBest(card.evaluation);
-    return{station:{id:st.id,sharedSiteKey:st.sharedSiteKey,name:st.name,address:st.address,countryCode:st.countryCode,latitude:st.latitude,longitude:st.longitude,
+    return{station:{id:st.id,sharedSiteKey:st.sharedSiteKey,...(st.twinSiteKey?{twinSiteKey:st.twinSiteKey}:{}),name:st.name,address:st.address,countryCode:st.countryCode,latitude:st.latitude,longitude:st.longitude,
       physicalOperator:st.physicalOperator,networkBrand:st.networkBrand,access:st.access,sourceStationId:st.sourceStationId,provenance:st.provenance,hasRawOffer:(st.unparsedOffers||[]).some(o=>o.calculationStatus==='not_evaluated')},
       total:card.total,costPerKm:card.costPerKm,distanceKm:card.distanceKm,distanceEstimated:card.distanceEstimated,
       score:{totalTimeMinutes:card.score?.totalTimeMinutes},
@@ -3150,6 +3241,7 @@ return {buildIndex,keyFor,TAG};
         const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map(),failedSources=[];let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
         const prepared=await engine.prepareSearch?.(query);
+        if(prepared?.full?.stations)mergeTwinPoints(prepared.full.stations);
         if(prepared?.full?.routes?.byStationId){
           const full=prepared.full,byStationId=sharedSiteRoutes(full.stations,estimatedRoutes(full.stations,full.routes.byStationId,origin,full.effectiveSession||query.session),station=>{
             const site=reviewedPhysicalSite(station);
@@ -3895,7 +3987,7 @@ return {buildIndex,keyFor,TAG};
     #compare .v9-search .v9-filter-group{padding:0;border:0;border-top:1px solid #2b323b;border-bottom:1px solid #2b323b;border-radius:0;background:none}
     .v9-search .v9-filter-group>summary,.v9-search-box summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;list-style:none;font-size:16px;font-weight:600;color:#fff}
     .v9-search .v9-filter-group>summary::-webkit-details-marker,.v9-search-box summary::-webkit-details-marker{display:none}
-    .v9-search-box b{font-weight:600}.v9-summary-value{flex:none;margin-left:auto;white-space:nowrap}
+    .v9-search-box b{font-weight:600}.v9-summary-value{flex:0 1 auto;margin-left:auto}
     .v9-search .v9-filter-group>summary::after,.v9-search-box summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;border:solid #a4adb8;border-width:0 2px 2px 0;transform:rotate(45deg)}
     .v9-search .v9-filter-group[open]>summary::after,.v9-search-box details[open]>summary::after{margin-top:4px;transform:rotate(225deg)}
     #compare .v9-search .v9-filter-group>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 12px;padding:4px 0 16px}
@@ -4114,6 +4206,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
