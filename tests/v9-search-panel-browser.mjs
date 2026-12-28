@@ -102,10 +102,13 @@ try{
     await page.locator('.v9-origin-choices button').first().click();
     const chosen=await read();
     assert.deepEqual([chosen.originText,chosen.originLabel,await page.evaluate(()=>window.runs)],['52.530000, 13.380000','10115 Berlin, Allemagne',before+1]);
-    found=[];assert.deepEqual([(await locate('99999')).go,/introuvable dans les pays couverts/.test((await locate('99999')).note)],[false,true]);
+    found=[];assert.deepEqual([(await locate('99999')).go,/introuvable dans les 9 pays couverts \(France, Allemagne/.test((await locate('99999')).note)],[false,true]);
     found=null;assert.match((await locate('75001')).note,/n’a pas pu être recherché/);
     asked=null;assert.deepEqual([(await locate('78210 Saint-Cyr')).go,(await locate('Versailles')).go,asked],[true,true,null],'other addresses keep their search');
-    await page.locator('#simOrigin').fill('Versailles');
+    await page.locator('#simOrigin').fill('78210');
+    assert.equal(await page.locator('#v9OriginNote').textContent(),'Un code postal seul est cherché dans les 9 pays couverts (France, Allemagne, Italie, Espagne, Suisse, Belgique, Pays-Bas, Royaume-Uni, Maroc).');
+    await page.screenshot({path:`artifacts/search-${name}-scope.png`});
+    await page.locator('#simOrigin').fill('Versailles');assert.equal(await page.locator('#v9OriginNote').textContent(),'');
 
     await page.evaluate(()=>scrollTo(0,3000));await page.waitForTimeout(120);
     await page.evaluate(()=>scrollTo(0,2800));await page.waitForTimeout(350);

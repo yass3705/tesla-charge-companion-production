@@ -525,7 +525,10 @@
   }
   // One postal code belongs to several countries (78210: Saint-Cyr-l'École, Varkaus in Finland, San Antonio in Texas).
   // Only the countries whose stations are read here are searched; when two of them share the code, the driver chooses.
-  const POSTAL_COUNTRIES='fr,de,it,es,ch,be,nl,gb,ma';
+  // ADDING A COUNTRY TO TCC: add it here too, and the shape of its postal codes in postalCode() if it is a new one
+  // (tests/v9-postal-code.test.mjs fails as long as this list and "engineScopeCountries" of scripts/build_snapshot.py differ).
+  const POSTAL_COUNTRIES={FR:'France',DE:'Allemagne',IT:'Italie',ES:'Espagne',CH:'Suisse',BE:'Belgique',NL:'Pays-Bas',GB:'Royaume-Uni',MA:'Maroc'};
+  const postalScope=()=>{const names=Object.values(POSTAL_COUNTRIES);return names.length+' pays couverts ('+names.join(', ')+')';};
   const postalCode=value=>{const code=text(value).replace(/\s+/g,' ').toUpperCase();
     return/^(?:\d{4,5}|\d{2} \d{3}|\d{4} ?[A-Z]{2}|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2})$/.test(code)?code.replace(/^(\d{2}) (\d{3})$/,'$1$2'):null;};
   function postalPlaces(code,rows){
@@ -544,11 +547,11 @@
     const note=w.document.getElementById('v9OriginNote'),say=message=>{if(note)note.textContent=message;};
     let places;
     try{
-      const response=await w.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&accept-language=fr&countrycodes='+POSTAL_COUNTRIES+'&postalcode='+encodeURIComponent(code),{headers:{Accept:'application/json'}});
+      const response=await w.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&accept-language=fr&countrycodes='+Object.keys(POSTAL_COUNTRIES).join(',').toLowerCase()+'&postalcode='+encodeURIComponent(code),{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('postal code lookup '+response.status);
       places=postalPlaces(code,await response.json());
     }catch(_){say('Le code postal n’a pas pu être recherché. Ajoute la ville, par exemple « '+code+' » suivi de son nom.');return false;}
-    if(!places.length){say('Code postal '+code+' introuvable dans les pays couverts. Ajoute la ville ou le pays.');return false;}
+    if(!places.length){say('Code postal '+code+' introuvable dans les '+postalScope()+'. Ajoute la ville ou le pays.');return false;}
     if(places.length===1){
       const [place]=places,[lat,lon]=place.coordinates.split(', ');
       try{w.sessionStorage.setItem(countryCacheKey({lat,lon}),place.country);}catch(_){}
@@ -3551,7 +3554,7 @@ return {buildIndex,keyFor,TAG};
     button.setAttribute('aria-controls','v9UsageHelp');button.setAttribute('aria-label','Ouvrir le mode d’emploi');
     const panel=d.createElement('section');panel.id='v9UsageHelp';panel.className='panel';
     panel.innerHTML='<div class="card"><h2>Mode d’emploi</h2>'+
-      '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ, une ville ou un code postal (s’il existe dans plusieurs pays, TCC te demande lequel), ou touche le bouton de localisation : l’adresse trouvée s’affiche, la recherche part de ta position exacte. Choisis le rayon, puis règle la batterie et l’objectif avec les nombres ou le curseur. L’horaire, la météo et le profil de calcul sont dans « Horaires et conditions ». Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
+      '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ, une ville ou un code postal, ou touche le bouton de localisation : l’adresse trouvée s’affiche, la recherche part de ta position exacte. Choisis le rayon, puis règle la batterie et l’objectif avec les nombres ou le curseur. L’horaire, la météo et le profil de calcul sont dans « Horaires et conditions ». Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule. Un code postal seul est cherché uniquement dans les '+postalScope()+' ; s’il existe dans plusieurs d’entre eux, TCC te demande lequel. Ailleurs, ajoute la ville ou le pays.</p>'+
       '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla » limite la recherche au réseau Tesla. « Choisir » permet de rechercher puis de cocher les réseaux à inclure. « Tous » efface cette sélection.</p>'+
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement : « Prix uniquement » et « Distance uniquement » ne regardent que ce critère. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable; « hors frais après charge » donne le prix de la recharge seule quand l’opérateur facture le temps branché ensuite sans publier son montant, et ce prix n’entre pas dans le classement. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
@@ -3835,7 +3838,7 @@ return {buildIndex,keyFor,TAG};
         {enableHighAccuracy:true,maximumAge:120000,timeout:10000}
       );
     });
-    input.addEventListener('input',()=>{if(!button.disabled)note.textContent='';});
+    input.addEventListener('input',()=>{if(!button.disabled)note.textContent=postalCode(input.value)?'Un code postal seul est cherché dans les '+postalScope()+'.':'';});
   }
 
   function mountCheckboxDropdown(w,select,detailsId,{title,allValue=null}={}){
@@ -4342,6 +4345,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{POSTAL_COUNTRIES,postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

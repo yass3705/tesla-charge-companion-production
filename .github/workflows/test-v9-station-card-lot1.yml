@@ -6,6 +6,8 @@ on:
       - 'v9-production-shell/bridge.js'
       - 'tests/v9-station-card-lot1.test.mjs'
       - 'tests/v9-station-card-browser.mjs'
+      - 'tests/v9-postal-code.test.mjs'
+      - 'scripts/build_snapshot.py'
       - '.github/workflows/test-v9-station-card-lot1.yml'
   workflow_dispatch:
 
