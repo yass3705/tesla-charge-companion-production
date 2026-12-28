@@ -5,7 +5,7 @@ from pathlib import Path
 from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc
 from stage_verified_uk_pcpr import encode,row,verified_file
 REGISTRY="runtime/data/v9/source-registry.json"; RENEWALS="snapshot-inputs/source-renewals.json"; DATA="data-manifest.json"; POINTER="current.json"
-ROUTES={"FR:etotem_official":("etotem","e-Totem",5),"FR:freshmile_official":("freshmile","Freshmile",7),"FR:qovoltis_official":("qovoltis","Qovoltis",3)}
+ROUTES={"FR:etotem_official":("etotem","e-Totem",5),"FR:qovoltis_official":("qovoltis","Qovoltis",3)}
 COMPONENT="official-pricing-scope"
 def paths(source):
  slug=ROUTES[source][0]
@@ -15,12 +15,10 @@ def route_ok(registry,source):
  if r.get("countries")!=["FR"] or r.get("active") is not True or r.get("adapter")!="direct-offer-json" or r.get("path")!=path.removeprefix("runtime/"):raise ValueError("unexpected runtime route")
 def contract(p,source):
  slug,operator,count=ROUTES[source]; ev=p.get("sourceEvidence",{}); src=ev.get("sources",[]); classifier=p.get("classification",{});direct=p.get("operatorDirect",{})
- if p.get("schemaVersion")!=("1.0.1" if slug=="freshmile" else "1.0.0") or p.get("dataset")!=slug+"-official-france" or p.get("operator")!=operator or p.get("country")!="FR" or p.get("publicationStatus")!="candidate_validated_source" or len(src)!=count or len({x.get("key") for x in src})!=count or not re.fullmatch(r"[a-f0-9]{64}",ev.get("relevantTariffFingerprintSha256","")):raise ValueError("wrong official source identity")
+ if p.get("schemaVersion")!="1.0.0" or p.get("dataset")!=slug+"-official-france" or p.get("operator")!=operator or p.get("country")!="FR" or p.get("publicationStatus")!="candidate_validated_source" or len(src)!=count or len({x.get("key") for x in src})!=count or not re.fullmatch(r"[a-f0-9]{64}",ev.get("relevantTariffFingerprintSha256","")):raise ValueError("wrong official source identity")
  if any(r.get("httpStatus")!=200 for r in src if slug!="etotem" or r.get("key")!="saintLouis"):raise ValueError("official source read incomplete")
  if slug=="etotem":
   if classifier.get("singleGuaranteedNationalCpoDirectTariff") is not False or classifier.get("stationOrNetworkLevelLookupRequiredForExactCpoDirect") is not True or direct.get("nationalLibertyOffer",{}).get("exactCurrentNationwideEurPerKwh") is not None or p["mobilityProviderLayer"]["classification"]!="eTotem_eMSP_and_partner_network_access":raise ValueError("unexpected e-Totem tariff scope")
- elif slug=="freshmile":
-  if ev.get("officialOnly") is not True or classifier.get("singleGuaranteedNationalTariff") is not False or classifier.get("stationLevelPriceLookupRequiredForExactSimulation") is not True or classifier.get("freshmileActsAsCpoAndEmsp") is not True or direct.get("freshmileManagedStations",{}).get("nationalEurPerKwh") is not None or direct["freshmileManagedStations"].get("exactPriceLookupRequired") is not True or p["fees"]["connectionTime"].get("exactStationLookupRequired") is not True:raise ValueError("unexpected Freshmile tariff scope")
  else:
   if ev.get("officialOnly") is not True or classifier.get("singleGuaranteedNationalCpoDirectTariff") is not False or classifier.get("stationLevelPriceLookupRequiredForExactCpoDirect") is not True or direct.get("nomadOpen",{}).get("nationalEurPerKwh") is not None or direct.get("nomadGold",{}).get("monthlyFeeEur") is not None or p["roaming"].get("operatorDirect") is not False:raise ValueError("unexpected Qovoltis tariff scope")
  return {"decision":"current_official_scope_only_no_exact_tariff_reconfirmation","selectionPolicy":"station_or_network_specific","pricesUpdated":0,"tariffDateRenewed":False,"sourcePageCount":len(src),"sourcePagesSuccessful":sum(r.get("httpStatus")==200 for r in src),"unavailableSourcePages":[r["key"] for r in src if r.get("httpStatus")!=200],"sourceFingerprint":ev["relevantTariffFingerprintSha256"]}

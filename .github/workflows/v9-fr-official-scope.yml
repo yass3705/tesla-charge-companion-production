@@ -44,10 +44,6 @@ jobs:
             slug: etotem
             adapter: direct-offers.js
             folder: runtime-overrides
-          - source: FR:freshmile_official
-            slug: freshmile
-            adapter: direct-offers.js
-            folder: runtime-overrides
           - source: FR:qovoltis_official
             slug: qovoltis
             adapter: direct-offers.js
@@ -121,7 +117,7 @@ jobs:
           [[ "$engine" =~ ^[a-f0-9]{64}$ && "$runtime" =~ ^[a-zA-Z0-9_-]+$ ]]
           gh auth setup-git
           failed=0
-          for pair in FR:etotem_official/etotem FR:freshmile_official/freshmile FR:qovoltis_official/qovoltis; do
+          for pair in FR:etotem_official/etotem FR:qovoltis_official/qovoltis; do
             source=${pair%/*}; slug=${pair#*/}
             selection="$PWD/verified/native-fr-official-scope-$slug-$GITHUB_RUN_ATTEMPT/selection.json"
             [[ -f "$selection" ]] || continue
