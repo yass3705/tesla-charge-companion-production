@@ -107,6 +107,10 @@ class Abroad(unittest.TestCase):
         self.assertEqual([p["id"] for p in s.reading(raw, art)[1]["DE"]], ["one"])
         with self.assertRaises(ValueError):
             s.reading(raw + b"x", art)
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            files = json.loads(z.read("manifest.json"))["files"]
+        raw, art = self.archive(files={n: d for n, d in files.items() if n != "LU.ndjson.gz"})
+        self.assertEqual(set(s.reading(raw, art)[1]), set(s.COUNTRIES) - {"LU"})  # Read before the country was added.
         raw, art = self.archive(files={f"{c}.ndjson.gz": "0" * 64 for c in s.COUNTRIES})
         with self.assertRaises(ValueError):
             s.reading(raw, art)

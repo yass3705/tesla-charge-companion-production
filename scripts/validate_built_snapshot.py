@@ -5,6 +5,7 @@ import hashlib
 import json
 import pathlib
 import sys
+from covered_countries import COVERED
 from build_germany_ionity_inventory_supplement import validate_built_provenance
 from validate_r9_historical_sources import load_record, validate_compiled, validate_built_sources
 
@@ -42,7 +43,7 @@ def main():
     assert deployment.get("shell")=="v9-production-shell/index.html", deployment
     assert deployment.get("controlFallback")=="control/index.html", deployment
     assert deployment.get("runtimeBase")=="runtime", deployment
-    assert set(deployment.get("engineScopeCountries") or [])==({"FR","NL","IT","ES","CH","DE","GB","MA","BE"} if full_scope else {"FR","NL","IT","ES","CH","DE","GB","MA"}), deployment
+    assert set(deployment.get("engineScopeCountries") or [])==(set(COVERED) if full_scope else set(COVERED)-{"BE"}), deployment
     for rel in ("index.html","control/index.html","v9-production-shell/index.html","v9-production-shell/shell-config.json","assets/app.js","assets/update.js"):
         assert (root/rel).exists(), f"missing deployable file {rel}"
     root_index=(root/"index.html").read_text(encoding="utf-8")
@@ -70,7 +71,7 @@ def main():
     assert shell_cfg.get("runtimeBase")=="runtime", shell_cfg
     assert shell_cfg.get("controlIndex")=="../control/index.html", shell_cfg
     assert shell_cfg.get("snapshotId")==manifest["snapshotId"], shell_cfg
-    assert set(shell_cfg.get("engineScopeCountries") or [])==({"FR","NL","IT","ES","CH","DE","GB","MA","BE"} if full_scope else {"FR","NL","IT","ES","CH","DE","GB","MA"}), shell_cfg
+    assert set(shell_cfg.get("engineScopeCountries") or [])==(set(COVERED) if full_scope else set(COVERED)-{"BE"}), shell_cfg
 
     runtime_integration=contract.get("runtimeIntegration") or {}
     registry_rel=runtime_integration.get("registry")

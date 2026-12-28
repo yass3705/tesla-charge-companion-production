@@ -3,8 +3,9 @@
 Same cards and same wording as the French public networks. A point that already has the operator's own price in
 the register or in another served file is left alone; what the page or the register does not settle is held and counted.
 """
-import hashlib, json, re
+import datetime, hashlib, json, re
 from collections import Counter, defaultdict
+from zoneinfo import ZoneInfo
 from fr_latest_direct_sources import Held, hold, key as code_of, plain
 from french_public_networks import monthly, pricing
 
@@ -14,7 +15,8 @@ DATA = "runtime/data/v9/"
 COUNTRIES = {"NL": (DATA + "netherlands-official-offers.json", "snapshot-inputs/NL/runtime/all.json.gz", "Europe/Amsterdam", "Pays-Bas"),
              "BE": (DATA + "belgium-official-offers.json", "snapshot-inputs/BE/", "Europe/Brussels", "Belgique"),
              "IT": (DATA + "italy-official-offers.json", DATA + "italy-static/all.json.gz", "Europe/Rome", "Italie"),
-             "ES": (DATA + "spain-official-offers.json", DATA + "spain-static/all.json.gz", "Europe/Madrid", "Espagne")}
+             "ES": (DATA + "spain-official-offers.json", DATA + "spain-static/all.json.gz", "Europe/Madrid", "Espagne"),
+             "LU": (DATA + "luxembourg-official-offers.json", DATA + "luxembourg-static/all.json.gz", "Europe/Luxembourg", "Luxembourg")}
 ROW = lambda country: f"{country.lower()}-official-tariff-cards"
 MINE = "official-card-"
 REGISTER = "register_be"
@@ -158,6 +160,9 @@ ALLEGO = {"direct": ("Allego direct", None), "app": ("Allego Smart (application)
 brussels = lambda p: code("BETCB", "TOTALENERGIES")(p) and re.search(r", (1[01]\d\d|120\d|1210), ", p["address"]) and not plain(p["name"]).startswith("STOCK")
 # Fast chargers of the city's concession.
 antwerp = lambda p: p["kind"] == "DC" and plain(p["operator"]).startswith("TOTALENERGIES") and re.search(r", 2\d{3}, Antwerpen$", p["address"])
+# The page of the operator's provider prices its partners' stations (Chargy OK) as its own, but says elsewhere that they
+# cannot be paid without an account: that price is not shown there.
+chargy = lambda point, zones: "Chargy OK" if plain(point["operator"]) == "CHARGY OK" else "all"
 # card: (country, name, test on a point, zone, {who pays: (offer name, plan)}). "direct" stays silent where the operator's own price is known.
 NETWORKS = {
     "totalenergies_nl": ("NL", "TotalEnergies", operator("TOTALENERGIES"), dutch_zone, {"direct": ("TotalEnergies direct", None)}),
@@ -170,6 +175,10 @@ NETWORKS = {
     "acciona_es": ("ES", "ACCIONA Recarga", code("ESARE", "ACCIONA"), everywhere, {"direct": ("ACCIONA Recarga", None)}),
     "electrip_it": ("IT", "Electrip", code("ITELE", "ELECTRIP"), everywhere, {"direct": ("Electrip direct", None), "app": ("Electrip (inscription gratuite)", None)}),
     "allego_it": ("IT", "Allego", code("ITALL", "ALLEGO"), everywhere, ALLEGO),
+    "chargy_lu": ("LU", "Chargy", operator("CHARGY", "CHARGY OK", "SUPERCHARGY"), chargy, {"direct": ("Chargy direct", None), "app": ("enodrive (application)", None)}),
+    "lidl_lu": ("LU", "Lidl", operator("LIDL"), everywhere, {"direct": ("Lidl direct", None), "app": ("Lidl Plus (application)", None)}),
+    "q8_lu": ("LU", "Q8 electric", operator("Q8 ELECTRIC"), everywhere, {"direct": ("Q8 electric direct", None)}),
+    "aral_lu": ("LU", "Aral pulse", operator("ARAL PULSE"), everywhere, {"app": ("Aral pulse (application)", None)}),
     "eranovum_es": ("ES", "Eranovum", code("ESERA", "ERANOVUM"), everywhere, {"app": ("Eranovum (application)", None)}),
 }
 CARDS = {path: {k: n[1] for k, n in NETWORKS.items() if n[0] == country} for country, (path, *_) in COUNTRIES.items()}
@@ -194,10 +203,20 @@ def points(country, load):
                 yield {"station": f"{country}:national:{row[0]}", "evse": evse, "kind": plug[2], "kw": plug[3], "operator": row[5], "name": row[1], "address": row[2], "priced": bool(plug[5])}
 
 
-def build(country, cards, load, taken=frozenset()):
-    """Pure. (served document, points priced by each card, held, one proof per price). `taken`: codes with a direct price in another file."""
+def in_force(key, tariff, day):
+    """The grid of that day: a page can announce the next one."""
+    tariff = tariff["next"] if tariff.get("next") and tariff["next"]["from"] <= day else tariff
+    if key == "chargy_lu":
+        without = [{**t, "prices": {who: p for who, p in t["prices"].items() if who != "direct"}} for t in tariff["zones"]["all"]]
+        tariff = {**tariff, "zones": {**tariff["zones"], "Chargy OK": without}}
+    return tariff
+
+
+def build(country, cards, load, taken=frozenset(), day=None):
+    """`day`: local date of the prices, today unless said. (served document, points priced by each card, held, one proof per price). `taken`: codes with a direct price in another file."""
     _, _, zone, _ = COUNTRIES[country]
-    mine = {k: cards[k] for k, n in NETWORKS.items() if n[0] == country and k in cards}
+    day = day or datetime.datetime.now(ZoneInfo(zone)).date().isoformat()
+    mine = {k: {**cards[k], "tariff": in_force(k, cards[k]["tariff"], day)} for k, n in NETWORKS.items() if n[0] == country and k in cards}
     prices, done, held, words, proofs = defaultdict(dict), defaultdict(set), Counter(), {}, []
     for point in points(country, load) if mine else ():
         elsewhere = point["priced"] or code_of(point["evse"]) in taken  # Another file already shows the operator's price.

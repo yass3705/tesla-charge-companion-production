@@ -16,6 +16,7 @@ import re
 import shutil
 import stat
 import zipfile
+from covered_countries import COVERED
 from package_v9_public_data import include,engine_fingerprint
 from verify_candidate_manifest import main as verify_candidate
 
@@ -212,14 +213,15 @@ def prepare(original,public,live,bridge,snapshot,tip,source_receipt,out,engine_r
     manifest["snapshotId"]=snapshot;manifest["files"]=list(indexed.values())
     new_engine=engine_fingerprint(manifest)
     if new_engine==old_engine:raise ValueError("shell engine fingerprint unchanged")
-    config={**old_config,"snapshotId":snapshot,"publicDataEngine":new_engine}
+    config={**old_config,"snapshotId":snapshot,"publicDataEngine":new_engine,"engineScopeCountries":list(COVERED)}
     replace(CONFIG,dump(config))
     # Runtime contract is descriptive release metadata; runtime modules and
     # the pinned stable candidate/runtimeFingerprint stay byte-identical.
     if CONTRACT in indexed:
         contract=load(candidate/CONTRACT)
         if contract.get("snapshotId")==old_config["snapshotId"]:
-            replace(CONTRACT,dump({**contract,"snapshotId":snapshot}))
+            replace(CONTRACT,dump({**contract,"snapshotId":snapshot,
+                **({"deployment":{**contract["deployment"],"engineScopeCountries":list(COVERED)}} if "deployment" in contract else {})}))
     manifest["files"]=list(indexed.values());manifest["fileCount"]=len(indexed)
     manifest["bytes"]=sum(r["bytes"] for r in indexed.values())
     (candidate/MANIFEST).write_bytes(dump(manifest))

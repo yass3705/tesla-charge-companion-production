@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from covered_countries import COVERED
 from tesla_tariff_priority import build_selected_catalogue
 from tesla_mac_source import verify as verify_tesla_mac
 from scope_belib_offers import scope_belib_offers
@@ -509,7 +510,7 @@ def main():
       "runtimeBase":"runtime",
       "snapshotId":cfg["snapshotId"],
       "observedCandidateSha":cfg["sources"]["stable"]["sha"],
-      "engineScopeCountries":["FR","NL","IT","ES","CH","DE","GB","MA","BE"],
+      "engineScopeCountries":list(COVERED),
       "fallback":"control/index.html",
       "notes":"Production-owned V9 shell. Root enters V9 directly; pinned V7.3 control is local fallback only."
     })
@@ -1664,7 +1665,7 @@ def main():
         "shellConfig":"v9-production-shell/shell-config.json",
         "controlFallback":"control/index.html",
         "runtimeBase":"runtime",
-        "engineScopeCountries":["FR","NL","IT","ES","CH","DE","GB","MA","BE"]
+        "engineScopeCountries":list(COVERED)
       },
       "runtimeIntegration":{
         "registry":"runtime/data/v9/source-registry.json",
