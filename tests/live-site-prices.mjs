@@ -10,7 +10,11 @@ const cities=[['DE','Stuttgart',48.7758,9.1829,5],['DE','Berlin',52.52,13.405,5]
   ['BE','Bruxelles',50.8467,4.3525,3],['NL','Utrecht',52.0907,5.1214,3],['IT','Milan',45.4642,9.19,3],['ES','Madrid',40.4168,-3.7038,3],['GB','Londres',51.5074,-.1278,3],['LU','Luxembourg',49.6117,6.1319,3],['PT','Lisbonne',38.7369,-9.1427,3]];
 // Countries where the Electra application gives its own prices.
 const electraIn=new Set(['BE','CH','DE','ES','FR','IT','NL']);
-const current=async()=>(await(await fetch(raw+'v9-public-data/current.json',{cache:'no-store'})).json()).revision;
+const current=async(tries=4)=>{
+  // GitHub sometimes answers with an error page: ask again before judging the site.
+  try{const r=await fetch(raw+'v9-public-data/current.json',{cache:'no-store'});if(!r.ok)throw new Error('current.json '+r.status);return(await r.json()).revision;}
+  catch(error){if(tries<=1)throw error;await new Promise(done=>setTimeout(done,5000));return current(tries-1);}
+};
 const allowed=new Set([await current()]);
 // Countries where Electroverse gives prices: France, and each other country once its first reading is finished.
 const electroverseIn=new Set(['FR']);

@@ -170,6 +170,7 @@ test('a station without a road route gets an estimated one, energy included', ()
 
 test('a register key after a slash is not a name', () => {
   assert.equal(stationDisplayName(st('Freshmile France/58cab98e76bd3', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Freshmile · 12 Rue du Lac 74000 Annecy');
+  assert.equal(stationDisplayName(st('Freshmile France/KXIPG0APTF', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Freshmile · 12 Rue du Lac 74000 Annecy');
   assert.equal(stationDisplayName(st('Parking P1/P2', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Parking P1/P2');
 });
 
