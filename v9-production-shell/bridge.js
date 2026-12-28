@@ -2747,7 +2747,7 @@ return {buildIndex,keyFor,TAG};
       found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||(a.id<b.id?1:-1));
       const host=found[0];
       for(const twin of found.slice(1)){
-        if(twin.station===host.station||!near(host,twin)||held(host.station)!==held(twin.station))continue;
+        if(!near(host,twin)||held(host.station)!==held(twin.station))continue;
         const a=root(host.station),b=root(twin.station);
         if(!parent.has(a))parent.set(a,a);
         if(a!==b)parent.set(b,a);

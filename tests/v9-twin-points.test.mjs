@@ -55,6 +55,12 @@ test('a known succession reaches a record placed a few hundred metres off', () =
   assert.deepEqual(list.map(s => s.id), ['now']);
 });
 
+test('one record may itself hold both codes', () => {
+  const both = station('ibis', 'GREENSPOT', '2026-12-27', ['FRGSPE12345956421', 'FRGSPP12345956421'], { offers: [direct('d', .4, ['FRGSPP12345956421'])] });
+  mergeTwinPoints([both]);
+  assert.deepEqual([both.evses[0].pdcIds, both.evses[0].stalls, both.offers[0].evseIds.includes('FRGSPE12345956421')], [['FRGSPE12345956421'], 1, true]);
+});
+
 test('three codes for one plug, and a point listed under two kinds of current', () => {
   const list = ['FR5GSE', 'FRGSPE', 'FRGSPP'].map((p, i) => station(p, 'GREENSPOT', `2026-12-1${i}`, [`${p}10000469251`]));
   list[0].evses.push({ ...list[0].evses[0], id: 'x', connectors: [{ id: 'x:connector', kind: 'DC', powerKw: 50 }] });
