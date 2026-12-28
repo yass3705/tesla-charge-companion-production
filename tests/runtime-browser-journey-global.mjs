@@ -182,7 +182,7 @@ async function checkRobRoyDisplay(page){
     assert.equal(proof.cards.length,1);
     assert.equal(proof.cards[0].points,4);
     assert.deepEqual(proof.cards[0].zones,proof.rows.map(x=>x.id).sort());
-    assert.match(proof.cards[0].price,/Direct.*GBP/u);
+    assert.match(proof.cards[0].price,/Direct[\s\S]*GBP/u);
     assert.equal(proof.neighbor,true);
     assert.equal(proof.overflow,false);
   }finally{await page.setViewportSize(viewport);}
@@ -301,7 +301,7 @@ async function checkFreshBois(page){
   const offers=JSON.parse(sourceBytes).offers;
   const exact=offers.filter(o=>(whole?o.metadata?.scopePolicy===r.derived.policy:o.metadata?.electraDirectCongestionUnverified===true&&o.id.includes('ce0656ed-0f55-44b5-93cf-b440fde363b0'))&&o.evseIds?.includes('FRELCE2EV6'));
   assert.ok(exact.length>0,'verified exact Bois PDC scope missing');
-  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();
   for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-23',simTime:'22:14'}))
@@ -351,7 +351,7 @@ async function checkFreshBois(page){
 
 async function checkBois(page){
   if(process.env.TCC_EXACT_FRESH_ELECTRA==='1')return checkFreshBois(page);
-  assert.equal(await page.locator('.v9-search-location > #routeButton').isVisible(),true);
+  assert.equal(await page.locator('#routeButton').isVisible(),true);
   assert.equal(await page.locator('#compare .card > button[onclick="compare()"]').isVisible(),true);
   await page.locator('#v9AllNetworks').click();
   for(const [id,value] of Object.entries({simOrigin:'48.79869, 2.03472',simMaxDistance:'1',simNow:'20',simTarget:'80',simDate:'2026-12-12',simTime:'09:45'}))
@@ -499,8 +499,8 @@ try{
     document.getElementById('compare')?.classList.add('active');
     document.querySelectorAll('details.v9-filter-group').forEach(group=>{group.open=true;});
   });
-  assert.equal(await page.locator('#v9TeslaOnly').textContent(),'Tesla uniquement');
-  assert.equal(await page.locator('#v9AllNetworks').textContent(),'Tous les réseaux');
+  assert.equal(await page.locator('#v9TeslaOnly').textContent(),'Tesla');
+  assert.equal(await page.locator('#v9AllNetworks').textContent(),'Tous');
   assert.equal(await page.evaluate(()=>window.TCCV9ProductionShell.readInputs(window).operatorMode),'all','All networks are selected on first page load');
   assert.equal(await page.locator('#v9OperatorDropdown').count(),1,'operator dropdown is available');
   assert.equal(await page.locator('#v9OperatorDropdown > summary').isVisible(),true,'CPO multi-selection summary is visible');
@@ -513,13 +513,18 @@ try{
   for (const width of [320,390,1280]){
     const viewport=page.viewportSize();
     await page.setViewportSize({width,height:viewport.height});
+    // On the real page: every filter in sight at its full width, nothing cut, the main button within reach.
     const layout=await page.evaluate(()=>{
-      const a=document.querySelector('.v9-inline-filters .v9-power-filter'),b=document.querySelector('.v9-inline-filters #simRanking');
-      if(!a||!b)return null;
-      const left=a.getBoundingClientRect(),right=b.parentElement.getBoundingClientRect();
-      return {inline:Math.abs(left.top-right.top)<=1&&left.right<=right.left,visible:left.width>0&&right.width>0,overflow:right.right>innerWidth};
+      scrollTo(0,0);
+      const seen=el=>!!el&&el.getBoundingClientRect().width>0,cut=[...document.querySelectorAll('#compare .v9-search :is(button,summary,b,select),#compare .v9-run')]
+        .filter(el=>seen(el)&&(el.scrollWidth>el.clientWidth+1||el.getBoundingClientRect().right>innerWidth)).map(el=>el.id||el.textContent.trim());
+      const small=[...document.querySelectorAll('#compare .v9-search :is(input,select):not([type=checkbox]):not([type=range])')].filter(el=>parseFloat(getComputedStyle(el).fontSize)<16).map(el=>el.id);
+      const run=document.querySelector('#compare .v9-run');document.querySelector('#compare .v9-search').scrollIntoView();
+      const at=run.getBoundingClientRect();
+      return {visible:['simOrigin','v9UseCurrentPosition','simMaxDistance','simNow','simTarget','simMinPowerKw','simRanking'].filter(id=>!seen(document.getElementById(id))),
+        cut,small,reach:at.top>=0&&at.bottom<=innerHeight,overflow:document.documentElement.scrollWidth>innerWidth};
     });
-    assert.deepEqual(layout,{inline:true,visible:true,overflow:false},'Recharge and ranking stay side by side at '+width+'px');
+    assert.deepEqual(layout,{visible:[],cut:[],small:[],reach:true,overflow:false},'Search panel at '+width+'px');
     await page.setViewportSize(viewport);
   }
   assert.equal(await page.locator('details.v9-filter-group #simRanking').count(),0);
@@ -541,7 +546,7 @@ try{
   await page.waitForFunction(()=>{
     const status=document.querySelector('#routeStatus')?.textContent||'';
     const list=document.querySelector('#results')?.textContent||'';
-    return status.includes('Moteur V9 canary')&&list.length>30;
+    return /station.* classée/u.test(status)&&list.length>30;
   },null,{timeout:120000,polling:1000});
   const result=await page.evaluate(()=>({
     status:document.getElementById('routeStatus')?.textContent,
@@ -579,8 +584,23 @@ try{
   assert.ok(await page.locator('#v9MapZones .v9-map-marker').count()>0,'Geographic map must retain station markers');
   assert.ok(await page.locator('#v9MapZones .v9-map-marker').filter({hasText:/\d+,\d{2} CHF/}).count()>0,
     'Swiss map markers must show the simulated session total in CHF');
-  await page.locator('#v9MapZones .v9-map-marker').first().click();
+  { // Two fingers spread over the real page's map: it zooms in, and the page itself does not.
+    // The page glides to the map: measure once it has stopped, with the whole map and its switch uncovered.
+    await page.waitForFunction(()=>{const y=scrollY,still=window.lastY===y;window.lastY=y;return still;},null,{polling:200,timeout:10000});
+    const view=await page.evaluate(()=>{const seen=node=>{const r=node.getBoundingClientRect();const over=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(node.contains(over))return true;const o=over?.getBoundingClientRect(),h=over?.closest('header,nav,section,div');return[Math.round(r.y),over?.tagName,over?.id,over?.className,o&&[o.x,o.y,o.width,o.height].map(Math.round).join(),h&&h.tagName+' '+h.id+' '+getComputedStyle(h).position+' '+Math.round(h.getBoundingClientRect().height),innerWidth+'x'+innerHeight].join(' | ');},r=document.querySelector('.v9-real-map').getBoundingClientRect();
+      return{list:seen(document.querySelector('.v9-view-list')),expand:seen(document.querySelector('.v9-map-expand')),top:r.top>=0,bottom:r.bottom<=innerHeight};});
+    assert.deepEqual(view,{list:true,expand:true,top:true,bottom:true},'Opening the map brings it fully on screen');
+    await page.locator('.v9-map-expand').click();assert.equal(await page.evaluate(()=>!!document.elementFromPoint(innerWidth-32,32)?.closest('.v9-map-expand')),true,'Full screen covers the page header');await page.locator('.v9-map-expand').click();
+    const map=await page.locator('.v9-real-map').boundingBox(),x=map.x+map.width/2,y=map.y+map.height/2,zoom=()=>page.locator('#v9MapSummary').evaluate(el=>el._v9MapView.zoom);
+    const client=await page.context().newCDPSession(page),touch=(type,...at)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:at.map((px,id)=>({x:px,y,id}))});
+    const before=await zoom();await touch('touchStart',x-40,x+40);for(const span of [55,70,85])await touch('touchMove',x-span,x+span);await touch('touchEnd');await page.waitForTimeout(400);
+    assert.ok(await zoom()>before+.4,'Pinching zooms the map');assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+    await page.locator('.v9-map-all').click();await page.waitForTimeout(500);
+  }
+  // A crowded label first spreads its stations, then a price opens one.
+  for(let i=0;i<8&&!await page.locator('#v9MapSelected').isVisible();i++){await page.locator('#v9MapZones .v9-map-best').click();await page.waitForTimeout(600);}
   if(await page.locator('#v9MapSelected .v9-map-choice').count())await page.locator('#v9MapSelected .v9-map-choice').first().click();
+  await page.locator('.v9-map-open-row').waitFor({timeout:120000});
   assert.equal(await page.locator('#v9MapSelected').isVisible(),true,'Selecting a marker reveals the charging station');
   assert.ok((await page.locator('#v9MapSelected').innerText()).length>20,'Selected map point includes tariff details');
   await page.locator('.v9-map-open-row').click();
@@ -625,7 +645,7 @@ try{
     document:window.document,localStorage:window.localStorage,
     setTimeout:window.setTimeout.bind(window),clearTimeout:window.clearTimeout.bind(window),compare:()=>{}
   },window.TCCV9ProductionShell.subscriptionOptionsForArea({stations:[{physicalOperator:{id:'electra',name:'Electra'},offers:[]}]},'FR'),'FR',[]));
-  await page.locator('.v9-subscription-list > summary').click();
+  assert.equal(await page.locator('.v9-subscription-list').evaluate(el=>el.open),true,'the list stays open while plans are ticked');
   await page.locator('#v9SubscriptionChoices input[value="electra-plus-essential"]').check();
   await page.locator('#v9SubscriptionChoices input[value="electra-plus-smart"]').check();
   assert.equal(await page.locator('#v9SubscriptionChoices input[value="electra-plus-essential"]').isChecked(),false,'Electra+ plans are mutually exclusive');

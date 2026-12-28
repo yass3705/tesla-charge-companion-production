@@ -6,6 +6,8 @@ on:
       - 'tests/v9-compact-navigation-lot2.test.mjs'
       - 'tests/v9-compact-navigation-browser.mjs'
       - 'tests/v9-version-watch-browser.mjs'
+      - 'tests/v9-search-panel-browser.mjs'
+      - 'tests/v9-map-browser.mjs'
       - 'tests/v9-load-failure.test.mjs'
       - 'tests/v9-false-ac-power.test.mjs'
       - '.github/workflows/test-v9-compact-navigation-lot2.yml'
@@ -26,10 +28,15 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.55.1
       - run: node tests/v9-compact-navigation-browser.mjs
       - run: node tests/v9-version-watch-browser.mjs
+      - run: node tests/v9-search-panel-browser.mjs
+      - run: node tests/v9-map-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: v9-lot2-browser-screenshots
-          path: artifacts/lot2-*.png
+          path: |
+            artifacts/lot2-*.png
+            artifacts/search-*.png
+            artifacts/map-*.png
           if-no-files-found: ignore
           retention-days: 14
