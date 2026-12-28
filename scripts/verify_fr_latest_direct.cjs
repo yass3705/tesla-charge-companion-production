@@ -9,7 +9,8 @@ const normalize=doc=>adapter.normalizePayload(doc).offerRules;
 const station=evse=>({id:'x',countryCode:'FR',physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:'AC',powerKw:22}]}]});
 const at=hour=>new Date(Date.UTC(2027,0,12,hour-1)).toISOString(); // winter: Paris is UTC+1
 const ceiling=engine.applyMinimumTotal({maximumTotalEur:1},2,{}).totalEur===1;
-const out={sessionCeiling:ceiling,offers:0,evses:{},loadmotion:{}};
+const idleCeiling=engine.evaluatePostChargeFee?.({eurPerMinute:1,maximumEur:2},{postChargeMinutes:9}).totalEur===2;
+const out={sessionCeiling:ceiling,idleCeiling,offers:0,evses:{},loadmotion:{}};
 const raws=[...latest.directOffers,...latest.subscriptionOffers],rules=normalize(latest);
 assert.equal(rules.length,raws.length);assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
 const seen={};
@@ -18,7 +19,10 @@ rules.forEach((rule,i)=>{
   // One all-day rule, or one price per plug-in hour with the same other terms, covering the whole day.
   // The fee after the first connected hour may depend on the plug-in hour (IONITY).
   const terms=({start,end,pricePerKwh,connectedTimeFreeMinutes,connectedTimePerMinuteAfterFreeEur,connectedTimeAfterFreeMaximumEur,connectedTimeAfterFreeStepSeconds,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
-  assert.ok(own&&raw.verifiedScope==='exact_evse'&&(bands.length===1||raw.pricing.priceSelectionBasis==='session_start_local_time'&&bands[0].start==='00:00'&&
+  // Without a basis every hour of the charge pays its own price (DRIVECO at night): no fee of the stay may go with it.
+  const hourly=bands.length>1&&!raw.pricing.priceSelectionBasis;
+  if(hourly)assert.ok(bands.every(b=>b.scope==='timeWindow'&&!b.connectedTimePerMinuteAfterFreeEur&&!b.afterMinutesRate&&!b.sessionFeeEur),raw.id);
+  assert.ok(own&&raw.verifiedScope==='exact_evse'&&(bands.length===1||(hourly||raw.pricing.priceSelectionBasis==='session_start_local_time')&&bands[0].start==='00:00'&&
     bands.at(-1).end==='24:00'&&bands.every((b,n)=>terms(b)===terms(bands[0])&&(!n||b.start===bands[n-1].end))),raw.id);
   const bandAt=hour=>bands.find(b=>hours(b.start)<=hour&&hour<hours(b.end)),band=bandAt(12);
   assert.ok(dataEngine.ruleMatchesStation(rule,station(own))&&!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1')),'exact EVSE scope '+raw.id);
@@ -39,11 +43,14 @@ rules.forEach((rule,i)=>{
   else if(band.afterMinutesRate)expected+=(band.afterMinutesComponent==='TIME'?Math.max(0,120-band.afterMinutesThreshold):Math.max(0,240-Math.max(120,band.afterMinutesThreshold)))*band.afterMinutesRate;
   if(p){const from=720+120+p.graceMinutes,minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));let paid=Math.max(0,960-from);
     for(const w of p.exemptLocalWindows||[]){const a=minute(w.start),b=minute(w.end);paid-=a<b?inside(from,960,a,b):inside(from,960,a,1440)+inside(from,960,0,b);}
-    expected+=paid*p.eurPerMinute;}
+    const parked=p.blockEur?Math.ceil(paid/p.blockMinutes-1e-9)*p.blockEur:paid*p.eurPerMinute;
+    expected+=p.maximumEur&&idleCeiling?Math.min(p.maximumEur,parked):parked;}
   // Until the site runs the engine that knows the session ceiling, it shows the uncapped total.
   const capped=v=>maximum&&ceiling?Math.min(maximum,v):v;
   close(quote(12,120,240),capped(expected),raw.id+' parked');
   for(const b of bands)close(quote(hours(b.start),0,0),baseAt(hours(b.start)),raw.id+' at '+b.start);
+  if(hourly){const cut=bandAt(21).end,total=engine.evaluateOffer(rule,{startAt:at(21),energyKwh:20,chargingMinutes:120,durationMinutes:120,postChargeMinutes:0}).totalEur,first=hours(cut)-21;
+    if(first<2)close(total,10*(first*bandAt(21).pricePerKwh+(2-first)*bandAt(23).pricePerKwh),raw.id+' two prices in one charge');}
   assert.ok(quote(18,60,840)>=Math.min(maximum||Infinity,baseAt(18))-1e-6,raw.id+' overnight');
   if(maximum&&ceiling)close(quote(18,60,840),Math.min(maximum,baseAt(18)+(840-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur),raw.id+' ceiling');
   out.offers++;
