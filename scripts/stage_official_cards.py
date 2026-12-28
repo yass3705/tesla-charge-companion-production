@@ -396,7 +396,7 @@ def evaluate(base, engine, selection=None, apply=False):
     written, docs, counts, held = settle(read, cards, hpc, weekly)
     # A point left to another file that already shows the operator's price is not lost.
     kept = lambda path, k: counts.get(k, 0) + held.get(path, {}).get(f"{k}: already_priced_by_the_operator", 0)
-    lost = {k for path in abroad.CARDS for k in (*FEEDS[path], abroad.REGISTER) if kept(path, k) * 2 < (prior.get("offers") or {}).get(k, 0)}
+    lost = {k for path in abroad.CARDS for k in (*FEEDS[path], *abroad.REGISTERS) if kept(path, k) * 2 < (prior.get("offers") or {}).get(k, 0)}
     if lost:
         raise ValueError(f"more than half of the points lost: {sorted(lost)}")
     files = {p: b for p, b in written.items() if sha(b) != manifest["files"].get(p)}
@@ -426,7 +426,7 @@ def main():
     a = parser.parse_args()
     if a.mode == "paths":
         print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, uk.STATIC, uk.REGISTRY, spain.FOLDER.rstrip("/"), "snapshot-inputs/BE/manifest.json",
-                         *(source.rstrip("/") for _, source, *_ in abroad.COUNTRIES.values()), *french.ELSEWHERE)))
+                         *(source.rstrip("/") for _, source, *_ in abroad.COUNTRIES.values()), abroad.PRICES_PT, *french.ELSEWHERE)))
         return
     chosen = None
     if a.mode == "apply":

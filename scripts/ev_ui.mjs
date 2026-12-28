@@ -10,7 +10,7 @@ try{
 const allowed=json('allow.json'), targets=sites.filter(x=>x[2].some(k=>allowed.includes(k)));
 console.log('TARGETS',targets.length);
 const result={};
-const cities=[['GB',51.5072,-.1276],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['MA',33.5731,-7.5898],['LU',49.6117,6.1319]];
+const cities=[['GB',51.5072,-.1276],['NL',52.3676,4.9041],['BE',50.8503,4.3517],['DE',52.52,13.405],['ES',40.4168,-3.7038],['IT',41.9028,12.4964],['CH',47.3769,8.5417],['MA',33.5731,-7.5898],['LU',49.6117,6.1319],['PT',38.7369,-9.1427]];
 const checks={},eligible=new Set(allowed);
 for(const width of [1366,390])for(const mode of ['live','qualified']){
  const observed=checks[width+mode]={};

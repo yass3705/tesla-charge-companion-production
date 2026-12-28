@@ -259,7 +259,7 @@
   };
   function openingLines(station,arrival,chargingMinutes=null){
     const found=openingAt(station,arrival),day=new Date(text(arrival?.date)+'T12:00:00Z').getUTCDay();
-    if(!found)return arrival?.date&&['FR','IT','NL','LU'].includes(station?.countryCode)?[['unknown','Horaires non précisés']]:[];
+    if(!found)return arrival?.date&&['FR','IT','NL','LU','PT'].includes(station?.countryCode)?[['unknown','Horaires non précisés']]:[];
     if(found.whole)return[['open','Ouvert 24 h/24 selon l’opérateur']];
     const hours=['hours','Horaires déclarés le '+WEEKDAYS[day]+' : '+found.today];
     if(found.closed)return[['closed','Fermé à ton arrivée'+(found.opens==null?'':' · ouvre '+(Math.floor(found.opens/1440)===day&&found.opens>day*1440+clockMinutes(arrival.time)?'à ':WEEKDAYS[Math.floor(found.opens/1440)]+' à ')+clockLabel(found.opens))],hours];
@@ -527,10 +527,10 @@
   // Only the countries whose stations are read here are searched; when two of them share the code, the driver chooses.
   // ADDING A COUNTRY TO TCC: add it here too, and the shape of its postal codes in postalCode() if it is a new one
   // (tests/v9-postal-code.test.mjs fails as long as this list and scripts/covered_countries.py differ).
-  const POSTAL_COUNTRIES={FR:'France',DE:'Allemagne',IT:'Italie',ES:'Espagne',CH:'Suisse',BE:'Belgique',NL:'Pays-Bas',GB:'Royaume-Uni',MA:'Maroc',LU:'Luxembourg'};
+  const POSTAL_COUNTRIES={FR:'France',DE:'Allemagne',IT:'Italie',ES:'Espagne',CH:'Suisse',BE:'Belgique',NL:'Pays-Bas',GB:'Royaume-Uni',MA:'Maroc',LU:'Luxembourg',PT:'Portugal'};
   const postalScope=()=>{const names=Object.values(POSTAL_COUNTRIES);return names.length+' pays couverts ('+names.join(', ')+')';};
   const postalCode=value=>{const code=text(value).replace(/\s+/g,' ').toUpperCase().replace(/^L ?- ?(?=\d{4}$)/,'');
-    return/^(?:\d{4,5}|\d{2} \d{3}|\d{4} ?[A-Z]{2}|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2})$/.test(code)?code.replace(/^(\d{2}) (\d{3})$/,'$1$2'):null;};
+    return/^(?:\d{4,5}|\d{4}-\d{3}|\d{2} \d{3}|\d{4} ?[A-Z]{2}|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2})$/.test(code)?code.replace(/^(\d{2}) (\d{3})$/,'$1$2'):null;};
   function postalPlaces(code,rows){
     const places=new Map();
     for(const row of Array.isArray(rows)?rows:[]){
@@ -2070,13 +2070,13 @@ return {buildIndex,keyFor,TAG};
     const operator=text(station?.physicalOperator?.name||station?.operator?.name||station?.operatorName).toLowerCase();
     const provenance=(station?.provenance||station?.sources||[]).map(item=>text(item?.sourceId||item?.id||item)).filter(Boolean);
     if(isTeslaStation(station))return text(station?.countryCode).toUpperCase()==='MA'?'TESLA · export Mac':'TESLA · SuC Tracker';
-    const labels={'france-national':'IRVE','spain-reve':'REVE','italy-pun':'PUN','switzerland-national':'Base nationale CH','luxembourg-national':'Listes nationales LU','germany-production-snapshot':'Base nationale DE','uk-production-open-feeds':'Open data UK','netherlands-dotnl-national':'DOT-NL','belgium-nap-national':'NAP Belgique','morocco-evgo-native':'EVgo MA','morocco-fastvolt-public':'FastVolt MA','morocco-kilowatt-public':'Kilowatt MA','morocco-totalenergies-hosts':'TotalEnergies MA'};
+    const labels={'france-national':'IRVE','spain-reve':'REVE','italy-pun':'PUN','switzerland-national':'Base nationale CH','luxembourg-national':'Listes nationales LU','portugal-national':'Registre national PT','germany-production-snapshot':'Base nationale DE','uk-production-open-feeds':'Open data UK','netherlands-dotnl-national':'DOT-NL','belgium-nap-national':'NAP Belgique','morocco-evgo-native':'EVgo MA','morocco-fastvolt-public':'FastVolt MA','morocco-kilowatt-public':'Kilowatt MA','morocco-totalenergies-hosts':'TotalEnergies MA'};
     const canonicalLabels={'FR:ionity_direct':'IONITY Direct · FR','GB:ionity_direct':'IONITY Direct · UK','IT:ionity_direct':'IONITY Direct · IT','DE:ionity_direct':'IONITY Direct · DE','FR:belib_stations':'Belib · FR','IT:atlante_direct':'Atlante Direct · IT','CH:swiss_integration':'Base intégrée CH'};
     const found=provenance.map(id=>labels[id]||canonicalLabels[id]||canonicalLabels[id.replace(/^prepared:/,'')]).filter(Boolean);
     if(found.length)return[...new Set(found)].join(' · ');
     const canonical=provenance.map(id=>id.replace(/^prepared:/,'')).filter(id=>/^[A-Z]{2}:[a-z0-9_]+$/.test(id));
     if(canonical.length)return[...new Set(canonical)].join(' · ');
-    const byCountry={FR:'IRVE',ES:'REVE',IT:'PUN',CH:'Base nationale CH',DE:'Base nationale DE',GB:'Open data UK',MA:'Base CPO Maroc',NL:'DOT-NL',BE:'NAP Belgique',LU:'Listes nationales LU'};
+    const byCountry={FR:'IRVE',ES:'REVE',IT:'PUN',CH:'Base nationale CH',DE:'Base nationale DE',GB:'Open data UK',MA:'Base CPO Maroc',NL:'DOT-NL',BE:'NAP Belgique',LU:'Listes nationales LU',PT:'Registre national PT'};
     return byCountry[text(station?.countryCode).toUpperCase()]||'Source nationale';
   }
   function renderCostPerKm(row){
