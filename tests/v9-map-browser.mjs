@@ -25,10 +25,10 @@ try{
     await page.evaluate(()=>{window.__TCC_V9_SHELL__={ready:true};window.TCCV9MapPriceEngine={summarizeZones:()=>[],formatPricePerKm:String};});
     await page.addScriptTag({path:fileURLToPath(new URL('../v9-production-shell/bridge.js',import.meta.url))});
     await page.evaluate(()=>{
-      const row=(id,label,latitude,longitude,total,currency='EUR')=>{const best=total==null?null:{total,targetCurrency:currency,currency,provider:'Direct',kind:'direct',result:{complete:true}};
-        return{station:{id,name:label,latitude,longitude,countryCode:'FR',physicalOperator:{name:label.split(' ')[0]}},powerLine:{kind:'DC',powerKw:150},costPerKm:total==null?null:total/250,evaluation:{best,alternatives:best?[best]:[],incomplete:[]}};};
+      const row=(id,label,latitude,longitude,total,currency='EUR',countryCode='FR')=>{const best=total==null?null:{total,targetCurrency:currency,currency,provider:'Direct',kind:'direct',result:{complete:true}};
+        return{station:{id,name:label,latitude,longitude,countryCode,physicalOperator:{name:label.split(' ')[0]}},powerLine:{kind:'DC',powerKw:150},costPerKm:total==null?null:total/250,evaluation:{best,alternatives:best?[best]:[],incomplete:[]}};};
       const rows=[row('a','Lidl Saint-Cyr',48.8052,2.0601,16.2),row('b','Electra Versailles',48.8049,2.1203,24.9),row('c','Tesla Vélizy',48.7823,2.1892,18.7),row('d','Fastned Trappes',48.7771,1.9921,29.1),
-        row('e','Izivia Montigny',48.7802,2.0403,13.4),row('f','Ionity Rambouillet',48.6436,1.8302,31),row('g','Commune Bailly',48.8402,2.0801,null),row('h','Zurich test',48.93,1.92,14,'CHF')];
+        row('e','Izivia Montigny',48.7802,2.0403,13.4),row('f','Ionity Rambouillet',48.6436,1.8302,31),row('g','Commune Bailly',48.8402,2.0801,null),row('h','Zurich test',48.93,1.92,14,'CHF','CH')];
       for(let i=0;i<30;i++)rows.push(row('z'+i,'Paris '+i,48.85+i*.0011,2.33+(i%6)*.004,20+i/10));
       window.area={query:{origin:{lat:48.8061,lon:2.0539},radiusKm:10,stationOffset:0,stationLimit:160},displayFxRates:{CHF:.5}};window.rows=rows;
       window.away={id:'far',name:'Autre page Orsay',latitude:48.70,longitude:2.187,countryCode:'FR',page:1};
