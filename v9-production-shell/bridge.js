@@ -134,7 +134,7 @@
       .some(id=>id!=null&&cleanStationLabel(id).toLowerCase()===label.toLowerCase()))return true;
     if(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(label)||/^\d+$/u.test(label))return true;
     if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label)||/^[A-Z]{2}[*:][A-Z0-9]{3}\/\d{6,}$/iu.test(label))return true;
-    if(/\/(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(label))return true;  // « Freshmile France/58cab98e76bd3 »: a register key, not a place.
+    if(/\/(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(label)||/^freshmile france\/[\da-z]+$/iu.test(label))return true;  // « Freshmile France/58cab98e76bd3 »: a register key, not a place.
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
   // Places the general public cannot use, read from the station's own name and

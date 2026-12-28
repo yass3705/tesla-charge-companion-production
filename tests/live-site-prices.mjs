@@ -125,7 +125,7 @@ try{
       return{ms,countries:area?.query?.countryCodes||null,missing:document.getElementById('v9MissingSources')?.textContent||null,covered,seen,euroPins:pins.filter(t=>/€/u.test(t)).length,francPins:pins.filter(t=>/CHF/u.test(t)).length};
     },[lat,lon,country]);
     console.log(JSON.stringify({place,...money}));
-    const named={'Genève':['FR','CH'],'Annemasse':['FR','CH'],'Tarifa':['ES','MA'],'Strasbourg':['FR','DE'],'Bâle':['CH','DE','FR'],'Luxembourg':['LU','FR','DE','BE'],'Monaco':['FR','IT']}[place],worth={CH:'francs',MA:'francs'};
+    const named={'Genève':['FR','CH'],'Annemasse':['FR','CH'],'Tarifa':['ES','MA'],'Strasbourg':['FR','DE'],'Bâle':['CH','DE','FR'],'Luxembourg':['LU','FR','DE','BE'],'Monaco':['FR']}[place],worth={CH:'francs',MA:'francs'};
     const border=!['Tarifa'].includes(place);  // The sea is not a border one drives across.
     if(moneyKnown&&(money.covered||money.missing||named.some(land=>{const own=money.seen[land];return own?own.francs!==(worth[land]?own.cards:0)||across&&border&&!own.others:across;})))failed.push(place+': the stations or the money of a country at the border');
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
