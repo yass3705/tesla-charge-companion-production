@@ -106,13 +106,14 @@ try{
     const money=await page.evaluate(async([lat,lon,country])=>{
       sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
       const area=await window.compare(),lands=new Map((area?.stations||[]).map(s=>[String(s.id),s.countryCode]));
+      for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
       const seen={};
       for(const card of document.querySelectorAll('#results .v9-result-card')){
         const land=lands.get(card.dataset.v9StationId),best=card.querySelector('.v9-best-amount')?.textContent;if(!land||!best)continue;
         const each=seen[land]||={cards:0,francs:0,example:best+' | '+card.querySelector('b')?.textContent+' | '+(card.querySelector('.v9-station-cost b')?.textContent||'')+' | '+([...card.querySelectorAll('.v9-station-facts .small')].map(x=>x.textContent).find(t=>/ km/u.test(t))||'')};
         each.cards++;if([best,...[...card.querySelectorAll('.v9-power-lane')].map(l=>l.textContent)].some(t=>(land==='MA'?/MAD/u:/CHF/u).test(t)))each.francs++;
       }
-      const pins=[...document.querySelectorAll('.v9-map-price')].map(p=>p.textContent.trim());
+      const pins=[...document.querySelectorAll('.v9-map-marker')].map(p=>p.textContent.trim());
       // The search button never slides over the page header.
       const header=document.querySelector('header'),run=document.querySelector('#compare .v9-run');let covered=null;
       if(header&&run){run.scrollIntoView({block:'start',behavior:'instant'});const box=header.getBoundingClientRect();covered=run.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));}
