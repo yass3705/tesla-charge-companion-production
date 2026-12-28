@@ -517,6 +517,61 @@
     return[street.filter(Boolean).join(' '),[text(address.postcode),town].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   }
   function reverseAddressUrl(lat,lon){return`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;}
+  function setOrigin(w,value,coordinates){
+    const input=w.document.getElementById('simOrigin');
+    try{coordinates?w.localStorage.setItem(GPS_ORIGIN_KEY,JSON.stringify({label:value,coordinates})):w.localStorage.removeItem(GPS_ORIGIN_KEY);}catch(_){}
+    input.value=value;input.dataset.v9Coordinates='true';
+    input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  }
+  // One postal code belongs to several countries (78210: Saint-Cyr-l'École, Varkaus in Finland, San Antonio in Texas).
+  // Only the countries whose stations are read here are searched; when two of them share the code, the driver chooses.
+  const POSTAL_COUNTRIES='fr,de,it,es,ch,be,nl,gb,ma';
+  const postalCode=value=>{const code=text(value).replace(/\s+/g,' ').toUpperCase();
+    return/^(?:\d{4,5}|\d{2} \d{3}|\d{4} ?[A-Z]{2}|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2})$/.test(code)?code.replace(/^(\d{2}) (\d{3})$/,'$1$2'):null;};
+  function postalPlaces(code,rows){
+    const places=new Map();
+    for(const row of Array.isArray(rows)?rows:[]){
+      const country=text(row?.address?.country_code).toUpperCase(),lat=num(row?.lat),lon=num(row?.lon);
+      if(!country||lat==null||lon==null||places.has(country))continue;
+      const {city,town,village,municipality,hamlet,suburb}=row.address,label=addressLabel({postcode:code,city,town,village,municipality,hamlet,suburb})||code;
+      places.set(country,{country,label:[label,text(row.address.country)].filter(Boolean).join(', '),coordinates:lat.toFixed(6)+', '+lon.toFixed(6)});
+    }
+    return[...places.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
+  }
+  // True when the search can go on; false when the driver has something to choose or to complete first.
+  async function locatePostalCode(w,input){
+    const code=input.originLabel?null:postalCode(input.originText);if(!code)return true;
+    const note=w.document.getElementById('v9OriginNote'),say=message=>{if(note)note.textContent=message;};
+    let places;
+    try{
+      const response=await w.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&accept-language=fr&countrycodes='+POSTAL_COUNTRIES+'&postalcode='+encodeURIComponent(code),{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('postal code lookup '+response.status);
+      places=postalPlaces(code,await response.json());
+    }catch(_){say('Le code postal n’a pas pu être recherché. Ajoute la ville, par exemple « '+code+' » suivi de son nom.');return false;}
+    if(!places.length){say('Code postal '+code+' introuvable dans les pays couverts. Ajoute la ville ou le pays.');return false;}
+    if(places.length===1){
+      const [place]=places,[lat,lon]=place.coordinates.split(', ');
+      try{w.sessionStorage.setItem(countryCacheKey({lat,lon}),place.country);}catch(_){}
+      input.originText=place.coordinates;input.originLabel=place.label;say('Départ : '+place.label);return true;
+    }
+    say('Le code '+code+' existe dans plusieurs pays. Choisis ton départ :');
+    if(!note)return false;
+    const choices=w.document.createElement('span');choices.className='v9-origin-choices';
+    for(const place of places){
+      const button=w.document.createElement('button');button.type='button';button.className='secondary';button.textContent=place.label;
+      button.addEventListener('click',()=>{
+        const [lat,lon]=place.coordinates.split(', ');
+        try{w.sessionStorage.setItem(countryCacheKey({lat,lon}),place.country);}catch(_){}
+        setOrigin(w,place.label,place.coordinates);
+        // Without local storage the shown name cannot carry the position: the position itself is kept.
+        if(gpsOrigin(w,place.label)!==place.coordinates)setOrigin(w,place.coordinates,null);
+        w.compare();
+      });
+      choices.appendChild(button);
+    }
+    note.appendChild(choices);note.scrollIntoView?.({block:'center'});
+    return false;
+  }
   function countryCacheKey(origin){return`tcc-v9-country:${Number(origin.lat).toFixed(3)},${Number(origin.lon).toFixed(3)}`;}
   function currencyForCountry(countryCode){return{CH:'CHF',GB:'GBP',MA:'MAD'}[text(countryCode).toUpperCase()]||'EUR';}
   function buildSession(input,countryCode){const bounded=(value,min,max,fallback)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max?value:fallback;return{startSoc:input.startSoc,targetSoc:input.targetSoc,startAt:input.startAt,disconnectAt:input.disconnectAt,targetCurrency:currencyForCountry(countryCode),batteryCapacityKwh:bounded(input.batteryCapacityKwh,10,250,75),consumptionKwhPer100Km:bounded(input.consumptionKwhPer100Km,5,60,15),vehicleMaxAcKw:bounded(input.vehicleMaxAcKw,1,43,11),vehicleMaxDcKw:bounded(input.vehicleMaxDcKw,1,500,250),chargeEfficiency:.92,chargeCurve:dcCurve(input.condition,input.profile)};}
@@ -3496,7 +3551,7 @@ return {buildIndex,keyFor,TAG};
     button.setAttribute('aria-controls','v9UsageHelp');button.setAttribute('aria-label','Ouvrir le mode d’emploi');
     const panel=d.createElement('section');panel.id='v9UsageHelp';panel.className='panel';
     panel.innerHTML='<div class="card"><h2>Mode d’emploi</h2>'+
-      '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ ou touche le bouton de localisation : l’adresse trouvée s’affiche, la recherche part de ta position exacte. Choisis le rayon, puis règle la batterie et l’objectif avec les nombres ou le curseur. L’horaire, la météo et le profil de calcul sont dans « Horaires et conditions ». Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
+      '<h3>1. Préparer la recherche</h3><p>Saisis une adresse de départ, une ville ou un code postal (s’il existe dans plusieurs pays, TCC te demande lequel), ou touche le bouton de localisation : l’adresse trouvée s’affiche, la recherche part de ta position exacte. Choisis le rayon, puis règle la batterie et l’objectif avec les nombres ou le curseur. L’horaire, la météo et le profil de calcul sont dans « Horaires et conditions ». Dans la préproduction, tu peux aussi modifier la capacité utile, la consommation et les puissances maximales AC/DC du véhicule. Les valeurs affichées au départ sont un profil indicatif, pas des caractéristiques confirmées de ton véhicule.</p>'+
       '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla » limite la recherche au réseau Tesla. « Choisir » permet de rechercher puis de cocher les réseaux à inclure. « Tous » efface cette sélection.</p>'+
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement : « Prix uniquement » et « Distance uniquement » ne regardent que ce critère. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable; « hors frais après charge » donne le prix de la recharge seule quand l’opérateur facture le temps branché ensuite sans publier son montant, et ce prix n’entre pas dans le classement. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
@@ -3752,11 +3807,7 @@ return {buildIndex,keyFor,TAG};
     if(save){save.id='v9SaveDefaultOrigin';save.type='button';save.title=text(save.textContent);
       save.textContent='Garder comme départ par défaut';host.appendChild(save);}
     const done=message=>{button.disabled=false;button.removeAttribute('aria-busy');note.textContent=message||'';};
-    const fill=(value,coordinates)=>{
-      try{coordinates?w.localStorage.setItem(GPS_ORIGIN_KEY,JSON.stringify({label:value,coordinates})):w.localStorage.removeItem(GPS_ORIGIN_KEY);}catch(_){}
-      input.value=value;input.dataset.v9Coordinates='true';
-      input.dispatchEvent(new w.Event('input',{bubbles:true}));
-    };
+    const fill=(value,coordinates)=>setOrigin(w,value,coordinates);
     button.addEventListener('click',()=>{
       if(!w.navigator?.geolocation){done('Position indisponible sur cet appareil.');return;}
       button.disabled=true;button.setAttribute('aria-busy','true');note.textContent='Localisation en cours…';
@@ -4022,7 +4073,7 @@ return {buildIndex,keyFor,TAG};
     .v9-origin>#simOrigin{grid-column:1;grid-row:2;text-overflow:ellipsis}
     .v9-origin>#v9UseCurrentPosition{grid-column:2;grid-row:2;display:grid;place-items:center;width:48px;height:48px;margin:0;padding:0;border:1px solid #353c46;border-radius:12px;background:#0d0f12;color:#f4a64a}
     #v9UseCurrentPosition[aria-busy=true] svg{animation:v9-turn 1s linear infinite}
-    #v9OriginNote{display:block;margin-top:6px}#v9OriginNote:empty{display:none}
+    #v9OriginNote{display:block;margin-top:6px}#v9OriginNote:empty{display:none}.v9-origin-choices{display:grid;gap:8px;margin-top:8px}.v9-origin-choices button{width:100%;min-height:44px;text-align:left}
     .v9-search #v9SaveDefaultOrigin{justify-self:start;width:auto;margin:2px 0 0;padding:8px 0;border:0;background:none;color:#8ec5ff;font-size:13px;font-weight:500;text-align:left}
     .v9-radius{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:0 8px;align-items:center}
     .v9-radius>*{grid-column:1/-1}.v9-radius>.small,.v9-radius>small{display:none}
@@ -4260,7 +4311,12 @@ return {buildIndex,keyFor,TAG};
         if(pendingStatus)pendingStatus.textContent='Chargement des stations V9…';
         pendingResults?.setAttribute('aria-busy','true');
       }
-      try{const engine=await enginePromise,run=await executeV9(w,engine,cfg,input);refreshOperatorOptions(w,run.area);renderSubscriptionSelector(w,subscriptionOptionsForArea(run.area,run.countryCode,await subscriptionCataloguePromise),run.countryCode,run.area?.stations||[]);renderCandidate(w,run.area,run.rows,input.originLabel||run.origin.label||input.originText);
+      try{
+        if(!await locatePostalCode(w,input)){
+          const status=w.document.getElementById('routeStatus');if(status)status.innerHTML='<span class="warn">Précise ton départ.</span>';
+          pendingResults?.removeAttribute('aria-busy');w.__TCCV9ShowResults=false;return null;
+        }
+        const engine=await enginePromise,run=await executeV9(w,engine,cfg,input);refreshOperatorOptions(w,run.area);renderSubscriptionSelector(w,subscriptionOptionsForArea(run.area,run.countryCode,await subscriptionCataloguePromise),run.countryCode,run.area?.stations||[]);renderCandidate(w,run.area,run.rows,input.originLabel||run.origin.label||input.originText);
         let currentRun=run;const pageSize=160;const navigateToPage=async (page,revealCount)=>{const wasMap=w.document.getElementById('v9MapSummary')?.dataset.v9View==='map';const nextInput={...input,stationOffset:Math.max(0,page*pageSize)};currentRun=await executeV9(w,engine,cfg,nextInput,run);currentRun.area.navigateToPage=navigateToPage;currentRun.area.revealCount=revealCount;renderCandidate(w,currentRun.area,currentRun.rows,input.originLabel||currentRun.origin.label||input.originText);if(wasMap&&w.document.getElementById('v9MapSummary')?.dataset.v9View!=='map')w.document.querySelector('.v9-view-map')?.click();return currentRun.area;};run.area.navigateToPage=navigateToPage;const resultsNode=w.document.getElementById('results');resultsNode.onclick=async event=>{const button=event.target.closest('.v9-prev-page,.v9-next-page');if(!button)return;button.disabled=true;try{const delta=button.matches('.v9-prev-page')?-pageSize:pageSize,nextInput={...input,stationOffset:Math.max(0,(Number(currentRun.area?.query?.stationOffset)||0)+delta)};await navigateToPage(nextInput.stationOffset/pageSize);w.document.querySelector('#v9MapSummary')?.scrollIntoView?.({block:'start'});}catch(error){button.disabled=false;diagnosticStore(w,{mode:'candidate',outcome:'pagination-error',reason:error.message});}};diagnosticStore(w,{mode:'candidate',outcome:'v9-ok',countryCode:run.countryCode,stationCount:run.area?.stations?.length||0,rankedCount:run.rows.length,selectedSubscriptionCount:run.selectedSubscriptions.length,sourceErrors:run.area?.diagnostics?.errors?.length||0,routingErrors:run.area?.diagnostics?.routingErrorCount||0});return run.area;}catch(err){
         diagnosticStore(w,{mode:'candidate',outcome:'v9-error',reason:err.message,operatorIds:input.operatorIds||[]});
         if(err.code==='TCC_V9_REQUIRED_SOURCE_FAILED'){
@@ -4286,6 +4342,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

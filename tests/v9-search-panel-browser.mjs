@@ -29,8 +29,10 @@ try{
   for(const [name,width,height] of [['phone',390,844],['small',320,640],['desktop',1280,900]]){
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,locale:'fr-FR',permissions:['geolocation'],geolocation:{latitude:48.806103,longitude:2.053878}});
     const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+    let asked=null,found=[];
     let answer={address:{house_number:'12',road:'Rue Gabriel Péri',postcode:'78210',town:'Saint-Cyr-l’École',country_code:'fr'}};
     await page.route('**/*',route=>{const url=route.request().url();
+      if(url.startsWith('https://nominatim.openstreetmap.org/search')){asked=url;return found?route.fulfill({json:found,headers:{'access-control-allow-origin':'*'}}):route.abort();}
       if(url.startsWith('https://nominatim.openstreetmap.org/reverse'))return answer?route.fulfill({json:answer,headers:{'access-control-allow-origin':'*'}}):route.abort();
       return url==='https://tcc.test/'?route.fulfill({contentType:'text/html; charset=utf-8',body:html}):route.abort();});
     await page.goto('https://tcc.test/');
@@ -84,6 +86,26 @@ try{
     assert.equal((await read()).originText,'48.806103, 2.053878','without an address the position still works');
     await page.locator('#simOrigin').press('Enter');
     assert.equal(await page.evaluate(()=>window.runs),1,'the keyboard search key starts the search');
+
+    // A postal code alone is searched in the covered countries only, and never guessed between two of them.
+    const locate=value=>page.evaluate(async value=>{document.getElementById('simOrigin').value=value;const ui=window.TCCV9ProductionShell,input=ui.readInputs(window),go=await ui.locatePostalCode(window,input);
+      return{go,text:input.originText,label:input.originLabel,note:document.getElementById('v9OriginNote').textContent};},value);
+    const at=(country_code,country,town,lat,lon)=>({lat,lon,address:{country_code,country,town,postcode:'x'}});
+    found=[at('fr','France','Saint-Cyr-l’École','48.8063466','2.0655719')];
+    assert.deepEqual(await locate('78210'),{go:true,text:'48.806347, 2.065572',label:'78210 Saint-Cyr-l’École, France',note:'Départ : 78210 Saint-Cyr-l’École, France'});
+    assert.match(asked,/countrycodes=fr,de,it,es,ch,be,nl,gb,ma&postalcode=78210$/);
+    found=[at('ma','Maroc','Rabat','34.02','-6.84'),at('de','Allemagne','Berlin','52.53','13.38'),at('de','Allemagne','Berlin','52.54','13.39')];
+    assert.equal((await locate('10115')).go,false);
+    assert.deepEqual(await page.locator('.v9-origin-choices button').allTextContents(),['10115 Berlin, Allemagne','10115 Rabat, Maroc']);
+    await page.screenshot({path:`artifacts/search-${name}-postal.png`});
+    const before=await page.evaluate(()=>window.runs);
+    await page.locator('.v9-origin-choices button').first().click();
+    const chosen=await read();
+    assert.deepEqual([chosen.originText,chosen.originLabel,await page.evaluate(()=>window.runs)],['52.530000, 13.380000','10115 Berlin, Allemagne',before+1]);
+    found=[];assert.deepEqual([(await locate('99999')).go,/introuvable dans les pays couverts/.test((await locate('99999')).note)],[false,true]);
+    found=null;assert.match((await locate('75001')).note,/n’a pas pu être recherché/);
+    asked=null;assert.deepEqual([(await locate('78210 Saint-Cyr')).go,(await locate('Versailles')).go,asked],[true,true,null],'other addresses keep their search');
+    await page.locator('#simOrigin').fill('Versailles');
 
     await page.evaluate(()=>scrollTo(0,3000));await page.waitForTimeout(120);
     await page.evaluate(()=>scrollTo(0,2800));await page.waitForTimeout(350);
