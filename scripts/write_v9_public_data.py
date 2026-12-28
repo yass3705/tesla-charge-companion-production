@@ -20,6 +20,7 @@ from stage_electra_scoped import preserve as preserve_electra_scopes
 from retain_electra_latest import retain as retain_electra_latest
 from retain_electra_abroad import retain as retain_electra_abroad
 from retain_ev_abroad import retain as retain_ev_abroad
+from stage_open_national import retain as retain_open_national
 from retain_electra_hold_requalification import retain as retain_electra_hold_requalification
 from retain_electra_local_hold import retain as retain_electra_local_hold
 from retain_electra_native_positive import retain as retain_electra_native_positive
@@ -210,6 +211,10 @@ def writer(target, source, *, delta=False):
             files.update({p:row['sha256'] for p,row in germany_report.items()})
             if germany_report:
                 print(json.dumps({'germanyNationalRetention':germany_report},separators=(',',':')))
+        if old:  # Before the price pages, which are settled on these points.
+            open_national_report=retain_open_national(target,source,old,manifest)
+            if open_national_report:
+                print(json.dumps({'openNationalRetention':open_national_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
             cards_report=retain_official_cards(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
             files.update({p:row['sha256'] for p,row in cards_report.items()})
