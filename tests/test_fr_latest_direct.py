@@ -283,15 +283,15 @@ class Latest(unittest.TestCase):
         tariff = lambda price, **more: {"name": "n", "description": text.format(price), "currency": "EUR", "is_free": False, "is_preferential": False, "is_hidden": False, **more}
         point = lambda code, *tariffs: {"evseId": code, "connectors": [{"powerKw": 22, "tariff": t} for t in tariffs]}
         doc = {"dataset": "freshmile-stations-france", "country": "FR", "generatedAt": AT, "scope": {"directOperatorOnly": True, "account": False},
-               "tariffs": {"1": tariff("0,22"), "2": tariff("0,38"), "3": tariff("0,10", is_hidden=True)},
-               "stations": [{"points": [point("FRLE2EA1", "1"), point("FRLE2EA2", "1", "2"), point("FRLE2EA3", "3"), point("FRFR1EB1", "2", "2"), point("FRFR1EB2", "2"), point("FRFR1EB3", None), point("FRFR1EB9", "1")]}]}
+               "tariffs": {"4": tariff("0,10", description="Gratuit"), "1": tariff("0,22"), "2": tariff("0,38"), "3": tariff("0,10", is_hidden=True)},
+               "stations": [{"points": [point("FRLE2EA1", "1"), point("FRLE2EA2", "1", "2"), point("FRLE2EA3", "3", "4"), point("FRFR1EB1", "2", "2"), point("FRFR1EB2", "2"), point("FRFR1EB3", None), point("FRFR1EB9", "1")]}]}
         register = s.Register([place("L", "E.LECLERC", "l", ("AC", 22, ["FR*LE2*EA1", "FRLE2EA2", "FRLE2EA3"]), ("DC", 50, ["FRFR1EB1", "FRFR1EB2", "FRFR1EB3"]))], ["FR*FR1*EB2"])
         files, seen = {"freshmile-stations-france.json.gz": gzip.compress(json.dumps(doc).encode())}, {}
         for name in ("leclerc", "freshmile"):
             out = s.Result(register)
             s.SOURCES[name][2](files, out)
             seen[name] = {c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, dict(out.held)
-        self.assertEqual(seen["leclerc"], ({"FRLE2EA1": .22}, {"connectors_priced_differently": 1, "not_a_public_tariff": 1}))
+        self.assertEqual(seen["leclerc"], ({"FRLE2EA1": .22}, {"connectors_priced_differently": 1, "announced_free": 1}))
         self.assertEqual(seen["freshmile"], ({"FRFR1EB1": .38}, {"already_priced_from_the_operator_page": 1, "no_tariff": 1, "evse_absent_from_register": 1}))
 
     def test_daily_workflow_is_approved_and_bound_to_the_operator_job(self):

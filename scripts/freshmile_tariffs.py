@@ -126,9 +126,9 @@ def freshmile(files, out, tools, mine):
                 out.held["already_priced_from_the_operator_page"] += 1
                 continue
             tariffs = {read.get(c["tariff"], "none") if c["tariff"] else "none" for c in point["connectors"]}
-            held = [t for t in tariffs if isinstance(t, tools.Held)]
+            held = sorted(str(t) for t in tariffs if isinstance(t, tools.Held))  # same count at each reading
             if held or not tariffs or "none" in tariffs:
-                out.held[str(held[0]) if held else "no_tariff"] += 1
+                out.held[held[0] if held else "no_tariff"] += 1
             elif len(tariffs) > 1:
                 out.held["connectors_priced_differently"] += 1
             else:
