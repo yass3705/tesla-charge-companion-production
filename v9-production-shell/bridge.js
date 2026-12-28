@@ -216,6 +216,71 @@
     check:'Accès à vérifier · parking potentiellement réservé',
     restricted:'Accès restreint',reviewed:'Accès grand public non validé'
   };
+  // Declared opening hours, read at the local time of the place. Sunday is day 0. Nothing declared, or nothing clear: null.
+  const WEEK=7*1440,WEEKDAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+  const clockMinutes=value=>{const m=/^(\d{1,2}):(\d{2})/.exec(text(value));return m?Number(m[1])*60+Number(m[2]):null;};
+  const clockLabel=minutes=>String(Math.floor(minutes%1440/60)).padStart(2,'0')+':'+String(Math.round(minutes%60)).padStart(2,'0');
+  // What the driver typed, on the clock of the place.
+  function arrivalOf(input){
+    if(!input?.date||clockMinutes(input.time)==null)return null;
+    const stay=(Date.parse(input.disconnectAt)-Date.parse(input.startAt))/60000,end=clockMinutes(input.time)+stay;
+    return{date:input.date,time:text(input.time).slice(0,5),...(stay>0?{stayMinutes:Math.round(stay),unplug:clockLabel(end)}:{})};
+  }
+  function openingAt(station,arrival){
+    const access=station?.access,time=clockMinutes(arrival?.time),day=new Date(text(arrival?.date)+'T12:00:00Z').getUTCDay();
+    if(!access||time==null||!Number.isInteger(day))return null;
+    const oneDay=access.kind==='ocpi';
+    if(oneDay?access.date!==arrival.date:access.kind!=='weekly')return null;
+    const given=oneDay?(access.intervals||[]).map(([a,b])=>[day,a,b]):Object.entries(access.days||{}).flatMap(([d,list])=>list.map(([a,b])=>[Number(d),a,b]));
+    if(!given.length&&!oneDay)return null;
+    const spans=[];
+    for(const [d,a,b] of given.map(([d,a,b])=>[d,clockMinutes(a),clockMinutes(b)]).sort((x,y)=>x[0]-y[0]||x[1]-y[1])){
+      if(a==null||b==null||b<=a)return null;
+      const last=spans[spans.length-1],from=d*1440+a,to=d*1440+b;
+      if(last&&from<=last[1])last[1]=Math.max(last[1],to);else spans.push([from,to]);
+    }
+    const today=given.filter(([d])=>d===day).map(([,a,b])=>text(a)+'–'+text(b)).join(', ')||'fermé';
+    if(oneDay&&access.limited===false||spans.length===1&&spans[0][1]-spans[0][0]===WEEK)return{whole:true};
+    const at=day*1440+time,inside=spans.find(([from,to])=>at>=from&&at<to);
+    if(inside){
+      let end=inside[1];
+      // Saturday midnight goes on with Sunday; a single known day says nothing about the next one.
+      if(end===WEEK&&spans[0][0]===0)end=WEEK+spans[0][1];
+      if(oneDay&&end===(day+1)*1440)return{today,open:true};
+      return{today,open:true,closesIn:end-at,closes:end%WEEK};
+    }
+    const next=oneDay?spans.find(([from])=>from>at)?.[0]:spans.map(([from])=>from).sort((a,b)=>(a-at+WEEK)%WEEK-(b-at+WEEK)%WEEK)[0];
+    return{today,closed:true,...(next==null?{}:{opens:next})};
+  }
+  // Same day: the hour alone; another day: its name too.
+  const momentLabel=(minutes,day)=>{
+    const at=Math.floor(minutes/1440)%7,midnight=minutes%1440===0,named=midnight?(at+6)%7:at;
+    return(named===day?'':WEEKDAYS[named]+' ')+(midnight?'24:00':clockLabel(minutes));
+  };
+  function openingLines(station,arrival,chargingMinutes=null){
+    const found=openingAt(station,arrival),day=new Date(text(arrival?.date)+'T12:00:00Z').getUTCDay();
+    if(!found)return arrival?.date&&['FR','IT','NL'].includes(station?.countryCode)?[['unknown','Horaires non précisés']]:[];
+    if(found.whole)return[['open','Ouvert 24 h/24 selon l’opérateur']];
+    const hours=['hours','Horaires déclarés le '+WEEKDAYS[day]+' : '+found.today];
+    if(found.closed)return[['closed','Fermé à ton arrivée'+(found.opens==null?'':' · ouvre '+(Math.floor(found.opens/1440)===day&&found.opens>day*1440+clockMinutes(arrival.time)?'à ':WEEKDAYS[Math.floor(found.opens/1440)]+' à ')+clockLabel(found.opens))],hours];
+    const lines=[['open',found.closes==null?'Ouvert à ton arrivée':'Ouvert jusqu’à '+momentLabel(found.closes||WEEK,day)]];
+    if(found.closesIn!=null&&chargingMinutes>found.closesIn)lines.push(['closing','Ferme avant la fin de la charge']);
+    else if(found.closesIn!=null&&arrival.stayMinutes>found.closesIn)lines.push(['closing','Ferme avant ton débranchement ('+arrival.unplug+')']);
+    return[...lines,hours];
+  }
+  // Closed when the driver arrives: kept, after every other station.
+  function openFirst(rows,arrival){
+    const closed=new Set(rows.filter(row=>openingAt(row.station,arrival)?.closed===true));
+    return closed.size?[...rows.filter(row=>!closed.has(row)),...closed]:rows;
+  }
+  function openingHtml(card,arrival){
+    const lines=station=>openingLines(station,arrival,num(card.bestChoice?.row?.plan?.chargingMinutes));
+    const own=lines(card.bestChoice?.station||card.station),all=(card.variants||[]).map(row=>JSON.stringify(lines(row.station)));
+    const colors={closed:'#ff9b8f',closing:'#ffc46b',open:'#9be28f'};
+    if(!own.length)return'';
+    return'<div class="small v9-opening-line">'+own.map(([kind,label])=>'<span class="v9-opening" data-v9-opening="'+kind+'"'+(colors[kind]?' style="font-weight:700;color:'+colors[kind]+'"':'')+'>'+esc(label)+'</span>').join(' · ')+
+      (new Set(all).size>1?' · <span class="v9-opening">Horaires différents selon les bornes de ce lieu</span>':'')+'</div>';
+  }
   const hostBrands=[
     [/^ALDI\b/,'ALDI'],[/^LIDL\b/,'Lidl'],[/^(?:E )?LECLERC\b/,'E.Leclerc'],
     [/^CARREFOUR(?: MARKET)?\b/,'Carrefour'],[/^INTERMARCHE\b/,'Intermarché'],
@@ -1319,8 +1384,8 @@ return {buildIndex,keyFor,TAG};
         showSheet(sheetHead(name)+'<div class="small">'+(st.hasRawOffer?'Tarif incalculable':'Prix non disponible')+' pour cette station.</div><div class="v9-map-actions">'+route+'</div>');choose();reveal(index);return;
       }
       const price=num(row.costPerKm),power=row.bestChoice?.row?.powerLine||row.powerLine;
-      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+
-        '<div class="v9-map-actions"><button type="button" class="v9-map-open-row">Voir la fiche</button>'+route+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees));
+      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+openingHtml({station:st,bestChoice:row.bestChoice},area?.arrival)+
+        '<div class="v9-map-actions"><button type="button" class="v9-map-open-row">Voir la fiche</button>'+route+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees,afterCharge(row.bestChoice?.row?.plan||row.plan,area?.arrival)));
       sheet.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       choose();reveal(index);
     };
@@ -1857,7 +1922,11 @@ return {buildIndex,keyFor,TAG};
     });
   }
 
-  function renderTariffs(evaluation,station,fxRates={},selectedSubscriptionIds=[],locked=false,include){
+  // True when a complete price bills nothing for the time spent plugged in after the charge.
+  const nothingAfterCharge=costs=>costs.length>0&&!costs.some(row=>/connectedTime|parkingTime|longConnection|idleSupplement|postCharge|afterMinutes|conditionalSessionFees|segmentedPricing|componentGroup\d+$/.test(row.key));
+  // Minutes still plugged in once the battery has reached its target, when the driver gave an unplugging time.
+  const afterCharge=(plan,arrival)=>Math.max(0,(num(arrival?.stayMinutes)??0)-(num(plan?.chargingMinutes)??Infinity));
+  function renderTariffs(evaluation,station,fxRates={},selectedSubscriptionIds=[],locked=false,include,idleMinutes=0){
     const evaluated=[evaluation?.best,...(evaluation?.alternatives||[]),...(evaluation?.incomplete||[])].filter(Boolean);
     const subs=[...new Set((selectedSubscriptionIds||[]).map(text).filter(Boolean))];
     const subscriptionNames=new Map(evaluated.filter(item=>text(item.subscriptionId)).map(item=>[text(item.subscriptionId),text(item.provider)||text(item.subscriptionId)]));
@@ -1868,9 +1937,11 @@ return {buildIndex,keyFor,TAG};
       {id:'electroverse',label:'Electroverse',color:'#c9b3f4'}
     ];
     const states=new Map(categories.map(category=>[category.id,tariffLaneState(evaluation,station,category.id)]));
+    // A subscription held elsewhere says nothing here: only the plugs it covers show it.
+    const shown=categories.filter(category=>!category.subscription||states.get(category.id).status!=='missing');
     const bestId=categories.filter(category=>states.get(category.id)?.status==='priced')
       .sort((a,b)=>congestionAdjustedTotal(states.get(a.id).item,congestionLaneKey(station,evaluation,a.id),include)-congestionAdjustedTotal(states.get(b.id).item,congestionLaneKey(station,evaluation,b.id),include))[0]?.id||null;
-    return'<div class="v9-tariffs" role="list" aria-label="Tarifs indépendants par borne et puissance" style="display:grid;gap:6px;margin-top:8px">'+categories.map(category=>{
+    return'<div class="v9-tariffs" role="list" aria-label="Tarifs indépendants par borne et puissance" style="display:grid;gap:6px;margin-top:8px">'+shown.map(category=>{
       const state=states.get(category.id),item=state.item,best=category.id===bestId,key=congestionLaneKey(station,evaluation,category.id);
       const hasCongestion=!locked&&state.status==='priced'&&item?.congestion?.available&&num(item?.congestion?.totalWithoutCongestion)!=null;
       const including=include??(congestionSelections.get(key)!==false);
@@ -1897,9 +1968,12 @@ return {buildIndex,keyFor,TAG};
       const source=text(detail?.metadata?.source||detail?.source||detail?.sourceId);
       const sourceDate=text(detail?.metadata?.fetchedAt||detail?.metadata?.collectedAt||detail?.metadata?.validatedAt||detail?.generatedAt);
       const billed=item?.result?.components||{};
-      const feeRows=state.status==='priced'&&item?.result?.complete===true?
-        sessionCostRows(billed,evaluation,displayItem.result.totalEur,hasCongestion&&!including)
-          .map(row=>'<div>'+esc(row.label)+' : '+esc(formatCurrencyAmount(row.amount,item.currency||detail?.currency||'EUR'))+'</div>').join(''):'';
+      const costs=state.status==='priced'&&item?.result?.complete===true?
+        sessionCostRows(billed,evaluation,displayItem.result.totalEur,hasCongestion&&!including):[];
+      const feeRows=costs
+          .map(row=>'<div>'+esc(row.label)+' : '+esc(formatCurrencyAmount(row.amount,item.currency||detail?.currency||'EUR'))+'</div>').join('');
+      const idleNote=idleMinutes>=1&&nothingAfterCharge(costs)?'<span class="v9-idle-note" style="grid-column:1/-1;font-size:12px;line-height:1.4">Après la charge : encore '+esc(formatMinutes(idleMinutes))+' branché, rien de plus à payer d’après ce tarif.'+
+        (costs.some(row=>/(^|\.)chargingTime$/.test(row.key))?' Le prix à la minute compte seulement pendant la charge.':'')+'</span>':'';
       const preauthorisation=billed.guestPreAuthorisation;
       const preauthorisationAmount=preauthorisation?.includedInTotal===false?
         num(preauthorisation.amountGbp??preauthorisation.amountEur):null;
@@ -1925,7 +1999,7 @@ return {buildIndex,keyFor,TAG};
         (detail?.metadata?.electraDirectCongestionUnverified===true?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">Frais de congestion non vérifiés ; le prix énergie est confirmé, aucun total incluant une congestion possible ne sera calculé.</span>':'')+
         (stateExplanation?'<span class="v9-tariff-explanation" style="grid-column:1/-1;font-size:12px;line-height:1.4">'+esc(stateExplanation)+'</span>':'')+
         (rawPending.length?'<span class="v9-raw-offers-notice" style="grid-column:1/-1;font-size:12px;line-height:1.4">Tarif incalculable · '+rawPending.length+' autre(s) offre(s) brute(s) conservée(s) pour ce PDC, sans montant simulé.</span>':'')+
-        history+renderTariffReview(state,station,category,detail,localConnectors)+
+        idleNote+history+renderTariffReview(state,station,category,detail,localConnectors)+
       '</div>';
     }).join('')+'</div>';
   }
@@ -2622,7 +2696,9 @@ return {buildIndex,keyFor,TAG};
     .replace(/strasse\b|str\b\.?/gu,'str').replace(/\b(?:avenue|avda?)\b/gu,'av').replace(/\b(?:boulevard|blvd)\b/gu,'bd').replace(/\bwy\b/gu,'way')
     .replace(/\b\d{5}\b/gu,' ').match(/\d+|\p{L}+/gu)||[];
   function siteFacts(station){
-    const access=station.access||{},country=text(station.countryCode);
+    const country=text(station.countryCode),whole=openingAt(station,{date:'2026-01-05',time:'12:00'})?.whole===true;
+    // French operators declare hours post by post: limited hours alone do not make another place. The card shows them.
+    const access=country==='FR'&&station.access?.kind==='weekly'&&!whole?{...station.access,kind:'unknown',days:null,hours:null,schedule:null}:station.access||{};
     // A British or Dutch postcode is not a street number.
     const address=country==='GB'?text(station.address).replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/giu,' '):
       country==='NL'?text(station.address).replace(/\b\d{4}\s?[A-Z]{2}\b/giu,' '):text(station.address);
@@ -3069,7 +3145,7 @@ return {buildIndex,keyFor,TAG};
           const plug=[...new Set(pdc.evses.flatMap(evse=>(evse.connectors||[]).map(connector=>
             text(connector.plugName||connector.type||connector.standard||connector.plugType||({EF:'Prise domestique'}[evseSocketLabel(evse)])||evseSocketLabel(evse)||connector.kind))))].filter(Boolean).join(' / ');
           return(variants.length>1?'<div class="small" style="margin-top:8px">Prise : '+esc(plug||group.kind)+'</div>':'')+
-            renderTariffs(row.evaluation,scoped,fx,subs,locked,include);
+            renderTariffs(row.evaluation,scoped,fx,subs,locked,include,afterCharge(row.plan,area?.arrival));
         }).join('');
         return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':unverifiedAcPower(group.kind,group.powerKw)?powerLabel(group.kind,group.powerKw):group.kind+' '+group.powerKw+' kW'))+'</summary>'+
           (variants[0].row.station.siteName&&text(variants[0].row.station.name)?'<div class="small">Borne : '+esc(cleanStationLabel(variants[0].row.station.name))+'</div>':'')+
@@ -3082,7 +3158,7 @@ return {buildIndex,keyFor,TAG};
     }).join('');
     return'<article class="box v9-result-card" data-v9-card-key="'+esc(card.stationKey)+'" data-v9-station-id="'+esc(station.id||station.canonicalId||station.stationId||'')+'" data-v9-zone-ids="'+esc(zoneIds.join(' '))+'" style="margin-top:10px">'+
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap"><b>'+(index+1)+'. '+esc(stationDisplayName(station))+'</b>'+toggle+'</div><div class="small">'+esc(station.physicalOperator?.name||'Opérateur inconnu')+' · '+(card.pointCount>0?card.pointCount+' PDC':'Nombre de PDC non renseigné')+'</div>'+
-      '<div class="small">'+esc(station.address||station.countryCode||'Localisation non renseignée')+'</div>'+
+      '<div class="small">'+esc(station.address||station.countryCode||'Localisation non renseignée')+'</div>'+openingHtml(card,area?.arrival)+
       '<div class="v9-station-meta"><div class="small">Base source : '+esc(stationBaseSource(station))+
       (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+
       (zoneIds.length>1?'<div class="small">'+zoneIds.length+' fiches source regroupées · positions d’origine conservées</div>':'')+
@@ -3092,6 +3168,8 @@ return {buildIndex,keyFor,TAG};
       (best?'<span class="v9-best-amount">'+amountHtml(displayAmount({...best.item,total:best.total},fx))+'</span>':'')+'</div>'+powerHtml+
       '<div class="v9-station-facts">'+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
+      (area?.arrival?.stayMinutes?'<div class="small v9-plugged-time">Branché '+esc(formatMinutes(area.arrival.stayMinutes)+', de '+area.arrival.time+' à '+area.arrival.unplug)+
+        (best?.item?.result?.complete===true&&afterCharge(best.row.plan,area.arrival)>=1&&nothingAfterCharge(feeBreakdown(best.item.result.components))?' · rien de plus à payer après la charge d’après ce tarif':'')+'</div>':'')+
       (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1).replace('.',',')+(card.distanceEstimated==='road'?' km (distance estimée)':card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
       '</div>'+renderCostPerKm(card)+'</article>';
   }
@@ -3202,6 +3280,7 @@ return {buildIndex,keyFor,TAG};
   async function rankedPage(w,engine,query,input,origin,selected,diagnosticOptions={}){
     const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
+    const arrival=arrivalOf(input);
     const franceIndex=query.countryCode==='FR'&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,electraDirectIncludeCongestion:include,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
@@ -3306,8 +3385,8 @@ return {buildIndex,keyFor,TAG};
     const rankingMode=input.rankingMode||DEFAULT_RANKING_MODE;
     function orderResults(){
       if(calculated.order?.mode===rankingMode&&calculated.order.include===include)return;
-      const ranked=[],sites=new Map();
-      for(const row of rankRows(include?calculated.summaries:calculated.summaries.map(r=>r.withoutFees||r),rankingMode,calculated.summaries.length)){
+      const ranked=[],sites=new Map(),order=openFirst(rankRows(include?calculated.summaries:calculated.summaries.map(r=>r.withoutFees||r),rankingMode,calculated.summaries.length),arrival);
+      for(const row of order){
         const id=row.station.id;
         const v=calculated.venissieux;
         const isVenissieux=v&&[v.old,v.current].includes(id);
@@ -3340,7 +3419,7 @@ return {buildIndex,keyFor,TAG};
       return [byId.get(row.station.id)].filter(Boolean);
     });
     area.hasEndTime=Boolean(input.disconnectAt||input.hasEndTime);
-    area.includeCongestionFees=include;
+    area.includeCongestionFees=include;area.arrival=arrival;
     area.held=calculated.held;area.failedSources=calculated.failedSources;area.sourceCatalogue=engine.__tccSources;area.mapStations=snapshot.inventory;area.mapRankingRows=snapshot.ranked;area.scenarioBoard=calculated.scenarioBoard;
     area.diagnostics={...area.diagnostics,spatialStationCount:snapshot.count,sourceStationCount:snapshot.ranked.length,globallyRankedStationCount:snapshot.ranked.length};
     return{area,rows};
@@ -3421,7 +3500,7 @@ return {buildIndex,keyFor,TAG};
       '<h3>2. Choisir les réseaux</h3><p>Tous les réseaux sont sélectionnés au départ. « Tesla » limite la recherche au réseau Tesla. « Choisir » permet de rechercher puis de cocher les réseaux à inclure. « Tous » efface cette sélection.</p>'+
       '<h3>3. Régler les filtres et lancer le calcul</h3><p>Choisis le type AC/DC, la puissance minimale et maximale, la distance et la priorité de classement : « Prix uniquement » et « Distance uniquement » ne regardent que ce critère. Appuie sur « Simuler » pour afficher les résultats.</p>'+
       '<h3>4. Lire les prix</h3><p>Chaque PDC présente les voies Direct, Electra et Electroverse, ainsi que les abonnements sélectionnés lorsqu’ils s’appliquent. « Prix non disponible » signifie qu’aucune offre tarifaire exploitable n’est identifiée dans cette catégorie; « Tarif incalculable » signale une offre identifiée sans calcul fiable; « hors frais après charge » donne le prix de la recharge seule quand l’opérateur facture le temps branché ensuite sans publier son montant, et ce prix n’entre pas dans le classement. Le tarif calculable le plus bas est mis en évidence. Déplie « Détail du tarif » pour consulter la grille complète et la source.</p>'+
-      '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande. « Distance estimée » : le trajet routier exact n’est demandé que pour 80 stations par recherche ; pour les autres, TCC l’estime d’après les trajets connus autour.</p>'+
+      '<h3>5. Comprendre une fiche</h3><p>Chaque station occupe une fiche unique regroupant toutes ses puissances AC/DC et leurs PDC. Déplie une puissance, puis un PDC, pour consulter les tarifs qui lui correspondent et leurs conditions. Le coût par kilomètre récupéré aide au classement; le routage détaillé se lance à la demande. « Distance estimée » : le trajet routier exact n’est demandé que pour 80 stations par recherche ; pour les autres, TCC l’estime d’après les trajets connus autour. Les horaires d’ouverture sont ceux déclarés par l’opérateur : une station fermée à ton heure d’arrivée passe après les stations ouvertes, et la fiche prévient si elle ferme avant la fin de la charge. « Horaires non précisés » : rien de clair n’est déclaré. Ces horaires peuvent changer un jour férié.</p>'+
       '<h3>6. Fraîcheur des données</h3><p>En bas de page, consulte la date d’extraction et les limites signalées pour les sources de la version utilisée.</p>'+
       '<p class="small">Les états de disponibilité en temps réel ne sont pas utilisés. Les tarifs non validés ou non comparables restent signalés comme indisponibles.</p></div>';
     main.appendChild(panel);
@@ -4207,6 +4286,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
