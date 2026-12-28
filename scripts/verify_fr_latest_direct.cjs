@@ -57,7 +57,9 @@ rules.forEach((rule,i)=>{
   for(const b of bands)close(quote(hours(b.start),0,0),baseAt(hours(b.start)),raw.id+' at '+b.start);
   if(hourly){const cut=bandAt(21).end,total=engine.evaluateOffer(rule,{startAt:at(21),energyKwh:20,chargingMinutes:120,durationMinutes:120,postChargeMinutes:0}).totalEur,first=hours(cut)-21;
     if(first<2)close(total,10*(first*bandAt(21).pricePerKwh+(2-first)*bandAt(23).pricePerKwh),raw.id+' two prices in one charge');}
-  assert.ok(quote(18,60,840)>=Math.min(maximum||Infinity,baseAt(18))-1e-6,raw.id+' overnight');
+  // A charge that ends at 22:00, still plugged in at 8: the ceiling of the night, exactly.
+  if(p?.nightCap)close(quote(21,60,660),baseAt(21)+Math.min(p.nightCap.eur,p.blockEur?Math.ceil((600-p.graceMinutes)/p.blockMinutes)*p.blockEur:(600-p.graceMinutes)*p.eurPerMinute),raw.id+' night');
+  else assert.ok(quote(18,60,840)>=Math.min(maximum||Infinity,baseAt(18))-1e-6,raw.id+' overnight');
   if(maximum&&ceiling&&band.connectedTimePerMinuteAfterFreeEur)close(quote(18,60,840),Math.min(maximum,baseAt(18)+(840-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur),raw.id+' ceiling');
   out.offers++;
 });
