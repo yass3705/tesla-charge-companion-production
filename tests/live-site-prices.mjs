@@ -102,10 +102,10 @@ try{
     const leclerc=await page.evaluate(async()=>{
       sessionStorage.setItem('tcc-v9-country:49.843,3.324','FR');
       await window.compare();
-      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>(c.innerText||'').replace(/\s+/gu,' ')).filter(t=>/E\.Leclerc direct/u.test(t)).map(t=>t.slice(0,420));
+      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,300),/E\.Leclerc direct[^A-Z]{0,40}/u.exec((c.textContent||'').replace(/\s+/gu,' '))?.[0]||null]);
     });
     console.log(JSON.stringify({place:'E.Leclerc Harly',leclerc}));
-    if(!leclerc.length)failed.push('E.Leclerc Harly: no direct price');
+    if(!leclerc.some(([,price])=>price))failed.push('E.Leclerc Harly: no direct price');
   }catch(error){console.log(JSON.stringify({place:'E.Leclerc Harly',error:error.message}));failed.push('E.Leclerc Harly');}
   // The list of German tiles fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
   for(const outage of ['short','long'])try{
