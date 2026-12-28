@@ -3,8 +3,9 @@
 One tariff in OCPI format covers exact charging point codes. Prices are declared without VAT unless the tariff says otherwise.
 The form of every tariff must be understood as a whole: anything else is held, never approximated.
 """
-import re
+import os, re
 from collections import defaultdict
+from pathlib import Path
 
 FILE, COLLECTION = "qualicharge-tariffs-france.json.gz", "FR:qualicharge_tariffs"
 # name: (label of the operator, its codes)
@@ -131,9 +132,37 @@ def price(tariff, power, tools):
     return pricing
 
 
+def night_ceiling(park, hold):
+    """e-Totem: the same fee day and night, which stops at night after some minutes ("plafonné à 2 € entre 20h et 8h", montpellier.fr)."""
+    span = lambda l: (l.get("start_time"), l.get("end_time"))
+    [ends] = [l for p, _, l in park if not p and set(l) == {"start_time", "end_time"}] or [None]
+    [last, *more] = [r for r in park if r[0] and "max_duration" in r[2] and span(r[2])[0]] or [None]
+    if not ends or not last:
+        return park, None
+    others = [r for r in park if r[0] and r is not last]
+    # The "normal" speed in Montpellier says midnight for 8 o'clock at one place: the city's page gives the same ceiling for every speed.
+    if more or last[2]["start_time"] != ends["start_time"] or last[2]["end_time"] not in (ends["end_time"], "00:00:00") or len(others) != 1 or others[0][:2] != last[:2] or span(others[0][2]) != span(ends)[::-1] or set(others[0][2]) != {"start_time", "end_time"}:
+        hold("fee_after_charging_not_settled")
+    waits = {l["max_duration"] for p, _, l in park if not p and l is not ends}
+    if len(waits) != 1:
+        hold("fee_after_charging_not_settled")
+    grace = waits.pop()
+    return [(0, last[1], {"max_duration": grace}), (last[0], last[1], {})], (*day(ends, hold), last[2]["max_duration"] - grace)
+
+
+def engine_caps_nights():
+    folder = os.environ.get("TCC_DEPLOYED_ENGINE_DIR")
+    path = Path(folder) if folder else Path(__file__).resolve().parents[1] / "runtime-overrides/assets/v9"
+    return "nightCap" in (path / "pricing-engine.js").read_text()
+
+
 def idle(party, pricing, park, tax, hold, parked, money):
     """Minutes after the end of charging: free ones first, hours without a fee, and a ceiling said as a last minute."""
-    grace, free, fee = 0, [], None
+    grace, free, fee, night = 0, [], None, None
+    if party == "ETI":
+        park, night = night_ceiling(park, hold)
+        if night and not engine_caps_nights():  # Without its ceiling a night would cost far too much.
+            hold("night_ceiling_unknown_to_the_engine_online")
     for value, step, limits in park:
         window, rest = day(limits, hold), {k: v for k, v in limits.items() if k not in ("start_time", "end_time")}
         if fee is None and not value:
@@ -162,6 +191,8 @@ def idle(party, pricing, park, tax, hold, parked, money):
         done.update(blockMinutes=fee[1] // 60, blockEur=money(tidy(hourly * fee[1] / 3600, .004), 10), rounding="started_block")
     elif fee[1] not in (1, 60):
         hold("fee_after_charging_not_settled")
+    if night:
+        done["nightCap"] = {"start": night[0], "end": night[1], "eur": money(tidy(night[2] * hourly / 3600, .004))}
     if "max_duration" in bound:
         # Read by the engine once it knows a ceiling on this fee; until then the total is the one without it.
         done["maximumEur"] = money(round((bound["max_duration"] - grace) * hourly / 3600), 200)

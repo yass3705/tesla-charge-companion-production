@@ -493,7 +493,25 @@
     }
     return{complete:true,duration,grace,afterGrace,billableMinutes:money(billable),exemptMinutes:money(exempt)};
   }
+  // The fee after the charge with its published ceilings: one for the stay, one for a charge that ends at night (e-Totem).
   function evaluatePostChargeFee(fee,session={},timeZone=null){
+    const plain=uncappedPostChargeFee(fee,session,timeZone),maximum=num(fee?.maximumEur),night=fee?.nightCap;
+    if(plain.complete===false||!(plain.totalEur>0)||!(maximum>0)&&!night)return plain;
+    let total=maximum>0?Math.min(plain.totalEur,maximum):plain.totalEur;
+    if(night){
+      const fail=reason=>({complete:false,totalEur:0,component:null,reason}),charging=num(session.chargingMinutes);
+      const from=session.postChargeStartAt?Date.parse(session.postChargeStartAt):Date.parse(session.startAt||'')+(charging??NaN)*60000,stay=num(session.postChargeMinutes)??0;
+      if(hm(night.start,null)==null||hm(night.end,null)==null||!(num(night.eur)>=0)||stay>10080)return fail('invalid_post_charge_night_cap');
+      if(!timeZone||!Number.isFinite(from))return fail('post_charge_night_cap_requires_start_time');
+      const seen=new Set();for(let at=0;at<stay;at+=10)seen.add(exemptWindowContains(night,minuteOfDay(new Date(from+at*60000),timeZone)));
+      seen.add(exemptWindowContains(night,minuteOfDay(new Date(from+Math.max(0,stay-.01)*60000),timeZone)));
+      // From day to night or back, nothing says which rule holds: priced only when the ceiling is not reached.
+      if(seen.size===1){if(seen.has(true))total=Math.min(total,num(night.eur));}
+      else if(total>num(night.eur)+1e-9)return fail('post_charge_night_cap_reading_open');
+    }
+    return{totalEur:money(total),component:{...plain.component,costEur:money(total),...(total<plain.totalEur?{uncappedCostEur:plain.totalEur}:{})}};
+  }
+  function uncappedPostChargeFee(fee,session={},timeZone=null){
     if(!fee)return{totalEur:0,component:null};
     const span=postChargeBillableMinutes(fee,session,timeZone);if(span.complete===false)return{totalEur:0,component:null,complete:false,reason:span.reason};
     const duration=span.duration,grace=span.grace,billable=span.billableMinutes,exemptMinutes=span.exemptMinutes;

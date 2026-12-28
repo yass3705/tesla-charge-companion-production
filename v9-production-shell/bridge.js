@@ -894,7 +894,8 @@ return {buildIndex,keyFor,TAG};
     if(labels.length&&parked){
       const price=num(parked.blockEur)>0&&num(parked.blockMinutes)>0?formatCurrencyAmount(parked.blockEur,offer?.currency)+' par '+parked.blockMinutes+' min '+(parked.rounding==='started_block'?'entamées ':''):num(parked.eurPerMinute)>0?formatRate(parked.eurPerMinute,offer?.currency,'min')+' ':null;
       if(price)labels.push(price+'après la charge'+(num(parked.connectedMinutes)>0?', dès '+parked.connectedMinutes+' min de connexion':'')+(num(parked.graceMinutes)>0?', '+parked.graceMinutes+' min offertes':'')+
-        (parked.exemptLocalWindows||[]).map(span=>', gratuit '+text(span.start)+'–'+text(span.end)).join(''));
+        (parked.exemptLocalWindows||[]).map(span=>', gratuit '+text(span.start)+'–'+text(span.end)).join('')+(num(parked.maximumEur)>0?', '+formatCurrencyAmount(parked.maximumEur,offer?.currency)+' au plus':'')+
+        (parked.nightCap?', '+formatCurrencyAmount(parked.nightCap.eur,offer?.currency)+' au plus entre '+text(parked.nightCap.start)+' et '+text(parked.nightCap.end):''));
     }
     if(labels.length&&minuteFee)labels.push(formatRate(minuteFee.eurPerMinute,offer?.currency,'min')+(minuteFee.fromMinute>0?' après '+minuteFee.fromMinute+' min':'')+', portée non précisée');
     if(labels.length&&num(pricing.maximumTotalEur)>0)labels.push('Plafond '+formatCurrencyAmount(pricing.maximumTotalEur,pricing.currency||offer?.currency)+' par session');

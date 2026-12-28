@@ -60,6 +60,9 @@ REVIEWED_ENGINE_RELEASES=({
   "a61570bb390e23f8b5169ed55e20fecfe30323d64266f9e0d3cd1dfe64d38624","36655a2c79e15ef994f1089829dcdda21b0c345d001b7d29eb3997691b016b9f"),
  "runtime/assets/v9/session-engine.js":("runtime-overrides/assets/v9/session-engine.js",
   "c4801c411dadfe0f9b4a271f5d1818c08c020205c4c26878b6da4d175f301661","bf14e39cdb4cf5dbb697076692fbc5e4da81074db7d1d1a7902b3d80aba8e668"),
+},{
+ "runtime/assets/v9/pricing-engine.js":("runtime-overrides/assets/v9/pricing-engine.js",
+  "36655a2c79e15ef994f1089829dcdda21b0c345d001b7d29eb3997691b016b9f","5ab2eca6cde059576495008fa8d12334cfae7e1500e1b3b22d2193560326b9be"),
 })
 # The release being prepared.
 REVIEWED_ENGINE_ASSETS=REVIEWED_ENGINE_RELEASES[-1]

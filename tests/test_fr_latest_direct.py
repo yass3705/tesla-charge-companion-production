@@ -349,6 +349,21 @@ class Latest(unittest.TestCase):
         rule = found["FRS84E1"]["rules"][0]
         self.assertEqual((rule["pricePerKwh"], rule["energyRounding"], rule["connectedTimeFreeMinutes"], rule["connectedTimePerMinuteAfterFreeEur"]), (.4, "started_kwh", 120, .05))
 
+    def test_a_ceiling_at_night_waits_for_the_engine_that_knows_it(self):
+        part = lambda price, **limits: {"restrictions": limits, "price_components": [{"type": "PARKING_TIME", "price": price, "step_size": 900}]}
+        day, night = {"start_time": "08:00:00", "end_time": "20:00:00"}, {"start_time": "20:00:00", "end_time": "08:00:00"}
+        tariff = {"party": "ETI", "id": "FRETI-3M-BOOST-AC-TPE-QRCODE-CARTE", "elements": [{"price_components": [{"type": "ENERGY", "price": .375, "step_size": 1000}]}, part(0, **day, max_duration=600), part(3.334, **day),
+                  part(0, **night, max_duration=600), part(3.334, **night, max_duration=2400), part(0, **night)]}
+        tools = (s.hold, s.energy, s.after, s.parked, s.money)
+        with mock.patch.object(q, "engine_caps_nights", lambda: True):
+            self.assertEqual(q.price(tariff, 22, tools)["postChargeFee"], {"graceMinutes": 10, "blockMinutes": 15, "blockEur": 1, "rounding": "started_block", "nightCap": {"start": "20:00", "end": "08:00", "eur": 2}})
+            tariff["elements"][4]["restrictions"]["start_time"] = "21:00:00"
+            with self.assertRaises(s.Held):
+                q.price(tariff, 22, tools)
+            tariff["elements"][4]["restrictions"]["start_time"] = "20:00:00"
+        with mock.patch.object(q, "engine_caps_nights", lambda: False), self.assertRaises(s.Held):
+            q.price(tariff, 22, tools)
+
     def test_izivia_map_wordings(self):
         tools = (s.hold, s.energy, s.after, s.parked, s.money)
         read = lambda text: z.wording(text, tools)
