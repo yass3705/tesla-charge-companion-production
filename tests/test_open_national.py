@@ -39,7 +39,7 @@ class OpenNational(unittest.TestCase):
         return s.evaluate(folder, ENGINE, Path("."), read=lambda country, pinned: (doc, {"id": 7, "workflow_run": {"id": 8}}) if country == "LU" else None, seen=seen)
 
     def test_rows(self):
-        rows, held = s.compiled("LU", document([
+        rows, held, _ = s.compiled("LU", document([
             place("A", "SuperChargy - Aire", "Chargy", [POINT("CP1-1", 400.0, "DC", "number")], "chargy", postcode="8309"),
             place("B", "Chargy Ok - Mairie", "Chargy", [POINT("CP2-1", key="number")], "chargy"), place("C", "VdL - Glacis", "Chargy", [POINT("CP3-1", key="number")], "chargy"),
             place("D", points=[POINT("LU*SWO*E1"), POINT("LUSWOE1"), POINT("LU*SWO*E2", 0), {"code": "LU*SWO*E3", "plugs": [["", "AC", 22.0], ["", "DC", 50.0]]}], hours=[[1, "06:00", "20:00"]]),
@@ -48,6 +48,21 @@ class OpenNational(unittest.TestCase):
         self.assertEqual(rows[0][:9], ["A", "SuperChargy - Aire", "1, rue X, 8309 Ville", 49.6, 6.1, "SuperChargy", 1, [], [["CP1-1", "SuperChargy · CP1-1", "DC", 400.0, 1, [], ["CP1-1"]]]])
         self.assertEqual((rows[3][2], rows[3][7], [c[0:4:3] for c in rows[3][8]]), ("1, rue X, 1234 Ville", [[1, "06:00", "20:00"]], [["LU*SWO*E1", 22.0], ["LU*SWO*E3", 50.0]]))
         self.assertEqual(held, {"Tesla places": 1, "places without a point left": 1, "places without operator or outside the country": 1, "points without power": 2, "points written twice": 1})
+
+    def test_portugal(self):
+        price = [["pricePerDeliveryUnit", .6, "2026-12-01T00:00:00.000Z", ""]]
+        far = lambda ident, operator, lat, lon, *points: {**place(ident, operator=operator, lat=lat, points=list(points)), "lon": lon, "postcode": "1100-148"}
+        rows, held, prices = s.compiled("PT", {**document([
+            far("A", "Galp Power OPC", 38.7, -9.1, {**POINT("PT*GLP*E1", 60.0, "DC"), "prices": price}, {**POINT("PT*GLP*E2", 0), "prices": price}), far("B", "", 32.6, -16.9, POINT("PT*XXX*E1")),
+            far("C", "EMACOM - Telecomunicações da Madeira, Unipessoal, Lda", 32.6, -16.9, POINT("PT*EMA*E1")), far("D", "DTE, Instalacoes Especiais", 37.7, -25.6, POINT("PT*DTE*E1")),
+            far("E", "Tesla", 38.7, -9.1, POINT("PT*TSL*E1")), far("F", "KLC", 40.4, -3.7, POINT("PT*KLC*E1"))]), "country": "PT"})
+        self.assertEqual([(r[0], r[5]) for r in rows], [("A", "Galp"), ("B", s.NAMELESS), ("C", "EMACOM - Telecomunicações da Madeira"), ("D", "DTE")])
+        self.assertEqual((rows[0][2], prices), ("1, rue X, 1100-148 Ville", {"PT*GLP*E1": price}))
+        self.assertEqual(held, {"Tesla places": 1, "places without operator or outside the country": 1, "points without power": 1})
+        made = s.written("PT", rows, {"retrievedAt": "x", "attribution": "y"}, prices)
+        self.assertEqual(json.loads(gzip.decompress(made[s.PRICES("PT")])), prices)
+        self.assertEqual([s.operator({"operator": o}, "PT") for o in ("Galp | Mobiletric", "Galpgeste", "Powerdot, S.A", "Atlante Infra Portugal, S.A", "Modelo Continente Hipermercados, S.A.", "Prio.E Mobility Solutions, Lda", "Loulé Concelho Global, EM", "REMO")],
+                         ["Galp", "Galp", "Powerdot", "Atlante", "Continente", "Prio", "Loulé Concelho Global", "REMO"])
 
     def test_publication_then_a_newer_shorter_and_older_list(self):
         with tempfile.TemporaryDirectory() as work:
