@@ -15,7 +15,10 @@ const raws=[...latest.directOffers,...latest.subscriptionOffers],rules=normalize
 assert.equal(rules.length,raws.length);assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
 const seen={};
 rules.forEach((rule,i)=>{
-  const raw=raws[i],own=raw.evseIds[0],bands=raw.pricing.rules,maximum=raw.pricing.maximumTotalEur;
+  const raw=raws[i],own=raw.evseIds[0],week=raw.pricing.rules.filter(r=>r.days),maximum=raw.pricing.maximumTotalEur;
+  // Prices of the stay by day of the week (IKEA): every day once, the Tuesday below and a Saturday are both computed.
+  assert.ok(!week.length||week.length===raw.pricing.rules.length&&week.flatMap(r=>r.days).sort().join()==='0,1,2,3,4,5,6',raw.id+' days');
+  const bands=raw.pricing.rules.filter(r=>!r.days||r.days.includes(2)),stay=(b,minutes)=>(b.ocpiDurationBands||[]).filter(x=>x[0]==='TIME').reduce((sum,x)=>sum+Math.max(0,Math.min(minutes,(x[2]??Infinity)/60)-x[1]/60)*x[3],0);
   // One all-day rule, or one price per plug-in hour with the same other terms, covering the whole day.
   // The fee after the first connected hour may depend on the plug-in hour (IONITY).
   const terms=({start,end,pricePerKwh,connectedTimeFreeMinutes,connectedTimePerMinuteAfterFreeEur,connectedTimeAfterFreeMaximumEur,connectedTimeAfterFreeStepSeconds,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
@@ -36,6 +39,7 @@ rules.forEach((rule,i)=>{
   // Two hours of charging then two hours parked at noon, computed apart from the engine.
   const p=raw.pricing.postChargeFee,window=raw.pricing.verifiedTimeBands?.[1][0];let expected=base;
   const inside=(start,end,a,b)=>Math.max(0,Math.min(end,b)-Math.max(start,a));
+  expected+=stay(band,240);
   if(band.connectedTimeBlockEur)expected+=band.connectedTimeBlockEur;
   expected+=240*(band.pricePerMinute||0)+120*(band.chargingTimePerMinuteEur||0);
   if(band.connectedTimePerMinuteAfterFreeEur)expected+=Math.max(0,240-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur;
@@ -48,11 +52,13 @@ rules.forEach((rule,i)=>{
   // Until the site runs the engine that knows the session ceiling, it shows the uncapped total.
   const capped=v=>maximum&&ceiling?Math.min(maximum,v):v;
   close(quote(12,120,240),capped(expected),raw.id+' parked');
+  if(week.length){const rest=week.find(b=>b.days.includes(6)),noon=new Date(Date.UTC(2027,0,16,11)),r=engine.evaluateOffer(rule,{startAt:noon.toISOString(),energyKwh:20,chargingMinutes:120,durationMinutes:330,postChargeMinutes:210,postChargeStartAt:new Date(+noon+72e5).toISOString()});
+    assert.equal(r.complete,true,raw.id+' Saturday');close(r.totalEur,20*rest.pricePerKwh+stay(rest,330),raw.id+' Saturday');}
   for(const b of bands)close(quote(hours(b.start),0,0),baseAt(hours(b.start)),raw.id+' at '+b.start);
   if(hourly){const cut=bandAt(21).end,total=engine.evaluateOffer(rule,{startAt:at(21),energyKwh:20,chargingMinutes:120,durationMinutes:120,postChargeMinutes:0}).totalEur,first=hours(cut)-21;
     if(first<2)close(total,10*(first*bandAt(21).pricePerKwh+(2-first)*bandAt(23).pricePerKwh),raw.id+' two prices in one charge');}
   assert.ok(quote(18,60,840)>=Math.min(maximum||Infinity,baseAt(18))-1e-6,raw.id+' overnight');
-  if(maximum&&ceiling)close(quote(18,60,840),Math.min(maximum,baseAt(18)+(840-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur),raw.id+' ceiling');
+  if(maximum&&ceiling&&band.connectedTimePerMinuteAfterFreeEur)close(quote(18,60,840),Math.min(maximum,baseAt(18)+(840-band.connectedTimeFreeMinutes)*band.connectedTimePerMinuteAfterFreeEur),raw.id+' ceiling');
   out.offers++;
 });
 out.evses=Object.fromEntries(Object.entries(seen).map(([k,v])=>[k,v.size]));

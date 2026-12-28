@@ -50,6 +50,8 @@ def offers_of(name, out, fees, receipt):
                 direct.append(offer)
     return direct, subscriptions
 
+YIELDS = ("irvetexts", "iziviamap")
+
 
 def mine(name, offer):
     return offer["id"].startswith(f"latest-{name}-")
@@ -201,6 +203,11 @@ def outrank(document):
         better = {e for o in document["directOffers"] if mine(first, o) for e in o["evseIds"]}
         for offer in document["directOffers"]:
             if mine(second, offer):
+                offer["evseIds"] = [e for e in offer["evseIds"] if e not in better]
+    for last in YIELDS:  # Read on a third party's page or in free text: only where no other source has a price.
+        better = {e for o in document["directOffers"] if not mine(last, o) for e in o["evseIds"]}
+        for offer in document["directOffers"]:
+            if mine(last, offer):
                 offer["evseIds"] = [e for e in offer["evseIds"] if e not in better]
     document["directOffers"] = [o for o in document["directOffers"] if o["evseIds"]]
 

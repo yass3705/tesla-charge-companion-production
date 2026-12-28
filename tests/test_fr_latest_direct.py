@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import fr_latest_direct_sources as s
 import freshmile_tariffs as fm
+import izivia_map as z
 import qualicharge_networks as q
 import stage_fr_latest_direct as f
 from retain_fr_latest_direct import retain
@@ -347,6 +348,54 @@ class Latest(unittest.TestCase):
         found, _ = self.declared("vaucluse", [("S84", "v", both, ["FRS84E1"], {})], row("FRS84E1"))
         rule = found["FRS84E1"]["rules"][0]
         self.assertEqual((rule["pricePerKwh"], rule["energyRounding"], rule["connectedTimeFreeMinutes"], rule["connectedTimePerMinuteAfterFreeEur"]), (.4, "started_kwh", 120, .05))
+
+    def test_izivia_map_wordings(self):
+        tools = (s.hold, s.energy, s.after, s.parked, s.money)
+        read = lambda text: z.wording(text, tools)
+        rule = lambda text: read(text)["rules"][0]
+        qpark = rule("1,20€/session + 0,55€/kWh. Tout kWh entamé est du.")
+        self.assertEqual((qpark["sessionFeeEur"], qpark["pricePerKwh"], qpark["energyRounding"]), (1.2, .55, "started_kwh"))
+        day = read("1€/charge + 0,3€/kWh + entre 8h et 20h : majoration 2€/h après 2h de charge <br>Toutes minutes /kWh entamés est dus")
+        self.assertEqual(day["verifiedTimeBands"], [.3, [[480, 1200, 7200, 2.0, None]], 1.0])
+        self.assertEqual(day["verifiedTimeBands"][1], read("0,3€/kWh + entre 8h et 20h : 0€/h pendant 2h puis 2€/h")["verifiedTimeBands"][1])
+        night = rule("0,39€/kWh + Frais de stationnement : 0€/min pendant 3h puis 0,05€/min (entre 20h-8h : max 4€ de frais de stationnement). <br>Toute énergie ou minute entamée est due.")
+        self.assertEqual((night["afterMinutesThreshold"], night["afterMinutesCap"], night["afterMinutesCapStart"], night["afterMinutesCapEnd"]), (180, 4, "20:00", "08:00"))
+        self.assertEqual(read("0.5€/kWh + 0.3€/min après la fin de la charge")["postChargeFee"], {"eurPerMinute": .3, "graceMinutes": 0})
+        capped = read("0.55€/kWh + 1€/5min post-charge. Facturation max : 50€. Toute durée ou énergie entamée est due.")
+        self.assertEqual((capped["postChargeFee"]["blockMinutes"], capped["postChargeFee"]["blockEur"], capped["maximumTotalEur"]), (5, 1, 50))
+        ikea = read("0,45€/kWh ET <br> en semaine : 0€/h pendant 3h, puis 1€/h pendant 1h, puis 3€/h <br> samedi et dimanche : 0€/h pendant 3h, puis 8€/h <br>Toutes énergie/heures entamées sont dues")
+        self.assertEqual([(r["days"], [b[1:] for b in r["ocpiDurationBands"] if b[0] == "TIME"]) for r in ikea["rules"]],
+                         [([1, 2, 3, 4, 5], [[10800, 14400, .016667], [14400, None, .05]]), ([6, 0], [[10800, None, .133333]])])
+        for text in ("0,539€/kWh <br> (Dont 15% de frais de service)", "0,03€/min", "0,3€/kWh + 2€", "Gratuit", "0,3€/kWh puis 0,2€/kWh", "0,45€/kWh ET en semaine : 1€/h puis 2€/h pendant 1h samedi et dimanche : 2€/h"):
+            with self.assertRaises(s.Held, msg=text):
+                read(text)
+
+    def test_izivia_map_station_is_the_one_of_the_code(self):
+        spot = lambda number, name, *texts, lat=47.0, family="OTHR": {"family": family, "number": number, "name": name, "lat": lat, "lon": 4.0, "texts": list(texts)}
+        rows = [place("A", "IZIVIA", "x", ("AC", 22, ["FR*OTH*E*OTHR*416*1*1"]), ("DC", 50, ["FROTHEOTHR41621"])), place("B", "IZIVIA", "x", ("AC", 22, ["FROTHEOTHR511"]), lat=47.0005), place("C", "IZIVIA", "x", ("AC", 22, ["FROTHEOTHR711"]))]
+        rows[0][1], rows[1][1], rows[2][1] = "INTERMARCHE - BIDART", "HYPER U", "NOWHERE"
+        doc = {"dataset": "izivia-map-france", "country": "FR", "generatedAt": AT, "places": [
+            spot("416", "Intermarché - Bidart", "Borne normale 7kW ou 22 kW : 0,39€/kWh", "Borne rapide 50kW ou plus : 0,49€/kWh"), spot("41", "Another", "0,2€/kWh"), spot("5", "Hyper U", "0,3€/kWh"), spot("7", "Nowhere", "0,3€/kWh", lat=47.1)]}
+        out = s.Result(s.Register(rows))
+        s.SOURCES["iziviamap"][2]({z.FILE: json.dumps(doc).encode()}, out)
+        self.assertEqual({c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, {"FROTHEOTHR41611": .39, "FROTHEOTHR41621": .49, "FROTHEOTHR511": .3})
+        self.assertEqual(dict(out.held), {"station_not_found_on_the_map": 1})
+
+    def test_register_texts_need_the_tax_included(self):
+        rows = [place(f"R{i}", "WE-GO", "x", ("AC", 22, [f"FR*WGO*E{i}"])) for i in range(9)]
+        said = [("0,204 € TTC/kWh (0,17 € HT)", "2026-11-02"), ("0.45€TTC/kWh", "2026-11-02"), ("0,66 € TTC par kWh", "2026-11-02"), ("0,25 €/kWh", "2026-11-02"),
+                ("0,30 € TTC/kWh (0,30 € HT)", "2026-11-02"), ("0,30 € TTC/kWh + 1 €", "2026-11-02"), ("0,30 € TTC/kWh", "2024-01-02"), ("0,30 € TTC/kWh", "2026-11-02")]
+        doc = {"dataset": "irve-price-texts-france", "country": "FR", "generatedAt": AT,
+               "rows": [{"text": t, "oldest": d, "newest": d, "evses": [f"FRWGOE{i}"]} for i, (t, d) in enumerate(said)] + [{"text": "0,40 € TTC/kWh", "oldest": "2026-11-02", "newest": "2026-11-02", "evses": ["FRWGOE7", "FRXXXE1"]}]}
+        out = s.Result(s.Register(rows, ["FRWGOE2"]))
+        s.SOURCES["irvetexts"][2]({s.irve_price_texts.FILE: json.dumps(doc).encode()}, out)
+        self.assertEqual({c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, {"FRWGOE0": .204, "FRWGOE1": .45})
+        self.assertEqual(dict(out.held), {"already_priced_by_the_operator": 1, "price_without_the_word_ttc": 1, "tax_does_not_add_up": 1, "wording_not_understood": 1, "old_declaration": 1, "several_wordings": 1})
+
+    def test_a_third_party_page_yields_to_every_other_price(self):
+        doc = {"directOffers": [{"id": "latest-allego-direct-1", "evseIds": ["A"]}, {"id": "latest-iziviamap-direct-1", "evseIds": ["A", "B"]}, {"id": "latest-irvetexts-direct-1", "evseIds": ["B", "C"]}], "subscriptionOffers": []}
+        f.outrank(doc)
+        self.assertEqual([o["evseIds"] for o in doc["directOffers"]], [["A"], ["B"], ["C"]])
 
     def test_the_declared_price_outranks_the_older_reading_of_the_same_operator(self):
         doc = {"directOffers": [{"id": "latest-waat-direct-1", "evseIds": ["A", "B"]}, {"id": "latest-waat-direct-2", "evseIds": ["C"]}, {"id": "latest-waatfr-direct-1", "evseIds": ["B", "C"]}], "subscriptionOffers": []}

@@ -12,7 +12,7 @@ NETWORKS = {
     "vianeo": ("ENGIE Vianeo", r"FRVIA"), "r3": ("R3", r"FRR3M"), "driveco": ("DRIVECO", r"FRDRV"), "waatfr": ("WAAT", r"FRWA2"), "sowatt": ("SOWATT", r"FRSWS"),
     "geeve": ("GEEVE", r"FRGYM"), "etotemfr": ("e-Totem", r"FRETI(?!E50042A)"), "vaucluse": ("Vaucluse (SEV)", r"FRS84"), "plenitudefr": ("Plenitude", r"FRPLN"),
     "tda": ("Easy Charge", r"FR(?:TDA|ECH)"), "pau": ("Pau Béarn Pyrénées", r"FRPRP"), "cd54": ("Meurthe-et-Moselle", r"FRS54"), "monta": ("Monta", r"FRMOT"),
-    "mobive": ("MObiVE", r"FRMBI"), "ccpb": ("Pays Boulageois", r"FRHPB"),
+    "mobive": ("MObiVE", r"FRMBI"),
 }
 # The declared price of the exact point replaces the network-wide price of the official page (french_public_networks.py steps back by itself).
 EXACT = {"sowatt"}
@@ -111,7 +111,7 @@ def price(tariff, power, tools):
         if more or rest or one != other or "min_duration" not in one[2] or set(one[2]) - {"min_duration", "start_time", "end_time"} or len(pricing["rules"]) > 1:
             hold("fee_not_settled")
         rate, free, window = one[0] * tax / 60, one[2]["min_duration"] / 60, day(one[2], hold)
-        after(pricing, int(free) if free == int(free) else hold("fee_not_settled"), round(tidy(rate * 60, .02) / 60, 4), window)
+        after(pricing, int(free) if free == int(free) else hold("fee_not_settled"), round(tidy(rate * 60, .02) / 60, 6), window)
         if one[1] in (900, 1800) and not window:
             pricing["rules"][0]["connectedTimeAfterFreeStepSeconds"] = one[1]
         elif one[1] not in (1, 60):
