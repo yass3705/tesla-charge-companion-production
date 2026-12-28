@@ -4,8 +4,9 @@ Each compiler turns the newest verified Data Lab extraction into prices for exac
 national register. Whatever the published text does not settle (power between two bands, unclear fee,
 free charging, several prices) is held and counted, never guessed.
 """
-import gzip, json, math, re, unicodedata
+import gzip, json, math, re, sys, unicodedata
 from collections import Counter, defaultdict
+import freshmile_tariffs
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
 
@@ -82,7 +83,9 @@ def span(text):
 class Register:
     """Exact EVSE codes of the national register, with every spelling in use."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, elsewhere=()):
+        # elsewhere: codes the operator's official page already prices in another served file.
+        self.elsewhere = {key(e) for e in elsewhere}
         self.rows, self.points = rows, defaultdict(lambda: {"ids": set(), "powers": set(), "kinds": set(), "rows": {}})
         for row in rows:
             for group in row[8]:
@@ -615,6 +618,15 @@ def izivia_fast(files, out):
             out.exact(code, pricing, doc["generatedAt"])
 
 
+def leclerc(files, out):
+    """Each E.Leclerc store sets its own prices; the national "from" price is never used."""
+    freshmile_tariffs.freshmile(files, out, sys.modules[__name__], lambda code: code.startswith("FRLE2"))
+
+
+def freshmile(files, out):
+    freshmile_tariffs.freshmile(files, out, sys.modules[__name__], lambda code: not code.startswith("FRLE2"))
+
+
 # key: (Data Lab collection, archive members by file name, compiler, provider label, plan labels)
 SOURCES = {
     "allego": ("FR:allego_register", ("allego_direct_stations_france.json.gz",), allego, "Allego direct", {}),
@@ -638,10 +650,13 @@ SOURCES = {
     "ionity": ("FR:ionity_direct_family", ("ionity_direct_stations_france.json.gz",), ionity, "IONITY Direct", {}),
     "izivia-fast": ("FR:izivia_fast_direct", ("izivia-fast-france.json.gz",), izivia_fast, "IZIVIA FAST direct", {}),
     "powerdot": ("FR:powerdot_direct", ("powerdot-france.json.gz",), powerdot, "Powerdot direct", {}),
+    "leclerc": ("FR:freshmile_stations", ("freshmile-stations-france.json.gz",), leclerc, "E.Leclerc direct", {}),
+    "freshmile": ("FR:freshmile_stations", ("freshmile-stations-france.json.gz",), freshmile, "Freshmile direct", {}),
     "ubitricity": (None, ("france-ubitricity-offers.json",), ubitricity, "Ubitricity direct", {}),
 }
 # Older files of the same operators, switched off once the daily extraction is served in their place.
-REPLACES = {"ionity": {"france-ionity-offers": "runtime/data/v9/france-ionity-offers.json", "france-ionity-r8": "snapshot-inputs/FR/direct/ionity_exact_france.json"},
+REPLACES = {"freshmile": {"france-freshmile-offers": "runtime/data/v9/france-freshmile-offers.json"},
+            "ionity": {"france-ionity-offers": "runtime/data/v9/france-ionity-offers.json", "france-ionity-r8": "snapshot-inputs/FR/direct/ionity_exact_france.json"},
             "powerdot": {"powerdot-direct-france": "runtime/data/powerdot_direct_france.json.gz"},
             "izivia-fast": {"france-izivia-fast-direct-exact": "snapshot-inputs/FR/direct/izivia_fast_direct_offers.json"}}
 

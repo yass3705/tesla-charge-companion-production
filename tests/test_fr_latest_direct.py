@@ -4,6 +4,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import fr_latest_direct_sources as s
+import freshmile_tariffs as fm
 import stage_fr_latest_direct as f
 from retain_fr_latest_direct import retain
 from stage_verified_uk_pcpr import encode, sha
@@ -250,6 +251,48 @@ class Latest(unittest.TestCase):
             registry = {"sources": [{"id": "old-ozecar", "active": True}, {"id": "other", "active": True}]}
             self.assertEqual([r["active"] for r in f.add_route(registry, {"ozecar": {}})["sources"]], [False, True, True])
             self.assertEqual([r["active"] for r in f.add_route(registry, {})["sources"]], [True, True, True])
+
+    def test_freshmile_and_leclerc_wordings(self):
+        stay = " La tarification continue tant que le véhicule reste branché"
+        both = "Le prix dépend de l'énergie délivrée et du temps de branchement "
+
+        def read(text):
+            pricing = fm.tariff(text, s)
+            return {k: v for k, v in pricing["rules"][0].items() if k not in s.DAY}, {k: v for k, v in pricing.items() if k not in ("type", "timeZone", "rules")}
+        started = {"energyRounding": "started_kwh"}
+        self.assertEqual(read("Le prix dépend de l'énergie délivrée 0,24 € par kWh entamé"), ({"pricePerKwh": .24, **started}, {}))
+        self.assertEqual(read(both + "0,29 € par kWh entamé et, après 1 heure 30 de branchement, 0,10 € supplémentaires par minute" + stay),
+                         ({"pricePerKwh": .29, **started, "connectedTimeFreeMinutes": 90, "connectedTimePerMinuteAfterFreeEur": .1}, {}))
+        self.assertEqual(read(both + "0,20 € par kWh et 0,025 € par minute" + stay)[0], {"pricePerKwh": .2, "pricePerMinute": .025})
+        self.assertEqual(read("Le prix dépend de l'énergie délivrée et du temps de charge 0,20 € par kWh entamé et 0,025 € par minute")[0], {"pricePerKwh": .2, **started, "chargingTimePerMinuteEur": .025})
+        self.assertEqual(read("Le prix dépend du temps de branchement 1,20 € par heure facturé à la minute" + stay)[0], {"pricePerKwh": 0, "pricePerMinute": .02})
+        self.assertEqual(read("Le prix dépend de la consommation d'énergie. Forfait de 1 € par session + 0,45 € par kWh")[0], {"pricePerKwh": .45, "sessionFeeEur": 1.0})
+        self.assertEqual(read(both + "0,45 € par kWh entamé. Entre 6h et 22h, 0,045 € par minute supplémentaire après 3h de branchement." + stay)[1], {"verifiedTimeBands": [.45, [[360, 1320, 10800, 2.7, None]], 0]})
+        self.assertEqual(read(both + "0,24 € par kWh entamé De 7h à 21h, une fois la charge terminée, 0,06 € par minute" + stay)[1],
+                         {"postChargeFee": {"eurPerMinute": .06, "graceMinutes": 0, "exemptLocalWindows": [{"start": "21:00", "end": "07:00"}]}})
+        self.assertEqual(read(both + "0,39 € par kWh entamé Après 2 heures 30 de branchement, 0,35 € par minute sans consommation d’énergie" + stay)[0],
+                         {"pricePerKwh": .39, **started, "afterMinutesRate": .35, "afterMinutesThreshold": 150, "afterMinutesComponent": "PARKING_TIME"})
+        for held in ("Gratuit", both + "De 8h à 20h : 0,25 € par kWh entamé De 20h à 8h : 0,24 € par kWh entamé", both + "0,50 € par kWh entamé et 0,05 € par minute puis, après une heure de branchement, 0,20 € par minute" + stay,
+                     both + "0,50 € par kWh entamé Après 2h de branchement, 2€ toutes les 15 minutes" + stay, both + "0,30 € par kWh entamé et, après 3 heures de branchement, 0,10 € par minute",
+                     "Forfait de 2 € par 6 kWh", "0,30 € par kWh entamé, hors abonnement", "Le prix dépend de l'énergie délivrée 0,30 € par kWh entamé pour les clients du magasin", ""):
+            with self.assertRaises(s.Held, msg=held):
+                fm.tariff(held, s)
+
+    def test_freshmile_points_are_split_by_brand_and_never_priced_twice(self):
+        text = "Le prix dépend de l'énergie délivrée {} € par kWh entamé"
+        tariff = lambda price, **more: {"name": "n", "description": text.format(price), "currency": "EUR", "is_free": False, "is_preferential": False, "is_hidden": False, **more}
+        point = lambda code, *tariffs: {"evseId": code, "connectors": [{"powerKw": 22, "tariff": t} for t in tariffs]}
+        doc = {"dataset": "freshmile-stations-france", "country": "FR", "generatedAt": AT, "scope": {"directOperatorOnly": True, "account": False},
+               "tariffs": {"1": tariff("0,22"), "2": tariff("0,38"), "3": tariff("0,10", is_hidden=True)},
+               "stations": [{"points": [point("FRLE2EA1", "1"), point("FRLE2EA2", "1", "2"), point("FRLE2EA3", "3"), point("FRFR1EB1", "2", "2"), point("FRFR1EB2", "2"), point("FRFR1EB3", None), point("FRFR1EB9", "1")]}]}
+        register = s.Register([place("L", "E.LECLERC", "l", ("AC", 22, ["FR*LE2*EA1", "FRLE2EA2", "FRLE2EA3"]), ("DC", 50, ["FRFR1EB1", "FRFR1EB2", "FRFR1EB3"]))], ["FR*FR1*EB2"])
+        files, seen = {"freshmile-stations-france.json.gz": gzip.compress(json.dumps(doc).encode())}, {}
+        for name in ("leclerc", "freshmile"):
+            out = s.Result(register)
+            s.SOURCES[name][2](files, out)
+            seen[name] = {c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, dict(out.held)
+        self.assertEqual(seen["leclerc"], ({"FRLE2EA1": .22}, {"connectors_priced_differently": 1, "not_a_public_tariff": 1}))
+        self.assertEqual(seen["freshmile"], ({"FRFR1EB1": .38}, {"already_priced_from_the_operator_page": 1, "no_tariff": 1, "evse_absent_from_register": 1}))
 
     def test_daily_workflow_is_approved_and_bound_to_the_operator_job(self):
         import stage_v9_collection as c

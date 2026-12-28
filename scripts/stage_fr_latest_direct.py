@@ -15,6 +15,7 @@ from stage_verified_uk_pcpr import encode, row, verified_file
 POLICY = "fr_latest_direct_v1"
 PATH = "runtime/data/v9/france-latest-direct-offers.json"
 LM_PATH = "runtime/data/v9/france-loadmotion-offers.json"
+CARDS = "runtime/data/v9/france-direct-offers.json"
 STATIC = "runtime/data/v9/france-static/all.json.gz"
 REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
@@ -164,7 +165,7 @@ def replaced(name, direct, register, read):
     """Points of the older files the new extraction no longer prices: a few closed terminals, never a network."""
     old = set().union(*(codes_in(load(read(p)), register) for p in REPLACES[name].values()))
     lost = old - {key(e) for o in direct for e in o["evseIds"]}
-    if len(lost) > 0.08 * len(old):
+    if len(lost) > max(3, 0.08 * len(old)):
         raise ValueError(f"{name} would lose {len(lost)} of {len(old)} priced points: {sorted(lost)[:12]}")
     return {"previouslyPriced": len(old), "noLongerPriced": len(lost), "sample": sorted(lost)[:12]}
 
@@ -217,7 +218,8 @@ def evaluate(base, engine, selection=None, apply=False):
     prior = owner.get("operatorReceipts", {}).get(ID) or {"sources": {}}
     old = json.loads(read(PATH)) if PATH in manifest["files"] else {"directOffers": [], "subscriptionOffers": []}
     static = manifest["files"][STATIC]
-    register = Register(json.loads(gzip.decompress(read(STATIC))))
+    cards = json.loads(read(CARDS))["directOffers"] if CARDS in manifest["files"] else []
+    register = Register(json.loads(gzip.decompress(read(STATIC))), (e for o in cards for e in o.get("evseIds") or []))
     pinned = None if selection is None else [r for r in selection["receipts"].values() if r["artifactId"]]
     archives = Archives(pinned)
     wanted = SOURCES if selection is None else [n for n in SOURCES if n in selection["receipts"]]
@@ -297,7 +299,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, LM_PATH, PATH, *(p for files in REPLACES.values() for p in files.values()))))
+        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, CARDS, LM_PATH, PATH, *(p for files in REPLACES.values() for p in files.values()))))
         return
     chosen = None
     if a.mode == "apply":
