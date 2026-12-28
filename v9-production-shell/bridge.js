@@ -2716,7 +2716,7 @@ return {buildIndex,keyFor,TAG};
   // The terminal number after the operator's prefix is the same. One plug is one point, with the prices published under either code.
   // Some numbers start with the town's code and are used again by another network of the same town: beyond 100 m, only the
   // successions known from the register count, whose former records are sometimes placed a few hundred metres off.
-  const TWIN_METRES=100,SUCCESSION_METRES=2500,SUCCESSIONS=[/^(?:FRALLEGO|FREVCE)$/u,/^(?:FRGSPPE?|FR5GSE)$/u,/^(?:FRLMSE|FRSRGE|FRZEEE)$/u];
+  const TWIN_METRES=100,SUCCESSION_METRES=2500,SUCCESSIONS=[/^(?:FRALLEGO|FREVCE)$/u,/^(?:FRGSPP?E?|FR5GSE)$/u,/^(?:FRLMSE|FRSRGE|FRZEEE)$/u];
   function terminalCode(id){
     // Allego and Greenspot also used prefixes of their own.
     const code=/^(FRALLEGO|FRGSPPE?(?=\d)|[A-Z]{2}[A-Z0-9]{3}E)([A-Z0-9]+)$/u.exec(id);

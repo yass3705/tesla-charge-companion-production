@@ -53,6 +53,9 @@ test('a known succession reaches a record placed a few hundred metres off', () =
   const list = [station('old', 'ALLEGO', '2026-03-05', ['FRALLEGO9004472']), station('now', 'ALLEGO', '2026-12-27', ['FREVCE9004472'], { latitude: 49.753 })];
   mergeTwinPoints(list);
   assert.deepEqual(list.map(s => s.id), ['now']);
+  const ibis = [station('old', 'GREENSPOT', '2024-06-04', ['FRGSPP12345956421']), station('now', 'GREENSPOT', '2026-12-27', ['FRGSPE12345956421'], { latitude: 49.7546 })];
+  mergeTwinPoints(ibis);
+  assert.deepEqual(ibis.map(s => s.id), ['now']);
 });
 
 test('one record may itself hold both codes', () => {
