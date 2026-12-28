@@ -103,7 +103,7 @@ try{
     const cards=await page.evaluate(async([lat,lon,provider])=>{
       sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,'FR');
       await window.compare();
-      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),new RegExp(provider.replace(/\W/gu,'\\$&')+' direct[^A-Z]{0,40}','u').exec((c.textContent||'').replace(/\s+/gu,' '))?.[0]||null]);
+      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),(c.textContent||'').replace(/\s+/gu,' ').split(provider+' direct')[1]?.slice(0,40)||null]);
     },[lat,lon,provider]);
     console.log(JSON.stringify({place,cards:cards.slice(0,4)}));
     if(!cards.some(([,price])=>price))failed.push(place+': no direct price of '+provider);
