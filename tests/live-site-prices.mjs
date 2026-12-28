@@ -108,6 +108,20 @@ try{
     console.log(JSON.stringify({place,cards:cards.slice(0,4)}));
     if(!cards.some(([,price])=>price))failed.push(place+': no direct price of '+provider);
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
+  // Next Sunday afternoon in Le Havre: car dealers are closed, their cards say so and come after every open station.
+  try{
+    const day=new Date();day.setUTCDate(day.getUTCDate()+(7-day.getUTCDay()||7));
+    for(const [field,value] of [['#simOrigin','49.4956, 0.1505'],['#simMaxDistance','5'],['#simDate',day.toISOString().slice(0,10)],['#simTime','15:00']])await page.locator(field).fill(value,{timeout:10_000});
+    const hours=await page.evaluate(async()=>{
+      sessionStorage.setItem('tcc-v9-country:49.495,0.150','FR');sessionStorage.setItem('tcc-v9-country:49.496,0.150','FR');sessionStorage.setItem('tcc-v9-country:49.496,0.151','FR');
+      await window.compare();
+      for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
+      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[c.querySelector('b').textContent,c.querySelector('.v9-opening-line')?.textContent||null]);
+    });
+    const shut=hours.map(([,line])=>/^Fermé à ton arrivée/u.test(line||'')),first=shut.indexOf(true);
+    console.log(JSON.stringify({place:'Le Havre, dimanche 15 h',cards:hours.length,closed:shut.filter(Boolean).length,unknown:hours.filter(([,l])=>/non précisés/u.test(l||'')).length,examples:hours.filter((_,i)=>shut[i]).slice(0,6)}));
+    if(first<0||shut.slice(first).includes(false))failed.push('opening hours');
+  }catch(error){console.log(JSON.stringify({place:'Le Havre',error:error.message}));failed.push('opening hours');}
   // The list of German tiles fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
   for(const outage of ['short','long'])try{
     const other=await(await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'fr-FR'})).newPage();let down=true,refused=0;
