@@ -96,17 +96,18 @@ try{
     console.log(JSON.stringify({place,...plugs}));
     if(joined&&(!plugs.joined||plugs.still.length))failed.push(place+': one plug under two codes');
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
-  // Each E.Leclerc store sets its own prices: its plugs show them.
-  try{
-    for(const [field,value] of [['#simOrigin','49.84268, 3.32358'],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
-    const leclerc=await page.evaluate(async()=>{
-      sessionStorage.setItem('tcc-v9-country:49.843,3.324','FR');
+  // Each E.Leclerc store sets its own prices, and other networks declare theirs point by point: their plugs show them.
+  for(const [place,lat,lon,provider] of [['E.Leclerc Harly',49.84268,3.32358,'E.Leclerc'],['Saint-Aubin-de-Médoc',44.90715,-.74448,'ENGIE Vianeo'],['Brebières',50.33924,3.01526,'R3'],
+    ['Guipavas',48.41886,-4.44448,'DRIVECO'],['Châteaubernard',45.68891,-.30707,'e-Totem'],['Meyreuil',43.49364,5.52407,'GEEVE'],['Epagny',45.93772,6.11987,'SOWATT']])try{
+    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
+    const cards=await page.evaluate(async([lat,lon,provider])=>{
+      sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,'FR');
       await window.compare();
-      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,300),/E\.Leclerc direct[^A-Z]{0,40}/u.exec((c.textContent||'').replace(/\s+/gu,' '))?.[0]||null]);
-    });
-    console.log(JSON.stringify({place:'E.Leclerc Harly',leclerc}));
-    if(!leclerc.some(([,price])=>price))failed.push('E.Leclerc Harly: no direct price');
-  }catch(error){console.log(JSON.stringify({place:'E.Leclerc Harly',error:error.message}));failed.push('E.Leclerc Harly');}
+      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),new RegExp(provider.replace(/\W/gu,'\\$&')+' direct[^A-Z]{0,40}','u').exec((c.textContent||'').replace(/\s+/gu,' '))?.[0]||null]);
+    },[lat,lon,provider]);
+    console.log(JSON.stringify({place,cards:cards.slice(0,4)}));
+    if(!cards.some(([,price])=>price))failed.push(place+': no direct price of '+provider);
+  }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // The list of German tiles fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
   for(const outage of ['short','long'])try{
     const other=await(await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'fr-FR'})).newPage();let down=true,refused=0;

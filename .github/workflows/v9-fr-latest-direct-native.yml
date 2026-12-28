@@ -8,6 +8,8 @@ on:
       - "scripts/fr_latest_direct_sources.py"
       - "scripts/freshmile_tariffs.py"
       - "scripts/qualicharge_networks.py"
+      - "scripts/izivia_map.py"
+      - "scripts/irve_price_texts.py"
       - "scripts/stage_v9_collection.py"
       - "scripts/verify_fr_latest_direct.cjs"
       - "scripts/retain_fr_latest_direct.py"

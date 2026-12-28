@@ -6,7 +6,7 @@ free charging, several prices) is held and counted, never guessed.
 """
 import gzip, json, math, re, sys, unicodedata
 from collections import Counter, defaultdict
-import freshmile_tariffs
+import freshmile_tariffs, irve_price_texts, izivia_map
 import qualicharge_networks as declared
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
@@ -62,7 +62,7 @@ def after(pricing, free, per_minute, window=None, until=None):
     flat = rule.pop("sessionFeeEur", 0)
     if flat:
         rule["connectionFee"] = flat
-    pricing["verifiedTimeBands"] = [rule["pricePerKwh"], [[a, b, free * 60, round(per_minute * 60, 6), until and until * 60]], flat]
+    pricing["verifiedTimeBands"] = [rule["pricePerKwh"], [[a, b, free * 60, round(per_minute * 60, 4), until and until * 60]], flat]
     return pricing
 
 
@@ -656,6 +656,8 @@ SOURCES = {
     "ubitricity": (None, ("france-ubitricity-offers.json",), ubitricity, "Ubitricity direct", {}),
     **{name: (declared.COLLECTION, (declared.FILE,), declared.compiler(name, codes, load, key, Held, (hold, energy, after, parked, money)), f"{label} direct", {})
        for name, (label, codes) in declared.NETWORKS.items()},
+    "iziviamap": (izivia_map.COLLECTION, (izivia_map.FILE,), izivia_map.compiler(load, key, plain, metres, Held, (hold, energy, after, parked, money)), "IZIVIA (pass gratuit ou application)", {}),
+    "irvetexts": (irve_price_texts.COLLECTION, (irve_price_texts.FILE,), irve_price_texts.compiler(load, key, Held, (hold, energy)), "Tarif déclaré à la base nationale direct", {}),
 }
 # Older files of the same operators, switched off once the daily extraction is served in their place.
 REPLACES = {"freshmile": {"france-freshmile-offers": "runtime/data/v9/france-freshmile-offers.json"},
