@@ -10,6 +10,12 @@ foundation=8d97afeb2d0afa5b35a15e7899a3b4b1f97ea3f0
 collector=2ed1dba36d999627be909e0818d91f5a9c883d50
 historical_collector=df2e3b2210cedf4f8dcd11d5c1558bf2069aa8e0
 current() { git ls-remote --exit-code "$prod" refs/heads/v9-public-data | cut -f1; }
+# Another source published meanwhile: nothing was staged, so the caller requalifies on the new parent (status 42).
+same_parent() {
+  if [[ "$mode" == rehearsal ]]; then return 0; fi
+  local now; now=$(current)
+  if [[ "$now" != "$TCC_TIP" ]]; then echo "Public parent advanced during the review; no mutation." >&2; exit 42; fi
+}
 TCC_TIP=${REQUESTED_PARENT:-$(current)}
 [[ "$TCC_TIP" =~ ^[0-9a-f]{40}$ ]]
 if [[ "$mode" != rehearsal ]] && [[ "$(current)" != "$TCC_TIP" ]]; then
@@ -157,7 +163,7 @@ JS
       if [[ "$mode" != rehearsal ]]; then
         node ev_fr_existing_replacement_cas.mjs production staged-update staged-report.json > cas-proof.json
       fi
-      if [[ "$mode" != rehearsal ]]; then [[ "$(current)" == "$TCC_TIP" ]]; fi
+      same_parent
       jq -c --arg parent "$TCC_TIP" --arg journal "$JOURNAL_SHA" --arg generation "$JOURNAL_GENERATION" --arg chain "$JOURNAL_CHAIN_SHA" --arg issuer "$issuer" '.+{schema:"tcc/ev-fr-native-auto-admission/v1",parent:$parent,journal:$journal,generation:$generation,chain:$chain,issuer:$issuer}' staged-report.json > "$work/admission.json"
       if [[ -z "${REQUESTED_LOT:-}" ]]; then jq --slurpfile d outcomes.ndjson '.decisions=(.decisions+$d|sort_by(.lot))|del(.qualify)' plan.json > "$state"; fi
       cat "$work/admission.json"
@@ -173,6 +179,6 @@ JS
     remaining=$((remaining+$(jq -er '.backlog+(.qualify|length)' final-plan.json)))
   fi
 done < generations.txt
-if [[ "$mode" != rehearsal ]]; then [[ "$(current)" == "$TCC_TIP" ]]; fi
+same_parent
 jq -cn --arg parent "$TCC_TIP" --argjson reviewed "$reviewed" --argjson held "$held" --argjson remaining "$remaining" '{schema:"tcc/ev-fr-native-auto-admission/v1",publication:false,parent:$parent,decision:"no-change",reviewed:$reviewed,held:$held,remaining:$remaining,additions:0,replacements:0}' > "$work/admission.json"
 cat "$work/admission.json"
