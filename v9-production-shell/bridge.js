@@ -2737,7 +2737,7 @@ return {buildIndex,keyFor,TAG};
     const held=station=>{const code=siteAccess(station);return['restricted','reviewed','industrial','check'].includes(code)?code:'';};
     const parent=new Map(),root=s=>{while(parent.get(s)&&parent.get(s)!==s)s=parent.get(s);return s;},touched=new Set();
     for(const found of points.values()){
-      if(found.length<2||new Set(found.map(p=>p.owner)).size!==found.length)continue;
+      if(new Set(found.map(p=>p.owner)).size<2)continue;
       // The record that knows the power describes the point, then the latest one.
       found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||(a.id<b.id?1:-1));
       const host=found[0];
@@ -2753,7 +2753,7 @@ return {buildIndex,keyFor,TAG};
     const byStation=new Map(),emptied=new Set();
     for(const twin of touched){
       const list=byStation.get(twin.station)||new Map();list.set(twin.id,twin.host);byStation.set(twin.station,list);
-      (twin.host.station.twinCodes||={})[twin.host.id]=[...(twin.host.station.twinCodes?.[twin.host.id]||[]),twin.id];
+      (twin.host.station.twinCodes||={})[twin.host.id]=[...new Set([...(twin.host.station.twinCodes?.[twin.host.id]||[]),twin.id].filter(id=>id!==twin.host.id))];
     }
     const bare=value=>text(value).replace(/^irve-pdc:/u,''),laneOf=offer=>offerPriceCategory({...offer,offerId:offer.id||offer.offerId});
     // What the describing record already carries, before anything is added to it.
@@ -3981,7 +3981,7 @@ return {buildIndex,keyFor,TAG};
     #compare .v9-search .v9-filter-group{padding:0;border:0;border-top:1px solid #2b323b;border-bottom:1px solid #2b323b;border-radius:0;background:none}
     .v9-search .v9-filter-group>summary,.v9-search-box summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;list-style:none;font-size:16px;font-weight:600;color:#fff}
     .v9-search .v9-filter-group>summary::-webkit-details-marker,.v9-search-box summary::-webkit-details-marker{display:none}
-    .v9-search-box b{font-weight:600}.v9-summary-value{flex:none;margin-left:auto;white-space:nowrap}
+    .v9-search-box b{font-weight:600}.v9-summary-value{flex:0 1 auto;margin-left:auto}
     .v9-search .v9-filter-group>summary::after,.v9-search-box summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;border:solid #a4adb8;border-width:0 2px 2px 0;transform:rotate(45deg)}
     .v9-search .v9-filter-group[open]>summary::after,.v9-search-box details[open]>summary::after{margin-top:4px;transform:rotate(225deg)}
     #compare .v9-search .v9-filter-group>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 12px;padding:4px 0 16px}

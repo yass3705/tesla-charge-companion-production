@@ -50,6 +50,8 @@ test('nothing is merged without proof', () => {
 test('three codes for one plug, and a point listed under two kinds of current', () => {
   const list = ['FR5GSE', 'FRGSPE', 'FRGSPP'].map((p, i) => station(p, 'GREENSPOT', `2026-12-1${i}`, [`${p}10000469251`]));
   list[0].evses.push({ ...list[0].evses[0], id: 'x', connectors: [{ id: 'x:connector', kind: 'DC', powerKw: 50 }] });
+  // The former code itself is held by two records.
+  list.push(station('again', 'GREENSPOT', '2024-01-01', ['FRGSPE10000469251']));
   mergeTwinPoints(list);
-  assert.deepEqual(list.map(s => [s.id, Object.values(s.twinCodes)[0].length]), [['FRGSPP', 2]]);
+  assert.deepEqual(list.map(s => [s.id, Object.values(s.twinCodes)[0]]), [['FRGSPP', ['FRGSPE10000469251', 'FR5GSE10000469251']]]);
 });

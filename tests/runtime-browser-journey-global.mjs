@@ -142,7 +142,8 @@ async function checkExactReleaseSites(page){
           area:sources.map(s=>s.id), status:document.querySelector('#routeStatus')?.textContent};
       },{match,codes,country});
       console.log('Exact 390px release replay',JSON.stringify({country,proof}));
-      assert.equal(proof.area.length,2,match);
+      // Vénissieux: the former operator's record holds the same plugs and joins the current one.
+      assert.equal(proof.area.length,country==='fr'?1:2,match);
       assert.equal(proof.cards,1,match);
       assert.deepEqual(proof.counts,[String(codes.length)],match);
       assert.deepEqual(proof.codes,codes,match);
