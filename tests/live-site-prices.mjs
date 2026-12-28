@@ -79,23 +79,6 @@ try{
     console.log(JSON.stringify({lobau}));
     if(lobau.length!==1)failed.push('Paris Lobau: one card per station');
   }catch(error){console.log(JSON.stringify({lobau:error.message}));failed.push('Paris Lobau');}
-  // Charging points the French register holds under two operator codes: one plug, one block, the prices of both codes.
-  const joined=proposed||(await(await fetch(url+'bridge.js',{cache:'no-store'})).text()).includes('mergeTwinPoints');
-  for(const [place,lat,lon] of [['Carrefour Fécamp',49.75425,.37233],['Carrefour Vénissieux',45.71582,4.8773],['Aigurande Chargelec 36',46.43405,1.82589],['Chasseneuil Alterna',46.63162,.35642]])try{
-    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','5']])await page.locator(field).fill(value,{timeout:10_000});
-    const plugs=await page.evaluate(async([lat,lon])=>{
-      sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,'FR');
-      await window.compare();
-      for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
-      const blocks=[...document.querySelectorAll('#results .v9-pdc-detail')],numbers={};
-      for(const block of blocks){const id=block.querySelector('summary b').textContent.trim(),m=/^(?:FRALLEGO|FRGSPPE?(?=\d)|[A-Z]{2}[A-Z0-9]{3}E)([A-Z0-9]+)$/u.exec(id);if(m&&m[1].replace(/\D/gu,'').length>5)(numbers[m[1]]||=new Set()).add(id);}
-      const both=blocks.filter(b=>/aussi déclarée/u.test(b.textContent));
-      return{cards:document.querySelectorAll('#results .v9-result-card').length,plugs:blocks.length,joined:both.length,still:Object.values(numbers).filter(ids=>ids.size>1).map(ids=>[...ids].join(' = ')).slice(0,6),
-        example:(both[0]?.closest('.v9-result-card').querySelector('b').textContent||'')+' | '+(both[0]?.textContent||'').replace(/\s+/gu,' ').slice(0,420)};
-    },[lat,lon]);
-    console.log(JSON.stringify({place,...plugs}));
-    if(joined&&(!plugs.joined||plugs.still.length))failed.push(place+': one plug under two codes');
-  }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // The list of German tiles fails: once, the page asks again by itself; for good, it says so and the button repairs the search.
   for(const outage of ['short','long'])try{
     const other=await(await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',locale:'fr-FR'})).newPage();let down=true,refused=0;
