@@ -134,7 +134,7 @@
       .some(id=>id!=null&&cleanStationLabel(id).toLowerCase()===label.toLowerCase()))return true;
     if(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(label)||/^\d+$/u.test(label))return true;
     if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label)||/^[A-Z]{2}[*:][A-Z0-9]{3}\/\d{6,}$/iu.test(label))return true;
-    if(/\/(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(label))return true;  // « Freshmile France/58cab98e76bd3 »: a register key, not a place.
+    if(/\/(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(label)||/^freshmile france\/[\da-z]+$/iu.test(label))return true;  // « Freshmile France/58cab98e76bd3 »: a register key, not a place.
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
   // Places the general public cannot use, read from the station's own name and
@@ -367,7 +367,7 @@
   function saveSelectedSubscriptions(w,ids){const clean=[...new Set((ids||[]).map(text).filter(Boolean))];try{w.localStorage.setItem(SUBSCRIPTION_KEY,JSON.stringify(clean));}catch(_){}return clean;}
   function subscriptionLabel(row){const provider=text(row?.provider),label=text(row?.label),id=text(row?.id);if(label&&label!==id)return label;if(provider&&provider!==id)return provider;return id;}
   function subscriptionOptionsForArea(area,countryCode,catalogue=[]){
-    const options=new Map(),country=text(countryCode).toUpperCase();
+    const options=new Map(),country=text(countryCode).toUpperCase(),reached=(area?.query?.countryCodes||[country]).map(code=>text(code).toUpperCase());
     const stations=area?.stations||[],allOperators=area?.availableOperators||[];
     const stationIds=new Set(stations.flatMap(st=>[text(st.id),...(st.aliases||[]),...(st.evses||[]).flatMap(evse=>[text(evse.id),...(evse.aliases||[]),...(evse.pdcIds||[])])]).filter(Boolean));
     const catalogueInRadius=(catalogue||[]).filter(offer=>{
@@ -382,14 +382,14 @@
     for(const offer of offers){
       const id=text(offer?.subscriptionId);if(!id)continue;
       const countries=(offer?.countries||[]).map(value=>text(value).toUpperCase());
-      if(countries.length&&!countries.includes('*')&&!countries.includes(country))continue;
+      if(countries.length&&!countries.includes('*')&&!countries.some(code=>reached.includes(code)))continue;
       const metadata=offer?.metadata||{},label=text(metadata.subscriptionName||metadata.subscriptionLabel||offer?.subscriptionName||offer?.provider||id);
       const promotionEnd=text(offer?.monthlyFeePromotionEnd||metadata.promotionEnd),feeCurrent=!promotionEnd||promotionEnd>=new Date().toISOString().slice(0,10);
       const monthlyFeeEur=feeCurrent?num(offer?.monthlyFeeEur??metadata.monthlyFeeEur):null,annualFeeEur=num(offer?.annualFeeEur??metadata.annualFeeEur);
       if(!options.has(id))options.set(id,{id,label,provider:text(offer?.provider)||label,countries:[country],monthlyFeeEur,annualFeeEur,feeNote:feeCurrent?'':'Mensualité à vérifier après promotion',coverageNote:text(metadata.coverageNote||offer?.coverageNote),source:text(metadata.source||offer?.source),validationDate:text(metadata.validationDate||metadata.validatedAt)});
     }
     const localElectra=stations.some(st=>/electra/i.test(text(st.physicalOperator?.id)+' '+text(st.physicalOperator?.name)))||allOperators.some(op=>/electra/i.test(text(op.id)+' '+text(op.name)));
-    if(!area?.preproductionCandidate&&country==='FR'&&localElectra)for(const plan of ELECTRA_PLUS_PLANS){
+    if(!area?.preproductionCandidate&&reached.includes('FR')&&localElectra)for(const plan of ELECTRA_PLUS_PLANS){
       if(!options.has(plan.id))options.set(plan.id,{...plan,countries:['FR'],coverageNote:'Bornes Electra avec tarif direct unique vérifié · −'+plan.discountPerKwhEur.toFixed(2)+' €/kWh',source:'Electra+',validationDate:'2026-10-13'});
     }
     return [...options.values()].sort((a,b)=>subscriptionLabel(a).localeCompare(subscriptionLabel(b),'fr'));
@@ -749,7 +749,9 @@ return {buildIndex,keyFor,TAG};
   function missingSourcesText(errors,sources,countryCode){
     const failed=[...new Set((errors||[]).map(e=>e.sourceId))].map(id=>[id,sources?.get(id)]),can=(source,...names)=>names.some(n=>(source?.capabilities||[]).includes(n));
     if(!failed.length)return'';
-    let country=countryCode||'';try{country=new Intl.DisplayNames(['fr'],{type:'region'}).of(countryCode)||country;}catch(_){ }
+    const named=code=>{try{return new Intl.DisplayNames(['fr'],{type:'region'}).of(code)||code;}catch(_){return code||'';}};
+    const physical=(errors||[]).filter(e=>e.sourceId!=='tesla-global'&&(!sources?.get(e.sourceId)||can(sources.get(e.sourceId),'inventory','connectors')));
+    const country=[...new Set((physical.length?physical:[{}]).map(e=>e.countryCode||countryCode).filter(Boolean))].map(named).join(', ');
     const says=[];
     if(failed.some(([id])=>id==='tesla-global'))says.push('les stations Tesla manquent');
     if(failed.some(([id,s])=>id!=='tesla-global'&&(!s||can(s,'inventory','connectors'))))says.push('des bornes manquent'+(country?' ('+country+')':''));
@@ -3335,6 +3337,103 @@ return {buildIndex,keyFor,TAG};
       ...(input?.maxPowerKw!=null?{maxPowerKw:Number(input.maxPowerKw)}:{})
     };
   }
+  // Land borders of the covered countries: « A-B:lat,lon … », Natural Earth 1:10m simplified to 2.5 km by scripts/build_borders.mjs.
+  const LAND_BORDERS=[
+    'AD-ES:42.59,1.43 42.53,1.41 42.50,1.45 42.49,1.41 42.43,1.45 42.50,1.71',
+    'AD-FR:42.50,1.71 42.56,1.77 42.61,1.72 42.65,1.53 42.59,1.43',
+    'AT-CH:46.86,10.45 46.94,10.46 47.00,10.37 46.87,10.20 46.85,10.11 46.93,9.88 47.02,9.86 47.06,9.58',
+    'AT-CH:47.26,9.52 47.41,9.65 47.53,9.55',
+    'AT-DE:48.77,13.82 48.60,13.80 48.52,13.72 48.57,13.62 48.57,13.46 48.38,13.40 48.31,13.28 48.20,12.86 48.11,12.74 47.85,12.99 47.72,12.89 47.71,13.02 47.66,13.07 47.47,13.00 47.55,12.78 47.61,12.81 47.67,12.76 47.68,12.65 47.63,12.50 47.69,12.43 47.68,12.24 47.73,12.24 47.71,12.18 47.60,12.17 47.59,11.62 47.51,11.55 47.51,11.41 47.44,11.39 47.39,11.24 47.43,11.19 47.39,10.98 47.49,10.85 47.53,10.87 47.51,10.76 47.56,10.61 47.53,10.48 47.58,10.43 47.40,10.43 47.30,10.31 47.27,10.16 47.37,10.21 47.36,10.08 47.43,10.08 47.54,9.95 47.53,9.83 47.59,9.77 47.52,9.68 47.53,9.55',
+    'AT-IT:46.52,13.70 46.56,13.48 46.55,13.23 46.69,12.40 46.78,12.27 46.87,12.27 46.91,12.13 46.99,12.11 47.05,12.20 47.08,12.18 46.97,11.73 47.01,11.47 46.97,11.41 46.96,11.17 46.77,11.00 46.79,10.72 46.83,10.74 46.86,10.65 46.86,10.45',
+    'BE-DE:50.12,6.12 50.21,6.15 50.33,6.37 50.48,6.34 50.49,6.21 50.52,6.17 50.61,6.25 50.62,6.16 50.75,6.00',
+    'BE-FR:51.09,2.52 50.96,2.61 50.85,2.59 50.73,2.77 50.70,2.89 50.75,2.95 50.78,3.13 50.67,3.25 50.53,3.27 50.49,3.36 50.52,3.48 50.49,3.50 50.48,3.61 50.30,3.70 50.35,3.76 50.34,4.01 50.26,4.12 50.27,4.19 50.13,4.13 50.13,4.18 50.06,4.21 49.98,4.13 49.94,4.47 49.99,4.66 50.08,4.68 50.16,4.82 50.14,4.87 49.96,4.78 49.91,4.86 49.79,4.86 49.80,4.97 49.69,5.17 49.69,5.26 49.61,5.30 49.60,5.40 49.50,5.46 49.54,5.79',
+    'BE-LU:49.54,5.79 49.64,5.88 49.79,5.74 49.89,5.72 50.16,5.96 50.16,6.09 50.12,6.12',
+    'BE-NL:51.37,4.26 51.36,4.41 51.44,4.38 51.48,4.48 51.47,4.53 51.42,4.54 51.42,4.63 51.50,4.78 51.41,4.82 51.41,4.76 51.39,4.91 51.48,5.03 51.44,5.08 51.37,5.07 51.26,5.21 51.29,5.49 51.21,5.57 51.16,5.83 51.10,5.84 50.96,5.72 50.96,5.77 50.83,5.63 50.75,5.71 50.75,6.00',
+    'BE-NL:51.38,3.35 51.25,3.39 51.24,3.50 51.28,3.52 51.29,3.61 51.26,3.76 51.20,3.81 51.21,3.95 51.27,4.12 51.37,4.22',
+    'CH-DE:47.53,9.55 47.67,9.18 47.65,8.90 47.72,8.80 47.69,8.72 47.76,8.71 47.79,8.65 47.76,8.62 47.80,8.58 47.76,8.46 47.69,8.39 47.64,8.46 47.66,8.61 47.59,8.56 47.62,8.52 47.58,8.42 47.62,8.23 47.56,8.04 47.59,7.82 47.54,7.68 47.56,7.61 47.60,7.66 47.58,7.59',
+    'CH-FR:47.58,7.59 47.54,7.48 47.48,7.47 47.49,7.41 47.43,7.39 47.42,7.24 47.44,7.17 47.49,7.18 47.49,6.98 47.45,6.99 47.35,6.87 47.37,7.00 47.33,7.04 47.08,6.70 47.02,6.67 46.94,6.44 46.76,6.43 46.58,6.12 46.55,6.15 46.42,6.05 46.37,6.14 46.25,6.09 46.21,5.96 46.13,5.96 46.14,6.11 46.24,6.28 46.31,6.22 46.39,6.30 46.46,6.55 46.43,6.76 46.35,6.75 46.27,6.83 46.13,6.77 46.11,6.87 46.05,6.85 46.05,6.91 45.92,7.02',
+    'CH-IT:45.92,7.02 45.88,7.16 45.92,7.39 45.98,7.54 45.91,7.83 45.98,7.90 46.00,7.99 46.09,8.03 46.13,8.11 46.20,8.13 46.26,8.08 46.37,8.28 46.43,8.32 46.45,8.40 46.41,8.45 46.24,8.44 46.12,8.60 46.09,8.81 46.07,8.83 45.98,8.77 45.95,8.87 45.83,8.90 45.82,9.00 45.90,9.06 45.96,8.98 46.04,9.00 46.23,9.23 46.33,9.28 46.49,9.26 46.50,9.33 46.47,9.38 46.50,9.43 46.38,9.44 46.30,9.53 46.29,9.68 46.35,9.72 46.37,9.92 46.22,10.04 46.23,10.12 46.26,10.16 46.34,10.09 46.40,10.14 46.45,10.03 46.53,10.03 46.61,10.10 46.63,10.19 46.55,10.29 46.54,10.45 46.62,10.46 46.67,10.37 46.86,10.45',
+    'CH-LI:47.26,9.52 47.06,9.48 47.06,9.58',
+    'CZ-DE:48.77,13.82 48.95,13.61 48.97,13.52 48.95,13.46 49.09,13.30 49.12,13.18 49.30,13.00 49.34,12.89 49.33,12.78 49.43,12.65 49.67,12.50 49.74,12.38 49.78,12.45 49.91,12.52 49.98,12.45 50.04,12.25 50.17,12.18 50.24,12.08 50.32,12.08 50.30,12.17 50.16,12.30 50.26,12.34 50.39,12.51 50.39,12.69 50.44,12.82 50.40,12.95 50.49,13.01 50.50,13.16 50.58,13.23 50.57,13.29 50.63,13.37 50.60,13.45 50.71,13.56 50.72,13.83 50.78,13.89 50.88,14.35 50.92,14.38 50.98,14.24 51.04,14.29 51.01,14.40 51.04,14.48 50.98,14.57 50.91,14.55 50.92,14.63 50.85,14.61 50.81,14.76 50.86,14.81',
+    'DE-DK:54.90,8.66 54.91,8.83 54.85,9.20 54.80,9.24 54.81,9.44',
+    'DE-FR:49.46,6.35 49.43,6.51 49.16,6.71 49.15,6.82 49.21,6.83 49.21,6.91 49.18,7.01 49.11,7.04 49.14,7.09 49.10,7.27 49.17,7.41 49.04,7.63 49.04,7.93 48.96,8.20 48.81,8.09 48.76,7.97 48.61,7.81 48.34,7.75 48.11,7.58 47.97,7.62 47.71,7.51 47.58,7.59',
+    'DE-LU:49.46,6.35 49.58,6.36 49.70,6.49 49.80,6.50 49.84,6.30 49.89,6.22 50.05,6.10 50.12,6.12',
+    'DE-NL:50.75,6.00 50.79,5.97 50.85,6.06 50.91,6.06 50.93,6.00 50.97,6.00 50.97,5.87 51.04,5.85 51.03,5.94 51.15,6.15 51.18,6.16 51.17,6.06 51.21,6.06 51.35,6.19 51.46,6.20 51.60,6.09 51.64,6.10 51.73,5.94 51.82,5.93 51.84,6.16 51.89,6.09 51.90,6.13 51.82,6.35 51.86,6.38 51.90,6.72 51.96,6.81 52.05,6.67 52.23,7.03 52.37,7.05 52.45,6.98 52.46,6.72 52.54,6.67 52.56,6.74 52.62,6.70 52.64,6.74 52.65,7.04 52.82,7.06 52.97,7.18 53.24,7.19',
+    'DE-PL:53.70,14.27 53.25,14.44 53.05,14.34 52.96,14.14 52.85,14.12 52.58,14.64 52.38,14.55 52.29,14.59 52.24,14.71 52.12,14.69 52.08,14.76 51.80,14.59 51.66,14.73 51.53,14.71 51.45,14.95 51.27,15.02 51.06,14.96 50.86,14.81',
+    'DE-PL:53.94,14.21 53.88,14.20',
+    'DZ-MA:35.09,-2.22 35.00,-2.19 34.92,-2.00 34.86,-1.98 34.74,-1.77 34.60,-1.87 34.48,-1.70 34.37,-1.81 34.08,-1.67 33.90,-1.72 33.77,-1.70 33.70,-1.75 33.65,-1.66 33.52,-1.61 33.37,-1.68 33.24,-1.68 33.06,-1.50 32.98,-1.50 32.93,-1.56 32.74,-1.42 32.49,-1.03 32.36,-1.24 32.17,-1.31 32.16,-1.21 32.09,-1.21 32.13,-2.51 32.08,-2.88 32.05,-2.94 31.79,-2.83 31.65,-3.66 31.39,-3.67 31.34,-3.81 31.17,-3.84 31.14,-3.81 31.18,-3.73 31.09,-3.62 30.96,-3.56 30.84,-3.66 30.71,-3.65 30.63,-3.84 30.59,-4.16 30.51,-4.37 30.29,-4.62 30.18,-4.88 29.98,-5.18 29.52,-5.54 29.49,-5.64 29.52,-5.72 29.61,-5.75 29.58,-6.27 29.52,-6.70 29.45,-6.78 29.52,-7.07 29.47,-7.26 29.38,-7.35 29.38,-7.65 28.71,-8.67 27.66,-8.68',
+    'ES-FR:42.43,3.18 42.47,2.93 42.41,2.69 42.37,2.64 42.34,2.66 42.35,2.55 42.33,2.53 42.43,2.28 42.42,2.14 42.35,2.01 42.44,1.93 42.50,1.71',
+    'ES-FR:42.44,1.98 42.49,1.97 42.45,1.95 42.44,1.98',
+    'ES-FR:42.59,1.43 42.71,1.34 42.71,1.15 42.77,1.09 42.85,0.71 42.82,0.65 42.68,0.64 42.68,0.39 42.72,0.35 42.67,0.28 42.73,0.17 42.68,-0.04 42.72,-0.12 42.80,-0.16 42.79,-0.24 42.84,-0.32 42.79,-0.42 42.81,-0.53 42.77,-0.57 42.89,-0.74 42.95,-0.76 42.95,-0.95 43.01,-1.15 43.07,-1.31 43.11,-1.29 43.09,-1.35 43.03,-1.37 43.05,-1.46 43.08,-1.49 43.17,-1.41 43.24,-1.40 43.28,-1.54 43.25,-1.61 43.30,-1.67 43.29,-1.75 43.39,-1.79',
+    'ES-GI:36.14,-5.34 36.14,-5.36',
+    'ES-MA:35.33,-2.95 35.29,-2.96 35.28,-2.91',
+    'ES-MA:35.93,-5.40 35.85,-5.34',
+    'ES-PT:37.19,-7.41 37.60,-7.52 37.73,-7.44 37.85,-7.31 37.98,-7.27 38.00,-7.16 38.04,-7.12 38.02,-7.03 38.20,-6.95 38.17,-7.10 38.45,-7.36 38.62,-7.27 38.73,-7.27 38.85,-7.06 38.91,-7.07 39.02,-6.98 39.10,-7.01 39.10,-7.16 39.17,-7.17 39.21,-7.26 39.27,-7.25 39.34,-7.33 39.46,-7.31 39.55,-7.47 39.68,-7.56 39.69,-7.02 40.01,-6.88 40.18,-7.04 40.23,-7.01 40.26,-6.88 40.36,-6.80 40.44,-6.86 40.51,-6.81 40.57,-6.85 40.86,-6.82 41.02,-6.94 41.06,-6.91 41.05,-6.82 41.27,-6.65 41.29,-6.50 41.41,-6.32 41.57,-6.20 41.66,-6.37 41.66,-6.54 41.74,-6.58 41.87,-6.53 41.88,-6.58 41.96,-6.61 41.93,-6.73 41.98,-6.82 41.94,-6.86 41.97,-6.99 41.94,-7.05 41.99,-7.16 41.88,-7.22 41.81,-7.44 41.86,-7.48 41.82,-7.61 41.87,-7.61 41.90,-7.72 41.86,-7.90 41.91,-7.91 41.82,-8.05 41.81,-8.18 41.90,-8.23 42.04,-8.09 42.07,-8.20 42.15,-8.22 42.05,-8.63 41.97,-8.75',
+    'FR-IT:45.92,7.02 45.86,6.95 45.83,6.80 45.78,6.78 45.70,6.82 45.64,6.96 45.51,6.98 45.41,7.16 45.32,7.09 45.26,7.11 45.13,6.85 45.16,6.74 45.10,6.60 45.03,6.65 45.01,6.72 44.91,6.74 44.82,7.01 44.69,7.05 44.68,6.96 44.53,6.83 44.44,6.92 44.36,6.87 44.24,6.98 44.12,7.34 44.18,7.66 44.07,7.69 43.89,7.49 43.79,7.50',
+    'FR-LU:49.54,5.79 49.44,5.96 49.50,6.19 49.46,6.35',
+    'FR-MC:43.74,7.44 43.76,7.39 43.72,7.37',
+    'GB-IE:55.07,-7.25 55.00,-7.40 54.74,-7.54 54.71,-7.77 54.73,-7.85 54.70,-7.93 54.63,-7.85 54.60,-7.71 54.53,-7.89 54.54,-8.00 54.46,-8.17 54.44,-8.16 54.29,-7.88 54.21,-7.86 54.20,-7.71 54.14,-7.61 54.15,-7.41 54.11,-7.31 54.17,-7.30 54.13,-7.28 54.20,-7.25 54.22,-7.16 54.34,-7.19 54.41,-7.02 54.35,-6.89 54.28,-6.88 54.20,-6.79 54.17,-6.64 54.07,-6.67 54.04,-6.63 54.06,-6.38 54.11,-6.36 54.10,-6.27',
+    'IT-SI:46.52,13.70 46.45,13.68 46.44,13.60 46.29,13.37 46.21,13.41 46.18,13.64 46.01,13.46 45.97,13.51 45.99,13.61 45.82,13.57 45.74,13.78 45.63,13.89 45.59,13.85 45.59,13.71',
+    'IT-SM:43.89,12.43 43.92,12.48 43.98,12.48 43.95,12.40 43.89,12.43',
+    'IT-VA:41.90,12.45 41.90,12.45'
+  ];
+  // Every covered country whose land the search circle can touch, that of the departure first. The 3 km cover the simplified line.
+  function countriesInReach(countryCode,origin,radiusKm,scope){
+    const lat=num(origin?.lat),lon=num(origin?.lon),codes=[countryCode];
+    if(lat==null||lon==null||!scope?.length)return codes;
+    const kx=111.2*Math.cos(lat*Math.PI/180),ky=111.2,reach=(num(radiusKm)||0)+3;
+    for(const entry of LAND_BORDERS){
+      const [pair,path]=entry.split(':'),wanted=pair.split('-').filter(code=>scope.includes(code)&&!codes.includes(code));
+      if(!wanted.length)continue;
+      const points=path.split(' ').map(point=>{const [a,b]=point.split(',');return[(b-lon)*kx,(a-lat)*ky];});
+      if(points.some(([ax,ay],i)=>{const [bx,by]=points[Math.min(i+1,points.length-1)],dx=bx-ax,dy=by-ay,t=dx||dy?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy))):0;return Math.hypot(ax+t*dx,ay+t*dy)<=reach;}))codes.push(...wanted);
+    }
+    return codes;
+  }
+  // One search over several countries: each keeps its own sources, rules and tariffs, then the stations are ranked together.
+  // A neighbour that can not be loaded is announced and leaves the other results in place.
+  async function prepareCountries(engine,query){
+    const codes=query.countryCodes||[query.countryCode];
+    if(codes.length<2)return engine.prepareSearch?.(query);
+    const share=Math.max(1,Math.floor((query.routingBudget??80)/codes.length));
+    const settled=await Promise.allSettled(codes.map(countryCode=>engine.prepareSearch({...query,countryCode,routingBudget:share,routingConcurrency:Math.max(2,Math.floor(6/codes.length))})));
+    if(settled[0].status==='rejected')throw settled[0].reason;
+    const parts=[],errors=[],owner=new Map(),stations=[];
+    settled.forEach((entry,index)=>{
+      const countryCode=codes[index];
+      if(entry.status==='rejected'){
+        const failures=entry.reason?.failures?.length?entry.reason.failures:[{sourceId:'country:'+countryCode,message:text(entry.reason?.message||entry.reason)}];
+        errors.push(...failures.map(failure=>({...failure,countryCode})));return;
+      }
+      parts.push(entry.value);errors.push(...(entry.value.full.diagnostics?.errors||[]).map(failure=>({...failure,countryCode})));
+    });
+    const loaded=new Set(codes.filter((_,index)=>settled[index].status==='fulfilled'));
+    parts.forEach((part,index)=>{for(const station of part.full.stations){
+      // The Tesla catalogue is worldwide: a station belongs to its own country's reading, or to the first one when that country is not read.
+      const code=text(station.countryCode).toUpperCase(),mine=text(part.full.query?.countryCode).toUpperCase();
+      if(owner.has(station.id)||(code!==mine&&(index>0||loaded.has(code))))continue;
+      owner.set(station.id,part);stations.push(station);
+    }});
+    const joined=(areas,name)=>areas.flatMap(area=>area?.[name]||[]);
+    const maps=(areas,name)=>Object.assign({},...areas.map(area=>area?.[name]||{}));
+    const merge=(areas,list)=>({...areas[0],query,stations:list,operators:joined(areas,'operators'),availableOperators:[...new Map(joined(areas,'availableOperators').map(op=>[op.id,op])).values()],
+      subscriptionOfferPool:joined(areas,'subscriptionOfferPool'),routingCandidates:joined(areas,'routingCandidates'),
+      routes:{byStationId:Object.assign({},...areas.map(area=>area?.routes?.byStationId||{}))},
+      ...(areas.some(area=>area.sessionPlans)?{sessionPlans:maps(areas,'sessionPlans'),sessionEvaluations:maps(areas,'sessionEvaluations'),stationScores:maps(areas,'stationScores'),rankedStations:joined(areas,'rankedStations')}:{}),
+      diagnostics:{...areas[0].diagnostics,errors,sourceStationCount:stations.length,sources:maps(areas.map(area=>area.diagnostics),'sources')}});
+    const full=merge(parts.map(part=>part.full),stations);
+    full.routeResult={...parts[0].full.routeResult,byStationId:full.routes.byStationId};
+    return{full,page:async(stationIds,stationOffset)=>{
+      const wanted=parts.map(part=>stationIds.filter(id=>owner.get(id)===part));
+      const areas=await Promise.all(parts.map((part,index)=>{
+        // The search completed the routes after this loading: every country reads the same ones.
+        part.full.routes=full.routes;part.full.routeResult={...part.full.routeResult,byStationId:full.routes.byStationId};
+        return wanted[index].length||index===0?part.page(wanted[index],stationOffset):null;
+      }));
+      const known=areas.filter(Boolean),byId=new Map(joined(known,'stations').map(station=>[station.id,station]));
+      return merge(known,stationIds.map(id=>byId.get(id)).filter(Boolean));
+    }};
+  }
   function countryQueryMode(countryCode,scope,operatorIds=[]){
     if(!scope?.length||scope.includes(countryCode))return'full';
     if(operatorIds.some(id=>text(id).toLowerCase()!=='tesla'))throw new Error(`country outside V9 shell scope: ${countryCode}`);
@@ -3362,7 +3461,7 @@ return {buildIndex,keyFor,TAG};
     const include=!!(input.hasEndTime||input.disconnectAt)||w.document?.getElementById?.('v9GlobalCongestion')?.checked!==false;
     const transport=diagnosticOptions.g66QuoteTransport;
     const arrival=arrivalOf(input);
-    const franceIndex=query.countryCode==='FR'&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
+    const franceIndex=(query.countryCodes||[query.countryCode]).includes('FR')&&!diagnosticOptions.evaluateBatch?await engine.__tccFranceProof?.():null;
     const key=JSON.stringify({...query,stationOffset:0,hasEndTime:!!input.hasEndTime,electraDirectIncludeCongestion:include,g66:transport?[diagnosticOptions.g66NationalSha256,diagnosticOptions.g66GateCodeSha]:null});
     async function evaluateRows(rows,area,compact=false,reviews=null){
       const venissieux=compact?null:venissieuxPair(rows);
@@ -3401,7 +3500,7 @@ return {buildIndex,keyFor,TAG};
       const pending=(async()=>{
         const held=[],summaries=[],reviewedRows=[],venissieuxRows=[],reviews=new Map(),failedSources=[];let inventory=[],count=Infinity,lastYield=performance.now();
         const filterPower=Boolean(input.connectorKinds?.length||input.minPowerKw!=null||input.maxPowerKw!=null);
-        const prepared=await engine.prepareSearch?.(query);
+        const prepared=await prepareCountries(engine,query);
         if(prepared?.full?.stations)mergeTwinPoints(prepared.full.stations);
         if(prepared?.full?.routes?.byStationId){
           const full=prepared.full,byStationId=sharedSiteRoutes(full.stations,estimatedRoutes(full.stations,full.routes.byStationId,origin,full.effectiveSession||query.session),station=>{
@@ -3509,9 +3608,11 @@ return {buildIndex,keyFor,TAG};
     if(!Number.isFinite(input.startSoc)||!Number.isFinite(input.targetSoc)||input.startSoc<0||input.targetSoc>100||!(input.targetSoc>input.startSoc))throw new Error('Renseignez les niveaux de batterie entre 0 et 100 %, avec une cible supérieure au départ.');if(!input.originText)throw new Error('origin required');
     if(cfg.mode==='candidate'&&!(input.radiusKm>0))throw new Error('unbounded radius not production-equivalent');
     if(typeof w.resolveOrigin!=='function')throw new Error('stable origin resolver unavailable');const origin=resolved?.origin??await w.resolveOrigin(input.originText),countryCode=resolved?.countryCode??await countryCodeForOrigin(w,origin),scope=cfg.engineScopeCountries||[];
-    const queryMode=countryQueryMode(countryCode,scope,input.operatorIds||[]);
     if(input.radiusKm>100)throw new Error('Le rayon maximal est de 100 km. Choisissez un rayon inférieur ou égal à 100 km.');
-    const queryRadius=input.radiusKm>0?input.radiusKm:20,filters=areaFiltersFromInputs(input),session=buildSession(input,countryCode);session.fxRates=engine.__tccFxRates||{};
+    const queryRadius=input.radiusKm>0?input.radiusKm:20,countryCodes=engine.prepareSearch?countriesInReach(countryCode,origin,queryRadius,scope):[countryCode];
+    // From Monaco or Liechtenstein, not covered themselves, the covered neighbour answers.
+    const queryMode=countryCodes.length>1?'full':countryQueryMode(countryCode,scope,input.operatorIds||[]);
+    const filters=areaFiltersFromInputs(input),session=buildSession(input,countryCode);session.fxRates=engine.__tccFxRates||{};
     // Reconstruction-only injected transport. No endpoint, default opt-in,
     // serialized response cache, or public configuration is introduced here.
     const d=cfg.mode==='candidate'&&countryCode==='FR'?cfg.g66DiagnosticTransport:null;
@@ -3527,7 +3628,7 @@ return {buildIndex,keyFor,TAG};
     }
     if(queryMode==='tesla-only')filters.operatorIds=['tesla'];
     const selected=selectedSubscriptionsForConfig(w,cfg);
-    const {area,rows}=await rankedPage(w,engine,{countryCode,origin:{lat:Number(origin.lat),lon:Number(origin.lon)},radiusKm:queryRadius,filters,session,vehicleProfileId:'generic-ev-preview',selectedSubscriptions:selected,subscriptionFilters:{countryCodes:[countryCode],coverageMode:'any'},globalRouting:true,routingBudget:80,perOperatorFloor:2,stationLimit:160,stationOffset:Math.max(0,Math.floor(Number(input.stationOffset)||0)),sortBy:'finalCost'},input,origin,selected,diagnosticOptions);
+    const {area,rows}=await rankedPage(w,engine,{countryCode,...(countryCodes.length>1?{countryCodes}:{}),origin:{lat:Number(origin.lat),lon:Number(origin.lon)},radiusKm:queryRadius,filters,session,vehicleProfileId:'generic-ev-preview',selectedSubscriptions:selected,subscriptionFilters:{countryCodes,coverageMode:'any'},globalRouting:true,routingBudget:80,perOperatorFloor:2,stationLimit:160,stationOffset:Math.max(0,Math.floor(Number(input.stationOffset)||0)),sortBy:'finalCost'},input,origin,selected,diagnosticOptions);
     if(queryMode==='tesla-only'&&!area.stations?.some(isTeslaStation))throw new Error(`no Tesla V9 station in ${countryCode}`);
     area.selectedSubscriptions=selected;area.preproductionCandidate=engine.__tccPreparedCandidate||null;
     area.displayFxRates=session.fxRates;area.assumedFullTarget=input.assumedFullTarget===true;return{area,rows,origin,countryCode,queryRadius,partialRadius:!(input.radiusKm>0),selectedSubscriptions:selected};
@@ -4369,6 +4470,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{POSTAL_COUNTRIES,postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{countriesInReach,prepareCountries,POSTAL_COUNTRIES,postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });
