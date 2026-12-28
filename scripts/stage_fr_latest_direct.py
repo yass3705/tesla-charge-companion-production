@@ -261,7 +261,8 @@ def evaluate(base, engine, selection=None, apply=False):
         report["loadmotion"] = {"decision": "renewed" if result else "kept", "refused": refused, "sourceRetrievedAt": (new_lm or served_lm)["generatedAt"],
                                 "keptNetworks": (state.get("loadmotion") or {}).get("keptNetworks")}
     if selection is not None and receipts != selection["receipts"]:
-        raise ValueError("source archives changed since qualification")
+        differs = sorted(n for n in {*receipts, *selection["receipts"]} if receipts.get(n) != selection["receipts"].get(n))
+        raise ValueError(f"source archives changed since qualification: {differs}")
     if not receipts:
         return {"decision": "unchanged", "publication": False, "sources": report}
 
