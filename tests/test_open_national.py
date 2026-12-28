@@ -59,6 +59,10 @@ class OpenNational(unittest.TestCase):
         self.assertEqual([(r[0], r[5]) for r in rows], [("A", "Galp"), ("B", s.NAMELESS), ("C", "EMACOM - Telecomunicações da Madeira"), ("D", "DTE")])
         self.assertEqual((rows[0][2], prices), ("1, rue X, 1100-148 Ville", {"PT*GLP*E1": price}))
         self.assertEqual(held, {"Tesla places": 1, "places without operator or outside the country": 1, "points without power": 1})
+        code = lambda who, name, evse, city="Porto": {**far("id " + name, who, 41.1, -8.6, POINT(evse)), "name": name, "city": city}
+        found = s.shown("PT", places := [code("Modelo Continente Hipermercados, S.A.", "0001PL0011", "PT*CNT*E0001PL0011*1"), code("", "0001PL0014", "PT*CNT*E0001PL0014*1", ""), code("Galp Power OPC", "Lidl Braga", "PT*GLP*E1"),
+                                         code("High Green Power", "HGP 1", "PT*HGP*E1"), *(code("HighGreenPower", f"Hotel {n}", "PT*HGP*E2") for n in "AB"), code("", "PVZ-00012", "PT*ZZZ*E1")])
+        self.assertEqual([found[id(p)] for p in places], [("Continente", "Continente Porto"), ("Continente", "Continente"), ("Galp", "Lidl Braga"), ("HighGreenPower", "HighGreenPower Porto"), ("HighGreenPower", "Hotel A"), ("HighGreenPower", "Hotel B"), (s.NAMELESS, "PVZ-00012")])
         made = s.written("PT", rows, {"retrievedAt": "x", "attribution": "y"}, prices)
         self.assertEqual(json.loads(gzip.decompress(made[s.PRICES("PT")])), prices)
         self.assertEqual([s.operator({"operator": o}, "PT") for o in ("Galp | Mobiletric", "Galpgeste", "Powerdot, S.A", "Atlante Infra Portugal, S.A", "Modelo Continente Hipermercados, S.A.", "Prio.E Mobility Solutions, Lda", "Loulé Concelho Global, EM", "REMO")],

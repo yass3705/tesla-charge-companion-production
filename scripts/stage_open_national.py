@@ -44,6 +44,27 @@ def operator(place, country="LU"):
     return place["operator"]
 
 
+def shown(country, places):
+    """{place: (operator, name)} for the page. In Portugal a place can be without operator, or named by its code alone: the three
+    letters of the operator in the codes of its points settle the first, the operator and the town replace the second."""
+    first = lambda place: operator(place, country)
+    if country != "PT":
+        return {id(p): (first(p), p["name"]) for p in places}
+    letters = lambda place: next((m[1] for p in place["points"] if (m := re.match(r"PT\*?([A-Z0-9]{3})\*?E", p.get("code") or ""))), None)
+    names = defaultdict(Counter)
+    for place in places:
+        if place["operator"].strip():
+            names[letters(place)][first(place)] += 1
+    names.pop(None, None)
+    out = {}
+    for place in places:
+        known = names.get(letters(place))
+        who = known.most_common(1)[0][0] if known else first(place)
+        coded = place["name"] in ("", place["id"]) or re.fullmatch(r"[A-Z0-9]+([-_ ]?[A-Z]*\d+)+", place["name"])
+        out[id(place)] = who, f"{who} {place['city']}".strip() if coded and who != NAMELESS else place["name"]
+    return out
+
+
 def where(place):
     town = f"{place['postcode'].removeprefix('L-').strip()} {place['city']}".strip()
     return place["address"] if town and town in place["address"] else ", ".join(x for x in (place["address"], town) if x)
@@ -52,8 +73,9 @@ def where(place):
 def compiled(country, doc):
     """(rows of the site, what is held, prices written for a point). Same input, same rows."""
     rows, held, used, prices, at = [], Counter(), {}, {}, doc["retrievedAt"]
+    called = shown(country, doc["places"])
     for place in sorted(doc["places"], key=lambda p: (p["part"], p["id"])):
-        name = operator(place, country)
+        name, title = called[id(place)]
         if name.upper().startswith("TESLA"):  # Superchargers have their own source.
             held["Tesla places"] += 1
             continue
@@ -76,7 +98,7 @@ def compiled(country, doc):
         if not plugs:
             held["places without a point left"] += 1
             continue
-        rows.append([place["id"], place["name"] or name, where(place), round(place["lat"], 6), round(place["lon"], 6), name, len(plugs), place["hours"] or [], plugs, at, "unknown", name])
+        rows.append([place["id"], title or name, where(place), round(place["lat"], 6), round(place["lon"], 6), name, len(plugs), place["hours"] or [], plugs, at, "unknown", name])
     if len({r[0] for r in rows}) != len(rows):
         raise ValueError("two places with one identity")
     kept = {code for r in rows for code, *_ in r[8]}
@@ -152,7 +174,7 @@ def evaluate(base, engine, assets, selection=None, read=newest, seen=points_of):
         gone |= {p for p in manifest["files"] if p.startswith(FOLDER(country))} - set(made)
         files.update(made)
         connect(registry, renewals, country, state)
-        report[country] = {"decision": "renewed", "artifactId": art["id"], "stations": len(rows), "points": points, "withHours": sum(bool(r[7]) for r in rows), "held": held, "pricesWritten": len(prices), "nameless": [r[1] for r in rows if r[5] == NAMELESS][:12], "operators": dict(Counter(r[5] for r in rows).most_common(20))}
+        report[country] = {"decision": "renewed", "artifactId": art["id"], "stations": len(rows), "points": points, "withHours": sum(bool(r[7]) for r in rows), "held": held, "pricesWritten": len(prices), "nameless": sum(r[5] == NAMELESS for r in rows), "operators": dict(Counter(r[5] for r in rows).most_common(20))}
     if not files:
         return {"decision": "unchanged", "publication": False, "countries": report}
     files.update({REGISTRY: encode(registry), RENEWALS: encode(renewals)})
