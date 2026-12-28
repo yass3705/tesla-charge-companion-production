@@ -2744,7 +2744,8 @@ return {buildIndex,keyFor,TAG};
     for(const found of points.values()){
       if(new Set(found.map(p=>p.owner)).size<2)continue;
       // The record that knows the power describes the point, then the latest one.
-      found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||(a.id<b.id?1:-1));
+      found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||
+        Number(/^FR(?:ALLEGO|GSPP)$/u.test(a.owner))-Number(/^FR(?:ALLEGO|GSPP)$/u.test(b.owner))||(a.id<b.id?1:-1));
       const host=found[0];
       for(const twin of found.slice(1)){
         if(!near(host,twin)||held(host.station)!==held(twin.station))continue;
