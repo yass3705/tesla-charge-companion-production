@@ -168,6 +168,11 @@ test('a station without a road route gets an estimated one, energy included', ()
   assert.match(renderStationCard({ station: missing, zoneIds: [missing.id], variants: [], powerGroups: [], pointCount: 1, evaluation: null, bestChoice: null, distanceKm: 7.4, distanceEstimated: 'road' }, 0, {}), /7,4 km \(distance estimée\)/u);
 });
 
+test('a register key after a slash is not a name', () => {
+  assert.equal(stationDisplayName(st('Freshmile France/58cab98e76bd3', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Freshmile · 12 Rue du Lac 74000 Annecy');
+  assert.equal(stationDisplayName(st('Parking P1/P2', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Parking P1/P2');
+});
+
 test('price and distance announce the single value they sort on', () => {
   const options = [['distance', '70% distance / 30% prix'], ['price', '30% distance / 70% prix'], ['balanced', '50/50']].map(([value, textContent]) => ({ value, textContent }));
   options.push = Array.prototype.push;
