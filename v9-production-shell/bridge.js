@@ -2714,7 +2714,9 @@ return {buildIndex,keyFor,TAG};
   const SITE_TAG='SITE|';
   // Operators change: the French register then keeps a charging point twice, under the former operator's code and the new one's.
   // The terminal number after the operator's prefix is the same. One plug is one point, with the prices published under either code.
-  const TWIN_METRES=100;
+  // Some numbers start with the town's code and are used again by another network of the same town: beyond 100 m, only the
+  // successions known from the register count, whose former records are sometimes placed a few hundred metres off.
+  const TWIN_METRES=100,SUCCESSION_METRES=2500,SUCCESSIONS=[/^(?:FRALLEGO|FREVCE)$/u,/^(?:FRGSPPE?|FR5GSE)$/u,/^(?:FRLMSE|FRSRGE|FRZEEE)$/u];
   function terminalCode(id){
     // Allego and Greenspot also used prefixes of their own.
     const code=/^(FRALLEGO|FRGSPPE?(?=\d)|[A-Z]{2}[A-Z0-9]{3}E)([A-Z0-9]+)$/u.exec(id);
@@ -2733,7 +2735,10 @@ return {buildIndex,keyFor,TAG};
         else list.push({id,...code,station,power,day:text(station.updatedAt||station.status?.updatedAt).slice(0,10)});
       }
     }
-    const near=(a,b)=>Math.hypot((a.latitude-b.latitude)*111320,(a.longitude-b.longitude)*111320*Math.cos(a.latitude*Math.PI/180))<=TWIN_METRES;
+    const near=(p,q)=>{
+      const a=p.station,b=q.station,metres=Math.hypot((a.latitude-b.latitude)*111320,(a.longitude-b.longitude)*111320*Math.cos(a.latitude*Math.PI/180));
+      return metres<=TWIN_METRES||metres<=SUCCESSION_METRES&&SUCCESSIONS.some(names=>names.test(p.owner)&&names.test(q.owner));
+    };
     const held=station=>{const code=siteAccess(station);return['restricted','reviewed','industrial','check'].includes(code)?code:'';};
     const parent=new Map(),root=s=>{while(parent.get(s)&&parent.get(s)!==s)s=parent.get(s);return s;},touched=new Set();
     for(const found of points.values()){
@@ -2742,7 +2747,7 @@ return {buildIndex,keyFor,TAG};
       found.sort((a,b)=>Number(b.power>0)-Number(a.power>0)||(a.day<b.day?1:a.day>b.day?-1:0)||(a.id<b.id?1:-1));
       const host=found[0];
       for(const twin of found.slice(1)){
-        if(twin.station===host.station||!near(host.station,twin.station)||held(host.station)!==held(twin.station))continue;
+        if(twin.station===host.station||!near(host,twin)||held(host.station)!==held(twin.station))continue;
         const a=root(host.station),b=root(twin.station);
         if(!parent.has(a))parent.set(a,a);
         if(a!==b)parent.set(b,a);

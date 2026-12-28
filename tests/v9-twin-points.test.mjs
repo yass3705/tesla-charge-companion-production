@@ -40,11 +40,19 @@ test('nothing is merged without proof', () => {
   const sameOwner = [station('a', 'A', '2026-01-01', ['FRAAAE1234567']), station('b', 'A', '2026-01-02', ['FRAAAE1234567'])];
   const closed = [station('a', 'A', '2026-01-01', ['FRAAAE1234567'], { access: { siteAccess: 'restricted' } }), station('b', 'B', '2026-01-02', ['FRBBBE1234567'])];
   const abroad = [station('a', 'A', '2026-01-01', ['DEAAAE1234567'], { countryCode: 'DE' }), station('b', 'B', '2026-01-02', ['DEBBBE1234567'], { countryCode: 'DE' })];
-  for (const list of [far, short, sameOwner, closed, abroad]) {
+  // Two networks of one town number their terminals from the town's code.
+  const town = [station('a', 'A', '2026-01-01', ['FRP01E9550000191']), station('b', 'B', '2026-01-01', ['FRPKGE9550000191'], { latitude: 49.753 })];
+  for (const list of [far, town, short, sameOwner, closed, abroad]) {
     const before = JSON.stringify(list);
     mergeTwinPoints(list);
     assert.equal(JSON.stringify(list), before);
   }
+});
+
+test('a known succession reaches a record placed a few hundred metres off', () => {
+  const list = [station('old', 'ALLEGO', '2026-03-05', ['FRALLEGO9004472']), station('now', 'ALLEGO', '2026-12-27', ['FREVCE9004472'], { latitude: 49.753 })];
+  mergeTwinPoints(list);
+  assert.deepEqual(list.map(s => s.id), ['now']);
 });
 
 test('three codes for one plug, and a point listed under two kinds of current', () => {
