@@ -78,6 +78,21 @@ class Abroad(unittest.TestCase):
         self.assertEqual([r.get("connectedTimeFreeMinutes") for r in rule["IONITY"]["rules"]], [None, 60, None])
         self.assertEqual([o["monthlyFeeEur"] for o in doc["subscriptionOffers"]], [9.99])
 
+    def test_luxembourg_by_network_and_by_day(self):
+        chargy = lambda *p: grid(("AC", 0, 50, {"direct": {"kwh": p[0]}, "app": {"kwh": p[1]}}), ("DC", 50, 1000, {"direct": {"kwh": p[2]}, "app": {"kwh": p[3]}}))
+        tariffs = {"chargy_lu": {**chargy(.568, .528, .62, .6185), "from": "2026-10-01", "next": {"from": "2027-01-01", **chargy(.59, .564, .6, .596)}},
+                   "lidl_lu": grid(("AC", 0, 44, {"direct": {"kwh": .5}, "app": {"kwh": .45}})), "q8_lu": grid(("DC", 20, 1000, {"direct": {"kwh": .68}})), "aral_lu": grid(("DC", 20, 1000, {"app": {"kwh": .65}}))}
+        cards = {k: {"url": f"https://example.org/{k}", "fetchedAt": "2026-12-28T14:00:00Z", "tariff": t} for k, t in tariffs.items()}
+        rows = [[n, n, "a", 49.6, 6.1, who, 1, [], [[code, "l", kind, kw, 1, [], [code]]]] for n, (who, code, kind, kw) in enumerate((
+            ("Chargy", "CP1-1", "AC", 22), ("Chargy OK", "CP2-1", "AC", 22), ("SuperChargy", "CP3-1", "DC", 400), ("Lidl", "LU*LDL*E1", "AC", 22), ("Q8 electric", "LU*Q8E*E1", "DC", 400), ("Aral pulse", "LU*BPE*E1", "DC", 300), ("SWIO", "LU*SWO*E1", "AC", 22)))]
+        on = lambda day: abroad.build("LU", cards, {abroad.COUNTRIES["LU"][1]: rows}.__getitem__, frozenset(), day)
+        doc, done, held, proofs = on("2026-12-31")
+        same = {("Lidl direct", ("LU*LDL*E1",)): .5, ("Lidl Plus (application)", ("LU*LDL*E1",)): .45, ("Q8 electric direct", ("LU*Q8E*E1",)): .68, ("Aral pulse (application)", ("LU*BPE*E1",)): .65}
+        # The page gives no price without an account for the partners' stations.
+        self.assertEqual(short(doc), {**same, ("Chargy direct", ("CP1-1",)): .568, ("enodrive (application)", ("CP1-1", "CP2-1")): .528, ("Chargy direct", ("CP3-1",)): .62, ("enodrive (application)", ("CP3-1",)): .6185})
+        self.assertEqual((done, held, {o["metadata"]["timeZone"] for o in doc["directOffers"]}), ({"chargy_lu": 3, "lidl_lu": 1, "q8_lu": 1, "aral_lu": 1}, {}, {"Europe/Luxembourg"}))
+        self.assertEqual(short(on("2027-01-01")[0]), {**same, ("Chargy direct", ("CP1-1",)): .59, ("enodrive (application)", ("CP1-1", "CP2-1")): .564, ("Chargy direct", ("CP3-1",)): .6, ("enodrive (application)", ("CP3-1",)): .596})
+
     def test_minutes_of_the_belgian_register(self):
         def said(operator, *prices):
             raw = [{"priceGroupIndex": i, "priceType": p["priceType"], "value": p["value"], **({"timeBasedApplicability": {"fromMinute": at}} if at is not None else {})} for i, (p, at) in enumerate(

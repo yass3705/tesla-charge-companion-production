@@ -36,7 +36,7 @@ def reading(raw, art):
         if not usable(manifest):
             raise ValueError(f"reading not complete: {manifest.get('coverage')}")
         places = {}
-        for country in COUNTRIES:
+        for country in [c for c in COUNTRIES if c + ".ndjson.gz" in manifest["files"]]:  # A country just added is not in older readings.
             body = z.read(country + ".ndjson.gz")
             if sha(body) != manifest["files"][country + ".ndjson.gz"]:
                 raise ValueError("place file differs: " + country)
@@ -150,7 +150,7 @@ def compiled(country, places, points, stamp, lines=None):
 def evaluate(base, engine, assets, selection=None):
     art, source, places = newest(selection and selection["artifactId"])
     receipt = {"source": SOURCE, "sourceRetrievedAt": source["generatedAt"], "runId": art["workflow_run"]["id"], "artifactId": art["id"]}
-    report = publish(LANE, base, engine, assets, {c: (art["id"], receipt) for c in COUNTRIES}, lambda country, points, lines: compiled(country, places[country], points, source["generatedAt"], lines), france.engine_check)
+    report = publish(LANE, base, engine, assets, {c: (art["id"], receipt) for c in places}, lambda country, points, lines: compiled(country, places[country], points, source["generatedAt"], lines), france.engine_check)
     return {**report, "artifactId": art["id"]}
 
 
