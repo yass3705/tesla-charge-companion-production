@@ -55,6 +55,16 @@ const swiss={...direct,currency:'CHF',targetCurrency:'CHF',total:5.25,result:{to
 const chMarkup=ui.renderTariffs({best:swiss,alternatives:[],incomplete:[]},ch,{CHF:1.05});
 assert.match(chMarkup,/5,25 CHF/);
 assert.match(chMarkup,/≈ 5,00 €/);
+// Found from Geneva, a French charger is still paid in euros; found from Annemasse, a Swiss one in francs.
+const fromGeneva={...direct,targetCurrency:'CHF',total:4.65,result:{totalEur:5,complete:true}};
+const frMarkup=ui.renderTariffs({best:fromGeneva,alternatives:[],incomplete:[]},s,{EUR:1,CHF:.93});
+assert.match(frMarkup,/5,00 €/);
+assert.doesNotMatch(frMarkup,/CHF/);
+const fromFrance={...swiss,targetCurrency:'EUR',total:5,result:{totalEur:4.65,complete:true}};
+const chFound=ui.renderTariffs({best:fromFrance,alternatives:[],incomplete:[]},ch,{EUR:1,CHF:.93});
+assert.match(chFound,/4,65 CHF[^<]*≈ 5,00 €/u);
+assert.match(ui.renderTariffs({best:{...swiss,targetCurrency:'GBP',total:4.25},alternatives:[],incomplete:[]},ch,{EUR:1,CHF:.93,GBP:.85}),/4,65 CHF/,'two foreign currencies pass through the euro');
+assert.match(ui.renderTariffs({best:fromFrance,alternatives:[],incomplete:[]},ch,{EUR:1}),/5,00 €/,'without a verified rate, the amount and its currency stay as calculated');
 const evidencedFx=ui.verifiedExchangeRates({base:'EUR',date:'2026-10-11',checkedAt:'2026-10-11T10:17:12Z',source:'dated exchange provider',rates:{EUR:1,CHF:.93,GBP:.85}});
 assert.equal(evidencedFx.CHF,.93);
 const unverifiedFx=ui.verifiedExchangeRates({rates:{EUR:1,CHF:.945922}});

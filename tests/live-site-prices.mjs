@@ -10,7 +10,11 @@ const cities=[['DE','Stuttgart',48.7758,9.1829,5],['DE','Berlin',52.52,13.405,5]
   ['BE','Bruxelles',50.8467,4.3525,3],['NL','Utrecht',52.0907,5.1214,3],['IT','Milan',45.4642,9.19,3],['ES','Madrid',40.4168,-3.7038,3],['GB','Londres',51.5074,-.1278,3],['LU','Luxembourg',49.6117,6.1319,3],['PT','Lisbonne',38.7369,-9.1427,3]];
 // Countries where the Electra application gives its own prices.
 const electraIn=new Set(['BE','CH','DE','ES','FR','IT','NL']);
-const current=async()=>(await(await fetch(raw+'v9-public-data/current.json',{cache:'no-store'})).json()).revision;
+const current=async(tries=4)=>{
+  // GitHub sometimes answers with an error page: ask again before judging the site.
+  try{const r=await fetch(raw+'v9-public-data/current.json',{cache:'no-store'});if(!r.ok)throw new Error('current.json '+r.status);return(await r.json()).revision;}
+  catch(error){if(tries<=1)throw error;await new Promise(done=>setTimeout(done,5000));return current(tries-1);}
+};
 const allowed=new Set([await current()]);
 // Countries where Electroverse gives prices: France, and each other country once its first reading is finished.
 const electroverseIn=new Set(['FR']);
@@ -98,6 +102,30 @@ try{
     },[lat,lon]);
     console.log(JSON.stringify({place,...plugs}));
     if(joined&&(!plugs.joined||plugs.still.length))failed.push(place+': one plug under two codes');
+  }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
+  // Around a border, each station shows the money it is paid in: euros in France, francs in Switzerland with their worth in euros.
+  const moneyKnown=proposed||(await(await fetch(url+'bridge.js',{cache:'no-store'})).text()).includes('inStationCurrency');
+  for(const [place,lat,lon,country] of [['Genève',46.2044,6.1432,'CH'],['Annemasse',46.1934,6.2342,'FR'],['Tarifa',36.0143,-5.6044,'ES']])try{
+    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance',country==='ES'?'60':'20']])await page.locator(field).fill(value,{timeout:10_000});
+    const money=await page.evaluate(async([lat,lon,country])=>{
+      sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
+      const area=await window.compare(),lands=new Map((area?.stations||[]).map(s=>[String(s.id),s.countryCode]));
+      for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
+      const seen={};
+      for(const card of document.querySelectorAll('#results .v9-result-card')){
+        const land=lands.get(card.dataset.v9StationId),best=card.querySelector('.v9-best-amount')?.textContent;if(!land||!best)continue;
+        const each=seen[land]||={cards:0,francs:0,example:best+' | '+card.querySelector('b')?.textContent+' | '+(card.querySelector('.v9-station-cost b')?.textContent||'')+' | '+([...card.querySelectorAll('.v9-station-facts .small')].map(x=>x.textContent).find(t=>/ km/u.test(t))||'')};
+        each.cards++;if([best,...[...card.querySelectorAll('.v9-power-lane')].map(l=>l.textContent)].some(t=>(land==='MA'?/MAD/u:/CHF/u).test(t)))each.francs++;
+      }
+      const pins=[...document.querySelectorAll('.v9-map-marker')].map(p=>p.textContent.trim());
+      // The search button never slides over the page header.
+      const header=document.querySelector('header'),run=document.querySelector('#compare .v9-run');let covered=null;
+      if(header&&run){run.scrollIntoView({block:'start',behavior:'instant'});const box=header.getBoundingClientRect();covered=run.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));}
+      return{covered,seen,euroPins:pins.filter(t=>/€/u.test(t)).length,francPins:pins.filter(t=>/CHF/u.test(t)).length};
+    },[lat,lon,country]);
+    console.log(JSON.stringify({place,...money}));
+    const [home,abroad]=country==='ES'?['ES','MA']:['FR','CH'],own=money.seen[home],other=money.seen[abroad];
+    if(moneyKnown&&(money.covered||!own?.cards||!other?.cards||own.francs||other.francs!==other.cards))failed.push(place+': a price shown in the money of the neighbouring country');
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Each E.Leclerc store sets its own prices, and other networks declare theirs point by point: their plugs show them.
   for(const [place,lat,lon,provider] of [['E.Leclerc Harly',49.84268,3.32358,'E.Leclerc'],['Saint-Aubin-de-Médoc',44.90715,-.74448,'ENGIE Vianeo'],['Brebières',50.33924,3.01526,'R3'],

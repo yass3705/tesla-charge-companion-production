@@ -154,6 +154,11 @@ test('a station without a road route gets an estimated one, energy included', ()
   assert.equal(all[routed[0].id], routes[routed[0].id], 'a real route is never replaced');
   assert.equal(all[nowhere.id], undefined);
   assert.equal(routes[missing.id], undefined, 'the search result itself is not modified');
+  // Tarifa to Tangier: the road service answered 15.4 km, to the nearest Spanish road.
+  const tarifa = { lat: 36.0143, lon: -5.6044 }, tangier = { ...st('T', 'N1', 35.666173, -5.964525, 'Tesla'), countryCode: 'MA' };
+  const sea = estimatedRoutes([tangier], { [tangier.id]: { distanceKm: 15.4, driveMinutes: 20, approachEnergyKwh: 2.3 } }, tarifa, session);
+  assert.ok(Math.abs(sea[tangier.id].distanceKm - 50.5) < 1 && sea[tangier.id].driveMinutes === null && sea[tangier.id].approachEnergyKwh > 7);
+  assert.equal(rowsFromArea({ stations: [tangier], routes: { byStationId: sea } }, tarifa)[0].distanceEstimated, true, 'shown as a straight line');
   const alone = estimatedRoutes([missing], {}, origin, session)[missing.id];
   assert.ok(alone.distanceKm > 7.4 && alone.distanceKm < 7.8 && alone.driveMinutes === null, 'road service down: usual ratio, no invented time');
   const shared = sharedSiteRoutes([routed[0], missing], all, () => 'same');
@@ -161,6 +166,12 @@ test('a station without a road route gets an estimated one, energy included', ()
   const rows = rowsFromArea({ stations: [routed[0], missing], routes: { byStationId: all } }, origin);
   assert.deepEqual(rows.map(x => x.distanceEstimated), [false, 'road']);
   assert.match(renderStationCard({ station: missing, zoneIds: [missing.id], variants: [], powerGroups: [], pointCount: 1, evaluation: null, bestChoice: null, distanceKm: 7.4, distanceEstimated: 'road' }, 0, {}), /7,4 km \(distance estimée\)/u);
+});
+
+test('a register key after a slash is not a name', () => {
+  assert.equal(stationDisplayName(st('Freshmile France/58cab98e76bd3', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Freshmile · 12 Rue du Lac 74000 Annecy');
+  assert.equal(stationDisplayName(st('Freshmile France/KXIPG0APTF', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Freshmile · 12 Rue du Lac 74000 Annecy');
+  assert.equal(stationDisplayName(st('Parking P1/P2', '12 Rue du Lac 74000 Annecy', 45.9, 6.1, 'Freshmile')), 'Parking P1/P2');
 });
 
 test('price and distance announce the single value they sort on', () => {
@@ -200,13 +211,16 @@ test('each power of the card gives its own battery level', () => {
 test('the card puts the amount first, marks the best tariff and never cuts a tariff name', () => {
   const station = { ...st('Freilager Zürich', 'Freilagerstrasse 57 8047 Zürich', 47.379337, 8.48909, 'swisscharge.ch AG'), countryCode: 'CH',
     evses: [{ id: 'E1', pdcIds: ['P1'], connectors: [{ kind: 'AC', powerKw: 7.4 }] }] };
-  const offer = (offerId, provider, kind, total) => ({ offerId, provider, kind, total, currency: 'CHF', targetCurrency: 'CHF', comparable: true, result: { complete: true, totalEur: total } });
+  const offer = (offerId, provider, kind, total) => ({ offerId, provider, kind, total, currency: 'CHF', targetCurrency: 'CHF', comparable: true, costPerRecoveredKm: total / 300, result: { complete: true, totalEur: total } });
   const offers = [offer('own', 'swisscharge', 'direct', 19.6), offer('electra-1', 'Electra', 'roaming', 30.62)];
   const [card] = stationCards([{ station: { ...station, offers: offers.map(o => ({ id: o.offerId, pricing: { type: 'simple', pricePerKwh: 0.4 } })) },
     powerLine: { kind: 'AC', powerKw: 7.4, count: 1 }, displayPowerKw: 7.4, distanceKm: 5.4, evaluation: { best: offers[0], alternatives: offers.slice(1), incomplete: [] } }]);
   const html = renderStationCard(card, 0, { displayFxRates: { CHF: 0.925 } });
   assert.match(html, /v9-best-amount"><span class="v9-amount">19,60 CHF<\/span> <span class="v9-amount-note">≈ 21,19 €</u);
   assert.match(html, /7,4 kW AC/u);
+  const abroad = renderStationCard({ ...card, station: { ...card.station, countryCode: 'FR' }, bestChoice: { ...card.bestChoice, station: { ...card.bestChoice.station, countryCode: 'FR' } } }, 0, { displayFxRates: { CHF: 0.925 } });
+  assert.match(abroad, /v9-best-amount">(?:<span class="v9-amount">)?21,19 €/u, 'the same amount at a French charger is shown in euros');
+  assert.match(html, /CHF\/km/u); assert.match(abroad, /€\/km/u);
   assert.deepEqual([...html.matchAll(/class="v9-power-lane([^"]*)"[^>]*><b>(\w+)/gu)].map(m => [m[2], m[1].trim()]),
     [['Direct', 'v9-lane-best'], ['Electra', ''], ['Electroverse', 'v9-lane-none']]);
   const style = { textContent: '' };

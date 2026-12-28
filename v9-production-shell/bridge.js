@@ -134,6 +134,7 @@
       .some(id=>id!=null&&cleanStationLabel(id).toLowerCase()===label.toLowerCase()))return true;
     if(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(label)||/^\d+$/u.test(label))return true;
     if(/^[A-Z]{2}[:*][A-Z0-9*:_-]{4,}$/iu.test(label)||/^[A-Z]{2}[*:][A-Z0-9]{3}\/\d{6,}$/iu.test(label))return true;
+    if(/\/(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(label))return true;  // « Freshmile France/58cab98e76bd3 »: a register key, not a place.
     return /^[A-Z0-9_-]{8,}$/iu.test(label)&&/[a-z]/iu.test(label)&&/\d/u.test(label);
   }
   // Places the general public cannot use, read from the station's own name and
@@ -856,7 +857,7 @@ return {buildIndex,keyFor,TAG};
     const rad=Math.PI/180,dLat=(lat2-lat1)*rad,dLon=(lon2-lon1)*rad,a=Math.sin(dLat/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLon/2)**2;
     return 12742*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)));
   }
-  function rowsFromArea(area,origin=area?.query?.origin){return(area.rankedStations||area.stations||[]).map(st=>{const evaluation=area.sessionEvaluations?.[st.id],best=pricedBest(evaluation),score=area.stationScores?.[st.id],route=area.routes?.byStationId?.[st.id],routedDistance=num(score?.distanceKm??route?.distanceKm);return{station:st,evaluation,score,route,total:num(best?.total),costPerKm:num(best?.costPerRecoveredKm),recoveredKm:num(evaluation?.recoveredKm??best?.result?.recoveredKm),distanceKm:routedDistance??straightLineDistanceKm(origin,st),distanceEstimated:routedDistance==null||(route?.estimated===true?'road':false)};});}
+  function rowsFromArea(area,origin=area?.query?.origin){return(area.rankedStations||area.stations||[]).map(st=>{const evaluation=area.sessionEvaluations?.[st.id],best=pricedBest(evaluation),score=area.stationScores?.[st.id],route=area.routes?.byStationId?.[st.id],routedDistance=num(score?.distanceKm??route?.distanceKm);return{station:st,evaluation,score,route,total:num(best?.total),costPerKm:num(best?.costPerRecoveredKm),recoveredKm:num(evaluation?.recoveredKm??best?.result?.recoveredKm),distanceKm:routedDistance??straightLineDistanceKm(origin,st),distanceEstimated:routedDistance==null||route?.estimated==='straight'||(route?.estimated===true?'road':false)};});}
   function maxPower(st){let max=0;for(const evse of st?.evses||[])for(const c of evse?.connectors||[])max=Math.max(max,num(c?.powerKw)||0);return max;}
   function connectorKind(c={}){const raw=text(c.kind||c.currentType||c.powerType||c.plugName||c.plugType).toUpperCase();if(raw.includes('DC')||raw.includes('CCS')||raw.includes('CHADEMO'))return'DC';if(raw.includes('AC')||raw.includes('TYPE2')||raw.includes('TYPE 2'))return'AC';const power=num(c.powerKw);return power!=null&&power>22?'DC':'AC';}
   // The French register gives one power for a point with two plugs. A point that also has a direct current plug keeps that plug only.
@@ -1370,9 +1371,12 @@ return {buildIndex,keyFor,TAG};
     const inEuro=item=>{const total=num(item?.total);if(total==null)return null;const code=text(item.targetCurrency||'EUR').toUpperCase(),rate=num(area?.displayFxRates?.[code]);return code!=='EUR'&&rate>0?total/rate:total;};
     const places=points.map(row=>{const best=pricedBest(row.evaluation);return{...mapWorld(row.station.latitude,row.station.longitude),best,value:inEuro(best),
       raw:row.station?.hasRawOffer===true||(row.station?.unparsedOffers||[]).some(offer=>offer.calculationStatus==='not_evaluated')};});
-    const amountOf=index=>places[index].best?formatCurrencyAmount(places[index].best.total,places[index].best.targetCurrency||currencyForCountry(points[index].station?.countryCode)):null;
+    const bestShown=index=>inStationCurrency(places[index].best,points[index].station,area?.displayFxRates);
+    const amountOf=index=>places[index].best?formatCurrencyAmount(bestShown(index).total,bestShown(index).targetCurrency):null;
     const lat=num(area?.query?.origin?.lat??area?.query?.origin?.latitude),lon=num(area?.query?.origin?.lon??area?.query?.origin?.lng??area?.query?.origin?.longitude);
     const origin=lat!=null&&lon!=null?mapWorld(lat,lon):null,radiusKm=num(area?.query?.radiusKm);
+    // Every total of one search shares one currency; the zones are shown in euros.
+    const zoneRate=num(area?.displayFxRates?.[text(places.find(place=>place.best)?.best.targetCurrency).toUpperCase()])||1;
     const zones=engine.summarizeZones(currentPoints,{precision:1}).filter(zone=>num(zone.bestPricePerKm)!=null).slice(0,12);
     const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>',grow='M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',shrink='M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5';
     host.innerHTML='<div class="v9-map-head"><div class="v9-map-modes" role="group" aria-label="Mode d’affichage"><button type="button" class="v9-view-list">Liste</button><button type="button" class="v9-view-map">Carte</button></div><button type="button" class="v9-map-filters" hidden>Modifier la recherche</button></div>'+
@@ -1382,7 +1386,7 @@ return {buildIndex,keyFor,TAG};
       '<a class="v9-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><div id="v9MapSelected" role="dialog" aria-label="Station sélectionnée"></div></div>'+
       '<div class="small v9-map-touch-help">Pince pour zoomer. Un appui à deux doigts dézoome, deux appuis rapides zooment.</div></div>'+
       '<div id="v9MapZoneSummary" style="display:none"><div class="small v9-map-note">Prix total de la session au meilleur tarif disponible'+(area?.preproductionCandidate?' ; en gris, sans prix simulé':'')+'. Le moins cher à l’écran est en orange.</div>'+
-      (zones.length?'<details class="v9-map-note"><summary>Meilleur prix au km par zone</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">'+zones.map(z=>'<div style="padding:8px;border-radius:8px;background:#1a222b"><b>'+engine.formatPricePerKm(z.bestPricePerKm)+'</b><div class="small">'+esc(z.bestStation?stationDisplayName(z.bestStation):'Zone')+' · '+z.pricedStationCount+'/'+z.stationCount+' tarifée(s)</div></div>').join('')+'</div></details>':'')+'</div>';
+      (zones.length?'<details class="v9-map-note"><summary>Meilleur prix au km par zone</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">'+zones.map(z=>'<div style="padding:8px;border-radius:8px;background:#1a222b"><b>'+engine.formatPricePerKm(z.bestPricePerKm/zoneRate)+'</b><div class="small">'+esc(z.bestStation?stationDisplayName(z.bestStation):'Zone')+' · '+z.pricedStationCount+'/'+z.stationCount+' tarifée(s)</div></div>').join('')+'</div></details>':'')+'</div>';
     const results=d.getElementById('results');if(results&&host.parentNode!==results.parentNode)results.parentNode.insertBefore(host,results);
     const find=selector=>host.querySelector(selector),frame=find('.v9-map-frame'),canvas=find('.v9-real-map'),markers=find('.v9-map-markers'),sheet=find('#v9MapSelected'),ring=find('.v9-map-ring'),home=find('.v9-map-origin'),warning=find('.v9-map-tile-warning'),expand=find('.v9-map-expand');
     const viewKey=JSON.stringify({origin:area?.query?.origin,radiusKm:area?.query?.radiusKm,filters:area?.query?.filters}),saved=host._v9MapView?.key===viewKey?host._v9MapView:null;
@@ -1441,8 +1445,8 @@ return {buildIndex,keyFor,TAG};
         }
         showSheet(sheetHead(name)+'<div class="small">'+(st.hasRawOffer?'Tarif incalculable':'Prix non disponible')+' pour cette station.</div><div class="v9-map-actions">'+route+'</div>');choose();reveal(index);return;
       }
-      const price=num(row.costPerKm),power=row.bestChoice?.row?.powerLine||row.powerLine;
-      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(row.evaluation?.best?.targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+openingHtml({station:st,bestChoice:row.bestChoice},area?.arrival)+
+      const price=num(row.costPerKm)==null?null:num(inStationCurrency({...places[index].best,costPerRecoveredKm:num(row.costPerKm)},st,area?.displayFxRates).costPerRecoveredKm),power=row.bestChoice?.row?.powerLine||row.powerLine;
+      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(bestShown(index).targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+openingHtml({station:st,bestChoice:row.bestChoice},area?.arrival)+
         '<div class="v9-map-actions"><button type="button" class="v9-map-open-row">Voir la fiche</button>'+route+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees,afterCharge(row.bestChoice?.row?.plan||row.plan,area?.arrival)));
       sheet.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       choose();reveal(index);
@@ -1499,7 +1503,20 @@ return {buildIndex,keyFor,TAG};
     return null;
   }
 
-  function displayAmount(item,fxRates={}){
+  // Totals are compared in the currency of the place searched, and shown in the currency of the charger's own country:
+  // a French charger found from Geneva is paid in euros, a Swiss one found from Annemasse in francs.
+  function inStationCurrency(item,station,fxRates={}){
+    if(!item||!text(station?.countryCode))return item;
+    const from=text(item.targetCurrency||'EUR').toUpperCase(),to=currencyForCountry(station.countryCode);
+    const worth=code=>code==='EUR'?1:num(fxRates?.[code]);
+    const rate=worth(to)/worth(from);
+    if(from===to||!(rate>0)||!Number.isFinite(rate))return item;
+    const convert=value=>num(value)==null?value:Math.round(Number(value)*rate*1e6)/1e6;
+    return{...item,targetCurrency:to,total:convert(item.total),costPerRecoveredKm:convert(item.costPerRecoveredKm),
+      congestion:item.congestion?{...item.congestion,feeAmount:convert(item.congestion.feeAmount),totalWithoutCongestion:convert(item.congestion.totalWithoutCongestion)}:item.congestion};
+  }
+  function displayAmount(source,fxRates={},station=null){
+    const item=inStationCurrency(source,station,fxRates);
     const local=text(item?.targetCurrency||'EUR').toUpperCase(),amount=num(item?.total);
     if(amount==null)return'Prix non disponible';
     const primary=formatCurrencyAmount(amount,local);
@@ -1549,7 +1566,7 @@ return {buildIndex,keyFor,TAG};
     const ordered=offers.every(pricedItem)&&new Set(offers.map(item=>text(item.currency))).size===1?[...offers].sort((a,b)=>Number(a.total)-Number(b.total)):[];
     return ordered.length>1?{low:ordered[0],high:ordered.at(-1)}:null;
   }
-  const spanLabel=(span,fxRates)=>displayAmount(span.low,fxRates)+' à '+displayAmount(span.high,fxRates);
+  const spanLabel=(span,fxRates,station)=>displayAmount(span.low,fxRates,station)+' à '+displayAmount(span.high,fxRates,station);
   function tariffLaneState(evaluation,station,category,laneOffers){
     const offers=laneOffers??evaluationLanes(evaluation).get(category)??[];
     if(!offers.length){
@@ -2005,19 +2022,19 @@ return {buildIndex,keyFor,TAG};
       const including=include??(congestionSelections.get(key)!==false);
       const total=hasCongestion&&!including?item.congestion.totalWithoutCongestion:item?.total;
       const displayItem=hasCongestion&&!including?{...item,total,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}:item;
-      const calculated=value=>'Prix calculé · '+displayAmount(value,fxRates);
+      const calculated=value=>'Prix calculé · '+displayAmount(value,fxRates,station);
       const localEvses=new Set((station?.evses||[]).map(e=>text(e.id))),localConnectors=new Set((station?.evses||[]).flatMap(e=>(e.connectors||[]).map(c=>text(c.id))));
       const rawPending=state.status==='priced'?(station?.unparsedOffers||[]).filter(raw=>raw.calculationStatus==='not_evaluated'&&text(raw.channel).toLowerCase()===category.id&&localEvses.has(text(raw.scope?.evseId))&&(!raw.scope?.connectorId||localConnectors.has(text(raw.scope.connectorId)))):[];
       const verifiedBase=scenarioForLane(state,station,category.id);
       const amount=state.status==='priced'?calculated(displayItem)
-        :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+withoutFee(verifiedBase.context):state.span?spanLabel(state.span,fxRates):'Tarif incalculable';
+        :state.status==='missing'?'Prix non disponible':verifiedBase?formatCurrencyAmount(chargeOnly(verifiedBase.context),verifiedBase.context.currency)+withoutFee(verifiedBase.context):state.span?spanLabel(state.span,fxRates,station):'Tarif incalculable';
       const stateExplanation=state.status==='missing'?'Aucune offre exploitable trouvée pour cette voie tarifaire et ce PDC.':
         state.span?'Plusieurs prix sont publiés ici, sans dire lequel s’applique à cette prise. Aucun n’entre dans le classement.':
         state.status!=='priced'&&!verifiedBase?'Offre identifiée, mais les conditions ne permettent pas un calcul fiable.':'';
       const congestionAttr=hasCongestion?' data-v9-congestion-key="'+esc(key)+'" data-v9-included-total="'+esc(item.total)+'" data-v9-excluded-total="'+esc(item.congestion.totalWithoutCongestion)+'" data-v9-included-amount="'+esc(calculated(item))+'" data-v9-excluded-amount="'+esc(calculated({...item,total:item.congestion.totalWithoutCongestion,result:{...item.result,totalEur:item.congestion.sourceCurrencyTotalWithout}}))+'"':'';
       const totalAttr=state.status==='priced'&&num(total)!=null?' data-v9-effective-total="'+esc(total)+'"':'';
       const names=[...new Set((state.otherWays?[item]:state.offers).map(offer=>text(offer.provider)).filter(Boolean))];
-      const otherWays=(state.otherWays||[]).map(other=>text(other.provider)+' : '+displayAmount(other,fxRates)).join(' · ');
+      const otherWays=(state.otherWays||[]).map(other=>text(other.provider)+' : '+displayAmount(other,fxRates,station)).join(' · ');
       const displayedOffer=item||(state.offers.length===1?state.offers[0]:null);
       const detail=displayedOffer&&station?.offers?.find(offer=>text(offer?.id||offer?.offerId)===text(displayedOffer.offerId));
       const rateLabels=detail?appliedTariffRateLabels(item,detail):[];
@@ -2079,8 +2096,8 @@ return {buildIndex,keyFor,TAG};
     const byCountry={FR:'IRVE',ES:'REVE',IT:'PUN',CH:'Base nationale CH',DE:'Base nationale DE',GB:'Open data UK',MA:'Base CPO Maroc',NL:'DOT-NL',BE:'NAP Belgique',LU:'Listes nationales LU',PT:'Registre national PT'};
     return byCountry[text(station?.countryCode).toUpperCase()]||'Source nationale';
   }
-  function renderCostPerKm(row){
-    const evaluation=row?.evaluation,best=pricedBest(evaluation),cost=num(best?.costPerRecoveredKm),km=num(evaluation?.recoveredKm??row?.recoveredKm);
+  function renderCostPerKm(row,fxRates={}){
+    const evaluation=row?.evaluation,best=inStationCurrency(pricedBest(evaluation),row?.station,fxRates),cost=num(best?.costPerRecoveredKm),km=num(evaluation?.recoveredKm??row?.recoveredKm);
     if(cost==null)return'<div class="small warn">Coût au km récupéré : non calculable</div>';
     return'<div class="small v9-station-cost"><b>'+cost.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+esc((best?.targetCurrency||'EUR').replace('EUR','€'))+'/km</b>'+(km!=null?' · '+km.toFixed(1).replace('.',',')+' km récupérés':'')+departureBatteryLabel(row?.bestChoice?.row?.plan||row?.plan)+'</div>';
   }
@@ -2943,7 +2960,7 @@ return {buildIndex,keyFor,TAG};
     const sites=physicalSiteGroups(stations,station=>keys.get(station.id)),best=new Map(),shared={...routes};
     const keyOf=id=>sites.get(text(id))?.key||keys.get(id);
     // A real route of the site always wins over an estimate.
-    const shorter=(a,b)=>Number(a.estimated===true)-Number(b.estimated===true)||num(a.distanceKm)-num(b.distanceKm)||(num(a.driveMinutes)??Infinity)-(num(b.driveMinutes)??Infinity);
+    const shorter=(a,b)=>Number(Boolean(a.estimated))-Number(Boolean(b.estimated))||num(a.distanceKm)-num(b.distanceKm)||(num(a.driveMinutes)??Infinity)-(num(b.driveMinutes)??Infinity);
     for(const {id} of stations||[]){
       const route=routes[id];if(num(route?.distanceKm)==null)continue;
       const key=keyOf(id),known=best.get(key);
@@ -2955,13 +2972,18 @@ return {buildIndex,keyFor,TAG};
   // Only 80 stations per search get a real road route. Without one, the energy
   // spent on the way counted as zero and the station looked cheaper than the
   // others. It takes the road/straight-line ratio of its nearest routed stations.
+  // A road can not be shorter than the straight line: the road service then stopped at the
+  // nearest road it can reach, on this side of the sea (Tarifa to Tangier: 15 km for 50).
+  // Such a station keeps the straight line, said as such, and no driving time.
   function estimatedRoutes(stations,routes,origin,session={}){
     const median=list=>{const v=list.filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v[(v.length-1)>>1]+v[v.length>>1])/2:null;};
     const consumption=num(session?.consumptionKwhPer100Km),known=[],missing=[],out={...(routes||{})};
     for(const station of stations||[]){
       const line=straightLineDistanceKm(origin,station),route=out[station.id],km=num(route?.distanceKm);
       if(line==null)continue;
-      if(km==null)missing.push([station,line]);
+      if(km!=null&&line-km>2&&km<line*.9)out[station.id]={distanceKm:line,driveMinutes:null,detourKm:null,detourMinutes:null,provider:'tcc-estimate',rawId:null,estimated:'straight',
+        approachEnergyKwh:consumption>0?line*consumption/100:null};
+      else if(km==null)missing.push([station,line]);
       else if(line>=.3&&km>0)known.push({station,ratio:Math.min(3,Math.max(1,km/line)),pace:num(route.driveMinutes)==null?null:num(route.driveMinutes)/km});
     }
     for(const [station,line] of missing){
@@ -3103,6 +3125,7 @@ return {buildIndex,keyFor,TAG};
     return offerAppliesToEvseGroup(source,tokens,connectors);
   }
   function powerLaneSummary(group,lane,fxRates,include,selectedSubscriptions=[]){
+    const station=group.variants[0]?.station;
     const states=group.variants.flatMap(row=>row.pdcEntries.map(pdc=>{
       const scoped={...row.station,evses:pdc.evses};
       const read=category=>{
@@ -3124,20 +3147,20 @@ return {buildIndex,keyFor,TAG};
       // Offer identities remain per PDC, but do not imply different scenario totals.
       const signatures=new Set(states.map(({item,subscribed})=>JSON.stringify([
         Boolean(subscribed),text(item.currency).toUpperCase(),text(item.targetCurrency||'EUR').toUpperCase(),
-        num(item.total),displayAmount(item,fxRates)
+        num(item.total),displayAmount(item,fxRates,station)
       ])));
       if(signatures.size===1){
         const fees=new Set(states.map(({item})=>item.congestion?.feeAmount));
         const fee=states[0].item.congestion?.feeAmount;
-        const note=fees.size===1&&fee>0?' · '+(include?'dont ':'hors ')+fee.toFixed(2).replace('.',',')+' '+(states[0].item.targetCurrency||'EUR')+' de congestion':'';
-        return 'Prix calculé · '+displayAmount(states[0].item,fxRates)+(states[0].subscribed?' · avec abonnement':'')+note;
+        const note=fees.size===1&&fee>0?' · '+(include?'dont ':'hors ')+formatCurrencyAmount(inStationCurrency(states[0].item,station,fxRates).congestion.feeAmount,inStationCurrency(states[0].item,station,fxRates).targetCurrency)+' de congestion':'';
+        return 'Prix calculé · '+displayAmount(states[0].item,fxRates,station)+(states[0].subscribed?' · avec abonnement':'')+note;
       }
     }
     if(states.every(state=>state.status==='ambiguous'||state.status==='unresolved')){
       // The charge itself has a price: only what the operator asks after it is unknown.
       const bases=states.map(state=>(state.offers||[]).map(offer=>offer.postChargeScenario)).flat();
       const known=bases.length&&bases.every(Boolean)?new Set(bases.map(base=>formatCurrencyAmount(chargeOnly(base),base.currency))):null;
-      const spans=states.map(state=>state.span),shown=new Set(spans.map(span=>span&&spanLabel(span,fxRates)));
+      const spans=states.map(state=>state.span),shown=new Set(spans.map(span=>span&&spanLabel(span,fxRates,station)));
       return known?.size===1?[...known][0]+withoutFee(bases[0]):known?'Total à confirmer':shown.size===1&&spans[0]?[...shown][0]+' · plusieurs prix publiés':'Tarif incalculable';
     }
     return'Tarifs selon PDC · voir détails';
@@ -3163,7 +3186,7 @@ return {buildIndex,keyFor,TAG};
   function spanOnlyLabel(rows,subs,fxRates){
     const spans=rows.flatMap(row=>(row.pdcEntries||[]).flatMap(pdc=>cardLanes(subs).map(lane=>tariffLaneState(row.evaluation,{...row.station,evses:pdc.evses},lane).span))).filter(Boolean);
     const [lowest]=spans.sort((a,b)=>Number(a.low.total)-Number(b.low.total));
-    return lowest?spanLabel(lowest,fxRates)+' · plusieurs prix publiés':null;
+    return lowest?spanLabel(lowest,fxRates,rows[0]?.station)+' · plusieurs prix publiés':null;
   }
   function renderStationCard(card,index,area,include=area?.includeCongestionFees!==false){
     const station=card.station,best=card.bestChoice,zoneIds=card.zoneIds||[],fx=area?.displayFxRates||{},subs=area?.selectedSubscriptions||[],catalogueDate=catalogueDateCaption(station);
@@ -3223,13 +3246,13 @@ return {buildIndex,keyFor,TAG};
       '<div class="small v9-site-access">'+esc(accessNotes[station.siteAccessMixed?'mixed':siteAccess(station)])+'</div>'+
       renderStationLinks(zoneIds.length>1&&best?.station?best.station:station)+'</div>'+
       '<div class="v9-station-best"><span><b>Meilleure option</b><br>'+esc(bestLabel)+'</span>'+
-      (best?'<span class="v9-best-amount">'+amountHtml(displayAmount({...best.item,total:best.total},fx))+'</span>':'')+'</div>'+powerHtml+
+      (best?'<span class="v9-best-amount">'+amountHtml(displayAmount({...best.item,total:best.total},fx,best.station||station))+'</span>':'')+'</div>'+powerHtml+
       '<div class="v9-station-facts">'+
       (best&&num(best.row.plan?.chargingMinutes)!=null?'<div class="small">Charge estimée : '+esc(formatMinutes(best.row.plan.chargingMinutes))+'</div>':'')+
       (area?.arrival?.stayMinutes?'<div class="small v9-plugged-time">Branché '+esc(formatMinutes(area.arrival.stayMinutes)+', de '+area.arrival.time+' à '+area.arrival.unplug)+
         (best?.item?.result?.complete===true&&afterCharge(best.row.plan,area.arrival)>=1&&nothingAfterCharge(feeBreakdown(best.item.result.components))?' · rien de plus à payer après la charge d’après ce tarif':'')+'</div>':'')+
       (Number.isFinite(card.distanceKm)?'<div class="small">'+card.distanceKm.toFixed(1).replace('.',',')+(card.distanceEstimated==='road'?' km (distance estimée)':card.distanceEstimated?' km à vol d’oiseau':' km')+'</div>':'')+
-      '</div>'+renderCostPerKm(card)+'</article>';
+      '</div>'+renderCostPerKm(card,fx)+'</article>';
   }
 
   function renderStationLinks(station){
@@ -4130,6 +4153,7 @@ return {buildIndex,keyFor,TAG};
     .v9-search .v9-filter-group input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none;text-align:center;line-height:46px}
     .v9-search .v9-congestion-choice{display:flex;align-items:center;gap:10px;min-height:44px;color:#eef1f5;font-size:15px;cursor:pointer}
     .v9-search-box{margin:0 0 16px;border-bottom:1px solid #2b323b;padding:0 0 4px}
+    header{z-index:30}
     #compare .v9-run{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:20;display:block;width:100%;min-height:54px;margin:20px 0 0;border:0;border-radius:14px;background:#f4a64a;color:#17120a;font-size:18px;font-weight:700;box-shadow:0 6px 20px #000a;cursor:pointer}
     #compare .v9-run[aria-busy=true]{background:#f4a64a linear-gradient(90deg,transparent,#fff7,transparent) 0 0/40% 100% no-repeat;animation:v9-run 1.1s ease-in-out infinite}
     #compare #routeButton.v9-run-again{display:block;width:100%;margin:8px 0 0;padding:12px;border:0;background:none;color:#8ec5ff;font-size:14px;font-weight:500}
