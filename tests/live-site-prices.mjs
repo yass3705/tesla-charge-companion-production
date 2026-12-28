@@ -9,7 +9,7 @@ const cities=[['DE','Stuttgart',48.7758,9.1829,5],['DE','Berlin',52.52,13.405,5]
   ['CH','Zurich',47.3769,8.5417,3],['FR','Lille',50.6292,3.0573,3],['FR','Montpellier',43.6108,3.8767,3],
   ['BE','Bruxelles',50.8467,4.3525,3],['NL','Utrecht',52.0907,5.1214,3],['IT','Milan',45.4642,9.19,3],['ES','Madrid',40.4168,-3.7038,3],['GB','Londres',51.5074,-.1278,3],['LU','Luxembourg',49.6117,6.1319,3]];
 // Countries where the Electra application gives its own prices.
-const electraIn=new Set(['BE','CH','DE','ES','FR','IT','LU','NL']);
+const electraIn=new Set(['BE','CH','DE','ES','FR','IT','NL']);
 const current=async()=>(await(await fetch(raw+'v9-public-data/current.json',{cache:'no-store'})).json()).revision;
 const allowed=new Set([await current()]);
 // Countries where Electroverse gives prices: France, and each other country once its first reading is finished.
@@ -17,6 +17,7 @@ const electroverseIn=new Set(['FR']);
 for(const country of new Set(cities.map(c=>c[0]))){
   const r=await fetch(`${raw}${[...allowed][0]}/runtime/data/v9/electroverse-abroad/${country}/manifest.json`);
   if(r.ok&&(await r.json()).summary?.wholeReading)electroverseIn.add(country);
+  if((await fetch(`${raw}${[...allowed][0]}/runtime/data/v9/electra-abroad/${country}/manifest.json`)).ok)electraIn.add(country);  // A country added later, once read.
 }
 console.log(JSON.stringify({electroverseIn:[...electroverseIn]}));
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
