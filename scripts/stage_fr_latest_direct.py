@@ -9,13 +9,14 @@ from collections import Counter, defaultdict
 from itertools import islice
 from pathlib import Path
 from fr_latest_direct_sources import COMMITTED, LOADMOTION, REPLACES, SOURCES, Register, Result, codes_in, key, load, loaded, precise
+from qualicharge_networks import OUTRANKS
 from stage_v9_collection import CAP, api, candidates, latest_candidates, download, verified_files, sha, utc
 from stage_verified_uk_pcpr import encode, row, verified_file
 
 POLICY = "fr_latest_direct_v1"
 PATH = "runtime/data/v9/france-latest-direct-offers.json"
 LM_PATH = "runtime/data/v9/france-loadmotion-offers.json"
-CARDS = "runtime/data/v9/france-direct-offers.json"
+CARDS, ETOTEM = "runtime/data/v9/france-direct-offers.json", "runtime/data/v9/france-etotem-offers.json"
 STATIC = "runtime/data/v9/france-static/all.json.gz"
 REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
@@ -194,6 +195,16 @@ def footer(renewals, state):
     renewals["sources"] = out
 
 
+def outrank(document):
+    """Two readings of one operator: the price declared for the exact point stands, the other one serves the rest."""
+    for first, second in OUTRANKS.items():
+        better = {e for o in document["directOffers"] if mine(first, o) for e in o["evseIds"]}
+        for offer in document["directOffers"]:
+            if mine(second, offer):
+                offer["evseIds"] = [e for e in offer["evseIds"] if e not in better]
+    document["directOffers"] = [o for o in document["directOffers"] if o["evseIds"]]
+
+
 def drop_shared(document):
     """An EVSE claimed by two operators gets neither price."""
     owners = Counter(e for o in document["directOffers"] for e in set(o["evseIds"]))
@@ -218,7 +229,7 @@ def evaluate(base, engine, selection=None, apply=False):
     prior = owner.get("operatorReceipts", {}).get(ID) or {"sources": {}}
     old = json.loads(read(PATH)) if PATH in manifest["files"] else {"directOffers": [], "subscriptionOffers": []}
     static = manifest["files"][STATIC]
-    cards = json.loads(read(CARDS))["directOffers"] if CARDS in manifest["files"] else []
+    cards = [o for p in (CARDS, ETOTEM) if p in manifest["files"] for o in json.loads(read(p))["directOffers"]]
     register = Register(json.loads(gzip.decompress(read(STATIC))), (e for o in cards for e in o.get("evseIds") or []))
     pinned = None if selection is None else [r for r in selection["receipts"].values() if r["artifactId"]]
     archives = Archives(pinned)
@@ -266,6 +277,7 @@ def evaluate(base, engine, selection=None, apply=False):
     if not receipts:
         return {"decision": "unchanged", "publication": False, "sources": report}
 
+    outrank(new)
     shared = drop_shared(new)
     new = {"schemaVersion": 1, "country": "FR", "generatedAt": max(r["sourceRetrievedAt"] for r in state["sources"].values()),
            "directOffers": sorted(new["directOffers"], key=lambda o: o["id"]), "subscriptionOffers": sorted(new["subscriptionOffers"], key=lambda o: o["id"])}
@@ -300,7 +312,7 @@ def main():
     parser.add_argument("--selection", type=Path)
     a = parser.parse_args()
     if a.mode == "paths":
-        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, CARDS, LM_PATH, PATH, *(p for files in REPLACES.values() for p in files.values()))))
+        print("\n".join((DATA, REGISTRY, RENEWALS, STATIC, CARDS, ETOTEM, LM_PATH, PATH, *(p for files in REPLACES.values() for p in files.values()))))
         return
     chosen = None
     if a.mode == "apply":

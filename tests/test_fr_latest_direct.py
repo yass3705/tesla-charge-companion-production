@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import fr_latest_direct_sources as s
 import freshmile_tariffs as fm
+import qualicharge_networks as q
 import stage_fr_latest_direct as f
 from retain_fr_latest_direct import retain
 from stage_verified_uk_pcpr import encode, sha
@@ -293,6 +294,65 @@ class Latest(unittest.TestCase):
             seen[name] = {c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, dict(out.held)
         self.assertEqual(seen["leclerc"], ({"FRLE2EA1": .22}, {"connectors_priced_differently": 1, "announced_free": 1}))
         self.assertEqual(seen["freshmile"], ({"FRFR1EB1": .38}, {"already_priced_from_the_operator_page": 1, "no_tariff": 1, "evse_absent_from_register": 1}))
+
+    def declared(self, name, tariffs, rows, elsewhere=()):
+        """{code: pricing} and held reasons for tariffs written as (party, id, elements, codes, more)."""
+        doc = {"dataset": "qualicharge-tariffs-france", "country": "FR", "generatedAt": AT, "tariffs": [
+            {"party": party, "id": ident, "since": "2026-12-01T00:00:00Z", "elements": elements, "evses": codes, **more} for party, ident, elements, codes, more in tariffs]}
+        out = s.Result(s.Register(rows, elsewhere))
+        s.SOURCES[name][2]({q.FILE: json.dumps(doc).encode()}, out)
+        out.close()
+        return {c: json.loads(p[0]) for c, p in out.prices["direct"].items()}, dict(out.held)
+
+    def test_declared_prices_of_the_state_register(self):
+        part = lambda kind, price, step=1: {"type": kind, "price": price, "step_size": step}
+        element = lambda *parts, **limits: {"price_components": list(parts), **({"restrictions": limits} if limits else {})}
+        kwh = lambda price, step=1: element(part("ENERGY", price, step))
+        idle = lambda price, step=1, **limits: element(part("PARKING_TIME", price, step), **limits)
+        row = lambda *codes: [place("S", "X", "x", ("DC", 150, list(codes)))]
+        # Without VAT unless it says so; 0.552 is the 0.55 of the operator's page; a zero price never shows.
+        found, held = self.declared("vianeo", [
+            ("VIA", "a", [element(part("FLAT", 0.0), part("ENERGY", .48), part("PARKING_TIME", 0.0), part("TIME", 0.0))], ["FRVIAE1"], {"taxIncluded": "YES"}),
+            ("VIA", "b", [element(part("ENERGY", .6), part("TIME", 0.0)), element(part("TIME", .13), min=840, min_duration=840)], ["FRVIAE2"], {"taxIncluded": "YES"}),
+            ("VIA", "c", [element(part("ENERGY", .4), part("TIME", .03))], ["FRVIAE3"], {"taxIncluded": "YES"}), ("VIA", "d", [kwh(.4)], ["FRVIAE9"], {}),
+            ("VIA", "e", [kwh(.4)], ["FRVIAE4"], {}), ("VIA", "f", [kwh(0.0)], ["FRVIAE5"], {})], row("FR*VIA*E1", "FRVIAE2", "FRVIAE3", "FRVIAE4", "FRVIAE5"), ["FRVIAE4"])
+        self.assertEqual({c: p["rules"][0]["pricePerKwh"] for c, p in found.items()}, {"FRVIAE1": .48, "FRVIAE2": .6})
+        self.assertEqual((found["FRVIAE2"]["rules"][0]["connectedTimeFreeMinutes"], found["FRVIAE2"]["rules"][0]["connectedTimePerMinuteAfterFreeEur"]), (840, .13))
+        self.assertEqual(held, {"fee_not_settled": 1, "no_energy_price": 1, "evse_absent_from_register": 1, "already_priced_by_the_operator": 1})
+        found, _ = self.declared("r3", [("MON", "x", [kwh(.46)], ["FRR3ME1"], {}), ("MON", "y", [kwh(.45833333)], ["FRR3ME1"], {})], row("FRR3ME1"))
+        self.assertEqual(found["FRR3ME1"]["rules"][0]["pricePerKwh"], .55)
+        # DRIVECO: 15 free minutes after the charge, a night price, the newest of two declarations.
+        night = [element(part("ENERGY", .4916), start_time="06:00:00", end_time="21:59:00"), idle(0.0, max_duration=900), idle(15.0, min_duration=900),
+                 element(part("ENERGY", .325), start_time="00:00:00", end_time="05:59:00"), element(part("ENERGY", .325), start_time="22:00:00", end_time="23:59:00")]
+        found, _ = self.declared("driveco", [("DRV", "old", [kwh(.4916)], ["FRDRVE1"], {}), ("DRV", "new", night, ["FRDRVE1"], {"since": "2026-12-20T00:00:00Z"})], row("FRDRVE1"))
+        self.assertEqual([(r["start"], r["end"], r["pricePerKwh"]) for r in found["FRDRVE1"]["rules"]], [("00:00", "06:00", .39), ("06:00", "22:00", .59), ("22:00", "24:00", .39)])
+        self.assertEqual(found["FRDRVE1"]["postChargeFee"], {"eurPerMinute": .3, "graceMinutes": 15})
+        gap = [night[0], night[3]]
+        self.assertEqual(self.declared("driveco", [("DRV", "gap", gap, ["FRDRVE1"], {})], row("FRDRVE1")), ({}, {"price_hours_not_settled": 1}))
+        # Monta: hours without a fee, a last minute that stands for a ceiling of 20 euros.
+        found, _ = self.declared("geeve", [("MON", "g", [kwh(.45833333), idle(15.0, min_duration=2700, max_duration=6700), idle(0.0, min_duration=6700)], ["FRGYME1"], {})], row("FRGYME1"))
+        self.assertEqual(found["FRGYME1"]["postChargeFee"], {"eurPerMinute": .3, "graceMinutes": 45, "maximumEur": 20})
+        found, _ = self.declared("sowatt", [("MON", "s", [kwh(.45), idle(0.0, start_time="22:00:00", end_time="06:00:00"), idle(2.5, min_duration=900)], ["FRSWSE1"], {})], row("FRSWSE1"), ["FRSWSE1"])
+        self.assertEqual((found["FRSWSE1"]["rules"][0]["pricePerKwh"], found["FRSWSE1"]["postChargeFee"]["exemptLocalWindows"]), (.54, [{"start": "22:00", "end": "06:00"}]))
+        # e-Totem: the price of the full power, by started quarter of an hour; a fee that stops at night after 40 minutes is held.
+        fee = [idle(0.0, 900, max_duration=600), idle(3.3334, 900), kwh(.3334, 1000)]
+        found, held = self.declared("etotemfr", [("ETI", "FRETI-NANTES-BOOST-AC-TPE-QRCODE-CARTE", fee, ["FRETIE1"], {}), ("ETI", "FRETI-NANTES-ECO-AC-TPE-QRCODE-CARTE", [kwh(.25, 1000)], ["FRETIE1"], {}),
+            ("ETI", "FRETI-3M-NORMAL-AC-TPE-QRCODE-CARTE", [kwh(.375, 1000), idle(0.0, 900, start_time="08:00:00", end_time="20:00:00", max_duration=600), idle(3.334, 900, start_time="08:00:00", end_time="20:00:00"),
+             idle(3.334, 900, start_time="20:00:00", end_time="08:00:00", max_duration=2400)], ["FRETIE2"], {}),
+            ("ETI", "FRETI-VIAS-BOOST-AC-TPE-QRCODE-CARTE", [kwh(.325), kwh(.29)], ["FRETIE3"], {})], row("FRETIE1", "FRETIE2", "FRETIE3"))
+        self.assertEqual((found["FRETIE1"]["rules"][0]["pricePerKwh"], found["FRETIE1"]["postChargeFee"]), (.4, {"graceMinutes": 10, "blockMinutes": 15, "blockEur": 1.0, "rounding": "started_block"}))
+        self.assertEqual(held, {"fee_after_charging_not_settled": 1, "several_prices_without_condition": 1})
+        # The same fee while charging and after counts the minutes of the stay.
+        both = [element(part("ENERGY", .33334, 1000), min_duration=0, max_duration=7200), element(part("ENERGY", .33334, 1000), part("PARKING_TIME", 2.5), part("TIME", 2.5), min_duration=7200), kwh(.33334, 1000)]
+        found, _ = self.declared("vaucluse", [("S84", "v", both, ["FRS84E1"], {})], row("FRS84E1"))
+        rule = found["FRS84E1"]["rules"][0]
+        self.assertEqual((rule["pricePerKwh"], rule["energyRounding"], rule["connectedTimeFreeMinutes"], rule["connectedTimePerMinuteAfterFreeEur"]), (.4, "started_kwh", 120, .05))
+
+    def test_the_declared_price_outranks_the_older_reading_of_the_same_operator(self):
+        doc = {"directOffers": [{"id": "latest-waat-direct-1", "evseIds": ["A", "B"]}, {"id": "latest-waat-direct-2", "evseIds": ["C"]}, {"id": "latest-waatfr-direct-1", "evseIds": ["B", "C"]}], "subscriptionOffers": []}
+        f.outrank(doc)
+        self.assertEqual({o["id"]: o["evseIds"] for o in doc["directOffers"]}, {"latest-waat-direct-1": ["A"], "latest-waatfr-direct-1": ["B", "C"]})
+        self.assertEqual(f.drop_shared(doc), 0)
 
     def test_daily_workflow_is_approved_and_bound_to_the_operator_job(self):
         import stage_v9_collection as c

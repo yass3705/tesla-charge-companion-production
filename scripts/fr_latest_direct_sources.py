@@ -7,6 +7,7 @@ free charging, several prices) is held and counted, never guessed.
 import gzip, json, math, re, sys, unicodedata
 from collections import Counter, defaultdict
 import freshmile_tariffs
+import qualicharge_networks as declared
 
 DAY = {"scope": "allDay", "start": "00:00", "end": "24:00", "currency": "EUR"}
 
@@ -653,11 +654,14 @@ SOURCES = {
     "leclerc": ("FR:freshmile_stations", ("freshmile-stations-france.json.gz",), leclerc, "E.Leclerc direct", {}),
     "freshmile": ("FR:freshmile_stations", ("freshmile-stations-france.json.gz",), freshmile, "Freshmile direct", {}),
     "ubitricity": (None, ("france-ubitricity-offers.json",), ubitricity, "Ubitricity direct", {}),
+    **{name: (declared.COLLECTION, (declared.FILE,), declared.compiler(name, codes, load, key, Held, (hold, energy, after, parked, money)), f"{label} direct", {})
+       for name, (label, codes) in declared.NETWORKS.items()},
 }
 # Older files of the same operators, switched off once the daily extraction is served in their place.
 REPLACES = {"freshmile": {"france-freshmile-offers": "runtime/data/v9/france-freshmile-offers.json"},
             "ionity": {"france-ionity-offers": "runtime/data/v9/france-ionity-offers.json", "france-ionity-r8": "snapshot-inputs/FR/direct/ionity_exact_france.json"},
             "powerdot": {"powerdot-direct-france": "runtime/data/powerdot_direct_france.json.gz"},
+            "driveco": {"france-driveco-exact-direct": "snapshot-inputs/FR/direct/driveco-direct.json"},
             "izivia-fast": {"france-izivia-fast-direct-exact": "snapshot-inputs/FR/direct/izivia_fast_direct_offers.json"}}
 
 

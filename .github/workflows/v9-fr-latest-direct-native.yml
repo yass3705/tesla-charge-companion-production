@@ -7,6 +7,7 @@ on:
       - "scripts/stage_fr_latest_direct.py"
       - "scripts/fr_latest_direct_sources.py"
       - "scripts/freshmile_tariffs.py"
+      - "scripts/qualicharge_networks.py"
       - "scripts/stage_v9_collection.py"
       - "scripts/verify_fr_latest_direct.cjs"
       - "scripts/retain_fr_latest_direct.py"
