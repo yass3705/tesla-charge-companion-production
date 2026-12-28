@@ -46,4 +46,5 @@ jobs:
           git fetch -q --depth=2 origin refs/heads/v9-public-data
           revision=$(git show FETCH_HEAD:current.json | jq -er .revision)
           git show "$revision:snapshot-inputs/source-renewals.json" > renewals.json
-          python3 scripts/check_served_extractions.py renewals.json
+          git show "$revision:runtime/data/v9/spain-static/manifest.json" > spain.json
+          python3 scripts/check_served_extractions.py renewals.json spain.json

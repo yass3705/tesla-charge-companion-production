@@ -3,6 +3,7 @@
 Each served source names the Data Lab run and artifact it comes from (snapshot-inputs/source-renewals.json). A source is late
 when the same collection has left a newer artifact for more than a day and a half: every integration, including the daily
 global build, has had its turn by then. Sources without such a receipt are listed, never called up to date.
+The list of charge points of each country is checked too: an old list hides new stations and breaks price links in silence.
 """
 import argparse
 import datetime as dt
@@ -14,6 +15,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 LAB = "repos/yass3705/tesla-charge-companion-data-lab"
 GRACE = dt.timedelta(hours=36)
+# Where each country's list of charge points comes from, and its greatest age. Morocco has no national register.
+LISTS = {"FR": "france-national", "NL": "netherlands-dotnl-national", "BE": "belgium-nap-national", "CH": "switzerland-national",
+         "IT": "italy-pun", "DE": "germany-production-snapshot", "GB": "uk-production-open-feeds"}
+LIST_AGE = {"ES": dt.timedelta(days=10)}  # read slowly, every three days
+LIST_AGE_DAILY = dt.timedelta(days=4)
+# The list of 27 September is being read again since 27 December: from this date on it is an error like the others.
+RENEWAL_DUE = {"ES": dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)}
 OFF = {"disabled", "runtime_reference_without_current_receipt"}
 
 
@@ -59,10 +67,24 @@ def state(source, api, now):
     return ("late" if late else "integration_due"), f"{mine['created_at']} served, {last['created_at']} extracted ({mine['name']})"
 
 
+def list_ages(sources, spain_generated_at, now):
+    """(country, date of its list, "ok" | "renewal" | "old") for every national list."""
+    by_id = {s["id"]: s for s in sources}
+    dates = {c: (by_id.get(i, {}).get("served") or {}).get("sourceRetrievedAt") for c, i in LISTS.items()}
+    rows = []
+    for country, date in sorted({**dates, "ES": spain_generated_at}.items()):
+        # Without a date nothing proves the list is recent.
+        fresh = bool(date) and now - stamp(date) <= LIST_AGE.get(country, LIST_AGE_DAILY)
+        rows.append((country, date, "ok" if fresh else "renewal" if now < RENEWAL_DUE.get(country, now) else "old"))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("renewals", type=argparse.FileType())
-    sources = json.load(parser.parse_args().renewals)["sources"]
+    parser.add_argument("spain", type=argparse.FileType(), help="manifest of the Spanish list")
+    args = parser.parse_args()
+    sources = json.load(args.renewals)["sources"]
     now = dt.datetime.now(dt.timezone.utc)
     with ThreadPoolExecutor(6) as pool:
         states = list(pool.map(lambda s: state(s, github, now), sources))
@@ -71,8 +93,19 @@ def main():
         print(f"\n{wanted}: {len(rows)}")
         for s, why in rows:
             print(f"  {s['id']} ({'/'.join(s['countries'])}): {why or 'no date'}")
+    lists = list_ages(sources, json.load(args.spain)["generatedAt"], now)
+    print("\nlists of charge points")
+    for country, date, found in lists:
+        print(f"  {country}: {date or 'no date'}{'' if found == 'ok' else ' - ' + found}")
+        if found == "renewal":
+            print(f"::warning::The list of charge points of {country} is old; its renewal is under way")
+    old = [country for country, _, found in lists if found == "old"]
+    if old:
+        print("::error::Old list of charge points: " + ", ".join(old))
     if any(found in ("late", "receipt_unreadable") for found, _ in states):
         sys.exit("::error::A served price is not the last extracted one")
+    if old:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

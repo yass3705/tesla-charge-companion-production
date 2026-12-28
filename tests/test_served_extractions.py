@@ -2,7 +2,7 @@ import datetime as dt, sys, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_served_extractions import kind, state
+from check_served_extractions import LISTS, kind, list_ages, state
 
 NOW = dt.datetime(2026, 12, 25, 12, tzinfo=dt.timezone.utc)
 SOURCE = {"id": "s", "countries": ["GB"], "disposition": "accepted", "served": {"runId": 7, "artifactId": 1}}
@@ -46,6 +46,17 @@ class Served(unittest.TestCase):
         def refused(path):
             raise ValueError("404")
         self.assertEqual(state(SOURCE, refused, NOW)[0], "receipt_unreadable")
+
+    def test_an_old_list_of_charge_points_is_an_error(self):
+        day = lambda n: (NOW - dt.timedelta(days=n)).isoformat()
+        sources = [{"id": i, "served": {"sourceRetrievedAt": day(1)}} for i in LISTS.values()]
+        found = lambda spain, now=NOW: {c: s for c, _, s in list_ages(sources, spain, now)}
+        self.assertEqual(set(found(day(3)).values()), {"ok"})
+        self.assertEqual(found("2026-09-27T09:08:02.333Z")["ES"], "renewal")
+        self.assertEqual(found("2026-09-27T09:08:02.333Z", dt.datetime(2026, 12, 31, 1, tzinfo=dt.timezone.utc))["ES"], "old")
+        sources[0]["served"]["sourceRetrievedAt"] = day(5)
+        sources[1]["served"] = {}
+        self.assertEqual([c for c, s in found(day(3)).items() if s == "old"], ["FR", "NL"])
 
 
 if __name__ == "__main__":
