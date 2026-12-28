@@ -105,27 +105,29 @@ try{
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Around a border, each station shows the money it is paid in: euros in France, francs in Switzerland with their worth in euros.
   const moneyKnown=proposed||(await(await fetch(url+'bridge.js',{cache:'no-store'})).text()).includes('inStationCurrency');
-  for(const [place,lat,lon,country] of [['Genève',46.2044,6.1432,'CH'],['Annemasse',46.1934,6.2342,'FR'],['Tarifa',36.0143,-5.6044,'ES']])try{
-    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance',country==='ES'?'60':'20']])await page.locator(field).fill(value,{timeout:10_000});
+  const across=proposed||(await(await fetch(url+'bridge.js',{cache:'no-store'})).text()).includes('countriesInReach');
+  for(const [place,lat,lon,country] of [['Genève',46.2044,6.1432,'CH'],['Annemasse',46.1934,6.2342,'FR'],['Tarifa',36.0143,-5.6044,'ES'],['Strasbourg',48.5839,7.7455,'FR'],['Bâle',47.5596,7.5886,'CH'],['Luxembourg',49.6117,6.1319,'LU'],['Monaco',43.7384,7.4246,'MC']])try{
+    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance',country==='ES'?'60':country==='LU'?'35':country==='FR'||country==='CH'?'20':'12']])await page.locator(field).fill(value,{timeout:10_000});
     const money=await page.evaluate(async([lat,lon,country])=>{
       sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
-      const area=await window.compare(),lands=new Map((area?.stations||[]).map(s=>[String(s.id),s.countryCode]));
+      const begun=performance.now(),area=await window.compare(),ms=Math.round(performance.now()-begun),lands=new Map((area?.stations||[]).map(s=>[String(s.id),s.countryCode]));
       for(let i=0;i<20&&document.querySelector('.v9-more-stations');i++)document.querySelector('.v9-more-stations').click();
       const seen={};
       for(const card of document.querySelectorAll('#results .v9-result-card')){
         const land=lands.get(card.dataset.v9StationId),best=card.querySelector('.v9-best-amount')?.textContent;if(!land||!best)continue;
-        const each=seen[land]||={cards:0,francs:0,example:best+' | '+card.querySelector('b')?.textContent+' | '+(card.querySelector('.v9-station-cost b')?.textContent||'')+' | '+([...card.querySelectorAll('.v9-station-facts .small')].map(x=>x.textContent).find(t=>/ km/u.test(t))||'')};
-        each.cards++;if([best,...[...card.querySelectorAll('.v9-power-lane')].map(l=>l.textContent)].some(t=>(land==='MA'?/MAD/u:/CHF/u).test(t)))each.francs++;
+        const each=seen[land]||={cards:0,others:0,francs:0,example:best+' | '+card.querySelector('b')?.textContent+' | '+(card.querySelector('.v9-station-cost b')?.textContent||'')+' | '+([...card.querySelectorAll('.v9-station-facts .small')].map(x=>x.textContent).find(t=>/ km/u.test(t))||'')};
+        each.cards++;if(!/^\s*\d+\.\s*Tesla /u.test(card.querySelector('b')?.textContent||''))each.others++;if([best,...[...card.querySelectorAll('.v9-power-lane')].map(l=>l.textContent)].some(t=>(land==='MA'?/MAD/u:/CHF/u).test(t)))each.francs++;
       }
       const pins=[...document.querySelectorAll('.v9-map-marker')].map(p=>p.textContent.trim());
       // The search button never slides over the page header.
       const header=document.querySelector('header'),run=document.querySelector('#compare .v9-run');let covered=null;
       if(header&&run){run.scrollIntoView({block:'start',behavior:'instant'});const box=header.getBoundingClientRect();covered=run.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));}
-      return{covered,seen,euroPins:pins.filter(t=>/€/u.test(t)).length,francPins:pins.filter(t=>/CHF/u.test(t)).length};
+      return{ms,countries:area?.query?.countryCodes||null,missing:document.getElementById('v9MissingSources')?.textContent||null,covered,seen,euroPins:pins.filter(t=>/€/u.test(t)).length,francPins:pins.filter(t=>/CHF/u.test(t)).length};
     },[lat,lon,country]);
     console.log(JSON.stringify({place,...money}));
-    const [home,abroad]=country==='ES'?['ES','MA']:['FR','CH'],own=money.seen[home],other=money.seen[abroad];
-    if(moneyKnown&&(money.covered||!own?.cards||!other?.cards||own.francs||other.francs!==other.cards))failed.push(place+': a price shown in the money of the neighbouring country');
+    const named={'Genève':['FR','CH'],'Annemasse':['FR','CH'],'Tarifa':['ES','MA'],'Strasbourg':['FR','DE'],'Bâle':['CH','DE','FR'],'Luxembourg':['LU','FR','DE','BE'],'Monaco':['FR','IT']}[place],worth={CH:'francs',MA:'francs'};
+    const border=!['Tarifa'].includes(place);  // The sea is not a border one drives across.
+    if(moneyKnown&&(money.covered||money.missing||named.some(land=>{const own=money.seen[land];return own?own.francs!==(worth[land]?own.cards:0)||across&&border&&!own.others:across;})))failed.push(place+': the stations or the money of a country at the border');
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Each E.Leclerc store sets its own prices, and other networks declare theirs point by point: their plugs show them.
   for(const [place,lat,lon,provider] of [['E.Leclerc Harly',49.84268,3.32358,'E.Leclerc'],['Saint-Aubin-de-Médoc',44.90715,-.74448,'ENGIE Vianeo'],['Brebières',50.33924,3.01526,'R3'],
