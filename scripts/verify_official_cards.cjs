@@ -162,5 +162,5 @@ for(const {card,part,offer,terms} of samples){
   out[card]=(out[card]||0)+1;
 }
 // The TotalEnergies grid, station lists and subscription are proven together.
-assert.deepEqual(Object.keys(out).filter(k=>k!=='goelectric_it'&&k!=='register_be').sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
+assert.deepEqual(Object.keys(out).filter(k=>k!=='goelectric_it'&&!k.startsWith('register_')).sort(),Object.keys(cards).filter(k=>!/^totalenergies_(promo|zen)_fr$/.test(k)&&(out[k]||!/_gb$/.test(k))).sort());
 console.log(JSON.stringify(out));

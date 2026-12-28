@@ -9,12 +9,12 @@ from pathlib import Path
 from stage_v9_collection import api, download, sha, utc, verified_files
 from stage_verified_uk_pcpr import encode, family, verified_file
 
-COUNTRIES = ("BE", "CH", "DE", "ES", "GB", "IT", "LU", "NL")
+COUNTRIES = ("BE", "CH", "DE", "ES", "GB", "IT", "LU", "NL", "PT")
 DATA, POINTER = "data-manifest.json", "current.json"
 REGISTRY, RENEWALS = "runtime/data/v9/source-registry.json", "snapshot-inputs/source-renewals.json"
 DUTCH, DUTCH_RECEIPT = "data/national/netherlands_dotnl/normalized.json.gz", "snapshot-inputs/NL/source-receipt.json"
 CODE = re.compile(r"(?!CP\d)[A-Z]{2}[A-Z0-9]{3}[A-Z0-9]{2,}")
-ZONES = {"BE": "Europe/Brussels", "CH": "Europe/Zurich", "DE": "Europe/Berlin", "ES": "Europe/Madrid", "GB": "Europe/London", "IT": "Europe/Rome", "LU": "Europe/Luxembourg", "NL": "Europe/Amsterdam"}
+ZONES = {"BE": "Europe/Brussels", "CH": "Europe/Zurich", "DE": "Europe/Berlin", "ES": "Europe/Madrid", "GB": "Europe/London", "IT": "Europe/Rome", "LU": "Europe/Luxembourg", "NL": "Europe/Amsterdam", "PT": "Europe/Lisbon"}
 key = lambda x: re.sub("[^A-Z0-9]", "", str(x or "").upper())
 
 
@@ -98,8 +98,10 @@ class Lane:
         return {"id": self.id, "keptFiles": len(kept), "countries": sorted(receipts)}
 
 
-def zone(country, lat):
+def zone(country, lat, lon=0):
     """Local time, which the price grids need and which the page does not know in every country."""
+    if country == "PT" and lon < -13:
+        return "Atlantic/Azores" if lon < -20 else "Atlantic/Madeira"
     return "Atlantic/Canary" if country == "ES" and lat < 30 else ZONES[country]
 
 

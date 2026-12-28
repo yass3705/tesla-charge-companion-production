@@ -191,7 +191,7 @@ def compiled(country, sites, whole, points, lines=None, today=None):
         evses = sorted({e for x, _ in rows_found for e in x})
         tiles[f"t_{a}_{b}"].append({"id": f"electroverse-abroad:{country}:{site}:{sha(json.dumps([station, evses, price, tariffs[price]]).encode())[:12]}", "provider": "Electroverse", "countries": [country], "currency": currency, "priority": 80, **scope(station, evses),
             "verifiedScope": "station_power" if station else "exact_evse", "pricing": priced_in(pricing, currency),
-            "metadata": {"verified": True, "verifiedScope": "station_power" if station else "exact_evse", "identityMode": rule, "electroverseLocationPk": site, "cpo": operators[site], "source": "Electroverse journal", "checkedAt": observed, "collectedAt": observed, "timeZone": zone(country, rows_found[0][1][0])}})
+            "metadata": {"verified": True, "verifiedScope": "station_power" if station else "exact_evse", "identityMode": rule, "electroverseLocationPk": site, "cpo": operators[site], "source": "Electroverse journal", "checkedAt": observed, "collectedAt": observed, "timeZone": zone(country, *rows_found[0][1][:2])}})
         energy[operators[site]]["/".join(str(x) for x in sorted({r["pricePerKwh"] for r in pricing["rules"] if r.get("pricePerKwh")}))] += 1
     known = {raw for r in rows for g in r[8] for raw in g[6]}
     return tiles, {"sites": len(simple), "wholeReading": whole, "codes": len(codes), "codesInInventory": len(codes & known), "offers": sum(map(len, tiles.values())), "points": stats["points"], "pointsWithSeveralPrices": stats["several"], "unpriced": not tariffs,

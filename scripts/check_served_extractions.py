@@ -17,7 +17,7 @@ LAB = "repos/yass3705/tesla-charge-companion-data-lab"
 GRACE = dt.timedelta(hours=36)
 # Where each country's list of charge points comes from, and its greatest age. Morocco has no national register.
 LISTS = {"FR": "france-national", "NL": "netherlands-dotnl-national", "BE": "belgium-nap-national", "CH": "switzerland-national",
-         "IT": "italy-pun", "DE": "germany-production-snapshot", "GB": "uk-production-open-feeds", "LU": "luxembourg-national"}
+         "IT": "italy-pun", "DE": "germany-production-snapshot", "GB": "uk-production-open-feeds", "LU": "luxembourg-national", "PT": "portugal-national"}
 LIST_AGE = {"ES": dt.timedelta(days=10)}  # read slowly, every three days
 LIST_AGE_DAILY = dt.timedelta(days=4)
 # The list of 27 September is being read again since 27 December: from this date on it is an error like the others.

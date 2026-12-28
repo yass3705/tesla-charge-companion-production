@@ -106,7 +106,7 @@ def gathered(country, made, target, rows, money, places, stamp):
             made_one = {"id": f"electra-emsp:{country}:{m['electraLocationId']}:{sha(json.dumps([station, evses, m['tariffId']]).encode())[:12]}", "provider": "Electra", "countries": [country],
                         "currency": money[m["electraLocationId"]], "priority": 82, **scope(station, evses), "pricing": pricing,
                         "metadata": {"verified": True, "verifiedScope": "station_power" if station else m["verifiedScope"], "identityMode": MODES[m["identityMode"]], "electraLocationId": m["electraLocationId"], "cpo": m["cpo"], "source": m["source"],
-                                     "tariffId": m["tariffId"], "tariffAttributionEvidence": m["tariffAttributionEvidence"] if alone else france.SEVERAL, "checkedAt": stamp, "collectedAt": stamp, "timeZone": zone(country, found[0][2][0]),
+                                     "tariffId": m["tariffId"], "tariffAttributionEvidence": m["tariffAttributionEvidence"] if alone else france.SEVERAL, "checkedAt": stamp, "collectedAt": stamp, "timeZone": zone(country, *found[0][2][:2]),
                                      **({"associationEvidence": m["associationEvidence"]} if m.get("associationEvidence") else {}),
                                      **({"verifiedZeroEnergy": True} if free(by_place[m["electraLocationId"]]) else {})}}
             tiles[f"t_{a}_{b}"].append(made_one)

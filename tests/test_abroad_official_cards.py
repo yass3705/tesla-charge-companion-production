@@ -93,6 +93,30 @@ class Abroad(unittest.TestCase):
         self.assertEqual((done, held, {o["metadata"]["timeZone"] for o in doc["directOffers"]}), ({"chargy_lu": 3, "lidl_lu": 1, "q8_lu": 1, "aral_lu": 1}, {}, {"Europe/Luxembourg"}))
         self.assertEqual(short(on("2027-01-01")[0]), {**same, ("Chargy direct", ("CP1-1",)): .59, ("enodrive (application)", ("CP1-1", "CP2-1")): .564, ("Chargy direct", ("CP3-1",)): .6, ("enodrive (application)", ("CP3-1",)): .596})
 
+    def test_portuguese_register_is_shown_with_tax_when_it_holds_the_whole_price(self):
+        kwh, minute, start = "pricePerDeliveryUnit", "pricePerChargingTime", "flatRate"
+        points = {"PT*GLP*E1": ("Galp", "AC", 22, {kwh: .6}), "PT*GLP*E2": ("Galp", "AC", 22, {start: .26, minute: .04}), "PT*EDP*E1": ("EDP", "AC", 22, {minute: .03, kwh: .24}), "PT*HLX*E1": ("Helexia", "DC", 150, {kwh: .53, minute: .12}),
+                  "PT*ENA*E1": ("Enable Mobility", "DC", 150, {kwh: .42, minute: .16}), "PT*PWD*E1": ("Powerdot", "DC", 60, {kwh: .55}), "PT*PWD*E2": ("Powerdot", "AC", 22, {kwh: .39}), "PT*ATL*E1": ("Atlante", "DC", 60, {kwh: .49}),
+                  "PT*ATL*E2": ("Atlante", "DC", 160, {kwh: .57}), "PT*MCH*E1": ("Continente", "DC", 60, {kwh: .37}), "PT*MCH*E2": ("Continente", "AC", 22, {kwh: .37}), "PT*KLC*E1": ("KLC", "DC", 60, {kwh: .5}),
+                  "PT*ION*E1": ("IONITY", "DC", 350, {kwh: .51}), "PT*ION*E2": ("IONITY", "DC", 350, {})}
+        places = [[code, code, "a", *((32.6, -16.9) if code == "PT*GLP*E1" else (38.7, -9.1)), who, 1, [], [[code, "l", kind, kw, 1, [], [code]]]] for code, (who, kind, kw, _) in points.items()]
+        written = {code: [[kind, fee, "2026-12-01T00:00:00.000Z", ""] for kind, fee in p.items()] for code, (*_, p) in points.items() if p}
+        written["PT*ION*E1"] = [[kwh, .4, "2026-01-01T00:00:00.000Z", "2026-12-31T00:00:00.000Z"], *written["PT*ION*E1"], [kwh, .9, "2027-02-01T00:00:00.000Z", ""]]
+        tariffs = {"continente_pt": grid(("AC", 0, 22, {"app": {"kwh": .35}}), ("DC", 0, 120, {"app": {"kwh": .41}})), "atlante_pt": {**grid(), "next": {"from": "2027-01-01", **grid(("DC", 49, 1000, {"app": {"kwh": .6}}))}}}
+        cards = {k: {"url": f"https://example.org/{k}", "fetchedAt": "2026-12-28T14:00:00Z", "tariff": t} for k, t in tariffs.items()}
+        files = {abroad.COUNTRIES["PT"][1]: places, abroad.PRICES_PT: written}
+        doc, done, held, proofs = abroad.build("PT", cards, files.__getitem__, frozenset(), "2026-12-31")
+        same = {("Galp direct", ("PT*GLP*E1",)): .73, ("Helexia direct", ("PT*HLX*E1",)): .65, ("Enable Mobility direct", ("PT*ENA*E1",)): .52, ("Powerdot direct", ("PT*PWD*E1",)): .68, ("Atlante direct", ("PT*ATL*E2",)): .7, ("IONITY direct", ("PT*ION*E1",)): .63,
+                ("Continente direct", ("PT*MCH*E1",)): .46, ("Continente Plug&Charge (application)", ("PT*MCH*E1",)): .41, ("Continente Plug&Charge (application)", ("PT*MCH*E2",)): .35}
+        self.assertEqual(short(doc), same)
+        self.assertEqual((done["register_pt"], done["continente_pt"], {o["provider"] for o in doc["directOffers"] if o["pricing"].get("postChargeFeeUnknown")}), (7, 2, {"Helexia direct", "Enable Mobility direct"}))
+        self.assertEqual({k: v for k, v in held.items() if k.startswith("register")}, {"register Galp: share_of_the_operator_only": 1, "register EDP: share_of_the_operator_only": 1, "register Powerdot: other_amount_on_the_page_of_the_operator": 1,
+                         "register Atlante: other_amount_on_the_page_of_the_operator": 1, "register Continente: other_amount_on_the_page_of_the_operator": 1, "register KLC: whole_price_not_confirmed": 1})
+        self.assertEqual({o["metadata"].get("source") for o in doc["directOffers"] if "Continente" in o["provider"]}, {"Registre national du Portugal et site Continente"})
+        self.assertEqual(short(abroad.build("PT", cards, files.__getitem__, frozenset(), "2027-01-01")[0]), {**same, ("myAtlante (application)", ("PT*ATL*E1", "PT*ATL*E2")): .6})
+        ran = subprocess.run(["node", str(ROOT / "scripts/verify_official_cards.cjs")], input=json.dumps({"cards": {"continente_pt": cards["continente_pt"]}, "samples": proofs}), text=True, capture_output=True)
+        self.assertEqual(ran.returncode, 0, ran.stderr[-900:])
+
     def test_minutes_of_the_belgian_register(self):
         def said(operator, *prices):
             raw = [{"priceGroupIndex": i, "priceType": p["priceType"], "value": p["value"], **({"timeBasedApplicability": {"fromMinute": at}} if at is not None else {})} for i, (p, at) in enumerate(

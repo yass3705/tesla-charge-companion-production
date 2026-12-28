@@ -93,7 +93,7 @@ try{
     const at=(country_code,country,town,lat,lon)=>({lat,lon,address:{country_code,country,town,postcode:'x'}});
     found=[at('fr','France','Saint-Cyr-l’École','48.8063466','2.0655719')];
     assert.deepEqual(await locate('78210'),{go:true,text:'48.806347, 2.065572',label:'78210 Saint-Cyr-l’École, France',note:'Départ : 78210 Saint-Cyr-l’École, France'});
-    assert.match(asked,/countrycodes=fr,de,it,es,ch,be,nl,gb,ma,lu&postalcode=78210$/);
+    assert.match(asked,/countrycodes=fr,de,it,es,ch,be,nl,gb,ma,lu,pt&postalcode=78210$/);
     found=[at('ma','Maroc','Rabat','34.02','-6.84'),at('de','Allemagne','Berlin','52.53','13.38'),at('de','Allemagne','Berlin','52.54','13.39')];
     assert.equal((await locate('10115')).go,false);
     assert.deepEqual(await page.locator('.v9-origin-choices button').allTextContents(),['10115 Berlin, Allemagne','10115 Rabat, Maroc']);
@@ -102,11 +102,11 @@ try{
     await page.locator('.v9-origin-choices button').first().click();
     const chosen=await read();
     assert.deepEqual([chosen.originText,chosen.originLabel,await page.evaluate(()=>window.runs)],['52.530000, 13.380000','10115 Berlin, Allemagne',before+1]);
-    found=[];assert.deepEqual([(await locate('99999')).go,/introuvable dans les 10 pays couverts \(France, Allemagne/.test((await locate('99999')).note)],[false,true]);
+    found=[];assert.deepEqual([(await locate('99999')).go,/introuvable dans les 11 pays couverts \(France, Allemagne/.test((await locate('99999')).note)],[false,true]);
     found=null;assert.match((await locate('75001')).note,/n’a pas pu être recherché/);
     asked=null;assert.deepEqual([(await locate('78210 Saint-Cyr')).go,(await locate('Versailles')).go,asked],[true,true,null],'other addresses keep their search');
     await page.locator('#simOrigin').fill('78210');
-    assert.equal(await page.locator('#v9OriginNote').textContent(),'Un code postal seul est cherché dans les 10 pays couverts (France, Allemagne, Italie, Espagne, Suisse, Belgique, Pays-Bas, Royaume-Uni, Maroc, Luxembourg).');
+    assert.equal(await page.locator('#v9OriginNote').textContent(),'Un code postal seul est cherché dans les 11 pays couverts (France, Allemagne, Italie, Espagne, Suisse, Belgique, Pays-Bas, Royaume-Uni, Maroc, Luxembourg, Portugal).');
     await page.screenshot({path:`artifacts/search-${name}-scope.png`});
     await page.locator('#simOrigin').fill('Versailles');assert.equal(await page.locator('#v9OriginNote').textContent(),'');
 

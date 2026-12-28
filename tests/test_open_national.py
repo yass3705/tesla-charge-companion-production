@@ -65,6 +65,9 @@ class OpenNational(unittest.TestCase):
         self.assertEqual([found[id(p)] for p in places], [("Continente", "Continente Porto"), ("Continente", "Continente"), ("Galp", "Lidl Braga"), ("HighGreenPower", "HighGreenPower Porto"), ("HighGreenPower", "Hotel A"), ("HighGreenPower", "Hotel B"), (s.NAMELESS, "PVZ-00012")])
         made = s.written("PT", rows, {"retrievedAt": "x", "attribution": "y"}, prices)
         self.assertEqual(json.loads(gzip.decompress(made[s.PRICES("PT")])), prices)
+        import abroad_official_cards as cards
+        self.assertEqual((s.PRICES("PT"), s.FOLDER("PT") + "all.json.gz"), (cards.PRICES_PT, cards.COUNTRIES["PT"][1]))
+        self.assertTrue(set(cards.PORTUGAL) <= {n for _, n in s.TRADE} | {"REMO"})
         self.assertEqual([s.operator({"operator": o}, "PT") for o in ("Galp | Mobiletric", "Galpgeste", "Powerdot, S.A", "Atlante Infra Portugal, S.A", "Modelo Continente Hipermercados, S.A.", "Prio.E Mobility Solutions, Lda", "Loulé Concelho Global, EM", "REMO")],
                          ["Galp", "Galp", "Powerdot", "Atlante", "Continente", "Prio", "Loulé Concelho Global", "REMO"])
 
