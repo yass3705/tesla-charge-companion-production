@@ -1,23 +1,23 @@
 {
   "provider": "Source EV",
   "country": "GB",
-  "collectedAt": "2026-12-28T12:29:23.872294+00:00",
+  "collectedAt": "2026-12-29T11:41:29.470734+00:00",
   "publicLocations": 38,
-  "publicConnectors": 349,
+  "publicConnectors": 347,
   "exactPricedConnectors": 16,
-  "unpricedPublicConnectors": 333,
+  "unpricedPublicConnectors": 331,
   "distinctTariffs": 1,
   "operators": {
     "Source EV": 38
   },
   "unpricedReasons": {
-    "unpriced_or_ambiguous_connector": 333
+    "unpriced_or_ambiguous_connector": 331
   },
   "sourceDataset": "data/national/uk_source_ev_pcpr_v9.json.gz",
   "sourceId": "source-ev-uk-pcpr-direct",
   "scope": "strict_declared_Source_EV_CPO_public_active_Type2_CCS_only",
-  "sourceSha256": "a06946c9f462f24c6f5aac3aabcd4720643e8c1cbf1ec31f666783eb564d3dbf",
-  "collectionRunId": "52295065075",
+  "sourceSha256": "a692d712bae90043c278b4d8e32ee1cf3d05bc0ab2378cece7d382dac15c95f3",
+  "collectionRunId": "52512915181",
   "tariffScope": "first_party_CPO_OCPI_exact_connector_adhoc_candidate",
   "vatPolicy": "GBP inclusive; original OCPI excluding VAT and explicit tax provenance checked per component",
   "validatedForV9": true,
