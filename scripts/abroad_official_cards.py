@@ -216,7 +216,7 @@ NETWORKS = {
     # Free application of the operator; the price paid at the charger comes from the register.
     "continente_pt": ("PT", "Continente", operator("CONTINENTE"), everywhere, {"app": ("Continente Plug&Charge (application)", None)}),
     "atlante_pt": ("PT", "Atlante", operator("ATLANTE"), everywhere, {"app": ("myAtlante (application)", None)}),
-    "eranovum_es": ("ES", "Eranovum", code("ESERA", "ERANOVUM"), everywhere, {"app": ("Eranovum (application)", None)}),
+    "eranovum_es": ("ES", "Eranovum", code("ESER[A24CL]", "ERANOVUM"), everywhere, {"app": ("Eranovum (application)", None)}),  # One code per regional company.
 }
 CARDS = {path: {k: n[1] for k, n in NETWORKS.items() if n[0] == country} for country, (path, *_) in COUNTRIES.items()}
 

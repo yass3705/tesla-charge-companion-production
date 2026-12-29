@@ -54,7 +54,7 @@ FILES = {
                                                dutch(6, "1 A, 2611 AB, Delft", rules=[1]), dutch(7, "1 A, 2511 AB, Den Haag"), dutch(8, "somewhere"), dutch(9, "1 A, 1011 AB, Amsterdam", operator="Other"), dutch(10, "1 A, 1012 AB, Amsterdam")],
     abroad.DATA + "italy-static/all.json.gz": [["i", "n", "a", 1, 2, "Electrip Italy S.r.l.", 1, [], [["g", "l", "AC", 22, 2, [], ["IT*ELE*E1", "IT*ELE*E2"]], ["h", "l", "DC", 100, 1, [], ["IT*ELE*E3"]]]],
                                              ["j", "n", "a", 1, 2, "IPLANET SPA", 1, [], [["k", "l", "DC", 150, 1, [], ["IT*IPE*E1"]], ["m", "l", "DC", 22.13, 1, [], ["IT*IPE*E2"]]]], ["o", "n", "a", 1, 2, "FastWay Spa SB", 1, [], [["p", "l", "DC", 60, 1, [], ["IT*FWY*E1"]]]]],
-    abroad.DATA + "spain-static/all.json.gz": [["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [["ES*ERA*E1", "l", "DC", 30, 1, [["priced"]], []], ["ES*ERA*E2", "l", "DC", 40, 1, [], []], ["ES*ERA*E3", "l", "DC", 30, 1, [], []]]],
+    abroad.DATA + "spain-static/all.json.gz": [["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [["ES*ERA*E1", "l", "DC", 30, 1, [["priced"]], []], ["ES*ERA*E2", "l", "DC", 40, 1, [], []], ["ES*ER4*E3", "l", "DC", 30, 1, [], []]]],
                                              ["t", "n", "a", 1, 2, "ACCIONA Recarga", 1, [], [["ES*ARE*E1", "l", "AC", 22, 1, [["priced"]], []], ["ES*ARE*E2", "l", "DC", 50, 1, [], []]]]],
 }
 build = lambda country, taken=frozenset(): abroad.build(country, CARDS, FILES.__getitem__, taken)
@@ -167,8 +167,8 @@ class Abroad(unittest.TestCase):
         self.assertEqual(short(doc), {("Electrip direct", ("IT*ELE*E1",)): .75, ("Electrip (inscription gratuite)", ("IT*ELE*E1",)): .6,
                                       ("IPlanet (carte bancaire)", ("IT*IPE*E1",)): .79, ("IPlanet (application)", ("IT*IPE*E1",)): .74, ("FastWay direct", ("IT*FWY*E1",)): .88})  # E2 has its price in another file.
         self.assertEqual(held, {"electrip_it: already_priced_by_the_operator": 2, "electrip_it: power_outside_grid": 1, "iplanet_it: power_outside_grid": 1})
-        self.assertEqual(short(build("ES")[0]), {("ACCIONA Recarga", ("ES*ARE*E2",)): .55, ("Eranovum (application)", ("ES*ERA*E3",)): .4})  # E1 is priced by the register.
-        self.assertEqual(short(build("ES", {"ESERAE3", "ESAREE2"})[0]), {})
+        self.assertEqual(short(build("ES")[0]), {("ACCIONA Recarga", ("ES*ARE*E2",)): .55, ("Eranovum (application)", ("ES*ER4*E3",)): .4})  # E1 is priced by the register.
+        self.assertEqual(short(build("ES", {"ESER4E3", "ESAREE2"})[0]), {})
 
     def test_ways_to_pay_at_one_point_share_one_page(self):
         doc = build("BE")[0]
