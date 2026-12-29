@@ -5,12 +5,15 @@ on:
       - ".github/workflows/v9-reve-completion-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_reve_completion.py"
+      - "scripts/spain_static.py"
       - "scripts/reve_partial_runtime.py"
       - "scripts/spain_official_cards.py"
       - "scripts/abroad_lane.py"
       - "scripts/abroad_points.cjs"
       - "scripts/verify_ev_fr_latest.cjs"
       - "tests/test_reve_completion.py"
+      - "tests/test_spain_static.py"
+      - "scripts/write_v9_public_data.py"
   schedule:
     - cron: "37 9 * * *"
   # GitHub drops many schedules: these ones really run several times a day.
@@ -42,6 +45,7 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_reve_completion.py -v
           python3 -m unittest discover -s tests -p test_reve_public_delta.py -v
+          python3 -m unittest discover -s tests -p test_spain_static.py -v
   qualify:
     needs: guard
     if: github.repository == 'yass3705/tesla-charge-companion-production' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))

@@ -64,6 +64,15 @@ def scoped(items, prefix):
     return {k:v for k,v in items.items() if k.startswith(prefix)}
 
 
+def one_format(old, new):
+    """Two Spanish lists of charging points that every engine reads alike: stage_reve_completion.py renews the served one."""
+    try:
+        a, b = (json.loads((root / STATIC / "manifest.json").read_bytes()) for root in (old, new))
+        return a["schemaVersion"] == b["schemaVersion"] == 4 and a["country"] == b["country"] == "ES"
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def load_reve_footer(path, expected):
     if digest(path) != expected:
         raise ValueError("REVE source-renewals bytes differ from verified manifest")
@@ -255,7 +264,7 @@ def writer(target, source, *, delta=False):
             old_files = old["files"]
             keep = scoped(old_files, OFFERS)
             if scoped(old_files, STATIC) != scoped(files, STATIC):
-                if old["engine"] != manifest["engine"]:
+                if old["engine"] != manifest["engine"] and not one_format(target, source):
                     raise ValueError("Spain identity and data engine changed; qualify compatible Spain bundle")
                 # A changed Spain identity export must not block other countries
                 # on the same supported engine. Preserve both Spain groups as a pair.

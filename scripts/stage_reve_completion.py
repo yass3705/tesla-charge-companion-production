@@ -4,11 +4,13 @@ The hourly REVE step only renews the offers of the first import. That import lef
 cables (CCS and CHAdeMO: one price line each) and those whose code was not known at the time: most 50 kW points of Repsol.
 This step adds them, with the same conversion, when every cable of the point has one same price. An offer already served
 is never touched, nor a point that another direct source prices. The hourly step then renews what is added here.
+Before that, the charging points themselves are renewed when the register has been read again (spain_static.py).
 """
 import argparse, gzip, json, math, re
 from collections import Counter, defaultdict
 from pathlib import Path
 import spain_official_cards as repsol
+import spain_static
 from abroad_lane import key, points_of
 from reve_partial_runtime import FILES, NAME, convert, tariff_zone
 from stage_ev_fr_latest import engine
@@ -155,20 +157,38 @@ def elsewhere(read, registry):
     return codes
 
 
-def evaluate(base, engine_id, assets, apply=False):
+def evaluate(base, engine_id, assets, apply=False, inventory=spain_static.newest, prices=generations, seen=points_of):
+    """`base` is a working copy: the renewed points are written in it before their prices are made."""
     pointer, raw = json.loads((base / POINTER).read_bytes()), (base / DATA).read_bytes()
     manifest = json.loads(raw)
     if sha(raw) != pointer["manifestSha256"] or manifest["engine"] != engine_id:
         raise ValueError("parent manifest or engine")
     read = lambda p: verified_file(base, manifest, p)
-    tariffs, statuses, receipts = generations()
-    out, report = complete(read, points_of(assets, base, "ES"), tariffs, statuses, max(utc(r["sourceRetrievedAt"]) for r in receipts), elsewhere(read, json.loads(read(REGISTRY))))
-    if apply and out:
-        for p, body in out.items():
-            (base / p).write_bytes(body)
-            manifest["files"][p] = sha(body)
+
+    def write(files):
+        for p, body in files.items():
+            if body is None:
+                (base / p).unlink()
+                del manifest["files"][p]
+            else:
+                (base / p).write_bytes(body)
+                manifest["files"][p] = sha(body)
+    tariffs, statuses, receipts = prices()
+    # The marker of the hourly prices makes every full publication keep the two Spanish folders together.
+    static, inventory_report = spain_static.renewed(read, inventory(), statuses) if manifest.get("reveOverlay") else ({}, {"decision": "unchanged", "reason": "no hourly marker"})
+    write(static)
+    points = seen(assets, base, "ES")
+    if static:
+        rows = json.loads(gzip.decompress(read(spain_static.ALL)))
+        wanted, found = {r[0] for r in rows if not re.match("tesla", r[5], re.I)}, {p[0].removeprefix("ES:national:") for p in points if p[0].startswith("ES:national:")}
+        if wanted != found:
+            raise ValueError(f"the site does not read the renewed Spanish list: {len(wanted - found)} missing, {len(found - wanted)} unexpected, such as {sorted(wanted ^ found)[:3]}")
+    out, report = complete(read, points, tariffs, statuses, max(utc(r["sourceRetrievedAt"]) for r in receipts), elsewhere(read, json.loads(read(REGISTRY))))
+    if apply and (out or static):
+        write(out)
+        manifest["files"] = dict(sorted(manifest["files"].items()))
         (base / DATA).write_bytes(encode(manifest))
-    return {"decision": "accepted" if out else "unchanged", "publication": False, "readings": receipts, "parentRevision": pointer["revision"], **report}
+    return {"decision": "accepted" if out or static else "unchanged", "publication": False, "readings": receipts, "parentRevision": pointer["revision"], "inventory": inventory_report, **report}
 
 
 if __name__ == "__main__":

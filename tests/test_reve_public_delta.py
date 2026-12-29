@@ -114,6 +114,17 @@ class TestWriter(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"data engine changed"):
                 writer(base,incoming)
             self.assertEqual((base/self.fr).read_bytes(),b"newer")
+    def test_renewed_spanish_points_survive_a_new_engine(self):
+        points=lambda at:json.dumps({"schemaVersion":4,"country":"ES","generatedAt":at}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            base,incoming=Path(d)/"base",Path(d)/"incoming"
+            marker={"runId":12,"artifactId":42,"generation":"a"*64}
+            self.install(base,{self.name:b"new",self.tile:b"new",self.static:points("2026-12-29"),self.fr:b"fr"},marker)
+            self.install(incoming,{self.name:b"old",self.tile:b"old",self.static:points("2026-09-27"),self.fr:b"newer"})
+            manifest=incoming/"data-manifest.json"
+            manifest.write_text(manifest.read_text().replace('"engine": "engine"','"engine": "another"'))
+            writer(base,incoming)
+            self.assertEqual(((base/self.static).read_bytes(),(base/self.tile).read_bytes(),(base/self.fr).read_bytes()),(points("2026-12-29"),b"new",b"newer"))
     def test_delta_scope_and_stale_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             base,patch=Path(d)/"base",Path(d)/"patch"
