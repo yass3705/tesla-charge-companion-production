@@ -408,7 +408,7 @@ class Latest(unittest.TestCase):
                 read(text)
 
     def test_izivia_map_station_is_the_one_of_the_code(self):
-        spot = lambda number, name, *texts, lat=47.0, family="OTHR": {"family": family, "number": number, "name": name, "lat": lat, "lon": 4.0, "texts": list(texts)}
+        spot = lambda number, name, *texts, lat=47.0, family="OTHR": {"id": number, "family": family, "number": number, "name": name, "lat": lat, "lon": 4.0, "texts": list(texts)}
         rows = [place("A", "IZIVIA", "x", ("AC", 22, ["FR*OTH*E*OTHR*416*1*1"]), ("DC", 50, ["FROTHEOTHR41621"])), place("B", "IZIVIA", "x", ("AC", 22, ["FROTHEOTHR511"]), lat=47.0005), place("C", "IZIVIA", "x", ("AC", 22, ["FROTHEOTHR711"]))]
         rows[0][1], rows[1][1], rows[2][1] = "INTERMARCHE - BIDART", "HYPER U", "NOWHERE"
         doc = {"dataset": "izivia-map-france", "country": "FR", "generatedAt": AT, "places": [
@@ -417,6 +417,37 @@ class Latest(unittest.TestCase):
         s.SOURCES["iziviamap"][2]({z.FILE: json.dumps(doc).encode()}, out)
         self.assertEqual({c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, {"FROTHEOTHR41611": .39, "FROTHEOTHR41621": .49, "FROTHEOTHR511": .3})
         self.assertEqual(dict(out.held), {"station_not_found_on_the_map": 1})
+
+    def test_izivia_map_chargers_priced_one_by_one(self):
+        slow, fast = "• 0,35€/kWh<br>• + 0€/min sur 1 min, puis 0,08334€/min jusqu'à la fin du créneau si branchement après la fin de la charge", "0,54€/kWh"
+        def site(number, ac, dc, *, family="FRAI", names=None):
+            """A station with so many slow and fast chargers of two plugs, and the count of chargers the map gives to each price."""
+            code = lambda n, plug: f"FRIGFE{family}{number}{n}{plug}"
+            row = place(f"{family}{number}", "IZIVIA", "x", ("AC", 22, [code(n, p) for n in range(1, ac + 1) for p in (1, 2)]), ("DC", 150, [code(ac + n, p) for n in range(1, dc + 1) for p in (1, 2)]))
+            row[1] = f"GF {number}"
+            of = lambda n: [str(i) for i in range(n)]
+            a, b = names or (ac, dc)
+            return row, {"family": family, "number": str(number), "name": f"GF {number}", "lat": row[3], "lon": row[4], "id": f"m{family}{number}", "texts": [], "chargers": [[of(a), [slow]], [of(b), [fast]]]}
+
+        def prices(*sites):
+            doc = {"dataset": "izivia-map-france", "country": "FR", "generatedAt": AT, "places": [p for _, p in sites]}
+            out = s.Result(s.Register([r for r, _ in sites]))
+            s.SOURCES["iziviamap"][2]({z.FILE: json.dumps(doc).encode()}, out)
+            return {c: json.loads(p[0])["rules"][0]["pricePerKwh"] for c, p in out.prices["direct"].items()}, out.held
+        uneven = [site(n, 2, 1) for n in (10, 20, 30)]
+        # A different count of chargers settles it; as many of each need the same prices proven at three other stations.
+        got, _ = prices(uneven[0], site(40, 2, 2))
+        self.assertEqual(got, {"FRIGFEFRAI1011": .35, "FRIGFEFRAI1012": .35, "FRIGFEFRAI1021": .35, "FRIGFEFRAI1022": .35, "FRIGFEFRAI1031": .54, "FRIGFEFRAI1032": .54})
+        got, held = prices(*uneven, site(40, 2, 2), site(50, 2, 1, names=(3, 1)), site(60, 1, 1, family="LFRE"))
+        self.assertEqual([got.get(c) for c in ("FRIGFEFRAI4011", "FRIGFEFRAI4041", "FRIGFEFRAI5011", "FRIGFEFRAI5031")], [.35, .54, .35, .54])
+        self.assertEqual(dict(held), {"chargers_priced_one_by_one_not_told_apart": 4})
+        # Stations that contradict each other: neither the count nor the neighbours are believed.
+        got, held = prices(*uneven, *(site(n, 1, 2, names=(2, 1)) for n in (70, 80, 90)))
+        self.assertEqual((got, dict(held)), ({}, {"chargers_priced_one_by_one_not_told_apart": 36}))
+        tools = (s.hold, s.energy, s.after, s.parked, s.money)
+        self.assertEqual(z.wording(slow, tools)["postChargeFee"], {"eurPerMinute": .08334, "graceMinutes": 1})
+        lines = "Sur tous les jours de la semaine :<br>• Part fixe : 6€ (entre 20h - 8h) ;<br>• + 0,38€/kWh (entre 8h - 20h) ;<br>• + 0€/kWh sur 20 kWh, puis 0,3€/kWh jusqu'à la fin du créneau (entre 20h - 8h) ;<br>• + 0,05€/min jusqu'à la fin du créneau (entre 8h - 20h) si branchement après la fin de la charge ;<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due."
+        self.assertEqual(z.wording(lines, tools), z.wording("Entre 8h et 20h : 0,38€/kWh puis 3€/h post-charge. Tous kWh ou minute entamés sont dus. Entre 20h et 8h : forfait de connexion de 6€ et à partir de 20kWh, supplément de 0,30€/kWh.", tools))
 
     def test_register_texts_need_the_tax_included(self):
         rows = [place(f"R{i}", "WE-GO", "x", ("AC", 22, [f"FR*WGO*E{i}"])) for i in range(9)]
