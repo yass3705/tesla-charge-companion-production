@@ -10,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 from covered_countries import COVERED
-from tesla_tariff_priority import build_selected_catalogue
 from tesla_mac_source import verify as verify_tesla_mac
 from scope_belib_offers import scope_belib_offers
 from spain_reve_source import verify_bundle as verify_spain_reve_bundle
@@ -373,62 +372,20 @@ def main():
             raise ValueError("Tesla Mac source path does not match validated handoff")
         if tesla_cfg.get("catalogueSha256") and proof["catalogueSha256"]!=tesla_cfg["catalogueSha256"]:
             raise ValueError("Tesla Mac catalogue differs from immutable snapshot expectation")
-        if tesla_cfg.get("tariffPolicy")=="mac-country-10-days":
-            suc_source=dl/tesla_cfg["sucPath"]
-            suc_meta=dl/tesla_cfg["sucMetadata"]
-            if not suc_source.exists() or not suc_meta.exists():
-                raise ValueError("Pinned Tesla SuC comparison source missing")
-            updates=out/"snapshot-inputs/TESLA/mac-country-updates.json"
-            write_json(updates,{"schemaVersion":1,"timeZone":"Europe/Paris",
-                                "countries":{code:{"updatedOn":date} for code,date in proof["countryDates"].items()}})
-            build_selected_catalogue(mac_source,suc_source,updates,cfg["teslaTariffAsOfDate"],
-                                     out/"runtime/data/tesla_stations.json",
-                                     out/"snapshot-inputs/TESLA/tariff-selection.json")
-            copy_file(out/"runtime/data/tesla_stations.json",out/"data/tesla_stations.json")
-            copy_file(suc_meta,out/"snapshot-inputs/TESLA/suc-tracker-metadata.json")
-        else:
-            copy_file(mac_source,out/"runtime/data/tesla_stations.json")
-            copy_file(mac_source,out/"data/tesla_stations.json")
+        # The Mac reading is the only source of Tesla prices, however old it is.
+        copy_file(mac_source,out/"runtime/data/tesla_stations.json")
+        copy_file(mac_source,out/"data/tesla_stations.json")
         copy_file(mac_source,out/"snapshot-inputs/TESLA/mac-stations.json")
         write_json(out/"snapshot-inputs/TESLA/mac-source.json",proof)
-    elif tesla_cfg.get("primarySource")=="dataLab":
-        tesla_path=tesla_cfg.get("path")
-        if not tesla_path:
-            raise SystemExit("Data Lab Tesla source selected without a path")
-        tesla_src=dl/tesla_path
-        if not tesla_src.exists():
-            raise SystemExit(f"Pinned Data Lab Tesla source missing: {tesla_path}")
-        copy_file(tesla_src,out/"runtime/data/tesla_stations.json")
-        copy_file(tesla_src,out/"data/tesla_stations.json")
-        metadata_path=tesla_cfg.get("metadata")
-        if metadata_path:
-            metadata_src=dl/metadata_path
-            if not metadata_src.exists():
-                raise SystemExit(f"Pinned Data Lab Tesla metadata missing: {metadata_path}")
-            copy_file(metadata_src,out/"snapshot-inputs/TESLA/suc-tracker-metadata.json")
     elif tesla_cfg.get("primarySource")=="stable" and tesla_cfg.get("path")=="data/tesla_stations.json":
         mac_source=stable/"data/tesla_stations.json"
         if not mac_source.exists():
             raise SystemExit("Pinned Stable Mac Tesla catalogue missing")
-        if tesla_cfg.get("tariffPolicy")=="mac-country-10-days":
-            suc_source=dl/tesla_cfg["sucPath"]
-            suc_meta=dl/tesla_cfg["sucMetadata"]
-            updates=production_root/"data/tesla_mac_country_updates.json"
-            if not suc_source.exists() or not suc_meta.exists() or not updates.exists():
-                raise SystemExit("Pinned Tesla tariff policy input missing")
-            report=out/"snapshot-inputs/TESLA/tariff-selection.json"
-            build_selected_catalogue(mac_source,suc_source,updates,cfg["teslaTariffAsOfDate"],
-                                     out/"runtime/data/tesla_stations.json",report)
-            copy_file(out/"runtime/data/tesla_stations.json",out/"data/tesla_stations.json")
-            copy_file(mac_source,out/"snapshot-inputs/TESLA/mac-stations.json")
-            copy_file(suc_meta,out/"snapshot-inputs/TESLA/suc-tracker-metadata.json")
-            copy_file(updates,out/"snapshot-inputs/TESLA/mac-country-updates.json")
-        else:
-            copy_file(mac_source,out/"runtime/data/tesla_stations.json")
-            if (out/"data/tesla_stations.json").read_bytes()!=mac_source.read_bytes():
-                raise AssertionError("Control and V9 Tesla catalogues differ")
-        comparison=production_root/"docs/tesla-mac-suc-comparison-2026-10-07.json"
-        if comparison.exists(): copy_file(comparison,out/"snapshot-inputs/TESLA/mac-suc-comparison.json")
+        copy_file(mac_source,out/"runtime/data/tesla_stations.json")
+        if (out/"data/tesla_stations.json").read_bytes()!=mac_source.read_bytes():
+            raise AssertionError("Control and V9 Tesla catalogues differ")
+    elif tesla_cfg.get("primarySource","stable")!="stable":
+        raise SystemExit(f"Unsupported Tesla source: {tesla_cfg.get('primarySource')}")
     # Netherlands: optionally replace the legacy Stable baseline with the
     # immutable national runtime built in Data Lab. The source directory already
     # contains manifest, all.json.gz and tiles; keep its layout under the stable
@@ -1687,7 +1644,7 @@ def main():
         "loaderExtensionInstall":"TCCV9ProductionBootstrap.install()"
       },
       "datasets":{
-        "TESLA":{"kind":"tesla","entry":"runtime/data/tesla_stations.json","coverage":"current","primarySource":tesla_cfg.get("primarySource","stable"),"sourceMetadata":"snapshot-inputs/TESLA/tariff-selection.json" if tesla_cfg.get("tariffPolicy")=="mac-country-10-days" else ("snapshot-inputs/TESLA/suc-tracker-metadata.json" if tesla_cfg.get("primarySource")=="dataLab" else None)},
+        "TESLA":{"kind":"tesla","entry":"runtime/data/tesla_stations.json","coverage":"current","primarySource":tesla_cfg.get("primarySource","stable"),"sourceMetadata":"snapshot-inputs/TESLA/mac-source.json" if tesla_cfg.get("primarySource")=="teslaMacDataLab" else None},
         "ES":{"kind":"static-tiles","manifest":"runtime/data/v9/spain-static/manifest.json","offers":"runtime/data/v9/spain-reve-offers/manifest.json","coverage":"complete"},
         "NL":{"kind":"national-compact","manifest":"snapshot-inputs/NL/runtime/manifest.json","all":"snapshot-inputs/NL/runtime/all.json.gz","coverage":"complete-with-fail-closed-residuals"},
         "CH":{"kind":"canonical-overlay","manifest":"runtime/data/v9/switzerland-static/manifest.json","canonical":"snapshot-inputs/CH/switzerland_public_charging_v9.json","direct":"snapshot-inputs/CH/direct","coverage":"complete-with-fail-closed-residuals"},

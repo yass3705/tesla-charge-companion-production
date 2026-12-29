@@ -15,9 +15,6 @@ def sha(path):
 def main():
     stable=pathlib.Path(sys.argv[1])/"v9-production-runtime"
     snap=pathlib.Path(sys.argv[2])/"runtime"
-    allow_tesla_override="--allow-tesla-override" in sys.argv[3:]
-    allow_mac_tesla_override="--allow-mac-tesla-override" in sys.argv[3:]
-    allow_country_tesla_priority="--allow-country-tesla-priority" in sys.argv[3:]
     allow_pinned_mac_handoff="--allow-pinned-mac-handoff" in sys.argv[3:]
     allow_nl_override="--allow-nl-override" in sys.argv[3:]
     allow_pricing_engine_override="--allow-pricing-engine-override" in sys.argv[3:]
@@ -37,15 +34,10 @@ def main():
       "assets/v9/browser-loaders.js",
       "assets/v9/browser-routing.js"
     ]
-    if allow_tesla_override or allow_mac_tesla_override or allow_country_tesla_priority or allow_pinned_mac_handoff:
+    if allow_pinned_mac_handoff:
         critical=[rel for rel in critical if rel!="data/tesla_stations.json"]
         tesla=snap/"data/tesla_stations.json"
         assert tesla.exists() and tesla.stat().st_size>0, "Data Lab Tesla override missing/empty"
-    if allow_mac_tesla_override:
-        mac=pathlib.Path(sys.argv[1])/"data/tesla_stations.json"
-        runtime=snap/"data/tesla_stations.json"
-        assert mac.exists() and runtime.exists(), "Mac Tesla catalogue missing"
-        assert sha(mac)==sha(runtime), "Mac Tesla catalogue differs from pinned Stable"
     if "--allow-reviewed-spain" in sys.argv[3:]:
         proof=pathlib.Path(sys.argv[2])/"snapshot-inputs/ES/reve-source.json"
         if proof.exists():
@@ -83,11 +75,6 @@ def main():
             assert station_count==info["stationCount"]==receipt["stationCount"]
             assert evse_count==info["evseCount"]==receipt["evseCount"]
             critical.remove("data/v9/switzerland-static/manifest.json")
-    if allow_country_tesla_priority:
-        root=pathlib.Path(sys.argv[2])
-        assert (root/"snapshot-inputs/TESLA/tariff-selection.json").exists(), "Tesla tariff selection report missing"
-        assert (root/"snapshot-inputs/TESLA/mac-country-updates.json").exists(), "Mac country dates missing"
-        assert (root/"snapshot-inputs/TESLA/suc-tracker-metadata.json").exists(), "SuC metadata missing"
     if allow_pinned_mac_handoff:
         root=pathlib.Path(sys.argv[2])
         proof=json.loads((root/"snapshot-inputs/TESLA/mac-source.json").read_text())
@@ -147,14 +134,10 @@ def main():
       "snapshot-inputs/UK/all.json.gz",
       "snapshot-inputs/MA/manifest.json"
     ]
-    if allow_tesla_override:
-        required.append("snapshot-inputs/TESLA/suc-tracker-metadata.json")
-    if allow_mac_tesla_override:
-        required.append("snapshot-inputs/TESLA/mac-suc-comparison.json")
     for rel in required:
         assert (root/rel).exists(), f"overlay missing: {rel}"
 
-    print(f"PARITY PASS critical_files={checked} overlays={len(required)} tesla_override={allow_tesla_override} mac_tesla_override={allow_mac_tesla_override} nl_override={allow_nl_override}")
+    print(f"PARITY PASS critical_files={checked} overlays={len(required)} pinned_mac_handoff={allow_pinned_mac_handoff} nl_override={allow_nl_override}")
 
 if __name__=="__main__":
     main()

@@ -175,14 +175,13 @@ jobs:
           python -m unittest discover -s production/tests -p test_snapshot_source_selection.py -v
           python -m unittest discover -s production/tests -p test_germany_ionity_supplement_provenance.py -v
           python -m unittest discover -s production/tests -p test_uk_geniepoint_tariff_choice.py -v
-      - name: Verify pinned Tesla Mac catalogue and preserve source priority tests
+      - name: Verify pinned Tesla Mac catalogue
         if: steps.pin.outputs.tesla_mac_sha != ''
         env:
           TCC_TESLA_MAC_ROOT: tesla-mac-datalab
         run: |
           cd production
           TCC_TESLA_MAC_ROOT=../tesla-mac-datalab python -m unittest tests.test_tesla_mac_source -v
-          python -m unittest tests.test_tesla_tariff_priority -v
 
       - name: Verify immutable development snapshot pin
         shell: bash
