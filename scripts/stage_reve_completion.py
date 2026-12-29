@@ -21,6 +21,10 @@ from stage_verified_uk_pcpr import encode, verified_file
 DATA, POINTER, REGISTRY = "data-manifest.json", "current.json", "runtime/data/v9/source-registry.json"
 FOLDER = "runtime/data/v9/spain-reve-offers/"
 INDEX = FOLDER + "manifest.json"
+# Lowest price without subscription that an operator publishes anywhere in Spain, taxes included. A register line where
+# energy alone is paid, always under it, contradicts the operator: no price is shown (project owner, 29 December 2026:
+# 501 Endesa points at 0.09 + VAT, 150 and 300 kW included, where the official list says 0.30 to 0.55, or 0.21 at night).
+LOWEST_PUBLISHED = {"ENDESA X WAY, S.L.": (0.21, "https://www.endesaxway.com/content/dam/endesa-x-way/pdfs/TarifarioEE_2026_03.01.pdf")}
 SERVICES = ("electra", "electroverse", "spain-reve-offers")
 
 
@@ -64,6 +68,16 @@ def priced(tariffs, statuses):
             if len(ahead[i]) == 1 and back[next(iter(ahead[i]))] == {i}}
 
 
+def contradicted(operator, pricing):
+    """True when the register price is under everything the operator publishes for a driver without subscription."""
+    if operator not in LOWEST_PUBLISHED:
+        return False
+    rules = [(g["kind"], r) for g in pricing.get("componentGroups") or [] for r in g["rules"]]
+    energy = [r.get("pricePerKwh") or 0 for kind, r in rules if kind == "ENERGY"]
+    others = [v for kind, r in rules if kind != "ENERGY" for f in ("sessionFeeEur", "chargingTimePerMinuteEur", "idlePerMinute") if (v := r.get(f))]
+    return bool(energy) and not others and 0 < max(energy) < LOWEST_PUBLISHED[operator][0]
+
+
 def price_of(rows, retrieved, zone):
     """(price common to every cable, reason why there is none)"""
     if any(len(r["tariffs"]) != 1 for r in rows):
@@ -87,10 +101,18 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
     """(changed files with their index, report)"""
     index = json.loads(read(INDEX))
     tiles = {t["file"]: (t, json.loads(gzip.decompress(read(FOLDER + t["file"])))) for t in index["tiles"]}
+    removed, changed = Counter(), set()
+    for name, (tile, doc) in tiles.items():
+        kept = [o for o in doc["directOffers"] if not contradicted(o["provider"], o["pricing"])]
+        if len(kept) != len(doc["directOffers"]):
+            removed.update(o["provider"] for o in doc["directOffers"] if contradicted(o["provider"], o["pricing"]))
+            doc["directOffers"] = kept
+            tile["count"] = len(kept)
+            changed.add(name)
     served = taken | {key(e) for _, doc in tiles.values() for o in doc["directOffers"] for e in o["evseIds"]}
     card = {o["metadata"]["officialCard"]["tariffClass"]: o["metadata"]["officialCard"] for _, doc in tiles.values() for o in doc["directOffers"] if o["provider"] == repsol.PROVIDER and o["metadata"].get("officialCard")}
     found, seen = priced(tariffs, statuses), Counter(e[0] for p in points for e in p[6])
-    why, added, changed, whose, samples = Counter(), [], set(), defaultdict(Counter), {}
+    why, added, whose, samples = Counter(), [], defaultdict(Counter), {}
     for _, _, _, lat, lon, operator, evses in points:
         cell = (math.floor(lat), math.floor(lon))
         zone = tariff_zone({"minLat": lat, "maxLat": lat, "minLon": lon, "maxLon": lon})
@@ -104,6 +126,8 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
                 whose[reason][operator] += 1
                 continue
             price, reason = price_of(rows, retrieved, zone)
+            if price is not None and contradicted(operator, price["pricing"]):
+                price, reason = None, "under_the_official_price_list"
             if price is None:
                 why[reason] += 1
                 whose[reason][operator] += 1
@@ -144,7 +168,7 @@ def complete(read, points, tariffs, statuses, retrieved, taken):
         index["tiles"] = [tiles[name][0] for name in sorted(tiles)]
         index["offerCount"] = sum(t["count"] for t in index["tiles"])
         out[INDEX] = json.dumps(index, sort_keys=True, separators=(",", ":")).encode()
-    return out, {"added": sum(operators.values()), "offers": index["offerCount"], "byOperator": dict(operators.most_common(30)), "byCables": dict(cables), "without": dict(why),
+    return out, {"added": sum(operators.values()), "removedUnderOfficialList": dict(removed), "offers": index["offerCount"], "byOperator": dict(operators.most_common(30)), "byCables": dict(cables), "without": dict(why),
                  "withoutByOperator": {k: dict(v.most_common(9)) for k, v in whose.items()}, "unreadSamples": {o: samples[o] for o, _ in whose["unread"].most_common(3)}}
 
 
