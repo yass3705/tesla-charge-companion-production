@@ -381,7 +381,29 @@ class Latest(unittest.TestCase):
         ikea = read("0,45€/kWh ET <br> en semaine : 0€/h pendant 3h, puis 1€/h pendant 1h, puis 3€/h <br> samedi et dimanche : 0€/h pendant 3h, puis 8€/h <br>Toutes énergie/heures entamées sont dues")
         self.assertEqual([(r["days"], [b[1:] for b in r["ocpiDurationBands"] if b[0] == "TIME"]) for r in ikea["rules"]],
                          [([1, 2, 3, 4, 5], [[10800, 14400, .016667], [14400, None, .05]]), ([6, 0], [[10800, None, .133333]])])
-        for text in ("0,539€/kWh <br> (Dont 15% de frais de service)", "0,03€/min", "0,3€/kWh + 2€", "Gratuit", "0,3€/kWh puis 0,2€/kWh", "0,45€/kWh ET en semaine : 1€/h puis 2€/h pendant 1h samedi et dimanche : 2€/h"):
+        qpark = rule("Sur tous les jours de la semaine :<br>• Part fixe : 1,2€ (entre 0h - 23h59) ;<br>• + 0,54996€/kWh (entre 0h - 23h59) ;<br><br>Toute tranche d'énergie entamée est due.")
+        self.assertEqual((qpark["sessionFeeEur"], qpark["pricePerKwh"], qpark["energyRounding"]), (1.2, .54996, "started_kwh"))
+        new = read("Lundi, mardi, mercredi, jeudi, vendredi :<br>• 0,45€/kWh (entre 0h - 23h59) ;<br>• + 0€/h sur 180 min, puis 1€/h sur 60 min, puis 3€/h jusqu'à la fin du créneau (entre 0h - 23h59) ;<br><br>Samedi, dimanche :<br>• 0,45€/kWh (entre 0h - 23h59) ;<br>• + 0€/h sur 180 min, puis 8€/h jusqu'à la fin du créneau (entre 0h - 23h59) ;<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due.")
+        self.assertEqual(new, ikea, "the two ways IKEA is written")
+        late = read("Prix maximum facturé : 50,004€.<br><br>Sur tous les jours de la semaine :<br>• 0,52€/kWh (entre 0h - 23h59) ;<br>• + 0€/min sur 1 min, puis 2€/5min jusqu'à la fin du créneau (entre 0h - 23h59) si branchement après la fin de la charge ;<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due.")
+        self.assertEqual((late["maximumTotalEur"], late["postChargeFee"]), (50, {"graceMinutes": 1, "blockMinutes": 5, "blockEur": 2, "rounding": "started_block"}))
+        self.assertEqual([b for b in rule("0,40€TTC/kWh + 0,04€TTC/min pendant 3h puis 0.35€/min. Toute durée entamée est due.")["ocpiDurationBands"] if b[0] == "TIME"], [["TIME", 0, 10800, .04], ["TIME", 10800, None, .35]])
+        stay = rule("0€ pendant 30min puis 2€/h pendant 1h30 puis 4€/h")
+        self.assertEqual(([b[1:] for b in stay["ocpiDurationBands"] if b[0] == "TIME"], "pricePerKwh" in stay), ([[1800, 7200, .033333], [7200, None, .066667]], False))
+        # One network, four ways of writing: day, minutes after the charge, a night with 20 kWh inside.
+        shops = [read(t) for t in ("Entre 8h et 20h : 0,36€/kWh puis 3€/h post-charge. Tous kWh ou minute entamés sont dus. Entre 20h et 8h : forfait de connexion de 6€ et à partir de 20kWh, supplément de 0,30€/kWh.",
+                                   "08h-20h : 0.36€/kWh + 0.05€/min en post charge. <br>20h-08h : forfait de 6€ + 0.30€/kWh au-delà de 20kWh. <br>Tout kWh et minute entamés sont dus.",
+                                   "<br>- Entre 8h et 20h : 0,36 €/kWh puis 0,05 €/min post-charge. <br>- Entre 20h et 8h : forfait de connexion de 6€ et à partir de 20kWh, supplément de 0,30 €/kWh. <br>Toute minute et kWh entamée est due.",
+                                   "Prix maximum facturé : 50,00€.<br><br>• Entre 8h - 20h :<br>0,36€/kWh <br>+ 0,05€/min jusqu'à la fin du créneau si branchement après la fin de la charge<br><br>• Entre 20h - 8h : <br>0€/kWh sur 20 kWh, puis 0,3€/kWh jusqu'à la fin du créneau<br>+ Part fixe : 6€<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due.")]
+        self.assertEqual(shops[3].pop("maximumTotalEur"), 50)
+        self.assertEqual(shops[1:], shops[:1] * 3)
+        self.assertEqual([(r["start"], r["pricePerKwh"], r.get("minimumSessionEur")) for r in shops[0]["rules"]], [("08:00", .36, None), ("20:00", .3, 6)])
+        self.assertEqual(shops[0]["postChargeFee"], {"eurPerMinute": .05, "graceMinutes": 0, "exemptLocalWindows": [{"start": "20:00", "end": "08:00"}]})
+        night = "Entre 8h et 20h : 0,38€/kWh. Entre 20h et 8h : forfait de connexion de {}€ et, à partir de 20kWh, supplément de 0,38€/kWh."
+        self.assertEqual([(r.get("sessionFeeEur"), r["pricePerKwh"], r.get("maxEnergyKwh")) for r in read(night.format("7,8"))["rules"][1:]], [(7.8, 0, 20), (.2, .38, None)])
+        self.assertEqual(len(read(night.format("5"))["rules"]), 2, "a flat price under the kWh inside: no total past them")
+        self.assertEqual(z.fits("* Borne 22kW AC / 24kW DC : <br>- Entre", 24)[0], True)
+        for text in ("Moissy Cramayel et Val d'Europe <br>* Borne 22kW AC : <br>- Entre 8h et 20h : 0,38 €/kWh", "2€/h", "0€ pendant 30min puis 2€/h <br> De 20h à 8h : Facturation max à 4€", "0,539€/kWh <br> (Dont 15% de frais de service)", "0,03€/min", "0,3€/kWh + 2€", "Gratuit", "0,3€/kWh puis 0,2€/kWh", "0,45€/kWh ET en semaine : 1€/h puis 2€/h pendant 1h samedi et dimanche : 2€/h"):
             with self.assertRaises(s.Held, msg=text):
                 read(text)
 

@@ -8,9 +8,17 @@ from collections import defaultdict
 FILE, COLLECTION = "izivia-map-france.json.gz", "FR:izivia_map"
 AMOUNT = r"(\d+(?:[.,]\d+)?) ?€"
 CLOCKS = r"(?:entre|de) (\d{1,2})h et (\d{1,2})h ?: ?"
-END = r"(?:tout temps|tout kwh|tous kwh|toutes? minutes?|toute durée|toutes énergie|toute énergie)[^:]*?(?:entamée?s?|en?tamées?)[^:€]*?(?:dues?|dus?|dû)\.?"
-POWER = re.compile(r"^borne (?:normale|rapide|accélérée)?s? ?(\d+) ?kw(?: ou (?:(\d+) ?kw|(plus)))? ?: ?")
-STEP = r"(\d+(?:[.,]\d+)?)€/h"
+END = r"(?:toute tranche d'énergie|toute tranche de temps|tout 5min|tout temps|tout kwh|tous kwh|toutes? minutes?|toute durée|toutes énergie|toute énergie)[^:]*?(?:entamée?s?|en?tamées?)[^:€]*?(?:dues?|dus?|dû)\.?"
+POWER = re.compile(r"^(?:\* ?)?borne (?:normale|rapide|accélérée)?s? ?(\d+) ?kw(?: [ad]c)?(?:(?: ou | ?/ ?)(?:(\d+) ?kw(?: [ad]c)?|(plus)))? ?: ?")
+STEP = r"(\d+(?:[.,]\d+)?)€(?:/(h|min))?"
+SLOT = r"(?: jusqu'à la fin du créneau)?"
+IDLE = r"(?: si branchement après la fin de la charge| (?:en )?post[- ]charge)"
+HOURS = r"(?:entre )?0?{}h(?: ?- ?| et )0?{}h ?: ?"
+# Système U and IZIVIA MAX: the kWh and the minutes after the charge by day; by night a flat price, then the kWh past the twentieth.
+DAY_NIGHT = re.compile(rf"(?:[-•] ?)?{HOURS.format(8, 20)}{AMOUNT}/kwh(?: ?(?:puis|\+) ?{AMOUNT}/(min|h){SLOT}{IDLE})?\.?( tous kwh ou minute entamés sont dus\.)? ?(?:[-•] ?)?{HOURS.format(20, 8)}"
+                       rf"(?:forfait(?: de connexion)? de {AMOUNT} (?:et,? à partir de (\d+) ?kwh, supplément de {AMOUNT}/kwh|\+ {AMOUNT}/kwh au-delà de (\d+) ?kwh)"
+                       rf"|0€/kwh sur (\d+) ?kwh, puis {AMOUNT}/kwh{SLOT} ?\+ part fixe ?: ?{AMOUNT})")
+WEEK = re.compile(r"lundi, mardi, mercredi, jeudi, vendredi ?: ?(.+?) samedi, dimanche ?: ?(.+)")
 
 
 def euros(text):
@@ -19,7 +27,9 @@ def euros(text):
 
 def clean(text):
     text = html.unescape(re.sub(r"<[^>]*>", " ", str(text))).lower().replace("’", "'")
-    return re.sub(r"\s+", " ", text).strip().replace(" €", "€").replace("€ ", "€ ").strip()
+    text = re.sub(r"\s+", " ", text).strip().replace(" €", "€").replace("€ttc", "€")
+    # The newer sentences say of every price that it holds the whole day.
+    return re.sub(r" ?\(entre 0h ?- ?23h59\)| ;", "", text).strip()
 
 
 def minute(hour):
@@ -37,11 +47,37 @@ def wording(text, tools):
     if tail:
         if re.search(r"kwh|énergie", tail[0]):
             rounding["energyRounding"] = "started_kwh"
-        text = text[:tail.start()].strip(" .;")
+        text = text[:tail.start()]
+    text = text.strip(" .;")
+    if m := re.match(rf"prix maximum facturé ?: ?{AMOUNT}\.? ", text):
+        return {**terms(text[m.end():], rounding, tools), "maximumTotalEur": money(round(euros(m[1]), 2), 200)}
+    return terms(text, rounding, tools)
+
+
+def terms(text, rounding, tools):
+    hold, energy, after, parked, money = tools
+    if m := DAY_NIGHT.fullmatch(text):
+        return day_and_night(m, rounding, tools)
+    text = re.sub(r"^sur tous les jours de la semaine ?: ?", "", text)
+    if m := WEEK.fullmatch(text):
+        week = []
+        for days, part in (([1, 2, 3, 4, 5], m[1]), ([6, 0], m[2])):
+            one = re.fullmatch(rf"• ?{AMOUNT}/kwh ?• ?\+ ?(.+)", part)
+            if not one:
+                hold("no_energy_price" if "kwh" not in part else "wording_not_understood")
+            week.append({**energy(euros(one[1]))["rules"][0], "days": days, "ocpiDurationBands": stay(one[2], hold)})
+        return {**energy(.5), "rules": week}
+    text = re.sub(r"^• ?", "", text)
+    if m := re.fullmatch(rf"part fixe ?: ?{AMOUNT} ?• ?\+ ?{AMOUNT}/kwh", text):
+        text = f"{m[1]}€/charge + {m[2]}€/kwh"
+    if re.match(STEP + " .*puis ", text) and "/kwh" not in text and "charge" not in text:
+        # The time is all that is paid, and dearer for a long stay: the time plugged in. A lone "2€/h" does not say which time.
+        whole = {k: v for k, v in energy(.5)["rules"][0].items() if k != "pricePerKwh"}
+        return {**energy(.5), "rules": [{**whole, "ocpiDurationBands": stay(text, hold)}]}
     first = re.match(rf"(?:{AMOUNT} ?(?:/ ?(?:charge|session)|la charge) ?\+ ?)?{AMOUNT} ?(?:/ ?kwh|par kwh)", text)
     if not first:
         hold("no_energy_price" if "kwh" not in text else "wording_not_understood")
-    fee = text[first.end():].strip(" .")
+    fee = re.sub(r"^(?:• ?|puis )(?:\+ ?)?", "+ ", text[first.end():].strip(" ."))
     flat = {"sessionFeeEur": money(euros(first[1]))} if first[1] and euros(first[1]) else {}
     pricing = energy(euros(first[2]), **flat, **rounding)
     if not fee:
@@ -61,33 +97,71 @@ def wording(text, tools):
         return after(pricing, int(m[2]), money(euros(m[1])))
     if m := re.fullmatch(rf"\+ ?{AMOUNT}/min (?:après la fin de la charge|si branchement sans charge)", fee):
         return parked(pricing, 0, money(euros(m[1])))
-    if m := re.fullmatch(rf"\+ ?{AMOUNT}/(\d+) ?min (?:post-charge|si branchement sans charge)(?:\. facturation max ?: ?{AMOUNT})?", fee):
-        parked(pricing, 0, .1)
+    if m := re.fullmatch(rf"\+ ?(?:0€/min sur (\d+) min, puis )?{AMOUNT}/(\d+) ?mins?{SLOT}(?:{IDLE}| si branchement sans charge)(?:\. facturation max ?: ?{AMOUNT})?", fee):
+        parked(pricing, int(m[1] or 0), .1)
         del pricing["postChargeFee"]["eurPerMinute"]
-        pricing["postChargeFee"].update(blockMinutes=int(m[2]), blockEur=money(euros(m[1]), 10), rounding="started_block")
-        if m[3]:
-            pricing["maximumTotalEur"] = money(euros(m[3]), 200)
+        pricing["postChargeFee"].update(blockMinutes=int(m[3]), blockEur=money(euros(m[2]), 10), rounding="started_block")
+        if m[4]:
+            pricing["maximumTotalEur"] = money(euros(m[4]), 200)
         return pricing
     if m := re.fullmatch(r"et en semaine ?: ?(.+?) samedi et dimanche ?: ?(.+)", fee):
         # Hours of the stay priced one by one, not the same at the weekend.
         whole = pricing["rules"][0]
         whole.pop("energyRounding", None)  # The engine does not round the started kWh beside prices of the stay: less than one kWh apart.
-        pricing["rules"] = [{**whole, "days": days, "ocpiDurationBands": [[kind, *band] for band in tiers(text, hold) for kind in ("TIME", "PARKING_TIME")]}
-                            for days, text in (([1, 2, 3, 4, 5], m[1]), ([6, 0], m[2]))]
+        pricing["rules"] = [{**whole, "days": days, "ocpiDurationBands": stay(text, hold)} for days, text in (([1, 2, 3, 4, 5], m[1]), ([6, 0], m[2]))]
+        return pricing
+    if re.fullmatch(rf"\+ ?{AMOUNT}/min(?: pendant (\d+)h puis {AMOUNT}/min)?", fee) and not flat:
+        rule = pricing["rules"][0]
+        rule.pop("energyRounding", None)
+        rule["ocpiDurationBands"] = stay(fee.strip("+ "), hold)
         return pricing
     hold("wording_not_understood")
 
 
+def day_and_night(m, rounding, tools):
+    """The night has a flat price with some kWh inside. A charge across 08:00 or 20:00 is left without a total: the minimum of the
+    night rule keeps the engine from cutting it in two, as nothing says which kWh the flat price would then cover."""
+    hold, energy, after, parked, money = tools
+    if m[4]:
+        rounding = {"energyRounding": "started_kwh"}
+    flat, over, rate = (m[5], m[6] or m[9], m[7] or m[8]) if m[5] else (m[12], m[10], m[11])
+    flat, over, rate = money(euros(flat), 10), int(over), euros(rate)
+    pricing = energy(euros(m[1]), **rounding)
+    [day] = pricing["rules"]
+    day.update(scope="timeWindow", start="08:00", end="20:00")
+    night = {**energy(rate, **rounding)["rules"][0], "scope": "timeWindow", "start": "20:00", "end": "08:00", "minimumSessionEur": flat}
+    rest = round(flat - over * rate, 6)
+    if rest:
+        inside = {**night, "pricePerKwh": 0, "sessionFeeEur": flat, "maxEnergyKwh": over}
+        pricing["rules"].append(inside)
+        night["minEnergyKwh"] = over + 1e-6
+    if rest >= 0:  # Less than nothing cannot be written: past the kWh inside, no total.
+        pricing["rules"].append({**night, **({"sessionFeeEur": rest} if rest else {})})
+    if m[2]:
+        parked(pricing, 0, round(money(euros(m[2])) / (60 if m[3] == "h" else 1), 6), ("20:00", "08:00"))
+    return pricing
+
+
+def stay(text, hold):
+    """The time plugged in, charging or not."""
+    return [[kind, *band] for band in tiers(text, hold) for kind in ("TIME", "PARKING_TIME")]
+
+
 def tiers(text, hold):
     """"0€/h pendant 3h, puis 1€/h pendant 1h, puis 3€/h": [from, until, euros per minute] in seconds, free hours left out."""
+    text = re.sub(r" jusqu'à la fin du créneau$", "", text.strip(" .,"))
     out, at = [], 0
     for part in (parts := re.split(r",? ?puis ", text.strip(" .,;"))):
-        m = re.fullmatch(STEP + r"(?: pendant (\d+)h)?", part.strip(" ,"))
-        if not m or bool(m[2]) == (part is parts[-1]):
+        m = re.fullmatch(STEP + r"(?: (?:pendant|sur) (?:(\d+)h(\d+)?|(\d+) ?min))?", part.strip(" ,"))
+        lasts = int(m[3] or 0) * 3600 + int(m[4] or m[5] or 0) * 60 if m else 0
+        if not m or bool(lasts) == (part is parts[-1]) or euros(m[1]) and not m[2]:
             hold("wording_not_understood")
-        until = at + int(m[2]) * 3600 if m[2] else None
-        if euros(m[1]):
-            out.append([at, until, round(euros(m[1]) / 60, 6)])
+        until = at + lasts if lasts else None
+        rate = round(euros(m[1]) / (1 if m[2] == "min" else 60), 6)
+        if rate > .5:
+            hold("wording_not_understood")
+        if rate:
+            out.append([at, until, rate])
         at = until
     return out
 
