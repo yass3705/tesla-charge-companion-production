@@ -95,8 +95,10 @@ test('keys that already group records are merged, reviewed sites are left alone'
 test('the public name keeps what the records share', () => {
   const name = (...stations) => physicalSiteGroups(stations, x => x.id).get(stations[0].id)?.name;
   const at = (n, a, op) => st(n, a, 47, 3, op);
-  assert.equal(name(at('LEVAPARC - JULES GUESDE 1', '144 Jules Guesde, 92300 Levallois', 'IZIVIA'), at('LEVAPARC - JULES GUESDE 2', '144 Jules Guesde, 92300 Levallois', 'IZIVIA')), 'LEVAPARC - JULES GUESDE');
-  assert.equal(name(at('OST1', 'Danzigerkade 15, Amsterdam', 'e-VOLTT'), at('OST2', 'Danzigerkade 15, Amsterdam', 'e-VOLTT')), 'e-VOLTT · Danzigerkade 15');
+  assert.equal(name(at('LEVAPARC - JULES GUESDE 1', '144 Jules Guesde, 92300 Levallois', 'IZIVIA'), at('LEVAPARC - JULES GUESDE 2', '144 Jules Guesde, 92300 Levallois', 'IZIVIA')), 'Levaparc - Jules Guesde');
+  const posts = [at('OST1', 'Danzigerkade 15, Amsterdam', 'e-VOLTT'), at('OST2', 'Danzigerkade 15, Amsterdam', 'e-VOLTT')];
+  assert.equal(name(...posts), null, 'post codes already read as the same place');
+  for (const post of posts) assert.equal(stationDisplayName(post), 'e-VOLTT · Danzigerkade 15');
   assert.equal(name(at('X', '1 rue B, Paris', 'Op'), at('X', '1 rue B, Paris', 'Op')), null, 'one name needs no change');
 });
 
@@ -122,7 +124,7 @@ test('the card keeps every charge point and each record keeps its own offers', (
     assert.equal(stationCards(timed(minutes))[0].bestChoice.station.id, list[best].id);
   const html = renderStationCard(result[0], 0, {});
   assert.match(html, /4 fiches source regroupées/u);
-  assert.match(html, /Borne : Lobau B/u);
+  assert.match(html, /Nom au registre : Lobau B/u);
   assert.equal(stationDisplayName(result[0].station), 'Op · 4 Rue de Lobau');
 });
 
