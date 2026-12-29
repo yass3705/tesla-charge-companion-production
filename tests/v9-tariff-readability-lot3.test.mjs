@@ -13,7 +13,7 @@ assert.match(unclear,/Tarif incalculable/);
 assert.match(unclear,/Offre identifiée, mais les conditions/);
 assert.match(unclear,/data-v9-tariff-state="unresolved"/);
 assert.match(ui.renderStationLinks(station),/Réseau Tesla/);
-assert.match(ui.renderStationLinks(station),/SuC Tracker/);
+assert.match(ui.renderStationLinks(station),/TESLA · export Mac/);
 assert.doesNotMatch(ui.renderStationLinks({...station,physicalOperator:{name:'Other'}}),/Réseau Tesla/);
 console.log('V9 Lot 3 lane and Tesla clarity OK');
 
