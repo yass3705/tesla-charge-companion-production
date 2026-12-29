@@ -2210,12 +2210,12 @@ return {buildIndex,keyFor,TAG};
   function isTeslaStation(station){
     const operator=text(station?.physicalOperator?.name||station?.operator?.name||station?.operatorName).toLowerCase();
     const provenance=(station?.provenance||station?.sources||[]).map(item=>text(item?.sourceId||item?.id||item)).filter(Boolean);
-    return operator.includes('tesla')||provenance.some(id=>/tesla|suc-tracker/i.test(id));
+    return operator.includes('tesla')||provenance.some(id=>/tesla/i.test(id));
   }
   function stationBaseSource(station){
     const operator=text(station?.physicalOperator?.name||station?.operator?.name||station?.operatorName).toLowerCase();
     const provenance=(station?.provenance||station?.sources||[]).map(item=>text(item?.sourceId||item?.id||item)).filter(Boolean);
-    if(isTeslaStation(station))return text(station?.countryCode).toUpperCase()==='MA'?'TESLA · export Mac':'TESLA · SuC Tracker';
+    if(isTeslaStation(station))return 'TESLA · export Mac';
     const labels={'france-national':'IRVE','spain-reve':'REVE','italy-pun':'PUN','switzerland-national':'Base nationale CH','luxembourg-national':'Listes nationales LU','portugal-national':'Registre national PT','germany-production-snapshot':'Base nationale DE','uk-production-open-feeds':'Open data UK','netherlands-dotnl-national':'DOT-NL','belgium-nap-national':'NAP Belgique','morocco-evgo-native':'EVgo MA','morocco-fastvolt-public':'FastVolt MA','morocco-kilowatt-public':'Kilowatt MA','morocco-totalenergies-hosts':'TotalEnergies MA'};
     const canonicalLabels={'FR:ionity_direct':'IONITY Direct · FR','GB:ionity_direct':'IONITY Direct · UK','IT:ionity_direct':'IONITY Direct · IT','DE:ionity_direct':'IONITY Direct · DE','FR:belib_stations':'Belib · FR','IT:atlante_direct':'Atlante Direct · IT','CH:swiss_integration':'Base intégrée CH'};
     const found=provenance.map(id=>labels[id]||canonicalLabels[id]||canonicalLabels[id.replace(/^prepared:/,'')]).filter(Boolean);

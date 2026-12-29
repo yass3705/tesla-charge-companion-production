@@ -9,7 +9,7 @@ const priced=(id,provider,kind,total,extra={})=>({offerId:id,provider,kind,total
 const direct=priced('direct','Tesla','direct',10,{congestion:{available:true,totalWithoutCongestion:8,sourceCurrencyTotalWithout:8,thresholdSoc:80,thresholdSource:'default_soc80',minutes:5}});
 const electra=priced('electra','Electra','roaming',12);
 const unresolved={offerId:'electroverse',provider:'Electroverse',kind:'roaming',total:null,comparable:false,result:{complete:false,reason:'missing_price'}};
-station.offers=[{id:'direct',provider:'Tesla',kind:'direct',pricing:{pricePerKwh:.4},metadata:{source:'SuC Tracker'}},{id:'electra',provider:'Electra',kind:'roaming',pricing:{pricePerKwh:.5}}];
+station.offers=[{id:'direct',provider:'Tesla',kind:'direct',pricing:{pricePerKwh:.4},metadata:{source:'Mac'}},{id:'electra',provider:'Electra',kind:'roaming',pricing:{pricePerKwh:.5}}];
 const markup=ui.renderTariffs({best:direct,alternatives:[electra],incomplete:[unresolved]},station,{EUR:1});
 assert.match(markup,/Congestion incluse/);
 assert.match(markup,/Tarif incalculable/);
