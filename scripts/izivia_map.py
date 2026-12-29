@@ -3,11 +3,11 @@
 The whole sentence must be understood. A price that includes the service fee of a card, or two readings of the same words, is held.
 """
 import html, itertools, math, re
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 FILE, COLLECTION = "izivia-map-france.json.gz", "FR:izivia_map"
 AMOUNT = r"(\d+(?:[.,]\d+)?) ?€"
-CLOCKS = r"(?:entre|de) (\d{1,2})h et (\d{1,2})h ?: ?"
+CLOCKS = r"(?:entre|de) (\d{1,2})h (?:et|à) (\d{1,2})h ?: ?"
 END = r"(?:toute tranche d'énergie|toute tranche de temps|tout 5min|tout temps|tout kwh|tous kwh|toutes? minutes?|toute durée|toutes énergie|toute énergie)[^:]*?(?:entamée?s?|en?tamées?)[^:€]*?(?:dues?|dus?|dû)\.?"
 POWER = re.compile(r"^(?:\* ?)?borne (?:normale|rapide|accélérée)?s? ?(\d+) ?kw(?: [ad]c)?(?:(?: ou | ?/ ?)(?:(\d+) ?kw(?: [ad]c)?|(plus)))? ?: ?")
 STEP = r"(\d+(?:[.,]\d+)?)€(?:/(h|min))?"
@@ -88,7 +88,7 @@ def terms(text, rounding, tools):
     pricing = energy(euros(first[2]), **flat, **rounding)
     if not fee:
         return pricing
-    if m := re.fullmatch(rf"\+ ?{CLOCKS}(?:0€/h pendant (\d+)h puis {AMOUNT}/h|majoration {AMOUNT}/h après (\d+)h de charge)", fee):
+    if m := re.fullmatch(rf"(?:\+ ?)?{CLOCKS}(?:(?:supplément de )?0€/h pendant (\d+)h puis {AMOUNT}/h|majoration {AMOUNT}/h après (\d+)h de charge)", fee):
         return after(pricing, int(m[3] or m[6]) * 60, round(euros(m[4] or m[5]) / 60, 6), (minute(m[1]), minute(m[2])))
     if m := re.fullmatch(rf"\+ ?(?:frais de stationnement ?: ?)?0€/min pendant (\d+)h puis {AMOUNT}/min\.?(?: ?\(entre (\d+)h ?- ?(\d+)h ?: max {AMOUNT} de frais de stationnement\)\.?)?", fee):
         free, rate = int(m[1]) * 60, money(euros(m[2]))
@@ -200,15 +200,18 @@ def pairings(places, chargers, wording, Held):
                 votes[place["family"], rate(wording(place["texts"][0])), *powers].add(place["id"])
             if not place.get("chargers") or place["texts"]:
                 continue
-            prices, counts = {}, defaultdict(int)
+            prices, named = {}, {}
             for names, texts in place["chargers"]:
                 read = {repr(p): p for p in map(wording, texts)}
                 if len(read) != 1:
                     raise Held("several_prices_at_the_charger")
                 prices.update(read)
-                counts[next(iter(read))] += len(names)
+                # Two kinds of pass name the same chargers: counted once, and never with two prices.
+                if any(named.setdefault(n, *read) not in read for n in names):
+                    raise Held("several_prices_at_the_charger")
         except Held:
             continue
+        counts = Counter(named.values())
         if len(prices) == 1:
             known[place["id"]] = dict.fromkeys(powers, *prices.values())
         elif len(prices) == len(powers) <= 4:
@@ -221,9 +224,9 @@ def pairings(places, chargers, wording, Held):
     for ident, (family, prices, ways, fits) in open_ones.items():
         proven = lambda way: sum(len(votes[family, rate(prices[p]), k] - {ident}) >= 3 for k, p in way)
         way = fits[0] if len(fits) == 1 else max(ways, key=proven)
-        others = [w for w in ways if w is not way]
-        # Without a count that settles it, the whole station must be known from elsewhere. Never against what is known elsewhere.
-        if not any(map(proven, others)) and (len(fits) == 1 or proven(way) == len(way) or way in fits and proven(way)):
+        others = max(proven(w) for w in ways if w is not way)
+        # A count that settles it holds unless the other stations say otherwise; without one, the whole station must be known from them.
+        if others <= proven(way) if len(fits) == 1 else not others and (proven(way) == len(way) or way in fits and proven(way)):
             known[ident] = {k: prices[p] for k, p in way}
     return known
 

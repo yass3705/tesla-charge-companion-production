@@ -425,9 +425,9 @@ class Latest(unittest.TestCase):
             code = lambda n, plug: f"FRIGFE{family}{number}{n}{plug}"
             row = place(f"{family}{number}", "IZIVIA", "x", ("AC", 22, [code(n, p) for n in range(1, ac + 1) for p in (1, 2)]), ("DC", 150, [code(ac + n, p) for n in range(1, dc + 1) for p in (1, 2)]))
             row[1] = f"GF {number}"
-            of = lambda n: [str(i) for i in range(n)]
+            of = lambda n, first=0: [str(first + i) for i in range(n)]
             a, b = names or (ac, dc)
-            return row, {"family": family, "number": str(number), "name": f"GF {number}", "lat": row[3], "lon": row[4], "id": f"m{family}{number}", "texts": [], "chargers": [[of(a), [slow]], [of(b), [fast]]]}
+            return row, {"family": family, "number": str(number), "name": f"GF {number}", "lat": row[3], "lon": row[4], "id": f"m{family}{number}", "texts": [], "chargers": [[of(a), [slow]], [of(b, 100), [fast]]]}
 
         def prices(*sites):
             doc = {"dataset": "izivia-map-france", "country": "FR", "generatedAt": AT, "places": [p for _, p in sites]}
@@ -441,10 +441,18 @@ class Latest(unittest.TestCase):
         got, held = prices(*uneven, site(40, 2, 2), site(50, 2, 1, names=(3, 1)), site(60, 1, 1, family="LFRE"))
         self.assertEqual([got.get(c) for c in ("FRIGFEFRAI4011", "FRIGFEFRAI4041", "FRIGFEFRAI5011", "FRIGFEFRAI5031")], [.35, .54, .35, .54])
         self.assertEqual(dict(held), {"chargers_priced_one_by_one_not_told_apart": 4})
+        # Two kinds of pass name the same chargers: one price counts once, two prices are held.
+        twice, other = site(20, 2, 1), site(30, 2, 1)
+        twice[1]["chargers"].append([["0", "1"], [slow]])
+        twice[1]["chargers"][1][0] = other[1]["chargers"][1][0] = ["9"]
+        other[1]["chargers"].append([["0"], ["0,4€/kWh"]])
+        self.assertEqual((len(prices(twice)[0]), prices(twice)[0]["FRIGFEFRAI2031"], len(prices(other)[0])), (6, .54, 0))
         # Stations that contradict each other: neither the count nor the neighbours are believed.
         got, held = prices(*uneven, *(site(n, 1, 2, names=(2, 1)) for n in (70, 80, 90)))
         self.assertEqual((got, dict(held)), ({}, {"chargers_priced_one_by_one_not_told_apart": 36}))
         tools = (s.hold, s.energy, s.after, s.parked, s.money)
+        self.assertEqual(z.wording("1€/charge + 0,4€/kWh <br> De 08h à 20h : supplément de 0€/h pendant 2h puis 2€/h <br>Tout temps/kWh entamé est dû", tools),
+                         z.wording("1€/charge + 0,40 €/kWh + entre 8h et 20h : 0€/h pendant 2h puis 2€/h <br>Tout temps/kWh entamé est dû", tools))
         self.assertEqual(z.wording(slow, tools)["postChargeFee"], {"eurPerMinute": .08334, "graceMinutes": 1})
         lines = "Sur tous les jours de la semaine :<br>• Part fixe : 6€ (entre 20h - 8h) ;<br>• + 0,38€/kWh (entre 8h - 20h) ;<br>• + 0€/kWh sur 20 kWh, puis 0,3€/kWh jusqu'à la fin du créneau (entre 20h - 8h) ;<br>• + 0,05€/min jusqu'à la fin du créneau (entre 8h - 20h) si branchement après la fin de la charge ;<br><br>Toute tranche d'énergie entamée est due.<br>Toute tranche de temps entamée est due."
         self.assertEqual(z.wording(lines, tools), z.wording("Entre 8h et 20h : 0,38€/kWh puis 3€/h post-charge. Tous kWh ou minute entamés sont dus. Entre 20h et 8h : forfait de connexion de 6€ et à partir de 20kWh, supplément de 0,30€/kWh.", tools))
