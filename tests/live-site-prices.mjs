@@ -131,7 +131,7 @@ try{
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Each E.Leclerc store sets its own prices, and other networks declare theirs point by point: their plugs show them.
   for(const [place,lat,lon,provider] of [['E.Leclerc Harly',49.84268,3.32358,'E.Leclerc'],['Saint-Aubin-de-Médoc',44.90715,-.74448,'ENGIE Vianeo'],['Brebières',50.33924,3.01526,'R3'],
-    ['Guipavas',48.41886,-4.44448,'DRIVECO'],['Châteaubernard',45.68891,-.30707,'e-Totem'],['Meyreuil',43.49364,5.52407,'GEEVE'],['Epagny',45.93772,6.11987,'SOWATT'],['Grand Frais Laxou',48.69308,6.13735,'IZIVIA']])try{
+    ['Guipavas',48.41886,-4.44448,'DRIVECO'],['Châteaubernard',45.68891,-.30707,'e-Totem'],['Meyreuil',43.49364,5.52407,'GEEVE'],['Epagny',45.93772,6.11987,'SOWATT'],['Grand Frais Laxou',48.69308,6.13735,'IZIVIA (pass gratuit ou application)']])try{
     for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
     const cards=await page.evaluate(async([lat,lon,provider])=>{
       sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,'FR');
