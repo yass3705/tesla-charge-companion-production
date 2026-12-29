@@ -76,6 +76,21 @@ class Completion(unittest.TestCase):
         out, report, _ = self.run_on(tariffs, two, points, taken=["ES*ABC*E4"])
         self.assertEqual((out, report["without"]), ({}, {"cables_with_different_prices": 1, "several_prices_on_one_cable": 1, "no_charge_price": 1, "no price line": 2, "held": 1}))
 
+    def test_a_register_price_under_the_operators_own_list_is_not_shown(self):
+        endesa = "ENDESA X WAY, S.L."
+        vat = lambda price: [{"price_components": [{"type": "ENERGY", "price": price, "vat": 21, "step_size": 1}]}]
+        served = lambda n, price, **more: {"id": f"es:reve:direct:{n}", "provider": endesa, "evseIds": [f"ES*ESX*E{n}"], "metadata": {"reveConnectorId": str(n)},
+                                           "pricing": {"type": "component_groups", "componentGroups": [{"kind": "ENERGY", "rules": [{"scope": "allDay", "pricePerKwh": price}]}, *more.get("groups", [])]}}
+        files = tree(served(1, .1089), served(2, .5687), served(3, .1089, groups=[{"kind": "FLAT", "rules": [{"scope": "allDay", "sessionFeeEur": 5}]}]), {**served(4, .1089), "provider": "Ajuntament de Canet de Mar"})
+        tariffs = {**line("1", "a", vat(.09)), **line("5", "b", vat(.09)), **line("6", "c", vat(.29))}
+        points = [point(f"ES*ESX*E{n}", operator=endesa) for n in (1, 2, 5, 6)]
+        out, report = s.complete(files.__getitem__, points, tariffs, codes(a="ES*ESX*E1", b="ES*ESX*E5", c="ES*ESX*E6"), AT, set())
+        [doc] = [json.loads(gzip.decompress(b)) for p, b in out.items() if p != s.INDEX]
+        self.assertEqual(sorted(e for o in doc["directOffers"] for e in o["evseIds"]), ["ES*ESX*E2", "ES*ESX*E3", "ES*ESX*E4", "ES*ESX*E6"])
+        self.assertEqual((report["removedUnderOfficialList"], report["without"]["under_the_official_price_list"], report["offers"]), ({endesa: 1}, 2, 4))
+        again, _ = s.complete({**files, **out}.__getitem__, points, tariffs, codes(a="ES*ESX*E1", b="ES*ESX*E5", c="ES*ESX*E6"), AT, set())
+        self.assertEqual(again, {})
+
     def test_a_day_that_ends_at_midnight(self):
         day = ENERGY(.372, restrictions={"start_time": "00:00", "end_time": "00:00"})
         _, _, [o] = self.run_on(line("a", "in", day), codes(**{"in": "ES*PAV*92*1"}), [point("ES*PAV*92*1", operator="PAVAPARK")])
