@@ -131,15 +131,19 @@ try{
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Each E.Leclerc store sets its own prices, and other networks declare theirs point by point: their plugs show them.
   for(const [place,lat,lon,provider] of [['E.Leclerc Harly',49.84268,3.32358,'E.Leclerc'],['Saint-Aubin-de-Médoc',44.90715,-.74448,'ENGIE Vianeo'],['Brebières',50.33924,3.01526,'R3'],
-    ['Guipavas',48.41886,-4.44448,'DRIVECO'],['Châteaubernard',45.68891,-.30707,'e-Totem'],['Meyreuil',43.49364,5.52407,'GEEVE'],['Epagny',45.93772,6.11987,'SOWATT']])try{
+    ['Guipavas',48.41886,-4.44448,'DRIVECO'],['Châteaubernard',45.68891,-.30707,'e-Totem'],['Meyreuil',43.49364,5.52407,'GEEVE'],['Epagny',45.93772,6.11987,'SOWATT'],['Grand Frais Laxou',48.69308,6.13735,'IZIVIA (pass gratuit ou application)']])try{
     for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
     const cards=await page.evaluate(async([lat,lon,provider])=>{
       sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,'FR');
       await window.compare();
-      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),(c.textContent||'').replace(/\s+/gu,' ').split(provider+' direct')[1]?.slice(0,40)||null]);
+      return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),(c.textContent||'').replace(/\s+/gu,' ').split(provider.endsWith(')')?provider:provider+' direct')[1]?.slice(0,40)||null]);
     },[lat,lon,provider]);
     console.log(JSON.stringify({place,cards:cards.slice(0,4)}));
-    if(!cards.some(([,price])=>price))failed.push(place+': no direct price of '+provider);
+    if(!cards.some(([,price])=>price)){
+      failed.push(place+': no direct price of '+provider);
+      // What the page says instead, station by station.
+      console.log(JSON.stringify({place,instead:await page.evaluate(()=>[...document.querySelectorAll('#results .v9-result-card')].slice(0,4).map(c=>(c.textContent||'').replace(/\s+/gu,' ').slice(0,1800)))}));
+    }
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Next Sunday afternoon in Le Havre: car dealers are closed, their cards say so and come after every open station.
   try{
