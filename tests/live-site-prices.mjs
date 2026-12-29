@@ -139,7 +139,11 @@ try{
       return [...document.querySelectorAll('#results .v9-result-card')].map(c=>[(c.innerText||'').replace(/\s+/gu,' ').slice(0,200),(c.textContent||'').replace(/\s+/gu,' ').split(provider+' direct')[1]?.slice(0,40)||null]);
     },[lat,lon,provider]);
     console.log(JSON.stringify({place,cards:cards.slice(0,4)}));
-    if(!cards.some(([,price])=>price))failed.push(place+': no direct price of '+provider);
+    if(!cards.some(([,price])=>price)){
+      failed.push(place+': no direct price of '+provider);
+      // What the page says instead, station by station.
+      console.log(JSON.stringify({place,instead:await page.evaluate(()=>[...document.querySelectorAll('#results .v9-result-card')].slice(0,4).map(c=>(c.textContent||'').replace(/\s+/gu,' ').slice(0,1800)))}));
+    }
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Next Sunday afternoon in Le Havre: car dealers are closed, their cards say so and come after every open station.
   try{
