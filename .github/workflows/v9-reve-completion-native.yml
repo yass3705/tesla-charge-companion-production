@@ -5,6 +5,7 @@ on:
       - ".github/workflows/v9-reve-completion-native.yml"
       - "scripts/check_live_offer_engine.sh"
       - "scripts/stage_reve_completion.py"
+      - "scripts/spain_static.py"
       - "scripts/reve_partial_runtime.py"
       - "scripts/spain_official_cards.py"
       - "scripts/abroad_lane.py"
@@ -72,6 +73,7 @@ jobs:
           # The engine of the site reads every inventory: the whole published folder is needed.
           git archive "$revision" runtime snapshot-inputs data-manifest.json | tar -xf - -C base
           mkdir -p "$RUNNER_TEMP/code/v9" && for part in runtime-owned runtime-overrides; do cp -r "$part/assets/v9/." "$RUNNER_TEMP/code/v9/"; done
+          python3 scripts/spain_static.py look base
           python3 scripts/stage_reve_completion.py select --base base --engine "$engine" --assets "$RUNNER_TEMP/code/v9" | tee output/selection.json
           jq -e '.publication==false' output/selection.json
           echo "decision=$(jq -er .decision output/selection.json)" >> "$GITHUB_OUTPUT"
