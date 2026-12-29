@@ -10,12 +10,24 @@ const station=evse=>({id:'x',countryCode:'FR',physicalOperator:'X',networkBrand:
 const at=hour=>new Date(Date.UTC(2027,0,12,hour-1)).toISOString(); // winter: Paris is UTC+1
 const ceiling=engine.applyMinimumTotal({maximumTotalEur:1},2,{}).totalEur===1;
 const idleCeiling=engine.evaluatePostChargeFee?.({eurPerMinute:1,maximumEur:2},{postChargeMinutes:9}).totalEur===2;
+// Day price, then a flat night with some kWh inside (Système U): each part computed apart from the engine.
+function flatNight(raw,rule){
+  const [day,...night]=raw.pricing.rules,p=raw.pricing.postChargeFee,low=night[0],high=night.at(-1),flat=low.minimumSessionEur,most=raw.pricing.maximumTotalEur||Infinity;
+  assert.ok(day.start==='08:00'&&day.end==='20:00'&&!day.minimumSessionEur&&night.length<=2&&night.every(r=>r.start==='20:00'&&r.end==='08:00'&&r.minimumSessionEur===flat),raw.id+' night shape');
+  assert.ok(!p||p.exemptLocalWindows.length===1&&p.exemptLocalWindows[0].start==='20:00'&&p.exemptLocalWindows[0].end==='08:00'&&p.eurPerMinute>0,raw.id+' night fee');
+  const total=(hour,kwh,charging,parked)=>{const r=engine.evaluateOffer(rule,{startAt:at(hour),energyKwh:kwh,chargingMinutes:charging,durationMinutes:charging+parked,postChargeMinutes:parked,postChargeStartAt:new Date(Date.parse(at(hour))+charging*60000).toISOString()});return r.complete?r.totalEur:null;};
+  close(total(12,20,120,0),20*day.pricePerKwh,raw.id+' day');close(total(12,20,120,120),Math.min(most,20*day.pricePerKwh+120*(p?.eurPerMinute||0)),raw.id+' day parked');
+  close(total(21,20,60,300),flat,raw.id+' night');close(total(2,1,30,0),flat,raw.id+' small night');
+  if(high.pricePerKwh>0)close(total(21,40,120,0),flat+20*high.pricePerKwh,raw.id+' long night');else assert.equal(total(21,40,120,0),null,raw.id+' long night');
+  assert.equal(total(19,20,120,0),null,raw.id+' day and night');assert.equal(total(7,20,120,0),null,raw.id+' night and day');
+}
 const out={sessionCeiling:ceiling,idleCeiling,offers:0,evses:{},loadmotion:{}};
 const raws=[...latest.directOffers,...latest.subscriptionOffers],rules=normalize(latest);
 assert.equal(rules.length,raws.length);assert.equal(new Set(rules.map(r=>r.id)).size,rules.length);
 const seen={};
 rules.forEach((rule,i)=>{
   const raw=raws[i],own=raw.evseIds[0],week=raw.pricing.rules.filter(r=>r.days),maximum=raw.pricing.maximumTotalEur;
+  const nights=raw.pricing.rules.some(r=>r.minimumSessionEur);
   // Prices of the stay by day of the week (IKEA): every day once, the Tuesday below and a Saturday are both computed.
   assert.ok(!week.length||week.length===raw.pricing.rules.length&&week.flatMap(r=>r.days).sort().join()==='0,1,2,3,4,5,6',raw.id+' days');
   const bands=raw.pricing.rules.filter(r=>!r.days||r.days.includes(2)),stay=(b,minutes)=>(b.ocpiDurationBands||[]).filter(x=>x[0]==='TIME').reduce((sum,x)=>sum+Math.max(0,Math.min(minutes,(x[2]??Infinity)/60)-x[1]/60)*x[3],0);
@@ -24,17 +36,18 @@ rules.forEach((rule,i)=>{
   const terms=({start,end,pricePerKwh,connectedTimeFreeMinutes,connectedTimePerMinuteAfterFreeEur,connectedTimeAfterFreeMaximumEur,connectedTimeAfterFreeStepSeconds,...other})=>JSON.stringify(other),hours=t=>Number(t.slice(0,2))+Number(t.slice(3))/60;
   // Without a basis every hour of the charge pays its own price (DRIVECO at night): no fee of the stay may go with it.
   const hourly=bands.length>1&&!raw.pricing.priceSelectionBasis;
-  if(hourly)assert.ok(bands.every(b=>b.scope==='timeWindow'&&!b.connectedTimePerMinuteAfterFreeEur&&!b.afterMinutesRate&&!b.sessionFeeEur),raw.id);
-  assert.ok(own&&raw.verifiedScope==='exact_evse'&&(bands.length===1||(hourly||raw.pricing.priceSelectionBasis==='session_start_local_time')&&bands[0].start==='00:00'&&
+  if(hourly&&!nights)assert.ok(bands.every(b=>b.scope==='timeWindow'&&!b.connectedTimePerMinuteAfterFreeEur&&!b.afterMinutesRate&&!b.sessionFeeEur),raw.id);
+  assert.ok(own&&raw.verifiedScope==='exact_evse'&&(nights||bands.length===1||(hourly||raw.pricing.priceSelectionBasis==='session_start_local_time')&&bands[0].start==='00:00'&&
     bands.at(-1).end==='24:00'&&bands.every((b,n)=>terms(b)===terms(bands[0])&&(!n||b.start===bands[n-1].end))),raw.id);
   const bandAt=hour=>bands.find(b=>hours(b.start)<=hour&&hour<hours(b.end)),band=bandAt(12);
   assert.ok(dataEngine.ruleMatchesStation(rule,station(own))&&!dataEngine.ruleMatchesStation(rule,station('ZZ*OTHER*E1')),'exact EVSE scope '+raw.id);
   const channel=rule.subscriptionId||'direct';seen[channel]=seen[channel]||new Set();
   for(const e of raw.evseIds){assert.ok(!seen[channel].has(e),'one price per EVSE and plan '+e);seen[channel].add(e);}
+  if(nights){flatNight(raw,rule);out.offers++;return;}
   const quote=(hour,charging,total)=>{const r=engine.evaluateOffer(rule,{startAt:at(hour),energyKwh:20,chargingMinutes:charging,durationMinutes:total,
     postChargeMinutes:total-charging,postChargeStartAt:new Date(Date.parse(at(hour))+charging*60000).toISOString()});
     assert.equal(r.complete,true,`${raw.id}: ${r.reason}`);return r.totalEur;};
-  const baseAt=hour=>20*bandAt(hour).pricePerKwh+(band.sessionFeeEur||0)+(band.connectionFee||0),base=baseAt(12);
+  const baseAt=hour=>20*(bandAt(hour).pricePerKwh||0)+(band.sessionFeeEur||0)+(band.connectionFee||0),base=baseAt(12);
   close(quote(12,0,0),base,raw.id);
   // Two hours of charging then two hours parked at noon, computed apart from the engine.
   const p=raw.pricing.postChargeFee,window=raw.pricing.verifiedTimeBands?.[1][0];let expected=base;
