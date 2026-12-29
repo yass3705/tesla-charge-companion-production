@@ -2,7 +2,7 @@
 
 The whole sentence must be understood. A price that includes the service fee of a card, or two readings of the same words, is held.
 """
-import html, math, re
+import html, itertools, math, re
 from collections import defaultdict
 
 FILE, COLLECTION = "izivia-map-france.json.gz", "FR:izivia_map"
@@ -18,6 +18,9 @@ HOURS = r"(?:entre )?0?{}h(?: ?- ?| et )0?{}h ?: ?"
 DAY_NIGHT = re.compile(rf"(?:[-•] ?)?{HOURS.format(8, 20)}{AMOUNT}/kwh(?: ?(?:puis|\+) ?{AMOUNT}/(min|h){SLOT}{IDLE})?\.?( tous kwh ou minute entamés sont dus\.)? ?(?:[-•] ?)?{HOURS.format(20, 8)}"
                        rf"(?:forfait(?: de connexion)? de {AMOUNT} (?:et,? à partir de (\d+) ?kwh, supplément de {AMOUNT}/kwh|\+ {AMOUNT}/kwh au-delà de (\d+) ?kwh)"
                        rf"|0€/kwh sur (\d+) ?kwh, puis {AMOUNT}/kwh{SLOT} ?\+ part fixe ?: ?{AMOUNT})")
+# The same day and night, line by line with the hours after each amount.
+DAY_NIGHT_LINES = re.compile(rf"• ?part fixe ?: ?{AMOUNT} \(entre 20h ?- ?8h\) ?• ?\+ ?{AMOUNT}/kwh \(entre 8h ?- ?20h\) ?• ?\+ ?0€/kwh sur (\d+) ?kwh, puis {AMOUNT}/kwh{SLOT} \(entre 20h ?- ?8h\)"
+                             rf" ?• ?\+ ?{AMOUNT}/min{SLOT} \(entre 8h ?- ?20h\){IDLE}")
 WEEK = re.compile(r"lundi, mardi, mercredi, jeudi, vendredi ?: ?(.+?) samedi, dimanche ?: ?(.+)")
 
 
@@ -59,6 +62,9 @@ def terms(text, rounding, tools):
     if m := DAY_NIGHT.fullmatch(text):
         return day_and_night(m, rounding, tools)
     text = re.sub(r"^sur tous les jours de la semaine ?: ?", "", text)
+    if m := DAY_NIGHT_LINES.fullmatch(text):
+        text = f"8h-20h : {m[2]}€/kwh + {m[5]}€/min si branchement après la fin de la charge 20h-8h : 0€/kwh sur {m[3]} kwh, puis {m[4]}€/kwh + part fixe : {m[1]}€"
+        return day_and_night(DAY_NIGHT.fullmatch(text), rounding, tools)
     if m := WEEK.fullmatch(text):
         week = []
         for days, part in (([1, 2, 3, 4, 5], m[1]), ([6, 0], m[2])):
@@ -97,6 +103,8 @@ def terms(text, rounding, tools):
         return after(pricing, int(m[2]), money(euros(m[1])))
     if m := re.fullmatch(rf"\+ ?{AMOUNT}/min (?:après la fin de la charge|si branchement sans charge)", fee):
         return parked(pricing, 0, money(euros(m[1])))
+    if m := re.fullmatch(rf"\+ ?(?:0€/min sur (\d+) min, puis )?{AMOUNT}/min{SLOT}{IDLE}", fee):
+        return parked(pricing, int(m[1] or 0), money(euros(m[2])))
     if m := re.fullmatch(rf"\+ ?(?:0€/min sur (\d+) min, puis )?{AMOUNT}/(\d+) ?mins?{SLOT}(?:{IDLE}| si branchement sans charge)(?:\. facturation max ?: ?{AMOUNT})?", fee):
         parked(pricing, int(m[1] or 0), .1)
         del pricing["postChargeFee"]["eurPerMinute"]
@@ -174,6 +182,52 @@ def fits(text, power):
     return (power >= low - 1 if m[3] else any(abs(power - float(p)) <= 1.2 for p in (m[1], m[2]) if p)), clean(text)[m.end():]
 
 
+def pairings(places, chargers, wording, Held):
+    """Price of each power, at the stations where the map prices the chargers one by one.
+
+    The map names a charger by a number the register does not know, so a price is given to a power only when it is proven: by a
+    different count of chargers at the station, or by the other stations of the same network with the same price per kWh.
+    `chargers`: {place: {charger: its powers}}. Returns {place: {powers: price}}.
+    """
+    rate = lambda price: tuple(r.get("pricePerKwh") for r in price["rules"])
+    votes, open_ones, known = defaultdict(set), {}, {}
+    for place in places:
+        powers = defaultdict(int)
+        for kinds in chargers.get(place["id"], {}).values():
+            powers[frozenset(kinds)] += 1
+        try:
+            if len(powers) == 1 and len(place["texts"]) == 1:
+                votes[place["family"], rate(wording(place["texts"][0])), *powers].add(place["id"])
+            if not place.get("chargers") or place["texts"]:
+                continue
+            prices, counts = {}, defaultdict(int)
+            for names, texts in place["chargers"]:
+                read = {repr(p): p for p in map(wording, texts)}
+                if len(read) != 1:
+                    raise Held("several_prices_at_the_charger")
+                prices.update(read)
+                counts[next(iter(read))] += len(names)
+        except Held:
+            continue
+        if len(prices) == 1:
+            known[place["id"]] = dict.fromkeys(powers, *prices.values())
+        elif len(prices) == len(powers) <= 4:
+            ways = [list(zip(powers, order)) for order in itertools.permutations(prices)]
+            fits = [w for w in ways if all(powers[k] == counts[p] for k, p in w)]
+            open_ones[place["id"]] = place["family"], prices, ways, fits
+            if len(fits) == 1:
+                for k, p in fits[0]:
+                    votes[place["family"], rate(prices[p]), k].add(place["id"])
+    for ident, (family, prices, ways, fits) in open_ones.items():
+        proven = lambda way: sum(len(votes[family, rate(prices[p]), k] - {ident}) >= 3 for k, p in way)
+        way = fits[0] if len(fits) == 1 else max(ways, key=proven)
+        others = [w for w in ways if w is not way]
+        # Without a count that settles it, the whole station must be known from elsewhere. Never against what is known elsewhere.
+        if not any(map(proven, others)) and (len(fits) == 1 or proven(way) == len(way) or way in fits and proven(way)):
+            known[ident] = {k: prices[p] for k, p in way}
+    return known
+
+
 def compiler(load, key, plain, metres, Held, tools):
     hold = tools[0]
 
@@ -194,20 +248,35 @@ def compiler(load, key, plain, metres, Held, tools):
         for place in doc["places"]:
             places[place["family"]].append(place)
         code_of = re.compile(r"FR[A-Z0-9]{3}E(" + "|".join(map(re.escape, sorted(places))) + r")(\d+)")
-        for code, point, rows in out.register.scope(lambda r, c: bool(code_of.fullmatch(c))):
+
+        def place_of(code, rows):
             family, digits = code_of.fullmatch(code).groups()
-            if code in out.register.elsewhere:
-                out.held["already_priced_by_the_operator"] += 1
-                continue
             # Same family and station number as the code, same place, and the same name unless it stands on the very spot.
             near = [(p, min(metres(p["lat"], p["lon"], r[3], r[4]) for r in rows)) for p in places[family] if digits.startswith(p["number"]) and digits != p["number"]]
             near = [(p, gap) for p, gap in near if gap <= 150]
             named = [p for p, _ in near if any(plain(p["name"]) == plain(r[1]) for r in rows)] or [p for p, gap in near if gap <= 30]
             longest = max((len(p["number"]) for p in named), default=0)
-            named = [p for p in named if len(p["number"]) == longest]
+            return [p for p in named if len(p["number"]) == longest], digits[longest:-1]
+
+        points, chargers = [], defaultdict(lambda: defaultdict(set))
+        for code, point, rows in out.register.scope(lambda r, c: bool(code_of.fullmatch(c))):
+            named, charger = place_of(code, rows)
+            points.append((code, point, named, charger))
+            for p in named:
+                chargers[p["id"]][charger].update(point["powers"])
+        one_by_one = pairings(doc["places"], chargers, lambda text: wording(text, tools), Held)
+        for code, point, named, charger in points:
+            if code in out.register.elsewhere:
+                out.held["already_priced_by_the_operator"] += 1
+                continue
             try:
                 if len({tuple(p["texts"]) for p in named}) != 1:
                     hold("station_not_found_on_the_map" if not named else "several_places_of_the_map")
+                if not named[0]["texts"] and named[0].get("chargers"):
+                    if len(named) != 1 or named[0]["id"] not in one_by_one:
+                        hold("chargers_priced_one_by_one_not_told_apart")
+                    out.exact(code, one_by_one[named[0]["id"]][frozenset(chargers[named[0]["id"]][charger])], doc["generatedAt"])
+                    continue
                 if not named[0]["texts"]:
                     hold("no_price_written")
                 prices = {repr(p): p for p in (words(named[0], power) for power in {p for _, p in point["powers"]})}
