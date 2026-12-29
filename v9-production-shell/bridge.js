@@ -322,30 +322,157 @@
     const label=brand+(town&&!accessFold(town).includes(accessFold(brand))?' '+title(town):'');
     return label+(road&&!accessFold(town).includes(accessFold(road))&&!accessFold(road).includes(accessFold(brand))?' · '+road:'');
   }
+  // --- Names as people read them. Display only: matching, filters and prices keep the source text. ---
+  const networkNames=[
+    [/^IBERDROLA BP PULSE$/,'Iberdrola | bp pulse'],[/^(?:BP PULSE|BP EUROPA)\b/,'bp pulse'],[/^CHARGE ?POINT\b/,'ChargePoint'],[/^TOTAL ?ENERGIES\b/,'TotalEnergies'],
+    [/^IZIVIA FAST$/,'IZIVIA Fast'],[/^IZIVIA\b/,'IZIVIA'],[/^BOUYGUES ENERGIES(?: ET)? SERVICES\b/,'Bouygues Energies & Services'],
+    [/^FRESHMILE\b/,'Freshmile'],[/^50 ?FIVE\b/,'50five'],[/^EASY ?CHARGE$/,'Easy Charge'],[/^CITEOS\b/,'Citeos'],[/^POWER ?DOT\b/,'Powerdot'],
+    [/^LIDL\b/,'Lidl'],[/^ALDI SUD\b/,'ALDI SÜD'],[/^ALDI NORD\b/,'ALDI Nord'],[/^ALDI\b/,'ALDI'],[/^E LECLERC\b/,'E.Leclerc'],[/^KAUFLAND\b/,'Kaufland'],
+    [/^(?:CENTROS COMERCIALES )?CARREFOUR\b/,'Carrefour'],[/^SPIE CITYNETWORKS\b/,'SPIE CityNetworks'],[/^DRIVECO\b/,'Driveco'],[/^E TOTEM\b/,'e-Totem'],
+    [/^ENGIE VIANEO\b/,'ENGIE Vianeo'],[/^ALLEGO\b/,'Allego'],[/^ELECTRA(?: ITALIA)?$/,'Electra'],[/^STATIONS E$/,'Stations-e'],
+    [/^REVEO\b/,'Révéo'],[/^GROUPE INDIGO$/,'Indigo'],[/^QWELLO\b/,'Qwello'],[/^(?:NW )?IECHARGE$/,'IECharge'],[/^(?:E FLUX BY )?ROAD$/,'E-Flux by Road'],
+    [/^IONITY\b/,'IONITY'],[/^ATLANTE\b/,'Atlante'],[/^UBITRICITY\b/,'ubitricity'],[/^ZUNDER\b/,'Zunder'],[/^ERANOVUM\b/,'Eranovum'],[/^FASTNED\b/,'Fastned'],
+    [/^IBERDROLA\b/,'Iberdrola'],[/^ENDESA X WAY\b/,'Endesa X Way'],[/^REPSOL\b/,'Repsol'],[/^GALP\b/,'Galp'],[/^ENEL X WAY\b/,'Enel X Way'],
+    [/^A2A\b/,'A2A'],[/^REPOWER VENDITA\b/,'Repower'],[/^PLENITUDE\b/,'Plenitude'],[/^EWIVA\b/,'Ewiva'],[/^NEOGY\b/,'Neogy'],[/^FREE TO X\b/,'Free To X'],
+    [/^ENBW MOBILITY\b/,'EnBW mobility+'],[/^REEV\b/,'reev'],[/^WIRELANE\b/,'Wirelane'],[/^E ON DRIVE\b/,'E.ON Drive'],[/^SHELL DEUTSCHLAND\b/,'Shell'],
+    [/^PORSCHE SALES MARKETPLACE\b/,'Porsche'],[/^ELECTROMAPS\b/,'Electromaps'],[/^GREENFLUX\b/,'GreenFlux'],[/^MOBIVE\b/,'Mobive'],[/^WAAT SAS$/,'WAAT'],
+    [/^2 AM0001 SMOYS$/,'SMOYS'],[/^SPBR1$/,'eborn'],[/^CHARGE ?FACILE$/,'Charge Facile'],[/^ZE WATT$/,'Ze-Watt'],[/^BORNE ELEC FR$/,'Borne-elec.fr'],[/^LUMI IN$/,'Lumi’in'],
+    [/^N ERGIE\b/,'N-ERGIE'],[/^ELECTRO MOB$/,'Electro-Mob'],[/^PARCHEGGI ITALIA\b/,'Parcheggi Italia'],[/^(?:AUTRE|UNKNOWN)$/,'']
+  ];
+  const legalTail=new RegExp('(?<!&)(?:^|[\\s,]+)(?:'+[
+    '(?:g?GmbH|mbH|AG|SE|UG|Stiftung|[Aa]ktiengesellschaft)?\\s*(?:&|und|u\\.)\\s*Co\\.?\\s*(?:KGaA|K[Gg]|oHG|OHG)',
+    'g?G[Mm][Bb][Hh]','m\\.?b\\.?H\\.?','AG','KGaA','KG','oHG','OHG','e\\.?\\s?K(?:fm|fr)?\\.?','e\\.?\\s?V\\.?','e\\.?G\\.?','e?GbR','GBR','UG(?:\\s*\\(haftungsbeschränkt\\))?',
+    '\\(?Einzel(?:unternehmen|unternehmer|firma)\\)?','A[öd]ö?R','Aktiengesellschaft','SE','SASU?','S\\.A\\.S\\.?U?\\.?','SARL','S\\.A\\.R\\.L\\.?','SA','S\\.A\\.?',
+    'S\\.?[Rr]\\.?[Ll]\\.?S?','s\\.?r\\.?l\\.?s?','S\\.?[Pp]\\.?[Aa]\\.?','spa','S\\.?L\\.?U?\\.?','S[Ll]\\.','S\\.?A\\.?U\\.?','B\\.?V\\.?','N\\.V\\.?','NV','L[Tt][Dd]\\.?','LIMITED|Limited','L[Dd][Aa]\\.?',
+    'S[Bb]','(?:S\\.?B\\.? )?a [Ss]ocio [Uu]nico','[Ss]ociet(?:à|a) [Bb]enefit','SOCIET(?:À|A) BENEFIT'
+  ].join('|')+')\\s*$','u');
+  const countryTail=/(?<!(?:\b(?:de|di|do|da|of|the|en|in|et|and|und|y|e)|&))[\s,(]+(?:France|España|Espana|Spain|Iberia|Italia|Italy|Austria|Deutschland|Germany|Nederland|Netherlands|Benelux|Belgium|Belgique|Portugal|Suisse|Schweiz|Luxembourg)\)?$/iu;
+  const articles=new Set(['la','le','les','el','los','las']);
+  const smallWords=new Set('de du des d l et en sur sous lès lez aux au à a di del della delle dei degli da do dos das e y i und der die das den dem zum zur am im bei von the of op ter ten van par pour chez con por para ma'.split(' '));
+  const shortWords=new Set('rue sud est aix dax pau gex apt mer pré lac bas puy val roc via san são bis bel bon mas pic col mur lys gué ile île nid zug weg alt neu hof tor see ost bad ria rio río sol mar pol vic riu don gat car air hub cap eau vie roi bar art st ste rd ave new old one big inn low mob bus web os dow'.split(' '));
+  const keptWords=new Set('IKEA ENGIE IZIVIA IONITY ALDI EDEKA SPIE SNCF RATP EDF INSA INRA INRAE ENSAM UTBM CARF SIEGE SDEHG SMEG SDEA SYADEN SDEG SIEA SIEL SIED SIEML SYDEC SYDED SYDELA SDESM EMEL EMAYA DATS UGAP EHPAD CAPEB ADEME AFPA NEOMA EPFL REWE DEKRA TÜV ADAC AGSM CSIC AAIE IQEQ'.split(' '));
+  const wordForms={TOTALENERGIES:'TotalEnergies',CHARGEPOINT:'ChargePoint',INTERMARCHE:'Intermarché',MARCHE:'Marché'};
+  const lowered=value=>/\p{Ll}/u.test(value.replace(/(?<=\d ?)k(?:W|VA)h?\b/gu,''));
+  function readableWords(value){
+    let first=true,before='';
+    return value.replace(/[\p{L}\p{M}\d]+/gu,(word,at)=>{
+      const ahead=value.slice(0,at),behind=value.slice(at+word.length);
+      const start=first||/(?:[-–|·:(/]\s+|[(|·/])$/u.test(ahead),lower=word.toLocaleLowerCase('fr'),title=lower.charAt(0).toLocaleUpperCase('fr')+lower.slice(1),previous=before;
+      first=false;before=lower;
+      if(/^\p{Lu}{5,}\d{1,2}$/u.test(word))return title;
+      if(/\d/u.test(word)||keptWords.has(word)||ahead.endsWith('(')&&behind.startsWith(')')&&word.length<8)return word;
+      if(word.length===1){
+        if(/^['’]/u.test(behind))return start?word:lower;
+        return smallWords.has(lower)&&!start&&lower!=='i'&&/\p{L}{2} $/u.test(ahead)&&/^ \p{L}{3}/u.test(behind)?lower:word;
+      }
+      if(articles.has(lower))return start||!(smallWords.has(previous)||/-$/u.test(ahead)&&/^-/u.test(behind))?title:lower;
+      if(smallWords.has(lower))return start?title:lower;
+      if(wordForms[word])return wordForms[word];
+      if(word.length<4)return shortWords.has(lower)?title:word;
+      return /[AEIOUYÀ-ÖØ-Ý]/u.test(word)?title:word;
+    });
+  }
+  // « PLACE DE LA MAIRIE » reads « Place de la Mairie »; a part already in lower case is left as written.
+  function readableCase(value,place=false){
+    if(!/\p{Lu}{4}/u.test(value)||!place&&/^\S{1,4}$/u.test(value))return value;
+    if(!lowered(value))return readableWords(value);
+    return value.split(/(\s+[-–|·]\s+|,\s+)/u).map((part,index)=>index%2||lowered(part)||!/\p{Lu}{4}/u.test(part)||!/\s/u.test(part)&&part.length<7?part:readableWords(part)).join('');
+  }
+  const entities={amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',nbsp:' '};
+  // « StraÃŸe »: accents saved twice by a source. Undone only where the letters decode cleanly.
+  const windows1252='€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+  const repairedAccents=value=>!/[ÃÂ][^\x00-\x7f]/u.test(value)?value:value.replace(/[^\x00-\x7f]{2,}/gu,run=>{
+    for(let i=0;i<3&&/^[ÃÂÅ]/u.test(run);i++){
+      const bytes=[...run].map(c=>{const at=windows1252.indexOf(c);return at>=0?128+at:c.codePointAt(0);});
+      if(bytes.some(b=>b>255))break;
+      try{run=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes));}catch{break;}
+    }
+    return run;
+  });
+  const plainText=value=>repairedAccents(cleanStationLabel(value)).replace(/_x000D_/gu,' ').replace(/&(?:#0*(\d{2,5})|(amp|quot|apos|lt|gt|nbsp));/gu,(whole,code,name)=>name?entities[name]:String.fromCodePoint(Number(code)))
+    .replace(/\bundefined(?: undefined)*\b/gu,' ').replace(/\s+/gu,' ').trim();
+  const shownOperators=new Map();
+  function operatorDisplayName(value){
+    const source=text(value);
+    if(shownOperators.has(source))return shownOperators.get(source);
+    let name=plainText(source).replace(/\s*\|\s*[A-Z]{2}[*:][A-Z0-9]{3}\s*$/iu,'').replace(/(?:\s+[-–.]+)+\s*$|^["'\s]+(?=\p{L})|["\s]+$/gu,'').trim();
+    const known=networkNames.find(([pattern])=>pattern.test(accessFold(name)));
+    if(known)name=known[1];
+    else{
+      name=name.replace(/^(?:SASU?|SARL|EURL)\s+(?=\S*\p{L}{3})/u,'').replace(/_/gu,' ').replace(/\b([\p{L}]{4,})(?:\s+\1\b)+/giu,'$1');
+      const enough=x=>/\p{L}{2}|\p{L}[&.]\p{L}|\d/u.test(x)&&!/(?:&|\b(?:und|et|and|de|di|der|für))$/iu.test(x);
+      for(let i=0;i<4;i++){const shorter=name.replace(i<3?legalTail:countryTail,'').replace(/[\s,\-–&]+$/u,'');if(shorter===name){if(i<2)i=2;continue;}if(!enough(shorter))break;name=shorter;}
+      name=readableCase(name);
+    }
+    if(shownOperators.size>4000)shownOperators.clear();
+    shownOperators.set(source,name);
+    return name;
+  }
+  // « Tohmo/<key> »: the register writes a network name, then its own key. The key is not a place.
+  function registerNetwork(name,operator){
+    const found=/^(.{2,60}?)\/([^\s/][^\s]*)$/u.exec(name);if(!found)return null;
+    const key=found[2],coded=/\|\s*[A-Z]{2}[*:][A-Z0-9]{3}\s*$/iu.test(operator);
+    if(!coded&&!/[\da-f]{8}-[\da-f]{4}-/iu.test(key)&&!/^(?=[a-z]*\d)(?=\d*[a-z])[\da-z]{10,}$/iu.test(key)&&!/^\d{5,}$/u.test(key)&&!/^freshmile france\//iu.test(name))return null;
+    return /^[A-Z]{2}[*:][A-Z0-9]{3}$/iu.test(found[1])?'':operatorDisplayName(found[1].replace(/\s+-\s+bornes (?:op[ée]rateur|publiques)$/iu,''));
+  }
+  // A post number after the operator's own name says nothing about the place.
+  const postCode=/^(?:(?:[A-Z] )?[A-Z]{2,3}[ -])?(?=\S*\d)(?:[A-Z]{0,4}[-_.]?\d{4,}[\d.\-_/]*|[A-Z]{1,4}\d{1,4}|[\da-f]{8}-[\da-f-]{27})$/u;
+  const bareCode=name=>/^(?=\S*\d)(?!\d+\p{Ll})[\p{L}\d./#_*-]{2,}(?:\([A-Z]{2,5}\))?$/u.test(name)&&!(name.match(/\p{L}{4,}/gu)||[]).some(word=>/[aeiouyà-öø-ý]/iu.test(word));
+  function readablePlaceName(source,operator,label){
+    let name=plainText(source);
+    name=name.replace(/^\|(\S+)\|\s*[-–]?\s*/u,'$1 - ').replace(/^(?:\[[A-Z][A-Z -]{1,12}\]\s*)+(?=\S)/u,'')
+      .replace(/(?:\s*[-–|·,]\s*|\s+)\(?[A-Z]{2}[*][A-Z0-9]{3}[*][A-Z0-9*_-]+\)?$/iu,'').replace(/\s*[-–]\s*Eichrecht$/iu,'').trim();
+    const raw=plainText(operator).replace(/\s*\|\s*[A-Z]{2}[*:][A-Z0-9]{3}\s*$/iu,'');
+    for(const own of [...new Set([raw,label])].filter(x=>x.length>1)){
+      if(name.toLowerCase().slice(0,own.length)!==own.toLowerCase())continue;
+      const rest=name.slice(own.length),joined=/^\s*[-–·|:]\s+(.+)$/u.exec(rest)||/^\s+[-–·|:]\s*(.+)$/u.exec(rest);
+      const after=(joined?.[1]||(/^\s/u.test(rest)?rest:'')).trim().replace(/^(?:GmbH|SASU?|SARL|S\.?A\.?|B\.?V\.?|AG)\s+(?=\p{L})/u,''),plain=/^\s/u.test(rest)?rest.trim():rest.replace(/^-/u,'');
+      if(postCode.test(joined?.[1]||plain))return'';
+      if(after&&label&&accessFold(after).startsWith(accessFold(label)+' ')){name=after;break;}
+      if(joined){name=label&&label!==raw||/–/u.test(rest.slice(0,3))?(label||raw)+' · '+readableCase(after):name;break;}
+      if(after&&label){const written=name.slice(0,own.length);name=(accessFold(label)===accessFold(own)&&lowered(written)?written:label)+' '+readableCase(after);break;}
+    }
+    name=name.replace(/^(.{4,60}?)(?:\s*[-–:|])?\s+\1(?=$|[\s\-–:|,])/iu,'$1');
+    if(!/\s/u.test(name)&&(name.match(/_/gu)||[]).length>1&&/\d/u.test(name))return'';
+    if(/^DE_VGRD_|^DE_[^\s]+_\d{5}/u.test(name))return'';
+    if(name.includes('_')&&!/\p{Lu}/u.test(name))name=name.toLocaleUpperCase('fr');
+    name=name.replace(/_/gu,' ').replace(/\s+/gu,' ').replace(/^[\s\-–|,:·/]+|[\s\-–|,:·/([]+$/gu,'');
+    return readableCase(name,true);
+  }
+  // The register's own words, wherever the card shows something else.
+  function registerWording(station){
+    const name=cleanStationLabel(station?.name),operator=cleanStationLabel(station?.physicalOperator?.name);
+    return [name&&name!==stationDisplayName(station)?'Nom au registre : '+name:'',operator&&operator!==operatorDisplayName(operator)?'Opérateur au registre : '+operator:'']
+      .filter(Boolean).map(line=>'<div class="small">'+esc(line)+'</div>').join('');
+  }
   function stationDisplayName(station){
     if(station?.siteName)return station.siteName;
     const site=reviewedPhysicalSite(station);if(site)return site.label;
     const reviewed=station?.countryCode==='FR'&&reviewedPlaceNames.get(station.id);
     if(reviewed)return reviewed;
-    const name=cleanStationLabel(station?.name),operator=cleanStationLabel(station?.physicalOperator?.name).replace(/\s*\|\s*[A-Z]{2}[*:][A-Z0-9]{3}\s*$/iu,'');
-    const parts=cleanStationLabel(station?.address).split(',').map(p=>p.trim()).filter(Boolean);
+    const source=plainText(station?.name),rawOperator=text(station?.physicalOperator?.name),operator=plainText(rawOperator).replace(/\s*\|\s*[A-Z]{2}[*:][A-Z0-9]{3}\s*$/iu,'');
+    const network=registerNetwork(source,rawOperator),shownOperator=operatorDisplayName(rawOperator);
+    const name=network==null?readablePlaceName(source,rawOperator,shownOperator)||source:source;
+    const parts=plainText(station?.address).replace(/_/gu,' ').split(',').map(p=>p.trim()).filter(p=>/[\p{L}\d]/u.test(p));
     const street=parts[0]||'';
-    const operatorLabel=technicalStationLabel(operator,{})?'':operator;
-    const location=technicalStationLabel(street,{})?'':street;
+    const operatorLabel=network||(technicalStationLabel(operator,{})?'':shownOperator);
+    const placed=/^\d+[a-z]?$/iu.test(street)&&parts[1]?street+' '+parts[1]:street;
+    const location=technicalStationLabel(placed,{})||!/\p{L}{2}/u.test(placed)?readableCase(cleanStationLabel(parts.slice(1).find(p=>!technicalStationLabel(p.replace(/^\d{4,5} /u,''),{})&&/\p{L}{3}/u.test(p))||'').replace(/^\d{4,5} /u,'')):readableCase(placed);
     const key=x=>x.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
     const same=(x,y)=>key(x)===key(y);
     // A verified FR address sometimes already carries a public place label
     // before the street and postal locality. "FECAMP" alone then adds no detail.
     const town=station?.countryCode==='FR'?parts.slice(1).map(p=>/^\d{5} (.+)$/u.exec(p)?.[1]).find(Boolean):null;
     const nameIsTown=!!town&&same(name,town);
-    const nameIsTechnical=technicalStationLabel(name,station);
+    const nameIsTechnical=network!=null||!readablePlaceName(source,rawOperator,shownOperator)||technicalStationLabel(source,station)||technicalStationLabel(name,station)||
+      !!location&&([source,name].some(x=>bareCode(x))||[source,name].some(x=>same(x,operator)||same(x,shownOperator)));
     const isRoad=p=>/^(?:\d+[a-z]? )?(?:rue|rte\.?|route|av\.?|avenue|boulevard|bd\.?|allée|chemin|impasse|quai|place|cours|passage|voie|d\d+|n\d+)(?: |$)/iu.test(p);
-    const place=placeLabel(station,name,street,nameIsTechnical);
+    const place=placeLabel(station,source,street,nameIsTechnical);
     if(place)return place;
-    if(!nameIsTechnical&&!nameIsTown&&(!location||!same(name,operatorLabel)))return name;
+    if(!nameIsTechnical&&!nameIsTown)return name.length<4&&location?name+' · '+location:name;
     if(town&&location&&!isRoad(location)&&isRoad(parts[1]||'')&&key(location).endsWith(' '+key(town)))return location;
     if(location&&!same(location,town||''))return operatorLabel&&!same(operatorLabel,location)?operatorLabel+' · '+location:location;
-    if(!location&&name)return name;
+    if(!location&&name&&network==null&&!same(name,operator))return name;
     return operatorLabel||'Borne de recharge';
   }
   const V7_DC_POINTS=[[0,175],[10,175],[20,170],[30,160],[40,145],[50,125],[60,105],[70,85],[80,60],[85,42],[90,28],[95,16],[98,10],[100,6]];
@@ -1448,7 +1575,7 @@ return {buildIndex,keyFor,TAG};
         showSheet(sheetHead(name)+'<div class="small">'+(st.hasRawOffer?'Tarif incalculable':'Prix non disponible')+' pour cette station.</div><div class="v9-map-actions">'+route+'</div>');choose();reveal(index);return;
       }
       const price=num(row.costPerKm)==null?null:num(inStationCurrency({...places[index].best,costPerRecoveredKm:num(row.costPerKm)},st,area?.displayFxRates).costPerRecoveredKm),power=row.bestChoice?.row?.powerLine||row.powerLine;
-      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[text(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(bestShown(index).targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+openingHtml({station:st,bestChoice:row.bestChoice},area?.arrival)+
+      showSheet(sheetHead(name,amountOf(index))+'<div class="small">'+[operatorDisplayName(st.physicalOperator?.name)||'Opérateur inconnu',power?[power.kind,power.powerKw,'kW'].filter(Boolean).join(' '):'',price==null?'':price.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' '+text(bestShown(index).targetCurrency||'EUR').replace('EUR','€')+'/km'].filter(Boolean).map(esc).join(' · ')+'</div><div class="small">'+esc(accessNotes[st.siteAccessMixed?'mixed':siteAccess(st)])+'</div>'+openingHtml({station:st,bestChoice:row.bestChoice},area?.arrival)+
         '<div class="v9-map-actions"><button type="button" class="v9-map-open-row">Voir la fiche</button>'+route+'</div>'+renderTariffs(row.evaluation,row.bestChoice?.station||st,area?.displayFxRates,area?.selectedSubscriptions||[],area?.hasEndTime,area?.includeCongestionFees,afterCharge(row.bestChoice?.row?.plan||row.plan,area?.arrival)));
       sheet.querySelector('.v9-map-open-row')?.addEventListener('click',()=>{setMode('list');const card=[...(results?.querySelectorAll('.v9-result-card')||[])].find(item=>(text(item.dataset.v9StationId)===text(st.id)||text(item.dataset.v9ZoneIds).split(' ').includes(text(st.id))));const site=card?.closest('.v9-reviewed-site');if(site)site.open=true;card?.scrollIntoView?.({behavior:'smooth',block:'center'});});
       choose();reveal(index);
@@ -2831,7 +2958,7 @@ return {buildIndex,keyFor,TAG};
     if(!prefix.includes(' · ')&&place.length&&(place.length>1||/\s/u.test(prefix)))return prefix;
     const complete=names.filter(name=>{const own=new Set(siteWords(name));return names.every(other=>siteWords(other).every(word=>own.has(word)));});
     if(complete.length)return complete[0];
-    const operator=cleanStationLabel(stations[0].physicalOperator?.name),street=cleanStationLabel(stations[0].address).split(',')[0].trim();
+    const operator=operatorDisplayName(stations[0].physicalOperator?.name),street=cleanStationLabel(stations[0].address).split(',')[0].trim();
     return operator&&street?operator+' · '+street:null;
   }
   // stations: every record of the search. baseKey: the key each already has.
@@ -3231,7 +3358,7 @@ return {buildIndex,keyFor,TAG};
             renderTariffs(row.evaluation,scoped,fx,subs,locked,include,afterCharge(row.plan,area?.arrival));
         }).join('');
         return'<details class="v9-pdc-detail"><summary><b>'+esc(pdc.label)+'</b> · '+esc(connectors.join(' / ')||(group.powerKw==null?'Puissance non renseignée':unverifiedAcPower(group.kind,group.powerKw)?powerLabel(group.kind,group.powerKw):group.kind+' '+group.powerKw+' kW'))+'</summary>'+
-          (variants[0].row.station.siteName&&text(variants[0].row.station.name)?'<div class="small">Borne : '+esc(cleanStationLabel(variants[0].row.station.name))+'</div>':'')+
+          registerWording(variants[0].row.station)+
           '<div class="small">'+esc(evseIdentity)+' · Statut : '+esc([...new Set(status)].join(', ')||'non renseigné')+' · Source : '+esc(source)+'</div>'+
           (formerCodes.length?'<div class="small">Prise aussi déclarée sous le code '+esc(formerCodes.join(', '))+' : une seule prise, prix réunis.</div>':'')+
           tariffs+'</details>';
@@ -3240,7 +3367,7 @@ return {buildIndex,keyFor,TAG};
         '<div class="v9-power-content">'+pdcs+'</div></details>';
     }).join('');
     return'<article class="box v9-result-card" data-v9-card-key="'+esc(card.stationKey)+'" data-v9-station-id="'+esc(station.id||station.canonicalId||station.stationId||'')+'" data-v9-zone-ids="'+esc(zoneIds.join(' '))+'" style="margin-top:10px">'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap"><b>'+(index+1)+'. '+esc(stationDisplayName(station))+'</b>'+toggle+'</div><div class="small">'+esc(station.physicalOperator?.name||'Opérateur inconnu')+' · '+(card.pointCount>0?card.pointCount+' PDC':'Nombre de PDC non renseigné')+'</div>'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap"><b>'+(index+1)+'. '+esc(stationDisplayName(station))+'</b>'+toggle+'</div><div class="small">'+esc(operatorDisplayName(station.physicalOperator?.name)||'Opérateur inconnu')+' · '+(card.pointCount>0?card.pointCount+' PDC':'Nombre de PDC non renseigné')+'</div>'+
       '<div class="small">'+esc(station.address||station.countryCode||'Localisation non renseignée')+'</div>'+openingHtml(card,area?.arrival)+
       '<div class="v9-station-meta"><div class="small">Base source : '+esc(stationBaseSource(station))+
       (catalogueDate?' · '+esc(catalogueDate):'')+'</div>'+
@@ -4470,6 +4597,6 @@ return {buildIndex,keyFor,TAG};
     marker.pending=false;marker.ready=true;
     return marker;
   }
-  return{countriesInReach,prepareCountries,POSTAL_COUNTRIES,postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
+  return{operatorDisplayName,registerWording,countriesInReach,prepareCountries,POSTAL_COUNTRIES,postalCode,postalPlaces,locatePostalCode,openingAt,openingLines,openFirst,arrivalOf,siteAccess,realEvses,unverifiedAcPower,loadVerifiedPublicData,missingSourcesText,versionState,installVersionWatch,sharedLocationKey,physicalSiteGroups,mergeTwinPoints,sharedSiteRoutes,estimatedRoutes,installRankingOption,inPhysicalSite,reviewedPhysicalSite,venissieuxPair,hasReviewedPublicAccessHold,renderTariffReview,sortScenarioRows,scenarioRows,tariffReviewReport,bindTariffReviews,congestionLaneKey,congestionAdjustedTotal,bindCongestionToggles,tariffLaneState,tariffGroupSignature,consistentLaneEvaluation,unverifiedFranceDcPower,guardUnverifiedPowerOffers,displayAmount,verifiedExchangeRates,rankingWeights,rankRows,combineDateTime,dcCurve,readInputs,buildSession,rowsFromArea,groupRows,stationCards,pdcEntries,powerLaneSummary,evseIdentityLabels,renderStationCard,powerLines,formatMinutes,tariffRateLabels,appliedTariffRateLabels,baseTariffsForPower,renderPowerLines,renderTariffs,feeBreakdown,sessionCostRows,formatCurrencyAmount,stationBaseSource,stationDisplayName,variantsByPower,offerAppliesToEvseGroup,electraPlusOffers,guardElectraDirectCongestion,partitionElectraDirectPdcGroups,guardElectraDirectPdcCoverage,selectedSubscriptions,selectedSubscriptionsForConfig,saveSelectedSubscriptions,subscriptionLabel,subscriptionOptionsForArea,loadSubscriptionCatalogue,renderSubscriptionSelector,renderMapSummary,mapGroups,renderStationLinks,areaFiltersFromInputs,countryQueryMode,variantMatchesFilters,installV9MobileLayout,addressLabel,markSearch,installCurrentPositionButton,installFloatingNavigation,installOperatorMultiSelect,installPowerTypeFilter,installRankingOption,installProgressiveSearchForm,refreshOperatorOptions,operatorRows,executeV9,install};
 
 });

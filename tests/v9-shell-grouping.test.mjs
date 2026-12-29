@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { groupRows, rankRows, rowsFromArea, subscriptionOptionsForArea, stationDisplayName } = require('../v9-production-shell/bridge.js');
 
-assert.equal(stationDisplayName({name:'LFR3148EVCP01',address:"Rue de l'Aérostation Maritime, 78210, SAINT CYR L'ECOLE, 78545",physicalOperator:{name:'Lidl France'}}),"Lidl France · Rue de l'Aérostation Maritime");
+assert.equal(stationDisplayName({name:'LFR3148EVCP01',address:"Rue de l'Aérostation Maritime, 78210, SAINT CYR L'ECOLE, 78545",physicalOperator:{name:'Lidl France'}}),"Lidl · Rue de l'Aérostation Maritime");
 assert.equal(stationDisplayName({name:'LFR3148EVCP01',physicalOperator:{name:'Lidl France'}}),'LFR3148EVCP01','without a verified address keep the technical name');
 assert.equal(stationDisplayName({name:'Electra Vélizy',address:'1 Avenue',physicalOperator:{name:'Electra'}}),'Electra Vélizy');
 
@@ -114,7 +114,7 @@ const {siteAccess}=require('../v9-production-shell/bridge.js');
 const retail={countryCode:'FR',physicalOperator:{name:'ALDI SARL'},name:'HARFLEUR',address:'Rte d’Oudalle 76700 HARFLEUR'};
 assert.equal(stationDisplayName(retail),'ALDI Harfleur · Rte d’Oudalle');
 assert.equal(stationDisplayName({...retail,name:'LE HAVRE',address:'216 Boulevard De Graville 76600 LE HAVRE'}),'ALDI Le Havre · 216 Boulevard De Graville');
-assert.equal(stationDisplayName({...retail,physicalOperator:{name:'IZIVIA'},offers:[{provider:'ALDI'}]}),'HARFLEUR');
+assert.equal(stationDisplayName({...retail,physicalOperator:{name:'IZIVIA'},offers:[{provider:'ALDI'}]}),'Harfleur');
 assert.equal(stationDisplayName({...retail,name:'ROUEN',address:'Gare de Rouen, 76000 Rouen',physicalOperator:{name:'IZIVIA'}}),'Gare de Rouen');
 assert.equal(siteAccess({name:'SAFRAN NACELLES LH PARK OUEST PMR',access:{siteAccess:'open'}}),'industrial');
 assert.equal(siteAccess({name:'Parking public PMR',access:{siteAccess:'open'}}),'declared');
