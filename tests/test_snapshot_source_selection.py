@@ -27,14 +27,12 @@ class SnapshotSourceSelectionTests(unittest.TestCase):
         tesla=next(x for x in obj["datasets"] if x["id"]=="TESLA")
         self.assertEqual(tesla["primarySource"],"stable")
 
-    def test_explicit_flag_pins_tesla_to_same_datalab_sha(self):
-        obj=self.build("--use-datalab-tesla")
+    def test_mac_catalogue_is_the_only_tesla_source(self):
+        obj=self.build("--use-stable-tesla-data")
         tesla=next(x for x in obj["datasets"] if x["id"]=="TESLA")
-        self.assertEqual(tesla["primarySource"],"dataLab")
-        self.assertEqual(tesla["path"],"data/suc-tracker/tesla_stations.json")
-        self.assertEqual(tesla["metadata"],"data/suc-tracker/metadata.json")
-        self.assertEqual(obj["sources"]["dataLab"]["sha"],"a"*40)
-        self.assertIn("same pinned Data Lab SHA", " ".join(obj["sourceSelection"]["safeguards"]))
+        self.assertEqual((tesla["primarySource"],tesla["path"]),("stable","data/tesla_stations.json"))
+        self.assertNotIn("tariffPolicy",tesla)
+        self.assertNotIn("metadata",tesla)
 
 if __name__=="__main__":
     unittest.main()

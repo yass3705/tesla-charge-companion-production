@@ -14,8 +14,8 @@ import urllib.request
 
 MONITORED = {
   "tesla": [
-    "data/suc-tracker/tesla_stations.json",
-    "data/suc-tracker/metadata.json",
+    "data/tesla/mac/catalogue.json",
+    "data/tesla/mac/last-good.json",
   ],
   "national": [
     "data/national/france_public_charging_canonical.json",
