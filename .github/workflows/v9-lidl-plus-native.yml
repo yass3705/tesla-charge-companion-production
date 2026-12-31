@@ -9,7 +9,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_lidl_plus_native.py"
   schedule:
-    - cron: "04,19,34,49 * * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
     inputs:
       publish:

@@ -9,7 +9,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_uk_pcpr_native.py"
   schedule:
-    - cron: "14,29,44,59 * * * *"
+    - cron: "50 * * * *"
   workflow_dispatch:
     inputs:
       publish:

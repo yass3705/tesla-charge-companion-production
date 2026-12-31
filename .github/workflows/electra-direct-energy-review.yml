@@ -14,7 +14,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "v9-production-shell/bridge.js"
   schedule:
-    - cron: "14,29,44,59 * * * *"
+    - cron: "5 * * * *"
   workflow_dispatch:
     inputs:
       publish:

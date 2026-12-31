@@ -2,7 +2,7 @@
 historically verified offers. This never renews a tariff or changes price bytes."""
 import argparse,copy,json,re
 from pathlib import Path
-from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc
+from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc,native_start
 from stage_verified_uk_pcpr import encode,row,verified_file
 REGISTRY="runtime/data/v9/source-registry.json"; RENEWALS="snapshot-inputs/source-renewals.json"; DATA="data-manifest.json"; POINTER="current.json"
 ROUTES={"FR:etotem_official":("etotem","e-Totem",5),"FR:qovoltis_official":("qovoltis","Qovoltis",3)}
@@ -24,7 +24,7 @@ def contract(p,source):
  return {"decision":"current_official_scope_only_no_exact_tariff_reconfirmation","selectionPolicy":"station_or_network_specific","pricesUpdated":0,"tariffDateRenewed":False,"sourcePageCount":len(src),"sourcePagesSuccessful":sum(r.get("httpStatus")==200 for r in src),"unavailableSourcePages":[r["key"] for r in src if r.get("httpStatus")!=200],"sourceFingerprint":ev["relevantTariffFingerprintSha256"]}
 def receipt(source,art):
  slug=ROUTES[source][0]; meta=api("/runs/"+str(art["workflow_run"]["id"]))
- if meta.get("event")!="schedule" or meta.get("run_attempt")!=1:raise ValueError("not first native source")
+ if not native_start(meta):raise ValueError("not first native source")
  prefix="reviewed-renewal ("+source+")" if slug=="etotem" else "direct-evidence ("+source+","
  jobs=api("/runs/"+str(meta["id"])+"/jobs?per_page=100")["jobs"]
  match=[j for j in jobs if j["name"].startswith(prefix) and j["conclusion"]=="success"]

@@ -10,7 +10,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_atlante_native.py"
   schedule:
-    - cron: "02,17,32,47 * * * *"
+    - cron: "14 * * * *"
   workflow_dispatch:
     inputs:
       publish:

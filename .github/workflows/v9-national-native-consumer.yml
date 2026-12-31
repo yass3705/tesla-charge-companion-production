@@ -6,7 +6,7 @@ on:
       - 'scripts/stage_it_de_native_publication.py'
       - 'tests/test_it_de_native_publication.py'
   schedule:
-    - cron: '09,24,39,54 * * * *'
+    - cron: '44 * * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -65,7 +65,7 @@ jobs:
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           if [[ "$COUNTRY" == IT ]]; then prefix=runtime/data/v9/italy-static; else prefix=snapshot-inputs/DE; fi
           git archive "$revision" data-manifest.json "$prefix" | tar -xf - -C base
-          gh api --method GET "repos/$DATA_LAB/actions/workflows/$WORKFLOW/runs" -f event=schedule -f branch=main -f status=success -f per_page=20 > archives/runs.json
+          gh api --method GET "repos/$DATA_LAB/actions/workflows/$WORKFLOW/runs" -f branch=main -f status=success -f per_page=20 > archives/runs.json
           chosen=
           previous_run=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].run // 0' base/data-manifest.json)
           previous_artifact=$(jq -r --arg c "$COUNTRY" '.nativeDailyReceipts[$c].artifactId // 0' base/data-manifest.json)
@@ -73,7 +73,7 @@ jobs:
           while IFS= read -r run; do
             [[ "$run" =~ ^[0-9]+$ ]]
             gh api "repos/$DATA_LAB/actions/runs/$run" > archives/run.json
-            jq -e --arg p ".github/workflows/$WORKFLOW" '.path==$p and .event=="schedule" and .head_branch=="main" and .conclusion=="success"' archives/run.json
+            jq -e --arg p ".github/workflows/$WORKFLOW" '.path==$p and (.event=="schedule" or (.event=="workflow_dispatch" and .actor.id==41898282)) and .head_branch=="main" and .conclusion=="success"' archives/run.json
             gh api "repos/$DATA_LAB/actions/runs/$run/artifacts" > archives/list.json
             id=$(jq -er --arg p "daily-$COUNTRY-" '[.artifacts[]|select(.expired==false and (.name|startswith($p)))]|if length==1 then .[0].id else empty end' archives/list.json) || continue
             [[ "$id" =~ ^[0-9]+$ ]]
@@ -83,7 +83,7 @@ jobs:
             gh api "repos/$DATA_LAB/actions/artifacts/$id" > "archives/$COUNTRY.json"
             gh api "repos/$DATA_LAB/actions/artifacts/$id/zip" > "archives/$COUNTRY.zip"
             if python scripts/qualify_it_de_daily.py base archives accepted --"$FLAG" "$run"; then chosen="$run"; break; fi
-          done < <(jq -r '.workflow_runs|sort_by(.created_at)|reverse|.[].id' archives/runs.json)
+          done < <(jq -r '.workflow_runs|map(select(.event=="schedule" or (.event=="workflow_dispatch" and .actor.id==41898282)))|sort_by(.created_at)|reverse|.[].id' archives/runs.json)
           [[ -n "$chosen" ]] || { echo "::error::$COUNTRY has no admissible receipt; last-good inventory retained."; exit 1; }
           # Reuse the qualified source even if bytes are unchanged but this is
           # a fresh observation. No old collection is allowed to replace a newer receipt.
@@ -168,7 +168,7 @@ jobs:
               if (( served >= run )); then echo "::notice::$country exact or newer receipt already served"; continue; fi
               workflow=".github/workflows/national-${country,,}.yml"
               if ! gh api "repos/$DATA_LAB/actions/runs/$run" > "$fresh/archives/run.json" ||
-                 ! jq -e --arg p "$workflow" '.path==$p and .event=="schedule" and .head_branch=="main" and .conclusion=="success"' "$fresh/archives/run.json" >/dev/null ||
+                 ! jq -e --arg p "$workflow" '.path==$p and (.event=="schedule" or (.event=="workflow_dispatch" and .actor.id==41898282)) and .head_branch=="main" and .conclusion=="success"' "$fresh/archives/run.json" >/dev/null ||
                  ! gh api "repos/$DATA_LAB/actions/artifacts/$id" > "$fresh/archives/$country.json" ||
                  ! gh api "repos/$DATA_LAB/actions/artifacts/$id/zip" > "$fresh/archives/$country.zip" ||
                  ! python scripts/qualify_it_de_daily.py "$fresh/base" "$fresh/archives" "$fresh/accepted" "--${country,,}" "$run"; then

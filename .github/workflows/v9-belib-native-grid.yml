@@ -11,7 +11,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_belib_native.py"
   schedule:
-    - cron: "11,26,41,56 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       publish:

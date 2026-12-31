@@ -2,7 +2,7 @@
 then admit current exact EVSE pricing without dropping missing old data."""
 import argparse,copy,gzip,json,re,subprocess,tempfile
 from pathlib import Path
-from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc,daily_job
+from stage_v9_collection import api,candidates,latest_candidates,verified_files,download,sha,utc,daily_job,native_start
 from stage_verified_uk_pcpr import encode,row,verified_file
 REGISTRY="runtime/data/v9/source-registry.json"
 RENEWALS="snapshot-inputs/source-renewals.json"
@@ -80,7 +80,7 @@ def source_archive(source,art):
     meta=api("/runs/"+str(art["workflow_run"]["id"]))
     jobs=api("/runs/"+str(meta["id"])+"/jobs?per_page=100")["jobs"]
     if not daily_job(meta,jobs,slug):
-        if meta["event"]!="schedule" or meta["run_attempt"]!=1:raise ValueError("not native first scheduled attempt")
+        if not native_start(meta):raise ValueError("not native first scheduled attempt")
         if sum(j["name"]=="reviewed-renewal ("+source+")" and j["conclusion"]=="success" for j in jobs)!=1:raise ValueError("source-specific native job not verified")
     manifest,files=verified_files(download(art["id"]),source,art)
     rawpath="data/"+slug+"/france/current/"+slug+".json.gz"

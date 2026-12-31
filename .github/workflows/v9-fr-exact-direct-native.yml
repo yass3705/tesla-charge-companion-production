@@ -10,7 +10,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_fr_exact_direct_native.py"
   schedule:
-    - cron: "06,21,36,51 * * * *"
+    - cron: "32 * * * *"
   workflow_dispatch:
     inputs:
       publish:

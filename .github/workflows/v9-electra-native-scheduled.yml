@@ -1,7 +1,7 @@
 name: Electra FR recurring exact tariff integration
 on:
   schedule:
-    - cron: '12,27,42,57 * * * *'
+    - cron: '26 * * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:
