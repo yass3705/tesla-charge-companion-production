@@ -38,6 +38,15 @@ assert.equal(say(dutch('2026-12-28',[['08:00','18:00']]),at('2026-12-28','19:00'
 assert.equal(say(dutch('2026-12-28',[['08:00','24:00']]),at('2026-12-28','19:00'))[0],'Ouvert à ton arrivée');
 assert.equal(shell.openingAt(dutch('2026-12-27',[['08:00','18:00']]),at('2026-12-28','19:00')),null,'another day says nothing');
 assert.deepEqual(at('2026-12-28','21:16','08:16',true),{date:'2026-12-28',time:'21:16',stayMinutes:660,unplug:'08:16'});
+// Tesla: Monday is day 0, one range a day, sometimes the hours after midnight beside it.
+const tesla=(countryCode,...days)=>({countryCode,access:{limited:days.length>0,days:Object.fromEntries(Array.from({length:7},(_,d)=>[d,days.length?days[d]??days[0]:{open:true,start:'00:00',end:'24:00'}])),afterCloseMode:'exit_allowed'}});
+const shop=[...Array(6).fill({open:true,start:'09:00',end:'19:30'}),{open:true,start:'09:00',end:'12:30'}];
+assert.deepEqual(say(tesla('FR',...shop),at('2026-12-28','19:21')),['Ouvert jusqu’à 19:30','Horaires déclarés le lundi : 09:00–19:30']);
+assert.equal(say(tesla('FR',...shop),at('2027-01-03','13:00'))[0],'Fermé à ton arrivée · ouvre lundi à 09:00','Sunday is the last day of Tesla');
+assert.equal(say(tesla('DE',...Array(6).fill({open:true,start:'08:00',end:'20:00'}),{open:false}),at('2027-01-03','13:00'))[1],'Horaires déclarés le dimanche : fermé');
+assert.deepEqual(say(tesla('BE'),at('2026-12-28','03:00')),['Ouvert 24 h/24 selon l’opérateur']);
+assert.equal(say(tesla('CH',{open:true,start:'06:00',end:'23:59',more:[['00:00','01:30']]}),at('2026-12-28','23:00'))[0],'Ouvert jusqu’à mardi 01:30');
+assert.equal(shell.openingAt({countryCode:'DE',access:{limited:true,days:{0:{open:true,start:'08:00',end:'20:00'}}}},at('2026-12-28','12:00')),null,'part of a week says nothing');
 // Hours declared for one post and not for its neighbour: still one place, as before the hours were read.
 const post=(id,access,lon)=>({id,countryCode:'FR',name:'Lidl Centre',address:'4 rue du Port, 76600 Le Havre',physicalOperator:{name:'LIDL'},latitude:49.49,longitude:lon,access});
 const site=(...access)=>new Set([...shell.physicalSiteGroups(access.map((a,i)=>post('p'+i,a,.12+i*.0001)),st=>st.id).values()].map(g=>g.key)).size;

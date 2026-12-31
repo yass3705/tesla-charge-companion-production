@@ -227,8 +227,17 @@
     const stay=(Date.parse(input.disconnectAt)-Date.parse(input.startAt))/60000,end=clockMinutes(input.time)+stay;
     return{date:input.date,time:text(input.time).slice(0,5),...(stay>0?{stayMinutes:Math.round(stay),unplug:clockLabel(end)}:{})};
   }
+  // Tesla writes one range a day, Monday first, and the end of the day 23:59; "more" holds the hours after midnight.
+  function weeklyAccess(access){
+    if(!access||access.kind||!access.days||typeof access.limited!=='boolean')return access;
+    const entries=Object.entries(access.days);
+    if(entries.length!==7||entries.some(([,slot])=>typeof slot?.open!=='boolean'))return access;
+    const end=clock=>clock==='23:59'?'24:00':clock;
+    return{kind:'weekly',limited:access.limited,days:Object.fromEntries(entries.map(([d,slot])=>[(Number(d)+1)%7,
+      !access.limited?[['00:00','24:00']]:slot.open?[[slot.start,end(slot.end)],...(slot.more||[]).map(([a,b])=>[a,end(b)])].sort():[]]))};
+  }
   function openingAt(station,arrival){
-    const access=station?.access,time=clockMinutes(arrival?.time),day=new Date(text(arrival?.date)+'T12:00:00Z').getUTCDay();
+    const access=weeklyAccess(station?.access),time=clockMinutes(arrival?.time),day=new Date(text(arrival?.date)+'T12:00:00Z').getUTCDay();
     if(!access||time==null||!Number.isInteger(day))return null;
     const oneDay=access.kind==='ocpi';
     if(oneDay?access.date!==arrival.date:access.kind!=='weekly')return null;
