@@ -1,0 +1,28 @@
+{
+  "publications": [
+    {"workflow": "v9-fr-latest-direct-native.yml", "after": [{"workflow": "v9-daily-direct.yml"}]},
+    {"workflow": "v9-bump-native.yml", "after": [{"workflow": "v9-daily-direct.yml"}]},
+    {"workflow": "v9-fr-exact-direct-native.yml", "after": [{"workflow": "v9-daily-direct.yml"}, {"workflow": "v9-scheduled.yml", "titles": ["V9 daily 17 4 * * *"]}]},
+    {"workflow": "v9-ionity-abroad-native.yml", "after": [{"workflow": "v9-daily-direct.yml"}]},
+    {"workflow": "v9-official-cards-native.yml", "after": [{"workflow": "official-tariff-cards-daily.yml"}, {"workflow": "go-electric-italy-weekly.yml"}]},
+    {"workflow": "v9-zunder-native.yml", "after": [{"workflow": "zunder-station-tariffs.yml"}]},
+    {"workflow": "v9-germany-national-native.yml", "after": [{"workflow": "german-national-ocpi-daily.yml"}]},
+    {"workflow": "v9-swiss-national-native.yml", "after": [{"workflow": "swiss-national-ocpi-daily.yml"}]},
+    {"workflow": "v9-national-native-consumer.yml", "after": [{"workflow": "national-it.yml"}, {"workflow": "national-de.yml"}]},
+    {"workflow": "v9-open-national-native.yml", "after": [{"workflow": "open-national-daily.yml"}]},
+    {"workflow": "v9-plenitude-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily 43 8 * * *"]}]},
+    {"workflow": "v9-kerb-status-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily 37 2 * * *"]}]},
+    {"workflow": "v9-uk-native-pcpr.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily 37 2 * * *", "V9 daily 17 3 * * *", "V9 daily 23 3 * * *", "V9 daily 43 3 * * *"]}]},
+    {"workflow": "v9-fr-official-scope.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily 41 7 * * *", "V9 daily 53 8 * * *"]}]},
+    {"workflow": "v9-e55c-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 Electric 55 renewal"]}]},
+    {"workflow": "v9-belib-native-grid.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 Belib renewal"]}]},
+    {"workflow": "v9-evgo-lbb-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily 17 10 * * *", "V9 scheduled collections"]}], "gapHours": 3},
+    {"workflow": "v9-electra-latest-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 scheduled collections"]}], "gapHours": 8},
+    {"workflow": "v9-electra-abroad-native.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 scheduled collections"]}], "gapHours": 8},
+    {"workflow": "v9-atlante-native-country.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 scheduled collections"]}], "gapHours": 8},
+    {"workflow": "v9-ev-abroad-native.yml", "after": [{"workflow": "ev-abroad.yml"}], "gapHours": 3},
+    {"workflow": "reve-spain-data-delta.yml", "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 REVE bounded stream"]}], "gapHours": 4},
+    {"workflow": "deploy-v9-global-mac-preview.yml", "input": "refresh_data", "gapHours": 5,
+     "after": [{"workflow": "v9-scheduled.yml", "titles": ["V9 daily *"]}, {"workflow": "qwello-public-afir.yml"}, {"workflow": "de-mobidata-wirelane-daily.yml"}, {"workflow": "import-tesla-mac-ingress.yml"}]}
+  ]
+}

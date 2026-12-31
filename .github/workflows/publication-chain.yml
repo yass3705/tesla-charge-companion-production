@@ -1,0 +1,81 @@
+name: Publish each new reading soon after it ends
+# One pass, a 15-minute wait that uses no runner, then the next pass. The schedule only restarts a chain that stopped:
+# while one is alive, the scheduled start waits behind it and is replaced by its successor.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/publication-chain.yml"
+      - ".github/workflows/*native*.yml"
+      - ".github/workflows/v9-fr-official-scope.yml"
+      - ".github/workflows/reve-spain-data-delta.yml"
+      - ".github/workflows/deploy-v9-global-mac-preview.yml"
+      - "config/publication_chain.json"
+      - "scripts/publication_chain.py"
+      - "tests/test_publication_chain.py"
+  schedule:
+    - cron: "33 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: publication-chain-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --break-system-packages --disable-pip-version-check -q PyYAML
+      - run: python3 tests/test_publication_chain.py -v
+  pass:
+    if: github.repository_id == '1389080856' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 190
+    permissions: {contents: read, actions: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/publication_chain.py
+            config/publication_chain.json
+          sparse-checkout-cone-mode: false
+      - run: python3 scripts/publication_chain.py --start
+        env:
+          GH_TOKEN: ${{ github.token }}
+  mark:
+    needs: pass
+    if: always() && needs.pass.result != 'skipped' && needs.pass.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      ended: ${{ steps.clock.outputs.ended }}
+    steps:
+      - id: clock
+        run: echo "ended=$(date +%s)" >> "$GITHUB_OUTPUT"
+  wait:
+    needs: mark
+    if: always() && needs.mark.result == 'success'
+    environment: reve-spain-delta-wait
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      # Without the environment's timer the chain would turn without pause: it stops instead.
+      - run: (( $(date +%s) - ${{ needs.mark.outputs.ended }} >= 600 )) || { echo "::error::The 15-minute wait did not happen"; exit 1; }
+  next:
+    needs: wait
+    if: always() && needs.wait.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {actions: write}
+    steps:
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/publication-chain.yml/dispatches" -f ref=main
+        env:
+          GH_TOKEN: ${{ github.token }}
