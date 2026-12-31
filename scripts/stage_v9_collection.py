@@ -68,6 +68,13 @@ def candidates(records, source, run, *, artifact_name=None, workflow=None):
             yield artifact
 
 
+def native_start(meta):
+    """True for the first attempt of a collection nobody started by hand: GitHub's schedule, or the Data Lab's own timer
+    (daily-readings.yml), which starts the others with GitHub's own account."""
+    return meta.get("run_attempt") == 1 and (meta.get("event") == "schedule" or
+        meta.get("event") == "workflow_dispatch" and (meta.get("actor") or {}).get("id") == 41898282)
+
+
 def daily_job(meta, jobs, name):
     """The successful job of one operator in the daily workflow, first attempt or not; None elsewhere."""
     if meta.get("path") != DAILY or meta.get("event") not in ("schedule", "workflow_dispatch"):

@@ -32,6 +32,13 @@ class StageTests(unittest.TestCase):
         older, latest, expired = self.artifact(1, 10), self.artifact(2, 11), self.artifact(3, 12, expired=True)
         self.assertEqual(stage.choose([older, expired, latest], stage.FR, self.run_metadata), latest)
 
+    def test_native_start_refuses_a_hand_and_a_second_attempt(self):
+        timer = {"event": "workflow_dispatch", "run_attempt": 1, "actor": {"id": 41898282}}
+        self.assertTrue(stage.native_start(timer))
+        self.assertTrue(stage.native_start({"event": "schedule", "run_attempt": 1, "actor": {"id": 1}}))
+        for change in ({"actor": {"id": 1}}, {"run_attempt": 2}, {"event": "push"}):
+            self.assertFalse(stage.native_start({**timer, **change}))
+
     def test_unapproved_or_running_workflow(self):
         def run(ident):
             return {**self.run_metadata(ident),

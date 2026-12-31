@@ -8,7 +8,7 @@ on:
       - "scripts/write_v9_public_data.py"
       - "tests/test_fr_official_scope.py"
   schedule:
-    - cron: "10,25,40,55 * * * *"
+    - cron: "35 * * * *"
   workflow_dispatch:
     inputs:
       publish:
