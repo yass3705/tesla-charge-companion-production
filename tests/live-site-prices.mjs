@@ -145,6 +145,18 @@ try{
       console.log(JSON.stringify({place,instead:await page.evaluate(()=>[...document.querySelectorAll('#results .v9-result-card')].slice(0,4).map(c=>(c.textContent||'').replace(/\s+/gu,' ').slice(0,1800)))}));
     }
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
+  // Tesla publishes the hours of its stations, in every country: its own card says them.
+  for(const [place,lat,lon,country] of [['Tesla Carpiquet',49.194382,-.453684,'FR'],['Tesla Sarrebruck',49.208043,7.027138,'DE']])try{
+    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
+    const hours=await page.evaluate(async([lat,lon,country])=>{
+      sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
+      await window.compare();
+      const card=[...document.querySelectorAll('#results .v9-result-card')].find(c=>/Tesla /u.test(c.querySelector('b')?.textContent||''));
+      return card&&[...card.querySelectorAll('.v9-opening')].map(o=>[o.dataset.v9Opening||null,o.textContent.trim()]);
+    },[lat,lon,country]);
+    console.log(JSON.stringify({place,hours}));
+    if(!hours?.some(([kind])=>kind==='hours'))failed.push(place+': no opening hours on the card');
+  }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
   // Next Sunday afternoon in Le Havre: car dealers are closed, their cards say so and come after every open station.
   try{
     const day=new Date();day.setUTCDate(day.getUTCDate()+(7-day.getUTCDay()||7));
