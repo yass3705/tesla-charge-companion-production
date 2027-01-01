@@ -2,7 +2,8 @@
 
 Source: the public journal of the Data Lab collection, one branch per country and reading (ev-abroad-v1/<CC>-<day>). The
 reading in progress is completed by the previous one, so that prices arrive lot after lot and never go down at a new start.
-The links are those of France (ev_fr_linked_rules.mjs) and the price lists are read by electroverse_grids.py; a price keeps
+The links are those of France (ev_fr_linked_rules.mjs), completed by the rules of the same place (ev_abroad_place.mjs),
+and the price lists are read by electroverse_grids.py; a price keeps
 the currency that Electroverse gives, and is only attached to charging points that TCC already shows.
 """
 import copy, gzip, json, math, re, subprocess, tempfile
@@ -172,24 +173,26 @@ def compiled(country, sites, whole, points, lines=None, today=None):
             stats["held price_not_calculable"] += 1
         else:
             for raw in l["ids"]:
-                by_point[target[raw]].append((raw, l))
-    groups = defaultdict(list)
-    for (station, evses), links in by_point.items():
+                by_point[target[raw], l.get("current")].append((raw, l))
+    groups, told = defaultdict(list), {}
+    for ((station, evses), current), links in by_point.items():
         prices = {l["price"] for _, l in links}
         if len(prices) > (MOST if station else 1):
             stats["held different prices"] += 1
             continue
-        stats["points" if len(prices) == 1 else "several"] += len(evses)
+        told.setdefault((station, evses), "points" if len(prices) == 1 else "several")  # a charger with two currents is one point
         at = where[links[0][0]]
         for price in prices:
             l = next(l for _, l in links if l["price"] == price)
             rules[l["rule"]] += len(evses)
-            groups[station, price, l["rule"], l["site"], l["observedAt"], math.floor(at[0] * 4), math.floor(at[1] * 4)].append((evses, at))
+            groups[station, current, price, l["rule"], l["site"], l["observedAt"], math.floor(at[0] * 4), math.floor(at[1] * 4)].append((evses, at))
+    for (_, evses), kind in told.items():
+        stats[kind] += len(evses)
     tiles, energy = defaultdict(list), defaultdict(Counter)
-    for (station, price, rule, site, observed, a, b), rows_found in groups.items():
+    for (station, current, price, rule, site, observed, a, b), rows_found in groups.items():
         currency, pricing = tariffs[price]
         evses = sorted({e for x, _ in rows_found for e in x})
-        tiles[f"t_{a}_{b}"].append({"id": f"electroverse-abroad:{country}:{site}:{sha(json.dumps([station, evses, price, tariffs[price]]).encode())[:12]}", "provider": "Electroverse", "countries": [country], "currency": currency, "priority": 80, **scope(station, evses),
+        tiles[f"t_{a}_{b}"].append({"id": f"electroverse-abroad:{country}:{site}:{sha(json.dumps([station, evses, *([current] if current else []), price, tariffs[price]]).encode())[:12]}", "provider": "Electroverse", "countries": [country], "currency": currency, "priority": 80, **scope(station, evses), **({"connectorKinds": [current]} if current else {}),
             "verifiedScope": "station_power" if station else "exact_evse", "pricing": priced_in(pricing, currency),
             "metadata": {"verified": True, "verifiedScope": "station_power" if station else "exact_evse", "identityMode": rule, "electroverseLocationPk": site, "cpo": operators[site], "source": "Electroverse journal", "checkedAt": observed, "collectedAt": observed, "timeZone": zone(country, *rows_found[0][1][:2])}})
         energy[operators[site]]["/".join(str(x) for x in sorted({r["pricePerKwh"] for r in pricing["rules"] if r.get("pricePerKwh")}))] += 1
