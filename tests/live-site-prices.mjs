@@ -145,6 +145,22 @@ try{
       console.log(JSON.stringify({place,instead:await page.evaluate(()=>[...document.querySelectorAll('#results .v9-result-card')].slice(0,4).map(c=>(c.textContent||'').replace(/\s+/gu,' ').slice(0,1800)))}));
     }
   }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place);}
+  // IONITY: the plans are in the list, and a ticked one lowers the price of the fast plugs. Electroverse gives its own price there too.
+  try{
+    for(const [field,value] of [['#simOrigin','47.27196, 5.04563'],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
+    const seen=await page.evaluate(async key=>{
+      sessionStorage.setItem('tcc-v9-country:47.272,5.046','FR');
+      const read=()=>{const card=[...document.querySelectorAll('#results .v9-result-card')].find(c=>/IONITY/u.test(c.querySelector('b')?.textContent||''));
+        return card&&{best:card.querySelector('.v9-best-amount')?.textContent,lanes:[...card.querySelectorAll('[data-v9-tariff-state]')].map(l=>(l.dataset.v9LaneLabel||'')+' '+(l.textContent||'').replace(/\s+/gu,' ').slice(0,90))};};
+      await window.compare();const without=read(),plans=[...document.querySelectorAll('#v9SubscriptionChoices label')].map(l=>l.textContent.replace(/\s+/gu,' ').slice(0,160)).filter(t=>/IONITY/u.test(t));
+      const box=document.querySelector('#v9SubscriptionChoices input[value="ionity-motion"]');if(box){box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));}
+      await window.compare();const ticked=read();localStorage.removeItem(key);await window.compare();return{without,plans,ticked};
+    },'tccV9SelectedSubscriptionsV1');
+    console.log(JSON.stringify({place:'IONITY Dijon Sud',...seen}));
+    // The 50 kW plugs have no plan price: the lanes of the fast ones say it, not the best price of the card.
+    const shows=(view,name)=>view?.lanes.some(l=>l.startsWith(name)&&/Prix calculé · \d+[.,]\d\d/u.test(l));
+    if(seen.plans.length!==3||!shows(seen.ticked,'IONITY Motion')||shows(seen.without,'IONITY Motion')||!shows(seen.without,'Electroverse'))failed.push('IONITY plans and Electroverse price');
+  }catch(error){console.log(JSON.stringify({place:'IONITY Dijon Sud',error:error.message}));failed.push('IONITY plans');}
   // Tesla publishes the hours of its stations, in every country: its own card says them.
   for(const [place,lat,lon,country] of [['Tesla Carpiquet',49.194382,-.453684,'FR'],['Tesla Sarrebruck',49.208043,7.027138,'DE']])try{
     for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
