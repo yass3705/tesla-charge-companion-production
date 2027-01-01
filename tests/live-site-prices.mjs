@@ -157,8 +157,9 @@ try{
       await window.compare();const ticked=read();localStorage.removeItem(key);await window.compare();return{without,plans,ticked};
     },'tccV9SelectedSubscriptionsV1');
     console.log(JSON.stringify({place:'IONITY Dijon Sud',...seen}));
-    const euros=t=>Number((/(\d+)[.,](\d\d)/u.exec(t||'')||[]).slice(1).join('.'));
-    if(seen.plans.length!==3||!(euros(seen.ticked?.best)<euros(seen.without?.best))||!seen.without.lanes.some(l=>/^Electroverse.*\d[.,]\d\d/u.test(l)))failed.push('IONITY plans and Electroverse price');
+    // The 50 kW plugs have no plan price: the lanes of the fast ones say it, not the best price of the card.
+    const shows=(view,name)=>view?.lanes.some(l=>l.startsWith(name)&&/Prix calculé · \d+[.,]\d\d/u.test(l));
+    if(seen.plans.length!==3||!shows(seen.ticked,'IONITY Motion')||shows(seen.without,'IONITY Motion')||!shows(seen.without,'Electroverse'))failed.push('IONITY plans and Electroverse price');
   }catch(error){console.log(JSON.stringify({place:'IONITY Dijon Sud',error:error.message}));failed.push('IONITY plans');}
   // Tesla publishes the hours of its stations, in every country: its own card says them.
   for(const [place,lat,lon,country] of [['Tesla Carpiquet',49.194382,-.453684,'FR'],['Tesla Sarrebruck',49.208043,7.027138,'DE']])try{
