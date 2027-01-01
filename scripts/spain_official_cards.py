@@ -15,7 +15,10 @@ packed = lambda value: gzip.compress(json.dumps(value, ensure_ascii=False, sort_
 def settle(offer, card):
     """True when the offer carries the price of the card."""
     groups, meta = offer["pricing"].get("componentGroups") or [], offer["metadata"]
-    if [g["kind"] for g in groups] != ["ENERGY"] or len(groups[0]["rules"]) != 1 or groups[0]["rules"][0]["scope"] != "allDay":
+    if [g["kind"] for g in groups] != ["ENERGY"] or len(groups[0]["rules"]) != 1:
+        return False
+    # The older offers, kept when the register cannot be read, do not say "allDay": without hours or days it is the same.
+    if groups[0]["rules"][0].get("scope", "allDay") != "allDay" or {"start", "end", "daysOfWeek"} & set(groups[0]["rules"][0]):
         return False
     [rule] = groups[0]["rules"]
     own = meta.get("officialCard") or {}
