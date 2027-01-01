@@ -95,7 +95,7 @@ class SourceIsolationTests(unittest.TestCase):
 
     def test_be_ev_address_in_named_parts(self):
         site = {"siteId": 1, "isBeevOperated": True, "name": "The Seam", "formattedAddress": {"mainPart": "Car Park (Lower)", "secondaryPart": "Barnsley, ", "postCode": "S70 2EQ"}, "coordinates": {"lat": 53.5, "long": -1.4}, "chargePoints": []}
-        rows = uk.beev({"sites": [site, {**site, "formattedAddress": None}]}, "x", b"")["locations"]
+        rows = uk.beev({"sites": [site, {**site, "siteId": 2, "formattedAddress": None}]}, "x", b"")["locations"]
         self.assertEqual([[r["address"], r["city"], r["postal_code"]] for r in rows], [["Car Park (Lower)", "Barnsley", "S70 2EQ"], ["", "", ""]])
 
 
