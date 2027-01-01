@@ -11,6 +11,11 @@ class TestLineage(unittest.TestCase):
   for key,val in (("event","workflow_dispatch"),("run_attempt",2),("status","in_progress"),("repository",{"id":2}),("workflow_id",3)):
    r={**self.r,key:val}
    with self.assertRaises(ValueError):i.qualify_meta(r,self.k,self.s,self.q)
+ def test_daily_timer_accepted(self):
+  """The Data Lab's own timer starts the national readings with GitHub's own account; a person's start stays refused."""
+  timer={**self.r,"event":"workflow_dispatch","actor":{"id":41898282}}
+  self.assertTrue(i.sch.run_identity(timer))
+  for r in ({**timer,"actor":{"id":302232195}},{**timer,"run_attempt":2},{**timer,"head_branch":"x"},{**timer,"actor":None}):self.assertFalse(i.sch.run_identity(r))
  def test_wrong_job_or_binding(self):
   for key,val in (("run_id",5),("head_sha","bad"),("status","in_progress"),("conclusion","failure")):
    j={**self.k,key:val}
