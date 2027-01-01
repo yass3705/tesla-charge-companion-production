@@ -78,7 +78,7 @@ export function candidates(view,{staticBytes,qualifyGrid,compiler,operatorAlias,
   }
   const reg=register(JSON.parse(gunzipSync(staticBytes)));
   const registered=(source,national,prefix)=>operatorAlias(source,national,[prefix+'E1'])!==null;
-  const {links,held,confirmedPairs,network}=link({reg,sites,registered});
+  const {links,held,confirmedPairs,network}=link({reg,sites,registered,numbered:true});
   const count={};for(const l of links)count[l.rule]=(count[l.rule]??0)+1;
   return {schema:'tcc/ev-fr-latest-candidates/v1',publication:false,generation:view.generation,journal:view.journalCommit,chain:view.chain,
     lastRun:String(view.lastRun),staticSha256:sha(staticBytes),tariffs,units,links,

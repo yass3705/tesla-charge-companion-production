@@ -21,7 +21,7 @@ REGISTRY = "runtime/data/v9/source-registry.json"
 RENEWALS = "snapshot-inputs/source-renewals.json"
 DATA, POINTER = "data-manifest.json", "current.json"
 ID, MARK = "france-electroverse-linked", "servedIdentityLatestPrice"
-RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price", "operator-single-price", "station-power-price")
+RULES = ("exact-code-same-operator", "exact-code-corroborated-operator", "code-suffix-same-station", "station-single-price", "operator-single-price", "station-power-price", "station-numbers")
 ROUTE = {"id": ID, "label": "France Electroverse tariffs linked to national charging points", "adapter": "direct-offer-json",
          "path": PATH.removeprefix("runtime/"), "countries": ["FR"], "capabilities": ["tariff"], "priority": {"tariff": 80},
          "refresh": "every-collection", "active": True, "optional": True,
