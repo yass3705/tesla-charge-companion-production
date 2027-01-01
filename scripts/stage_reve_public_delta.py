@@ -29,8 +29,13 @@ def document(path):
 
 
 def select_run():
-    result = document(f"actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=50")
-    return next((r["id"] for r in result["workflow_runs"] if r["display_title"] == TITLE), None)
+    result = document(f"actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=100")
+    runs = [r for r in result["workflow_runs"] if r["display_title"] == TITLE]
+    # While the register is down, its runs bring nothing: the last verified reading stays the one to publish.
+    for r in runs[:12]:
+        if r["conclusion"] == "success" or prove_run(r["id"]):
+            return r["id"]
+    return runs[0]["id"] if runs else None
 
 
 def prove_run(run_id):

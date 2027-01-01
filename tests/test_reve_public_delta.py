@@ -78,6 +78,20 @@ class TestOverlay(unittest.TestCase):
         self.tar["connector"]["tariffs"][0]["end_date_time"]="2026-12-16T12:30:00Z"
         self.assertEqual(overlay_verified(original,self.tar,self.s,RECEIPT)[0],{})
 
+class TestSelection(unittest.TestCase):
+    def test_runs_of_an_outage_give_way_to_the_last_verified_reading(self):
+        import stage_reve_public_delta as stage
+        from unittest.mock import patch
+        row=lambda n,conclusion,title=stage.TITLE: {"id":n,"conclusion":conclusion,"display_title":title}
+        def chosen(rows, proved=()):
+            with patch.object(stage,"document",lambda path: {"workflow_runs":rows}), patch.object(stage,"prove_run",lambda n: n in proved or None):
+                return stage.select_run()
+        self.assertEqual(chosen([row(9,"success","other"),row(8,"failure"),row(7,"failure"),row(6,"success"),row(5,"success")]),6)
+        self.assertEqual(chosen([row(8,"failure"),row(6,"success")],proved=(8,)),8)  # Another job failed, not the register's.
+        self.assertEqual(chosen([row(8,"failure"),row(7,"failure")]),8)
+        self.assertIsNone(chosen([row(9,"success","other")]))
+
+
 class TestWriter(unittest.TestCase):
     def setUp(self):
         self.name=OFFERS+"manifest.json"
