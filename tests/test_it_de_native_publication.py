@@ -20,6 +20,35 @@ ENGINE = "e" * 64
 REV = "a" * 40
 HASH = "f" * 64
 
+class SlowPlugs(unittest.TestCase):
+    """The Italian register calls 22 kW Type 2 sockets "DC"."""
+    def test_only_a_slow_type_2_socket_becomes_alternating_current(self):
+        from it_de_daily_additions import current_of
+        plug = lambda current, kw, standard="IEC_62196_T2": current_of({"powerType": current, "maxPowerKw": kw, "standard": standard})
+        self.assertEqual([plug("DC", 22.144), plug("DC", 22, "IEC_62196_T2_COMBO"), plug("DC", 50), plug("AC_3_PHASE", 22), plug(None, 22)], ["AC", "DC", "DC", "AC", None])
+
+    def test_the_served_point_is_corrected_and_nothing_else_may_change(self):
+        from qualify_it_de_daily import it
+        from stage_it_de_native_publication import immutable_rows
+        row = lambda *groups: ["S", "Station", "Via 1", 42.7, 10.2, "BEC", len(groups), [], [list(g) for g in groups], "t", "OPERATIONAL", "BEC"]
+        group = lambda code, kind, kw: [code, code, kind, kw, 1, [], []]
+        served = [row(group("IT*PLN*E1", "DC", 22.144), group("IT*PLN*E2", "DC", 110), group("IT*PLN*E3", "DC", 22.144))]
+        raw = lambda code, standard, kw: {"evseId": code, "stationId": "S", "operator": "BEC", "coordinates": [42.7, 10.2], "coordinatesWithinItalyBounds": True, "sourceStatus": "AVAILABLE",
+                                         "publicationVisible": True, "realTime": True, "connectors": [{"standard": standard, "powerType": "DC", "maxPowerKw": kw}]}
+        evses = [raw("IT*PLN*E1", "IEC_62196_T2", 22.144), raw("IT*PLN*E2", "IEC_62196_T2_COMBO", 110), raw("IT*PLN*E3", "IEC_62196_T2_COMBO", 22.144)]
+        files = {"national.json.gz": gzip.compress(json.dumps({"evses": evses, "stations": [], "generatedAt": "t"}).encode()), "active.json": json.dumps({e["evseId"]: "AVAILABLE" for e in evses}).encode(), "missing.json": b"[]"}
+        receipt = {"removalsAllowed": False, "total": 3, "missing": 0, "expected": 3, "dispositions": {"active": 3}, "mode": "complete", "sourceSha": sha(files["national.json.gz"])}
+        found = it(receipt, files, served)[0]
+        self.assertEqual({k: v["kind"] for k, v in found.items()}, {"IT*PLN*E1": "AC", "IT*PLN*E2": "DC", "IT*PLN*E3": "DC"})
+        with tempfile.TemporaryDirectory() as work:
+            def rows(*groups):
+                p = Path(work) / "all.json.gz"
+                p.write_bytes(gzip.compress(json.dumps([row(*groups)]).encode()))
+                return immutable_rows("IT", p)
+            before = rows(group("A", "DC", 22.144), group("B", "DC", 110))
+            self.assertEqual(before, rows(group("A", "AC", 22.144), group("B", "DC", 110)))
+            self.assertNotEqual(before, rows(group("A", "AC", 22.144), group("B", "AC", 110)))
+
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
