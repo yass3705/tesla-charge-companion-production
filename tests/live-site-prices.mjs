@@ -152,7 +152,7 @@ try{
       sessionStorage.setItem('tcc-v9-country:47.272,5.046','FR');
       const read=()=>{const card=[...document.querySelectorAll('#results .v9-result-card')].find(c=>/IONITY/u.test(c.querySelector('b')?.textContent||''));
         return card&&{best:card.querySelector('.v9-best-amount')?.textContent,lanes:[...card.querySelectorAll('[data-v9-tariff-state]')].map(l=>(l.dataset.v9LaneLabel||'')+' '+(l.textContent||'').replace(/\s+/gu,' ').slice(0,90))};};
-      await window.compare();const without=read(),plans=[...document.querySelectorAll('#v9SubscriptionChoices label')].map(l=>l.textContent.replace(/\s+/gu,' ').slice(0,160)).filter(t=>/IONITY/u.test(t));
+      await window.compare();const without=read(),plans=[...document.querySelectorAll('#v9SubscriptionChoices label')].map(l=>l.textContent.replace(/\s+/gu,' ').slice(0,160)).filter(t=>/^\s*IONITY/u.test(t));
       const box=document.querySelector('#v9SubscriptionChoices input[value="ionity-motion"]');if(box){box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));}
       await window.compare();const ticked=read();localStorage.removeItem(key);await window.compare();return{without,plans,ticked};
     },'tccV9SelectedSubscriptionsV1');
@@ -161,6 +161,29 @@ try{
     const shows=(view,name)=>view?.lanes.some(l=>l.startsWith(name)&&/Prix calculé · \d+[.,]\d\d/u.test(l));
     if(seen.plans.length!==3||!shows(seen.ticked,'IONITY Motion')||shows(seen.without,'IONITY Motion')||!shows(seen.without,'Electroverse'))failed.push('IONITY plans and Electroverse price');
   }catch(error){console.log(JSON.stringify({place:'IONITY Dijon Sud',error:error.message}));failed.push('IONITY plans');}
+  // A plan bought in France is ticked once and counts in every country: its lane stands beside the others, and only once ticked.
+  for(const [place,lat,lon,country,ticks] of [['IONITY San Salvo',42.069291,14.774,'IT',{'ionity-power':'IONITY Power','pluginn-chargepass-intense':'Plug Inn Charge Pass Intense','electra-plus-smart':'Electra+ Smart'}],
+    ['IONITY Cazalegas',39.984033,-4.731859,'ES',{'ionity-motion':'IONITY Motion','atlante-go':'Atlante Go'}],['IONITY Aberdeen',57.148279,-2.268362,'GB',{'ionity-motion':'IONITY Motion'}],
+    ['Electra Pforzheim',48.910913,8.71974,'DE',{'electra-plus-essential':'Electra+ Essentiel'}],['Allego Dornstadt',48.463714,9.947807,'DE',{'allego-plus':'Allego Plus'}],
+    ['Fastned Swentibold',51.01059,5.80057,'NL',{'fastned-gold':'Fastned Gold'}],['Galp Albufeira',37.11872,-8.22682,'PT',{'atlante-go':'Atlante Go'}],
+    ['ENGIE Vianeo Beaune Merceuil',46.96163,4.83848,'FR',{'engie-vianeo-max':'ENGIE Vianeo Max'}]])try{
+    for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
+    const seen=await page.evaluate(async([lat,lon,country,ticks])=>{
+      sessionStorage.setItem(`tcc-v9-country:${lat.toFixed(3)},${lon.toFixed(3)}`,country);
+      const key='tccV9SelectedSubscriptionsV1',out={};
+      const lanes=()=>[...document.querySelectorAll('#results .v9-result-card [data-v9-tariff-state]')].map(l=>(l.dataset.v9LaneLabel||'')+' '+(l.textContent||'').replace(/\s+/gu,' ').slice(0,90));
+      localStorage.removeItem(key);await window.compare();
+      for(const [id,name] of Object.entries(ticks)){
+        const before=lanes().some(l=>l.startsWith(name)),box=document.querySelector(`#v9SubscriptionChoices input[value="${id}"]`),label=box?.closest('label')?.textContent.replace(/\s+/gu,' ').slice(0,200)||null;
+        if(box){box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));}
+        await window.compare();out[id]={label,before,lane:lanes().find(l=>l.startsWith(name))||null};
+        localStorage.removeItem(key);await window.compare();
+      }
+      return out;
+    },[lat,lon,country,ticks]);
+    console.log(JSON.stringify({place,plans:seen}));
+    for(const [id,x] of Object.entries(seen))if(!x.label||x.before||!/Prix calculé · \d+[.,]\d\d/u.test(x.lane||''))failed.push(place+': plan '+id);
+  }catch(error){console.log(JSON.stringify({place,error:error.message}));failed.push(place+': plans');}
   // Tesla publishes the hours of its stations, in every country: its own card says them.
   for(const [place,lat,lon,country] of [['Tesla Carpiquet',49.194382,-.453684,'FR'],['Tesla Sarrebruck',49.208043,7.027138,'DE']])try{
     for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
