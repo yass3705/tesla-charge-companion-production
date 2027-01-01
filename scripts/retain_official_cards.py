@@ -8,7 +8,8 @@ from stage_official_cards import CH, FEEDS, FR, FR_STATIC, ID, IT, IT_ROW, IZIVI
 from stage_verified_uk_pcpr import encode, family, row, sha
 
 
-def retain(root, previous, candidate, fetch):
+def retain(root, previous, candidate, fetch, *, spanish_served=False):
+    """`spanish_served`: the published Spanish offers replace those of the build after this step, so they are the ones settled."""
     if not all(p in files for files in (previous, candidate) for p in (RENEWALS, IT, CH)):
         return {}
     root = root.resolve()
@@ -33,7 +34,7 @@ def retain(root, previous, candidate, fetch):
     paths = (FR, IZIVIA, FR_STATIC)
     if any(k in FEEDS[p] for p in (FR, IZIVIA) for k in prior["cards"]) and not all(p in candidate for p in paths):
         raise ValueError("French offers missing from the new build")
-    files, _, counts, held = settle(lambda p: read(p, p in ELSEWHERE), prior["cards"], hpc, (lambda doc, known: go.keep(doc, single(served))) if prior.get(go.ID) else None,
+    files, _, counts, held = settle(lambda p: read(p, p in ELSEWHERE or spanish_served and p.startswith(spain.FOLDER)), prior["cards"], hpc, (lambda doc, known: go.keep(doc, single(served))) if prior.get(go.ID) else None,
                                      # The served offers of the Spanish register come back after this step: they decide which points already have a price.
                                      (lambda p: read(p, True)) if spain.INDEX in previous else None)
     renewals = json.loads(read(RENEWALS, False))

@@ -225,7 +225,7 @@ def writer(target, source, *, delta=False):
             if open_national_report:
                 print(json.dumps({'openNationalRetention':open_national_report},separators=(',',':')))
         if old and old['engine'] == manifest['engine']:
-            cards_report=retain_official_cards(source,old['files'],files,lambda p:(target / safe(p)).read_bytes())
+            cards_report=retain_official_cards(source,old['files'],files,lambda p:(target / safe(p)).read_bytes(),spanish_served=bool(old.get('reveOverlay')))
             files.update({p:row['sha256'] for p,row in cards_report.items()})
             if cards_report:
                 print(json.dumps({'officialTariffCardsRetention':cards_report},separators=(',',':')))

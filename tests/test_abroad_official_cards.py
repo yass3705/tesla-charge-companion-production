@@ -211,6 +211,35 @@ class Abroad(unittest.TestCase):
             retain(root, digests(served), digests(rebuilt), served.__getitem__)
             self.assertEqual((root / path).read_bytes(), served[path])
 
+    def test_a_rebuild_settles_the_spanish_offers_that_are_served(self):
+        import tempfile
+        from unittest import mock
+        import stage_official_cards as c, test_official_cards as base, test_spain_official_cards as register
+        from retain_official_cards import retain
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def tree(price):
+                files = {**base.Cards().tree(root), **register.tree(a=[register.offer("A", price)])}
+                for p, b in files.items():
+                    (root / p).parent.mkdir(parents=True, exist_ok=True)
+                    (root / p).write_bytes(b)
+                raw = c.encode({"engine": "e" * 64, "files": {p: c.sha(b) for p, b in files.items()}})
+                (root / c.DATA).write_bytes(raw)
+                (root / c.POINTER).write_bytes(c.encode({"revision": "a" * 40, "manifestSha256": c.sha(raw)}))
+                return files
+            before = tree(.3)
+            with mock.patch.object(c, "newest", return_value=({**base.cards(), register.s.ID: register.CARD}, [9])), mock.patch.object(c.go, "newest", return_value=None):
+                c.evaluate(root, "e" * 64, c.evaluate(root, "e" * 64), True)
+            served = {p: (root / p).read_bytes() for p in before}
+            tile = register.s.FOLDER + "offers_40_-3.json.gz"
+            self.assertNotEqual(served[tile], before[tile])
+            digests = lambda files: {p: c.sha(b) for p, b in files.items()}
+            rebuilt = digests(tree(.5234))  # The register could not be read: the build holds older offers, at other amounts.
+            with self.assertRaisesRegex(ValueError, "no Repsol"):
+                retain(root, digests(served), rebuilt, served.__getitem__)
+            self.assertNotIn(tile, retain(root, digests(served), rebuilt, served.__getitem__, spanish_served=True))
+
     def test_every_price_in_the_real_engine(self):
         proofs = [p for c in abroad.COUNTRIES for p in build(c)[3]]
         evse = lambda code, kind, kw: {"evse_id": code, "connectors": [{"power_type": kind, "max_electric_power": kw * 1000}]}
