@@ -131,10 +131,11 @@ def beev(data, filename, blob):
                     "tariff_ids": [tid],
                 })
             evses.append({"evse_id": "GB*BEV*E" + str(point["chargePointId"]), "status": "UNKNOWN", "connectors": connectors})
+        where = site.get("formattedAddress") or {}  # {mainPart, secondaryPart, postCode}
         coord = site["coordinates"]
         locations.append({
             "id": str(site["siteId"]), "country_code": "GB", "party_id": "BEV", "publish": True,
-            "name": site["name"], "address": site.get("formattedAddress", ""),
+            "name": site["name"], **dict(zip(("address", "city", "postal_code"), (str(where.get(k) or "").strip(" ,") for k in ("mainPart", "secondaryPart", "postCode")))),
             "coordinates": {"latitude": coord["lat"], "longitude": coord["long"]},
             "operator": {"name": "Be.EV"}, "evses": evses,
         })

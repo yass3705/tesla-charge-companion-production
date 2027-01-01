@@ -93,6 +93,11 @@ class SourceIsolationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.run_source("ok.json")
 
+    def test_be_ev_address_in_named_parts(self):
+        site = {"siteId": 1, "isBeevOperated": True, "name": "The Seam", "formattedAddress": {"mainPart": "Car Park (Lower)", "secondaryPart": "Barnsley, ", "postCode": "S70 2EQ"}, "coordinates": {"lat": 53.5, "long": -1.4}, "chargePoints": []}
+        rows = uk.beev({"sites": [site, {**site, "formattedAddress": None}]}, "x", b"")["locations"]
+        self.assertEqual([[r["address"], r["city"], r["postal_code"]] for r in rows], [["Car Park (Lower)", "Barnsley", "S70 2EQ"], ["", "", ""]])
+
 
 if __name__ == "__main__":
     unittest.main()
