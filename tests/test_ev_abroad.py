@@ -114,14 +114,14 @@ class Abroad(unittest.TestCase):
         status(new, "OUTOFORDER")
         self.assertEqual(self.prices("BE", [old, new], row)[0], {("GB*SSM*ESEC27800*1",): .5})
 
-    def journal(self, bare, name, done, rows):
+    def journal(self, bare, name, done, rows, **more):
         with tempfile.TemporaryDirectory() as work:
             git = lambda *a: subprocess.run(["git", "-C", work, "-c", "user.name=t", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
             git("init", "-q")
             raw = gzip.compress(json.dumps({"verified": rows}).encode())
             (Path(work) / "lots").mkdir()
             (Path(work) / "lots/00001.json.gz").write_bytes(raw)
-            (Path(work) / "state.json").write_text(json.dumps({"schema": "ev-abroad/v1", "reading": name, "finishedAt": done, "files": {"lots/00001.json.gz": sha(raw)}}))
+            (Path(work) / "state.json").write_text(json.dumps({"schema": "ev-abroad/v1", "reading": name, "finishedAt": done, "files": {"lots/00001.json.gz": sha(raw)}, **more}))
             git("add", "-A")
             git("commit", "-qm", "x")
             git("push", "-q", bare, "HEAD:" + s.PREFIX + name)
@@ -138,6 +138,15 @@ class Abroad(unittest.TestCase):
                 names, sites, whole = s.joined("BE", found["BE"])
             self.assertEqual((list(found), [n.split(":")[0] for n in names], whole), (["BE"], ["BE-20270104", "BE-20261228"], True))
             self.assertEqual({k: v["observedAt"][:10] for k, v in sites.items()}, {"1": "2027-01-04", "2": "2026-12-28"})
+
+    def test_a_whole_reading_reopened_for_its_missing_sites_stays_whole(self):
+        with tempfile.TemporaryDirectory() as bare:
+            subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+            row = site("1", 50.0, [("BE*VIA*E11", plug(.5))])["1"]
+            self.journal(bare, "BE-20270101", None, [row], widened=1)
+            with mock.patch.object(s, "LAB", bare):
+                names, sites, whole = s.joined("BE", s.branches()["BE"])
+            self.assertEqual((len(names), len(sites), whole), (1, 1, True))
 
 
 if __name__ == "__main__":

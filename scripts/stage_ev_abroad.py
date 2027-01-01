@@ -60,7 +60,8 @@ def reading(name, commit):
 def joined(country, rows):
     """The newest reading, completed by the last finished one."""
     state, sites = reading(*rows[0])
-    names, whole = [":".join(rows[0])], bool(state["finishedAt"])
+    # A whole reading reopened to ask the sites its list had missed is still a whole one.
+    names, whole = [":".join(rows[0])], bool(state["finishedAt"] or state.get("widened"))
     if not whole:
         for name, commit in rows[1:]:
             older, before = reading(name, commit)
