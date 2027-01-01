@@ -1,5 +1,6 @@
 import json, subprocess, sys, unittest
 from pathlib import Path
+from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import network_plans as plans
@@ -55,6 +56,14 @@ class NetworkPlans(unittest.TestCase):
         self.assertEqual(prices(doc), {("engie-vianeo-max", "FRVIA1"): [.33], ("allego-plus", "FRALL1"): [.39], ("pluginn-chargepass-basic", "FRIOY1"): [.647], ("pluginn-chargepass-intense", "FRIOY1"): [.44], ("electra-plus-smart", "FRFAS1"): [.549]})
         self.assertEqual(held, {"engie-vianeo-max: no_saving": 1})
         self.assertEqual(next(o for o in doc["subscriptionOffers"] if o["subscriptionId"] == "engie-vianeo-max")["pricing"]["rules"][0]["connectedTimePerMinuteAfterFreeEur"], .13)
+
+    def test_portugal_has_its_own_plan(self):
+        points = [["a", "n", "a", lat, lon, "Galp", 1, [], [["g", "l", "DC", kw, 1, [], [code]]]] for code, kw, lat, lon in (("PT1", 50, 38.7, -9.1), ("PT2", 22, 38.7, -9.1), ("PT3", 50, 32.6, -16.9))]
+        with patch.object(plans.abroad, "points", lambda country, load: [{"evse": r[8][0][6][0], "kind": "DC", "kw": r[8][0][3], "at": (r[3], r[4]), "operator": r[5], "priced": False} for r in points]), \
+                patch.object(plans, "offered", lambda docs, country: []):
+            doc, _, held, proofs = build("PT")
+        self.assertEqual(prices(doc), {("atlante-go-portugal", "PT1"): [.54]})
+        self.assertEqual((doc["subscriptionOffers"][0]["monthlyFeeEur"], held, len(proofs)), (7.99, {"atlante-go-portugal: other_tax": 1}, 1))
 
     def test_currencies_and_places_without_codes(self):
         swiss, british, dutch = (build(c)[0] for c in ("CH", "GB", "NL"))

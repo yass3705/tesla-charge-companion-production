@@ -31,7 +31,7 @@ NEAR = .0055  # A register rounds before or after tax: 0.6575 is the 0.66 of the
 CHARGE_PASS = {"url": "https://cdn.group.renault.com/ren/fr/mobilize/offres_juillet2026.pdf", "readOn": "2027-01-01", "basic": {"FR": .647, "GB": .935, "DE": .774, "IT": .954, "ES": .721, "NL": .86, "BE": .82, "CH": .904},
                "intense": {"FR": .44, "GB": .52, "DE": .44, "IT": .54, "ES": .39, "NL": .47, "BE": .43, "CH": .54}}
 VIANEO_MAX = {"url": "https://www.bevolt.com/fr-fr/automobile/actualites/actualites-recharge/326742-engie-vianeo-max-abonnement-charge-rapide-voiture-electrique/", "readOn": "2027-01-01", "kwh": .33}
-ATLANTE_GO = {"ES": {"url": "https://testcoches.es/operador/atlante/", "readOn": "2027-01-01", "own": .36, "partners": .49},
+ATLANTE_GO = {"ES": {"url": "https://atlante.energy/es/myatlante-app/", "readOn": "2027-01-02", "own": .36, "partners": .49},
               "PT": {"url": "https://atlante.energy/pt-pt/tarifas-de-energia/", "readOn": "2027-01-01", "fast": .54}}
 ELECTRA = {"url": "https://www.go-electra.com/fr/electra-plus/", "readOn": "2027-01-01", "essential": .1, "smart": .2, "partners": .9}
 # identifier: (name, monthly fee in France, or the card and plan that print it, what it covers)
@@ -41,13 +41,15 @@ PLANS = {
     "ionity-power": ("IONITY Power", ("ionity_fr", "power"), "Bornes IONITY au tarif d’appel du pays · formule mensuelle actuelle, même abonnement dans toute l’Europe"),
     "fastned-gold": ("Fastned Gold", ("fastned_fr", "gold"), "Toutes les stations Fastned, même abonnement dans toute l’Europe"),
     "allego-plus": ("Allego Plus", 9.99, "Bornes Allego au tarif national, même abonnement dans toute l’Europe"),
-    "atlante-go": ("Atlante Go", 9.99, "Réseau Atlante et réseaux partenaires"),
+    "atlante-go": ("Atlante Go", 9.99, "Atlante, Electra, Fastned et IONITY en France, en Espagne et en Italie"),
+    "atlante-go-portugal": ("Atlante Go Portugal", 7.99, "Formule portugaise : un seul prix sur toutes les bornes rapides publiques du continent. L’offre vendue en France ne cite pas ce pays"),
     "electra-plus-essential": ("Electra+ Essentiel", 1.99, "Bornes Electra · −0,10 par kWh dans la monnaie du pays"),
     "electra-plus-smart": ("Electra+ Smart", 4.99, "Bornes Electra : −0,20 par kWh · Atlante, Fastned et IONITY : −10 % sur le prix de l’application Electra"),
     "pluginn-chargepass-basic": ("Plug Inn Charge Pass Basic", 0, "Bornes Plug Inn en France, bornes IONITY en Europe"),
     "pluginn-chargepass-intense": ("Plug Inn Charge Pass Intense", 5.99, "Bornes Plug Inn en France, bornes IONITY en Europe"),
     "engie-vianeo-max": ("ENGIE Vianeo Max", 9.99, "Bornes ENGIE Vianeo en France, autoroute comprise · frais de durée en plus"),
 }
+RENAMED = {"plans:PT:atlante-go"}  # Counted under another name since 2027-01-02.
 NETWORKS = {"IONITY": "IONITY", "IONITY DIRECT": "IONITY", "FASTNED": "Fastned", "ALLEGO": "Allego", "ALLEGO DIRECT": "Allego", "ATLANTE IBERIA S L": "Atlante", "ENGIE VIANEO DIRECT": "ENGIE Vianeo"}
 PARTNERS = {"ATLANTE", "FASTNED", "IONITY"}
 
@@ -232,9 +234,9 @@ def write(country, cards, load, spanish):
         go = ATLANTE_GO["PT"]
         for p, mainland in fast_points(load):
             if mainland:
-                out.priced("atlante-go", {"ids": [p["evse"]]}, {"kwh": go["fast"], "afterUnknown": True}, go["url"], go["readOn"])
+                out.priced("atlante-go-portugal", {"ids": [p["evse"]]}, {"kwh": go["fast"], "afterUnknown": True}, go["url"], go["readOn"])
             else:
-                out.held["atlante-go: other_tax"] += 1
+                out.held["atlante-go-portugal: other_tax"] += 1
     if country not in ("GB", "PT"):
         for offer in app_offers(country, load):
             who, n = plain((offer.get("metadata") or {}).get("cpo")), len(offer.get("evseIds") or [0])
