@@ -304,10 +304,11 @@ def settle(read, cards, hpc, weekly=None, spanish=None):
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
-        taken = french.taken_by(json.loads(read(path)) for path in french.ELSEWHERE)
+        others = [json.loads(read(path)) for path in french.ELSEWHERE]
+        taken, ionity = french.taken_by(others), french.ionity_points(others)
         for path in (FR, IZIVIA):
             docs[path] = json.loads(read(path))
-            done, held[path] = french.update(path, docs[path], cards, register, taken)
+            done, held[path] = french.update(path, docs[path], cards, register, taken, ionity)
             missing = {k for k in cards if k in FEEDS[path] and k + french.NOTHING not in held[path]} - set(done)
             if missing:
                 raise ValueError(f"no served offer for {sorted(missing)}")
@@ -376,7 +377,7 @@ def engine_check(docs, cards):
     proven = samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)]
     proven += uk.samples(docs.get(uk.MAIN), cards) + docs.get(spain.INDEX, []) + docs.get(go.ID, []) + [s for path in abroad.CARDS for s in docs.get(path, [])]
     # A network whose every point is held writes nothing to prove.
-    silent = {*french.networks.NETWORKS, *abroad.NETWORKS} - {s["card"] for s in proven}
+    silent = {"ionity_fr", *french.networks.NETWORKS, *abroad.NETWORKS} - {s["card"] for s in proven}
     served = {k: c for k, c in cards.items() if k not in silent and any(k in FEEDS.get(p, ()) for p in docs)}
     checked = subprocess.run(["node", "scripts/verify_official_cards.cjs"], input=json.dumps({"cards": served, "samples": proven}), text=True, capture_output=True)
     if checked.returncode:
