@@ -189,9 +189,9 @@ class Abroad(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
 
-            def tree(points):
+            def tree(points, listed=("ES*ERA*E1", "ES*ERA*E3")):
                 files = base.Cards().tree(root)
-                files.update({static: gzip.compress(json.dumps([["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [[e, "l", "DC", 30, 1, [], []] for e in ("ES*ERA*E1", "ES*ERA*E3")]]]).encode(), mtime=0),
+                files.update({static: gzip.compress(json.dumps([["s", "n", "a", 1, 2, "Eranovum E-Mobility", 1, [], [[e, "l", "DC", 30, 1, [], []] for e in listed]]]).encode(), mtime=0),
                               uk.REGISTRY: c.encode({"sources": []}), **register.tree(a=[register.offer(p, .35, "Eranovum") for p in points])})
                 for p, b in files.items():
                     (root / p).parent.mkdir(parents=True, exist_ok=True)
@@ -209,6 +209,9 @@ class Abroad(unittest.TestCase):
             rebuilt = tree([])  # A global build starts without the newest offers of the register: they come back at its end.
             digests = lambda files: {p: c.sha(b) for p, b in files.items()}
             retain(root, digests(served), digests(rebuilt), served.__getitem__)
+            self.assertEqual((root / path).read_bytes(), served[path])
+            rebuilt = tree([], ("ES*ERA*E1", "ES*ERA*E9"))  # Nor with the same stations, when the register could not be read.
+            retain(root, digests(served), digests(rebuilt), served.__getitem__, spanish_served=True)
             self.assertEqual((root / path).read_bytes(), served[path])
 
     def test_a_rebuild_settles_the_spanish_offers_that_are_served(self):
