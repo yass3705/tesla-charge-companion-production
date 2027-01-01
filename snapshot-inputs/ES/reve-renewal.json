@@ -1,5 +1,22 @@
 {
-  "state": "preserved_last_good",
-  "reason": "ValueError",
-  "sourceRetrievedAt": "2026-09-27T09:08:02.333Z"
+  "source": "ES:reve_stream",
+  "runId": 53150021687,
+  "head": "c4870c3f4fde77b54437efd7aebd037ab21cdea1",
+  "state": "partial",
+  "parentRunId": 53142764154,
+  "parentGeneration": "dc3d2e6c2233644ff585ceb4ecc5daae2e7f93e3aed27e3ff7d76e20f69d3546",
+  "cycleId": 51923201177,
+  "generation": "efaaf4ef0010312f03922d70f482ea1c36d23cccb190f9f18c8a552008c24078",
+  "published": false,
+  "artifactId": 18405777027,
+  "sourceRetrievedAt": "2027-01-01T14:13:32.856148Z",
+  "archiveSha256": "e1eb39554523dab01b142a562f3b85888fbc2c668a5140bf1e3e81d8f7523b89",
+  "complete": false,
+  "directOffers": 13708,
+  "excludedPriorOffers": {
+    "identity_review": 16416,
+    "not_yet_extracted": 12896,
+    "tariff_review": 1261
+  },
+  "rejectedNewerArchives": []
 }
