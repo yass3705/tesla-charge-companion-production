@@ -8,7 +8,7 @@ import stage_official_cards as c
 import uk_official_cards as uk
 import test_uk_official_cards as british
 import test_official_cards as base
-from fr_latest_direct_sources import Register
+from fr_latest_direct_sources import Register, energy
 from retain_official_cards import retain
 from stage_verified_uk_pcpr import encode, sha
 
@@ -118,6 +118,35 @@ class French(unittest.TestCase):
         self.assertTrue(rates(main, "FRHPCENF000001A"))
         main, _, _, held = settled(cards(totalenergies_promo_fr={**TARIFFS["totalenergies_promo_fr"], "usual": .7}))
         self.assertEqual((rates(main, "FRHPCENF051024A"), held["official_pages_disagree"]), ({}, 4))
+
+    def test_ionity_plans_follow_the_direct_price_of_each_plug(self):
+        grid = {"direct": .55, "app": .52, "plans": {"motion": {"kwh": .39, "monthlyEur": 5.99}, "power": {"kwh": .31, "monthlyEur": 11.99}},
+                "late": {"afterMinutes": 60, "eurPerMinute": .1, "startedBetween": ["06:00", "22:00"], "maximumEur": 50}}
+        rule = lambda price, a, b, **late: {"scope": "timeWindow", "start": a, "end": b, "currency": "EUR", "pricePerKwh": price, **late}
+        late = {"connectedTimeFreeMinutes": 60, "connectedTimePerMinuteAfterFreeEur": .1, "connectedTimeAfterFreeMaximumEur": 49.98}
+        terms = lambda price, **change: {"type": "rules", "timeZone": "Europe/Paris", "priceSelectionBasis": "session_start_local_time",
+                                         "rules": [rule(price, "00:00", "06:00"), rule(price, "06:00", "22:00", **{**late, **change}), rule(price, "22:00", "24:00")]}
+        codes = {"FRIOYE400101": terms(.55), "FRIOYE400201": terms(.62), "FRIOYE400151": terms(.35), "FRIOYE400102": terms(.55, connectedTimeFreeMinutes=45), "FRIOYE400103": energy(.55)}
+        served = [{"directOffers": [{"id": f"latest-ionity-direct-{n}", "evseIds": [code], "pricing": p} for n, (code, p) in enumerate(codes.items())] + [{"id": "latest-powerdot-direct-1", "evseIds": ["FRPD1E1"], "pricing": terms(.55)}]}]
+        rows = [place(f"I{n}", f"IONITY {n}", "IONITY", "IONITY", "DC", 350, code) for n, code in enumerate([*codes, "FRIOYE400199"])]
+
+        def written(tariff):
+            doc, every = copy.deepcopy(MAIN), {"ionity_fr": {"url": "https://example.org/i", "fetchedAt": AT, "tariff": tariff}}
+            _, held = f.update(f.MAIN, doc, every, Register(rows), f.taken_by(served), f.ionity_points(served))
+            return doc, every, held
+        doc, every, held = written(grid)
+        found = {code: {name: {r["pricePerKwh"] for r in rules} for name, rules in rates(doc, code, "subscriptionOffers").items()} for code in (*codes, "FRIOYE400199", "FRPD1E1")}
+        low, high = {"IONITY GO (application)": {.52}, "IONITY Motion": {.39}, "IONITY Power": {.31}}, {"IONITY GO (application)": {.59}, "IONITY Motion": {.44}, "IONITY Power": {.35}}
+        self.assertEqual(found, {"FRIOYE400101": low, "FRIOYE400201": high, "FRIOYE400151": {}, "FRIOYE400102": {}, "FRIOYE400103": low, "FRIOYE400199": {}, "FRPD1E1": {}})
+        self.assertEqual(held, {"ionity_fr: direct_price_outside_both_grids": 1, "ionity_fr: blocking_fee_differs_from_the_page": 1})
+        self.assertEqual({(o["subscriptionId"], o["monthlyFeeEur"]) for o in doc["subscriptionOffers"] if "ionity" in o["id"]}, {("ionity-app", 0), ("ionity-motion", 5.99), ("ionity-power", 11.99)})
+        self.assertEqual(rates(doc, "FRIOYE400201", "subscriptionOffers")["IONITY Motion"][1]["connectedTimeAfterFreeMaximumEur"], 49.98)
+        self.assertEqual(c.engine_check({c.FR: doc}, every), {"ionity_fr": 9})
+        # Another grid on the page: the motorway prices of the press no longer stand. Another direct price: nothing is left, without stopping the other cards.
+        moved, _, held = written({**grid, "plans": {**grid["plans"], "power": {"kwh": .32, "monthlyEur": 11.99}}})
+        self.assertEqual((rates(moved, "FRIOYE400101", "subscriptionOffers")["IONITY Power"][0]["pricePerKwh"], rates(moved, "FRIOYE400201", "subscriptionOffers")), (.32, {}))
+        gone, every, held = written({**grid, "direct": .56})
+        self.assertEqual(([o for o in gone["subscriptionOffers"] if "ionity" in o["id"]], held["ionity_fr" + f.NOTHING], c.engine_check({c.FR: gone}, every)), ([], 1, {}))
 
     def test_partial_reading_keeps_the_rest(self):
         some = {k: v for k, v in cards().items() if k in ("bppulse_fr", "totalenergies_fr")}

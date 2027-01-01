@@ -12,7 +12,7 @@ from fr_latest_direct_sources import Result, after, energy, hold, key as code_of
 MAIN, IZIVIA = "runtime/data/v9/france-direct-offers.json", "runtime/data/v9/france-izivia-offers.json"
 STATIC = "runtime/data/v9/france-static/all.json.gz"
 CARDS = {MAIN: {"shell_fr": "Shell Recharge", "fastned_fr": "Fastned", "bppulse_fr": "bp pulse", "iecharge_fr": "IECharge", "pluginn_fr": "Plug Inn",
-                "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen", **{k: n[0] for k, n in networks.NETWORKS.items()}},
+                "totalenergies_fr": "TotalEnergies", "totalenergies_promo_fr": "TotalEnergies stations à prix réduit", "totalenergies_zen_fr": "Charge+ Zen", "ionity_fr": "IONITY", **{k: n[0] for k, n in networks.NETWORKS.items()}},
          IZIVIA: {"izivia_mamp_fr": "IZIVIA Marseille"}}
 MINE, NOTHING = "official-card-fr-", ": no_point_priced"
 # Name of the brand in the national register, when it is not the one of the offer: the engine compares whole names.
@@ -148,7 +148,51 @@ def totalenergies(tariff, out, checked):
              min(checked[k] for k in TOTAL))
 
 
-CHANNELS = {"shell_fr:card": ("Shell Recharge direct", None), "shell_fr:bank": ("Shell Recharge carte bancaire", None),
+# IONITY has two grids in France since April 2026. Its page prints the lowest one, outside motorways; each terminal says which one it has
+# by its own direct price. The application and plan prices of the motorway grid come from the press (Frandroid, Les Numériques, unchanged for
+# Oxycar on 14 October 2026): they stand only as long as the page keeps the grid they were published with. No page gives the plan price of a
+# 43 or 50 kW plug, which has its own direct price: nothing is written there.
+IONITY_LOWEST, IONITY_MOTORWAY = {"direct": .55, "app": .52, "motion": .39, "power": .31}, {"direct": .62, "app": .59, "motion": .44, "power": .35}
+
+
+def ionity_points(documents):
+    """Served direct price of every IONITY plug."""
+    return {code_of(e): o["pricing"] for doc in documents for o in doc.get("directOffers") or [] if o["id"].startswith("latest-ionity-direct-") for e in o["evseIds"]}
+
+
+def ionity_grids(t):
+    lowest = {"direct": t["direct"], "app": t["app"], **{name: plan["kwh"] for name, plan in t["plans"].items()}}
+    return [lowest, *([IONITY_MOTORWAY] if lowest == IONITY_LOWEST else [])]
+
+
+def ionity(t, out, checked, direct):
+    """Same terms as the direct price of the plug, at the price of the plan."""
+    late = {"connectedTimeFreeMinutes": t["late"]["afterMinutes"], "connectedTimePerMinuteAfterFreeEur": t["late"]["eurPerMinute"]}
+    grids = {grid["direct"]: grid for grid in ionity_grids(t)}
+    for code, pricing in direct.items():
+        [price, *other] = {rule["pricePerKwh"] for rule in pricing["rules"]}
+        paid = [rule for rule in pricing["rules"] if "connectedTimePerMinuteAfterFreeEur" in rule]
+        if other or price not in grids:
+            out.held["ionity_fr: direct_price_outside_both_grids"] += 1
+        elif paid and (any(rule.get(k) != v for rule in paid for k, v in late.items()) or [[rule["start"], rule["end"]] for rule in paid] != [t["late"]["startedBetween"]]
+                       or abs(paid[0]["connectedTimeAfterFreeMaximumEur"] - t["late"]["maximumEur"]) > .05):
+            out.held["ionity_fr: blocking_fee_differs_from_the_page"] += 1
+        else:
+            for who in ("app", "motion", "power"):
+                out.exact(code, {**pricing, "rules": [{**rule, "pricePerKwh": grids[price][who]} for rule in pricing["rules"]]}, checked, f"ionity_fr:{who}")
+
+
+def ionity_terms(t, offer):
+    """The published terms of one offer, for the minute by minute check."""
+    who, price = offer["subscriptionId"].removeprefix("ionity-"), offer["pricing"]["rules"][0]["pricePerKwh"]
+    if price not in [grid[who] for grid in ionity_grids(t)]:
+        raise ValueError(f"{offer['id']} equals no published price")
+    caps = [rule["connectedTimeAfterFreeMaximumEur"] for rule in offer["pricing"]["rules"] if "connectedTimeAfterFreeMaximumEur" in rule]
+    return {"kwh": price, **({"late": [{k: t["late"][k] for k in ("afterMinutes", "eurPerMinute")} | {"maximumEur": caps[0]}], "startedBetween": t["late"]["startedBetween"]} if caps else {})}
+
+
+CHANNELS = {"ionity_fr:app": ("IONITY GO (application)", "ionity-app"), "ionity_fr:motion": ("IONITY Motion", "ionity-motion"), "ionity_fr:power": ("IONITY Power", "ionity-power"),
+            "shell_fr:card": ("Shell Recharge direct", None), "shell_fr:bank": ("Shell Recharge carte bancaire", None),
             "totalenergies_fr:direct": ("TotalEnergies direct", None), "totalenergies_zen_fr:zen": ("Charge+ Zen", "totalenergies-charge-plus-zen"), **networks.CHANNELS}
 
 
@@ -157,7 +201,7 @@ def taken_by(documents):
     return {code_of(e) for doc in documents for o in doc.get("directOffers") or [] for e in o.get("evseIds") or []}
 
 
-def exact(doc, cards, register, taken):
+def exact(doc, cards, register, taken, direct=None):
     tariff, checked = {k: c["tariff"] for k, c in cards.items()}, {k: c["fetchedAt"] for k, c in cards.items()}
     out, wanted = Result(register), set()
     if "shell_fr" in tariff:
@@ -166,6 +210,9 @@ def exact(doc, cards, register, taken):
     if all(k in tariff for k in TOTAL):
         totalenergies(tariff, out, checked)
         wanted.add("totalenergies_fr")
+    if "ionity_fr" in tariff:
+        ionity(tariff["ionity_fr"], out, checked["ionity_fr"], direct or {})
+        wanted.add("ionity_fr")
     for key in networks.NETWORKS:
         if key in cards:
             networks.write(key, cards[key], out, taken)
@@ -176,7 +223,7 @@ def exact(doc, cards, register, taken):
         # Every charging price goes with the older offer it replaces, or the older one stays.
         if not any(channel.startswith(key + ":") and codes for channel, codes in out.prices.items()):
             # A new network may still be held as a whole; one already served never disappears silently.
-            if key not in networks.NETWORKS or any(o["id"].startswith(MINE + key.split("_")[0] + "-") for part in ("directOffers", "subscriptionOffers") for o in doc[part]):
+            if key != "ionity_fr" and (key not in networks.NETWORKS or any(o["id"].startswith(MINE + key.split("_")[0] + "-") for part in ("directOffers", "subscriptionOffers") for o in doc[part])):
                 raise ValueError(f"no register point for {key}")
             out.held[key + NOTHING] = 1
         for part in ("directOffers", "subscriptionOffers"):
@@ -192,7 +239,9 @@ def exact(doc, cards, register, taken):
                      "defaultSelected": False, "directOperatorOnly": True, "networkAliases": [], "operatorAliases": [], "connectorKinds": [], "verifiedScope": "exact_evse",
                      "evseIds": sorted({e for c in found for e in register.points[c]["ids"]}), "pricing": json.loads(pricing), "metadata": {"timeZone": "Europe/Paris"}}
             if plan:
-                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=networks.monthly(networks.FREE if key == "indigo_fr" else cards[key]["tariff"]["plans"][short]) if key in networks.NETWORKS else cards[key]["tariff"]["monthlyEur"])
+                offer.update(selectionId=plan, subscriptionId=plan, monthlyFeeEur=networks.monthly(networks.FREE if key == "indigo_fr" or (key, short) == ("ionity_fr", "app") else cards[key]["tariff"]["plans"][short]) if "plans" in cards[key]["tariff"] else cards[key]["tariff"]["monthlyEur"])
+            if key == "ionity_fr":
+                offer["metadata"]["coverageNote"] = "Bornes de 150 kW et plus, " + ("hors autoroute et sur autoroute" if len(ionity_grids(cards[key]["tariff"])) == 2 else "hors autoroute seulement") + ("" if short == "app" else " · formule mensuelle actuelle, pas les anciens contrats")
             doc["subscriptionOffers" if plan else "directOffers"].append(offer)
             done[key] += 1
     if "totalenergies_fr" in wanted:
@@ -220,14 +269,14 @@ def absent(doc, cards, register):
     return {f"{x['card']}: brand_absent_from_register": 1 for x in brand if not known & {plain(n) for n in x["offer"]["operatorAliases"]}}
 
 
-def update(path, doc, cards, register, taken=frozenset()):
+def update(path, doc, cards, register, taken=frozenset(), direct=None):
     """Pure and repeatable. Offers of every other operator stay byte for byte."""
     mine = {k: c for k, c in cards.items() if k in CARDS[path]}
     tariff = {k: c["tariff"] for k, c in mine.items()}
     if path == IZIVIA:
         return dict(marseille(doc, tariff)), {}
     done = in_place(doc, tariff)
-    more, held = exact(doc, mine, register, taken)
+    more, held = exact(doc, mine, register, taken, direct)
     return dict(done + more), {**held, **absent(doc, mine, register)}
 
 
@@ -242,5 +291,5 @@ def samples(doc, cards):
             key = known.get(offer["id"]) or (offer["id"].removeprefix(MINE).split("-")[0] + "_fr" if offer["id"].startswith(MINE) else
                                              "izivia_mamp_fr" if offer["provider"] == "IZIVIA MAMP direct" else None)
             if key in cards:
-                found.append({"card": key, "part": part, "offer": offer})
+                found.append({"card": key, "part": part, "offer": offer, **({"terms": ionity_terms(cards[key]["tariff"], offer)} if key == "ionity_fr" else {})})
     return found
