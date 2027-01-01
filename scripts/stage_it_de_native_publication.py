@@ -4,6 +4,7 @@ Caller must verify GitHub artifact origin and active shell engine, then CAS push
 import argparse,gzip,hashlib,json,re,shutil
 from pathlib import Path
 from datetime import datetime
+from it_de_daily_additions import corrected
 from native_country_source_renewals import REPORT, annotate as native_footer
 PROFILES={'IT':('runtime/data/v9/italy-static/','runtime/data/v9/italy-static/all.json.gz'),
           'DE':('snapshot-inputs/DE/tiles/','snapshot-inputs/DE/all.json.gz')}
@@ -19,7 +20,9 @@ def ids(c,p):
 def immutable_rows(c,p):
     d=dataset(p)
     if c=='IT':
-        return {s[0]:(s[:6],s[7],[g[:7] for g in s[8]],s[9:]) for s in d}
+        # A slow point that the register called "DC" may become "AC" (it_de_daily_additions.current_of), and nothing else.
+        same=lambda g:[*g[:2],'AC' if corrected(g[2],g[3],'AC') else g[2],*g[3:7]]
+        return {s[0]:(s[:6],s[7],[same(g) for g in s[8]],s[9:]) for s in d}
     return {s['id']:{k:v for k,v in s.items() if k!='nationalObservation'} for s in d['sites']}
 def iso(v):return datetime.fromisoformat(v.replace('Z','+00:00'))
 def apply(base,candidate,c,active_engine):

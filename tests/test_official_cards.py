@@ -99,6 +99,20 @@ class Cards(unittest.TestCase):
             self.assertEqual(rate(swiss, same), rate(SWISS, same))
         self.assertAlmostEqual(rate(swiss, ":M2")["pricing"]["rules"][0]["pricePerKwh"] * FX, .5, 6)
 
+    def test_a_slow_plug_beside_a_fast_one_keeps_the_slow_price(self):
+        site = ["S", "Station", "Via 1", 42.7, 10.2, "BEC", 2, [], [["IT*PF", "x", "DC", 22.144, 1, [], ["IT*PF"]], ["IT*PU", "x", "DC", 110, 1, [], []]]]
+        slow = c.slow_points([site])
+        doc = copy.deepcopy(ITALY)
+        c.update(c.IT, doc, cards(), HPC, slow)
+        self.assertEqual((slow, [rate(doc, i)["pricing"]["pricePerKwh"] for i in (":PF", ":PU")]), ({"IT*PF": "DC"}, [.65, .9]))
+        # An Enel socket priced as direct current while the register still called it "DC".
+        plan = {"DC": {"day": .79, "night": .63}, "AC": {"day": .73, "night": .57}}
+        doc, now = copy.deepcopy(ITALY), cards(enel_it={**TARIFFS["enel_it"], "basic": {**TARIFFS["enel_it"]["basic"], **plan}})
+        rate(doc, ":EA")["metadata"]["tariffClass"] = "DC"
+        for current, price in (("DC", .79), ("AC", .73)):
+            c.update(c.IT, doc, now, HPC, {"IT*EA": current})
+            self.assertEqual(rate(doc, ":EA")["pricing"]["rules"][0]["pricePerKwh"], price)
+
     def test_move_time_supplement_is_direct_current_only(self):
         swiss = settled()[c.CH]
         self.assertEqual(set(rate(swiss, ":V1")["pricing"]["rules"][0]), {"scope", "pricePerKwh"})

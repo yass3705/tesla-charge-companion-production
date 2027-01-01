@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/v9-national-native-consumer.yml'
       - 'scripts/stage_it_de_native_publication.py'
+      - 'scripts/qualify_it_de_daily.py'
+      - 'scripts/build_it_de_daily_candidate.py'
+      - 'scripts/it_de_daily_additions.py'
       - 'tests/test_it_de_native_publication.py'
   schedule:
     - cron: '44 * * * *'

@@ -3,7 +3,7 @@ import argparse, csv, gzip, hashlib, io, json, math, re, unicodedata, zipfile
 from collections import Counter
 from pathlib import Path
 from datetime import datetime
-from it_de_daily_additions import new_it,new_de
+from it_de_daily_additions import corrected,current_of,new_it,new_de
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
 def norm(s): return re.sub(r'\W+', '', unicodedata.normalize("NFKC", str(s or "")).casefold())
@@ -59,11 +59,11 @@ def it(receipt, files, incumbent):
                 e=raw[k]
                 if row[0]!=e['stationId'] or not norm(e['operator']) or norm(e['operator'])!=norm(row[5]):continue
                 if not e['coordinatesWithinItalyBounds'] or not near((row[3],row[4]),e['coordinates']):continue
-                match=any(p['standard'] in {'IEC_62196_T2','IEC_62196_T2_COMBO'}
-                    and p['maxPowerKw']==c[3] and ('DC' if p['powerType']=='DC' else 'AC' if str(p['powerType']).startswith('AC') else None)==c[2]
-                    and (p['standard']=='IEC_62196_T2_COMBO')==(c[2]=='DC') for p in e['connectors'])
-                if not match:continue
-                adj[k]={'stationId':row[0],'kind':c[2],'powerKw':c[3],'sourceStatus':active[k],'realtime':e['realTime'] is True,'sourceObservedAt':j['generatedAt']}
+                found={current_of(p) for p in e['connectors'] if p['standard'] in {'IEC_62196_T2','IEC_62196_T2_COMBO'}
+                    and p['maxPowerKw']==c[3] and (p['standard']=='IEC_62196_T2_COMBO')==(current_of(p)=='DC')}
+                kind=c[2] if c[2] in found else 'AC' if found=={'AC'} and corrected(c[2],c[3],'AC') else None
+                if kind is None:continue
+                adj[k]={'stationId':row[0],'kind':kind,'powerKw':c[3],'sourceStatus':active[k],'realtime':e['realTime'] is True,'sourceObservedAt':j['generatedAt']}
     return adj,{'raw':len(raw),'active':len(active),'missing':len(missing),'matched':len(adj)},new_it(j,active,incumbent)
 
 def de(receipt, files, incumbent):

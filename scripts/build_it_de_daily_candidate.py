@@ -1,6 +1,7 @@
 """Build a non-publishing candidate using reviewed, byte-bound native observations."""
 import argparse, gzip, hashlib, json, math
 from pathlib import Path
+from it_de_daily_additions import corrected
 
 IT='runtime/data/v9/italy-static/'
 DE='snapshot-inputs/DE/'
@@ -43,8 +44,13 @@ def main():
      for g in s[8]:
       keys=[k for k in (g[6] or [g[0]]) if k in obs]
       if not keys:continue
-      if len(g) not in (7,8) or any((obs[k]['stationId'],obs[k]['kind'],obs[k]['powerKw'])!=(s[0],g[2],g[3]) for k in keys):
+      kinds={obs[k]['kind'] for k in keys}
+      if len(g) not in (7,8) or len(kinds)!=1 or any((obs[k]['stationId'],obs[k]['powerKw'])!=(s[0],g[3]) for k in keys):
        raise ValueError('uncertain EVSE binding')
+      if g[2] not in kinds:
+       # The group has one current: it only changes when every code of it was read.
+       if not corrected(g[2],g[3],*kinds) or len(keys)!=len(g[6] or [g[0]]):raise ValueError('uncertain EVSE binding')
+       g[2]='AC'
       restoration=g[7] if len(g)==8 else None
       if restoration is not None and restoration.get('origin',{}).get('sourceId')!='italy-pun':raise ValueError('unowned IT metadata')
       prior={} if restoration is None else restoration['evses']

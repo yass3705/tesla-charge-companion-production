@@ -39,6 +39,11 @@ def ftx_hpc(static):
     return sorted({e for site in static if site[5] in ("Free To X S.p.A.", "F2X") for g in site[8] if g[2] == "DC" and g[3] >= 300 for e in (g[6] or [g[0]])})
 
 
+def slow_points(static):
+    """Register points up to 22 kW and their current: a fast charger beside them does not make them fast."""
+    return {e: g[2] for site in static for g in site[8] if 0 < g[3] <= 22.5 for e in (g[6] or [g[0]])}
+
+
 def enel(offer, plan, card):
     band = plan[offer["metadata"]["tariffClass"]]
     price = offer["pricing"]
@@ -64,7 +69,7 @@ def a2a_fee(offer):
         offer["metadata"]["timeZone"] = terms["localTimeZone"]
 
 
-def apply_it(doc, cards, hpc):
+def apply_it(doc, cards, hpc, slow={}):
     """Pure and repeatable. Returns the number of offers settled by each card."""
     done = Counter()
     tariff = {k: c["tariff"] for k, c in cards.items()}
@@ -82,6 +87,8 @@ def apply_it(doc, cards, hpc):
         if provider == "A2A e-moving" and meta.get("occupancyPolicy"):
             a2a_fee(offer)
         elif provider == "Plenitude On The Road" and "plenitude_it" in tariff:
+            if all(e in slow for e in offer["evseIds"]):  # The card: Quick is "up to 22 kW", whatever the other plugs of the station.
+                meta["tariffClass"] = "quick"
             key, t = "plenitude_it", tariff["plenitude_it"][meta["tariffClass"]]
             late = {"graceMinutes": t["graceMinutes"], "eurPerMinute": t["eurPerMinute"], "trigger": "once_vehicle_is_charged"}
             if t.get("exemptLocalWindows"):
@@ -91,6 +98,8 @@ def apply_it(doc, cards, hpc):
             meta["timeZone"] = "Europe/Rome"
         elif provider in ("Enel X Way", "Enel On Your Way") and "enel_it" in tariff:
             key, plan = "enel_it", {None: "basic", "enel_plug_and_go_super": "super", "enel_plug_and_go_explorer": "explorer"}[offer.get("selectionId")]
+            if meta["tariffClass"] == "DC" and all(slow.get(e) == "AC" for e in offer["evseIds"]):  # Priced when the register called this socket "DC".
+                meta["tariffClass"] = "AC"
             enel(offer, tariff["enel_it"][plan], tariff["enel_it"])
             if plan != "basic":
                 offer["monthlyFeeEur"] = tariff["enel_it"][plan]["monthlyFeeEur"]
@@ -199,7 +208,8 @@ def alike(doc, static):
         if len(known) == 1 and len(known[0]) >= 30:
             model = known[0][0]
         elif CODES[key[0]] == "A2A" and key[1] == "AC" and key[2] <= 22.2:  # One price up to 22 kW; the late fee depends on the kind of station.
-            slow = [o for part, o in (x for (code, kind, _), forms in seen.items() if CODES[code] == "A2A" and kind == "AC" for same in forms.values() for offers in same for x in offers)]
+            slow = [o for part, o in (x for (code, kind, _), forms in seen.items() if CODES[code] == "A2A" and kind == "AC" for same in forms.values() for offers in same for x in offers)
+                    if (o["metadata"].get("occupancyPolicy") or {}).get("stationType") != "FAST"]  # The sockets of a fast station have its price.
             if len(slow) < 30 or len({o["pricing"]["pricePerKwh"] for o in slow}) != 1:
                 continue
             plain = {**slow[0], "pricing": {"type": "kwh", "pricePerKwh": slow[0]["pricing"]["pricePerKwh"], "postChargeFeeUnknown": True},
@@ -214,12 +224,12 @@ def alike(doc, static):
     return done
 
 
-def update(path, doc, cards, hpc):
+def update(path, doc, cards, hpc, slow={}):
     """Every card of the country must still find its offers, and nothing else may appear or vanish."""
     mine = {k: c for k, c in cards.items() if k in FEEDS[path]}
     ids = lambda: Counter((part, o["id"]) for part in ("directOffers", "subscriptionOffers", "emspOffers") for o in doc.get(part) or [])
     before = ids()
-    done = apply_it(doc, mine, hpc) if path == IT else apply_ch(doc, mine)
+    done = apply_it(doc, mine, hpc, slow) if path == IT else apply_ch(doc, mine)
     after = ids()
     if set(done) != set(mine):
         raise ValueError(f"no served offer for {sorted(set(mine) - set(done))}")
@@ -283,9 +293,9 @@ def settle(read, cards, hpc, weekly=None, spanish=None):
     files, docs, counts, held = {}, {}, {}, {}
     for path in (IT, CH):
         docs[path] = single(json.loads(read(path)))
-        counts.update(update(path, docs[path], cards, hpc))
+        static = json.loads(gzip.decompress(read(STATIC))) if path == IT else []
+        counts.update(update(path, docs[path], cards, hpc, slow_points(static)))
         if path == IT:
-            static = json.loads(gzip.decompress(read(STATIC)))
             counts["it_same_class"] = alike(docs[IT], static)
             if weekly:
                 docs[go.ID], counts[go.ID] = weekly(docs[IT], {e for site in static for g in site[8] for e in g[6] or [g[0]]})

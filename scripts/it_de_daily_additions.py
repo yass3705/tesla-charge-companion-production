@@ -8,6 +8,16 @@ def num(v):
   f=float(str(v).replace(',','.'))
   return f if math.isfinite(f) else None
  except (ValueError,TypeError):return None
+SLOW=22.5
+def current_of(c):
+ """Current of one register plug. It calls many 22 kW Type 2 sockets "DC" (15 743 of 15 747 are AC for the roaming supplier):
+ below this power a Type 2 socket, which is not a Combo, only gives alternating current."""
+ current=str(c.get('powerType') or '');power=num(c.get('maxPowerKw'))
+ if current=='DC':return 'AC' if c.get('standard')=='IEC_62196_T2' and power and 0<power<=SLOW else 'DC'
+ return 'AC' if current.startswith('AC') else None
+def corrected(kind,power,now):
+ """The only change of current that a served point may have."""
+ return kind=='DC' and now=='AC' and 0<power<=SLOW
 def key(v):return re.sub(r'\W+','',unicodedata.normalize("NFKC",str(v or '')).casefold())
 def nearby(a,b,m=35):
  return math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*math.cos(math.radians(a[0])))<=m
@@ -53,10 +63,10 @@ def new_it(raw,active,old):
    cs=e['connectors']
    if len(cs)!=1:
     held['multi_connector_scope']+=1;continue
-   c=cs[0];power=num(c.get('maxPowerKw'));standard=c.get('standard');current=c.get('powerType')
-   if not power or power<=0 or not ((standard=='IEC_62196_T2' and str(current).startswith('AC')) or (standard=='IEC_62196_T2_COMBO' and current=='DC')):
+   c=cs[0];power=num(c.get('maxPowerKw'));standard=c.get('standard');current=current_of(c)
+   if not power or power<=0 or not ((standard=='IEC_62196_T2' and current=='AC') or (standard=='IEC_62196_T2_COMBO' and current=='DC')):
     held['unsupported_power_or_plug']+=1;continue
-   kind='DC' if current=='DC' else 'AC'
+   kind=current
    new_observations[k]={'stationId':station_id,'kind':kind,'powerKw':power,'sourceStatus':active[k],'realtime':e['realTime'] is True,'sourceObservedAt':raw['generatedAt']}
    rows.append([k,s['operator']+' · '+k,kind,power,1,[],[k]])
   if not rows:continue
