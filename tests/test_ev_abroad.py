@@ -33,9 +33,10 @@ class Abroad(unittest.TestCase):
         sites = {**site("1", 50.0, [("BE*VIA*E11", plug(.5)), ("BE*VIA*E12", plug(.5)), ("BE*VIA*E99", plug(.5))]), **site("2", 50.5, [("BE*VIA*E13", plug(.4))], operator="Autre")}
         points = [point("S", 50.0, ("uuid-1", AC, "BE-VIA-E11"), ("uuid-2", AC, "BE-VIA-E12")), point("T", 50.5, ("BE*VIA*E13", AC))]
         tiles, summary = s.compiled("BE", sites, True, points, today=DAY)
-        [o] = offers(tiles)
+        o, other = sorted(offers(tiles), key=lambda o: o["evseIds"], reverse=True)
+        self.assertEqual((other["evseIds"], other["metadata"]["identityMode"]), (["BE*VIA*E13"], "local-code-same-place"))  # The same code at the same place, whatever the two names.
         self.assertEqual((o["evseIds"], o["currency"], o["pricing"]["rules"][0]["pricePerKwh"], o["metadata"]["identityMode"], o["metadata"]["timeZone"]), (["uuid-1", "uuid-2"], "EUR", .5, "exact-code-same-operator", "Europe/Brussels"))
-        self.assertEqual((summary["points"], summary["held"]["operator_pair_not_confirmed"], s.check(tiles)), (2, 1, {"prices": 1}))
+        self.assertEqual((summary["points"], summary["held"]["operator_pair_not_confirmed"], s.check(tiles)), (3, 1, {"prices": 2}))
 
     def test_swiss_and_british_prices_keep_their_currency(self):
         for country, currency, sign, code in (("CH", "CHF", "CHF ", "CH*CCI*E11"), ("CH", "CHF", "CHF", "CH*CCI*E11"), ("GB", "GBP", "£", "GB*CCI*E11")):
@@ -63,6 +64,55 @@ class Abroad(unittest.TestCase):
             points.append(point(f"S{i}", lat, (f"BE*VIA*E{100 + i}", AC)))
         points.append(point("Near", 50.0025, ("BE*VIA*E999", AC)))
         self.assertEqual([s.compiled("BE", sites, whole, points, today=DAY)[1]["points"] for whole in (False, True)], [120, 121])
+
+    def prices(self, country, sites, *points):
+        tiles, summary = s.compiled(country, {k: v for x in sites for k, v in x.items()}, True, list(points), today=DAY)
+        self.assertEqual(len({o["id"] for o in offers(tiles)}), len(offers(tiles)))
+        return {(e, *o.get("connectorKinds", [])): o["pricing"]["rules"][0]["pricePerKwh"] for o in offers(tiles) for e in o["evseIds"]}, summary
+
+    def test_plugs_named_one_by_one_give_each_current_of_the_charger_its_price(self):
+        ccs = lambda kwh, power, **k: plug(kwh, standard="IEC_62196_T2_COMBO", power=power, **k)
+        units = [("BEEVR0023-1", ccs(.69, 150)), ("BEEVR0023-2", plug(.59, power=43)), ("BEEVR0024-1", ccs(.64, 50))]
+        charger = lambda code, *plugs: ["S" + code, code, "Rue 1", 50.0, 4.0, "Be.EV", [[code, [], list(plugs)]]]
+        found, summary = self.prices("BE", [site("1", 50.0, units, operator="Be.EV")], charger("BE*BEV*EBEEVR0023", ("DC", 150), ("AC", 43)), charger("BE*BEV*EBEEVR0024", ("DC", 50)))
+        self.assertEqual(found, {("BE*BEV*EBEEVR0023", "DC"): .69, ("BE*BEV*EBEEVR0023", "AC"): .59, ("BE*BEV*EBEEVR0024",): .64})
+        self.assertEqual(summary["points"], 2)
+
+    def test_the_same_code_after_the_operator_prefix(self):
+        units = [("H000196-1", plug(.7, standard="IEC_62196_T2_COMBO", power=110)), ("H000196-3", plug(.51))]
+        rows = [point("S", 42.78, ("IT*PLN*EH000196*1", ("DC", 110)), ("IT*PLN*EH000196*3", ("DC", 22.144)), operator="BEC")]
+        found, _ = self.prices("IT", [site("1", 42.78, units, operator="Plentitude", country="IT")], *rows)
+        self.assertEqual(found, {("IT*PLN*EH000196*1",): .7, ("IT*PLN*EH000196*3",): .51})  # The register calls a 22 kW Type 2 socket "DC".
+        found, _ = self.prices("IT", [site("1", 42.78, [("EVO*E25BZ1420C*1", plug(.57, standard="IEC_62196_T2_COMBO", power=90))], operator="Enel", country="IT")], point("S", 42.78, ("IT*ENX*E25BZ1420C*1", DC), operator="ENEL X WAY"))
+        self.assertEqual(found, {("IT*ENX*E25BZ1420C*1",): .57})
+        # Elsewhere, on two units, on two points, or for a plug that the charger does not have: no price.
+        for sites, rows in (([site("1", 42.79, units, operator="Plentitude", country="IT")], rows),
+                            ([site(i, 42.78, [("H000196-1", plug(.7, standard="IEC_62196_T2_COMBO", power=110))], operator="Plentitude", country="IT") for i in "12"], rows),
+                            ([site("1", 42.78, units[:1], operator="Plentitude", country="IT")], rows + [point("T", 42.78, ("IT*XYZ*EH000196*1", ("DC", 110)))]),
+                            ([site("1", 42.78, units[:1], operator="Plentitude", country="IT")], [point("S", 42.78, ("IT*PLN*EH000196*1", AC), operator="BEC")])):
+            self.assertEqual(self.prices("IT", sites, *rows)[0], {})
+
+    def test_one_price_for_the_operator_of_the_place(self):
+        fast = lambda kwh: plug(kwh, standard="IEC_62196_T2_COMBO", power=50)
+        here = lambda *units, name="RicaricaEV", lat=42.81: site("1", lat, list(units), operator=name, country="IT")
+        rows = point("S", 42.81, ("ITGESE876027880", ("DC", 50)), ("ITGESE876027881", ("DC", 50)), operator="Go Electric")
+        both = {("ITGESE876027880",): .84, ("ITGESE876027881",): .84}
+        # The operator prefix of the code proves the operator that the supplier names otherwise.
+        self.assertEqual(self.prices("IT", [here(("Left", plug(.73)), ("IT*GES*ETVE", fast(.84)), ("IT*GES*ETYY", fast(.84)))], rows)[0], both)
+        self.assertEqual(self.prices("IT", [here(("A", fast(.84)), ("B", fast(.84)))], rows)[0], {})  # another operator
+        self.assertEqual(self.prices("IT", [here(("A", fast(.84)), ("B", fast(.9)), name="Go Electric")], rows)[0], {})  # two prices
+        self.assertEqual(self.prices("IT", [here(("A", fast(.84)), name="Go Electric", lat=42.812)], rows)[0], {})  # 220 m away
+
+    def test_a_working_card_replaces_the_abandoned_one(self):
+        fast = lambda kwh: plug(kwh, standard="IEC_62196_T2_COMBO", power=50)
+        old, new = site("1", 51.0, [("GB*SSM*ESEC27800*1", fast(.5))], operator="Evolt", country="BE"), site("2", 51.0, [("SEC27800*1", fast(.79))], operator="Evolt", country="BE")
+        row = point("S", 51.0, ("GB*SSM*ESEC27800*1", ("DC", 50)), operator="Evolt")
+        status = lambda card, state: card[next(iter(card))]["detail"]["evses"]["edges"][0]["node"].update(status=state)
+        self.assertEqual(self.prices("BE", [old, new], row)[0], {("GB*SSM*ESEC27800*1",): .5})
+        status(old, "OUTOFORDER")
+        self.assertEqual(self.prices("BE", [old, new], row)[0], {("GB*SSM*ESEC27800*1",): .79})
+        status(new, "OUTOFORDER")
+        self.assertEqual(self.prices("BE", [old, new], row)[0], {("GB*SSM*ESEC27800*1",): .5})
 
     def journal(self, bare, name, done, rows):
         with tempfile.TemporaryDirectory() as work:

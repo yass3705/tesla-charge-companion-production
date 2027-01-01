@@ -8,6 +8,7 @@ on:
       - "scripts/abroad_points.cjs"
       - "scripts/abroad_lane.py"
       - "scripts/ev_abroad_links.mjs"
+      - "scripts/ev_abroad_place.mjs"
       - "scripts/ev_fr_linked_rules.mjs"
       - "scripts/electroverse_grids.py"
       - "scripts/stage_v9_collection.py"
