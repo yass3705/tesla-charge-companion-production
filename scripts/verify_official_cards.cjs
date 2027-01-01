@@ -107,13 +107,26 @@ function british(card,part,offer,rule){
     assert.ok(price>0,'unknown British offer '+name);close(r.totalOriginal??r.total??r.totalEur,KWH*price,`${name} ${hour}:00`);
   }
 }
-for(const {card,part,offer,terms} of samples){
+for(const {card,part,offer,terms,base,saving} of samples){
+  if(base){ // A plan taken off the price of the same point: same session with and without it, whatever the hour, the stay and the other fees.
+    const [country]=offer.countries,zone=offer.metadata.timeZone,read=(row,list)=>{const lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[list].push(row);return adapter.normalizePayload(lists).offerRules[0];};
+    const plan=read(offer,part),usual=read({...base,countries:[country]},'emspOffers'),point={id:(offer.stationIds||['x'])[0],countryCode:country,physicalOperator:'X',networkBrand:'X',evses:[{id:(offer.evseIds||['y'])[0],connectors:[{kind:(offer.connectorKinds||['DC'])[0],powerKw:offer.minPowerKw||50}]}]};
+    assert.ok(dataEngine.ruleMatchesStation(plan,point)&&!dataEngine.ruleMatchesStation(plan,{...point,id:'elsewhere',evses:[{...point.evses[0],id:'ZZ*OTHER*E1'}]}),'exact scope '+offer.id);
+    let read_=0;
+    for(const [hour,charging,all,date] of STAYS){const start=new Date(Date.parse(at(hour,date))+(zone==='Europe/Lisbon'||zone==='Europe/London')*3600000).toISOString();
+      const [a,b]=[usual,plan].map(rule=>engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()}));
+      assert.equal(a.complete,b.complete,`${offer.id}: ${a.reason} ${b.reason}`);if(!a.complete)continue;read_++;
+      assert.equal(a.currency,b.currency,offer.id);const spared=(a.totalOriginal??a.total??a.totalEur)-(b.totalOriginal??b.total??b.totalEur);
+      assert.ok(saving==null?spared>0:Math.abs(spared-KWH*saving)<0.011,`${offer.id} at ${hour}:00 for ${all} minutes spares ${spared}, not ${KWH*saving}`);}
+    assert.ok(read_>=3,offer.id+' cannot be calculated');
+    out[card]=(out[card]||0)+1;continue;
+  }
   if(terms){ // The published terms counted minute by minute, apart from the engine.
     const [country]=offer.countries,zone=offer.pricing.timeZone||'Europe/Rome',lists={schemaVersion:1,country,directOffers:[],subscriptionOffers:[],emspOffers:[]};lists[part].push(offer);
     const [rule]=adapter.normalizePayload(lists).offerRules;
-    const place=(station,evse)=>({id:station,countryCode:country,physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:(offer.connectorKinds||['AC'])[0],powerKw:20}]}]});
+    const place=(station,evse)=>({id:station,countryCode:country,physicalOperator:'X',networkBrand:'X',evses:[{id:evse,connectors:[{kind:(offer.connectorKinds||['AC'])[0],powerKw:offer.minPowerKw||20}]}]});
     assert.ok(dataEngine.ruleMatchesStation(rule,place((offer.stationIds||['x'])[0],(offer.evseIds||['y'])[0]))&&!dataEngine.ruleMatchesStation(rule,place('elsewhere','ZZ*OTHER*E1')),'exact scope '+offer.id);
-    for(const [hour,charging,all,date] of STAYS){const start=new Date(Date.parse(at(hour,date))+(zone==='Europe/London')*3600000).toISOString(),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
+    for(const [hour,charging,all,date] of STAYS){const start=new Date(Date.parse(at(hour,date))+(zone==='Europe/London'||zone==='Europe/Lisbon')*3600000).toISOString(),r=engine.evaluateOffer(rule,{startAt:start,stationTimeZone:zone,energyKwh:KWH,chargingMinutes:charging,durationMinutes:all,
       postChargeMinutes:all-charging,postChargeStartAt:new Date(Date.parse(start)+charging*60000).toISOString()});
       assert.equal(r.complete,true,`${offer.id}: ${r.reason}`);const wanted=published(terms,hour,charging,all,date),got=r.totalOriginal??r.total??r.totalEur;
       assert.ok(Math.abs(wanted-got)<0.02,`${offer.id} ${JSON.stringify(terms)} at ${hour}:00 for ${all} minutes: ${got} != ${wanted}`);}

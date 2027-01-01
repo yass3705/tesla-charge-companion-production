@@ -37,11 +37,14 @@ def retain(root, previous, candidate, fetch, *, spanish_served=False):
         raise ValueError("French offers missing from the new build")
     files, _, counts, held = settle(lambda p: read(p, p in ELSEWHERE or spanish_served and (p.startswith(spain.FOLDER) or p == COUNTRIES["ES"][1])), prior["cards"], hpc, (lambda doc, known: go.keep(doc, single(served))) if prior.get(go.ID) else None,
                                      # The served offers of the Spanish register come back after this step: they decide which points already have a price.
-                                     (lambda p: read(p, True)) if spain.INDEX in previous else None)
+                                     (lambda p: read(p, True)) if spain.INDEX in previous else None,
+                                     # Likewise for the prices of the Electra application.
+                                     lambda p: read(p, True))
     renewals = json.loads(read(RENEWALS, False))
     footer(renewals, {**prior, "offers": counts, "held": held, "files": {p: sha(b) for p, b in files.items()}})
     files[RENEWALS] = encode(renewals)
     files = {p: b for p, b in files.items() if candidate.get(p) != sha(b)}
     for p, b in files.items():
+        target(p).parent.mkdir(exist_ok=True)
         target(p).write_bytes(b)
     return {p: {"sha256": sha(b), "bytes": len(b)} for p, b in files.items()}

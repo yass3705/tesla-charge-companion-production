@@ -7,6 +7,7 @@ Free To X points of 300 kW and more, published by the national register, get the
 import argparse, gzip, json, subprocess
 import abroad_official_cards as abroad
 import french_official_cards as french
+import network_plans as plans
 import spain_official_cards as spain
 import go_electric_italy as go
 import uk_official_cards as uk
@@ -27,7 +28,7 @@ IT_ROW, CH_ROW, FR_ROW = "italy-verified-offers", "switzerland-verified-offers",
 FR, IZIVIA, FR_STATIC = french.MAIN, french.IZIVIA, french.STATIC
 FEEDS = {IT: {"plenitude_it": "Plenitude", "enel_it": "Enel", "duferco_it": "Duferco", "freetox_it": "Free To X", "neogy_it": "Neogy"},
          CH: {"migrol_ch": "Migrol", "evpass_ch": "evpass", "fastned_ch": "Fastned", "lidl_ch": "Lidl", "move_ch": "MOVE light", "move_comfort_ch": "MOVE comfort"},
-         **french.CARDS, **uk.CARDS, **spain.CARDS, **abroad.CARDS}
+         **french.CARDS, **uk.CARDS, **spain.CARDS, **abroad.CARDS, **plans.CARDS}
 MOVE = {"MOVE Mobility", "MOVE", "SOCAR / Move charging backend", "MOVE Mobility / myNet"}
 ATTEMPTS = 3
 ALIKE, NATIONAL = "it:same-class:", {"Enel X Way", "Enel On Your Way", "Plenitude On The Road", "A2A e-moving"}
@@ -287,9 +288,10 @@ def register_offers(read):
     return [json.loads(gzip.decompress(read(spain.FOLDER + t["file"]))) for t in json.loads(read(spain.INDEX))["tiles"]]
 
 
-def settle(read, cards, hpc, weekly=None, spanish=None):
+def settle(read, cards, hpc, weekly=None, spanish=None, app=None):
     """Every served file at the price of its cards: (bytes to publish, documents one offer per point, counts, held).
-    `spanish`: reader of the Spanish register offers that will be served, when they are not the ones of `read`."""
+    `spanish`: reader of the Spanish register offers that will be served, when they are not the ones of `read`.
+    `app`: reader of the served prices of the Electra application, likewise."""
     files, docs, counts, held = {}, {}, {}, {}
     for path in (IT, CH):
         docs[path] = single(json.loads(read(path)))
@@ -301,6 +303,7 @@ def settle(read, cards, hpc, weekly=None, spanish=None):
                 docs[go.ID], counts[go.ID] = weekly(docs[IT], {e for site in static for g in site[8] for e in g[6] or [g[0]]})
             else:  # Same order in the file with or without a new reading.
                 go.keep(docs[IT], docs[IT])
+        plans.one_name(docs[path], cards)
         files[path] = encode(grouped(docs[path]))
     if any(k in cards for path in french.CARDS for k in french.CARDS[path]):
         register = Register(json.loads(gzip.decompress(read(FR_STATIC))))
@@ -320,6 +323,7 @@ def settle(read, cards, hpc, weekly=None, spanish=None):
     if any(k in cards for k in FEEDS[uk.MAIN]):
         made, done, held[uk.MAIN] = uk.build(cards, json.loads(gzip.decompress(read(uk.STATIC))))
         registry = json.loads(read(uk.REGISTRY))
+        plans.one_name(made, cards)
         if made["directOffers"]:
             docs[uk.MAIN] = made
             counts.update(done)
@@ -339,6 +343,15 @@ def settle(read, cards, hpc, weekly=None, spanish=None):
         files[path] = encode(made)
     if served:
         files[uk.REGISTRY] = encode(abroad.add_routes(json.loads(files.get(uk.REGISTRY) or read(uk.REGISTRY)), served))
+    def served_as(path):  # Each file as it will be published.
+        raw = files.get(path) or (app or read if path.startswith((plans.APP_ABROAD, plans.APP_FRANCE)) else read)(path)
+        return json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
+    if "ionity_abroad_fr" in cards:
+        made, done, missed, docs["network-plans"] = plans.settle(cards, served_as, lambda: register_offers(lambda p: files.get(p) or (spanish or read)(p)))
+        counts.update(done)
+        held.update(missed)
+        files.update({p: encode(doc) for p, doc in made.items()})
+        files[uk.REGISTRY] = encode(plans.add_routes(json.loads(files.get(uk.REGISTRY) or read(uk.REGISTRY)), [p.removeprefix(plans.FOLDER)[:2] for p in made]))
     return files, docs, counts, {k: v for k, v in held.items() if v}
 
 
@@ -375,7 +388,7 @@ def footer(renewals, state):
 
 def engine_check(docs, cards):
     proven = samples({p: d for p, d in docs.items() if p in (IT, CH)}, cards) + [s for path in (FR, IZIVIA) if path in docs for s in french.samples(docs[path], cards)]
-    proven += uk.samples(docs.get(uk.MAIN), cards) + docs.get(spain.INDEX, []) + docs.get(go.ID, []) + [s for path in abroad.CARDS for s in docs.get(path, [])]
+    proven += uk.samples(docs.get(uk.MAIN), cards) + docs.get(spain.INDEX, []) + docs.get(go.ID, []) + [s for path in abroad.CARDS for s in docs.get(path, [])] + docs.get("network-plans", [])
     # A network whose every point is held writes nothing to prove.
     silent = {"ionity_fr", *french.networks.NETWORKS, *abroad.NETWORKS} - {s["card"] for s in proven}
     served = {k: c for k, c in cards.items() if k not in silent and any(k in FEEDS.get(p, ()) for p in docs)}
@@ -408,6 +421,7 @@ def evaluate(base, engine, selection=None, apply=False):
     # A point left to another file that already shows the operator's price is not lost.
     kept = lambda path, k: counts.get(k, 0) + held.get(path, {}).get(f"{k}: already_priced_by_the_operator", 0)
     lost = {k for path in abroad.CARDS for k in (*FEEDS[path], *abroad.REGISTERS) if kept(path, k) * 2 < (prior.get("offers") or {}).get(k, 0)}
+    lost |= {k for k, n in (prior.get("offers") or {}).items() if k.startswith("plans:") and counts.get(k, 0) * 2 < n}
     if lost:
         raise ValueError(f"more than half of the points lost: {sorted(lost)}")
     files = {p: b for p, b in written.items() if sha(b) != manifest["files"].get(p)}
@@ -422,6 +436,7 @@ def evaluate(base, engine, selection=None, apply=False):
     manifest["files"].update({p: sha(b) for p, b in files.items()})
     if apply:
         for p, b in files.items():
+            (base / p).parent.mkdir(exist_ok=True)
             (base / p).write_bytes(b)
         (base / DATA).write_bytes(encode(manifest))
     return {"decision": "accepted", "publication": False, "archives": archives, "goElectric": weekly and receipt["artifactId"], "cards": cards, "offers": counts, "held": held, "runtimeProof": proof,
@@ -437,7 +452,7 @@ def main():
     a = parser.parse_args()
     if a.mode == "paths":
         print("\n".join((DATA, RENEWALS, STATIC, IT, CH, FR, IZIVIA, FR_STATIC, uk.STATIC, uk.REGISTRY, spain.FOLDER.rstrip("/"), "snapshot-inputs/BE/manifest.json",
-                         *(source.rstrip("/") for _, source, *_ in abroad.COUNTRIES.values()), abroad.PRICES_PT, *french.ELSEWHERE)))
+                         *(source.rstrip("/") for _, source, *_ in abroad.COUNTRIES.values()), abroad.PRICES_PT, *french.ELSEWHERE, *(p.rstrip("/") for p in plans.INPUTS if p not in french.ELSEWHERE))))
         return
     chosen = None
     if a.mode == "apply":

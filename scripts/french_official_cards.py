@@ -72,6 +72,8 @@ def in_place(doc, tariff):
             names.append(WRITTEN[ident])
         if ident in monthly:
             offers[ident]["monthlyFeeEur"] = monthly[ident]
+            for dated in ("monthlyFeePromotionEnd", "monthlyFeeLabel"):  # The page is read every day: the fee is today's.
+                offers[ident].pop(dated, None)
         if ident in late:
             if rule.get("afterMinutesComponent") != "CONNECTED_TIME":
                 raise ValueError(f"late fee shape changed: {ident}")
