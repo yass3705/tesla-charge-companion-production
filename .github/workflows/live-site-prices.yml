@@ -47,4 +47,6 @@ jobs:
           revision=$(git show FETCH_HEAD:current.json | jq -er .revision)
           git show "$revision:snapshot-inputs/source-renewals.json" > renewals.json
           git show "$revision:runtime/data/v9/spain-static/manifest.json" > spain.json
-          python3 scripts/check_served_extractions.py renewals.json spain.json
+          for f in fastvolt-public-map kilowatt-native-tariffs totalenergies-native-overlay; do git show "$revision:snapshot-inputs/MA/sources/$f.json" > "$f.json"; done
+          python3 scripts/check_served_extractions.py renewals.json spain.json \
+            "Morocco FastVolt=fastvolt-public-map.json" "Morocco Kilowatt=kilowatt-native-tariffs.json" "Morocco TotalEnergies=totalenergies-native-overlay.json"

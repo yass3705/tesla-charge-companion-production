@@ -79,10 +79,20 @@ def list_ages(sources, spain_generated_at, now):
     return rows
 
 
+def dated_ages(files, now):
+    """(name, date, fresh) for files that carry only the date of their reading, such as the Moroccan networks read every day."""
+    rows = []
+    for name, data in files:
+        date = data.get("generated_at") or data.get("generatedAt")
+        rows.append((name, date, bool(date) and now - stamp(date) <= LIST_AGE_DAILY))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("renewals", type=argparse.FileType())
     parser.add_argument("spain", type=argparse.FileType(), help="manifest of the Spanish list")
+    parser.add_argument("dated", nargs="*", metavar="NAME=FILE", help="daily readings without a receipt")
     args = parser.parse_args()
     sources = json.load(args.renewals)["sources"]
     now = dt.datetime.now(dt.timezone.utc)
@@ -102,9 +112,16 @@ def main():
     old = [country for country, _, found in lists if found == "old"]
     if old:
         print("::error::Old list of charge points: " + ", ".join(old))
+    dated = dated_ages([(name, json.load(open(path))) for name, path in (d.split("=", 1) for d in args.dated)], now)
+    print("\ndaily readings without a receipt")
+    for name, date, fresh in dated:
+        print(f"  {name}: {date or 'no date'}{'' if fresh else ' - old'}")
+    stale = [name for name, _, fresh in dated if not fresh]
+    if stale:
+        print("::error::Old reading: " + ", ".join(stale))
     if any(found in ("late", "receipt_unreadable") for found, _ in states):
         sys.exit("::error::A served price is not the last extracted one")
-    if old:
+    if old or stale:
         sys.exit(1)
 
 
