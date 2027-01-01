@@ -4,6 +4,7 @@ This never calls the supplier, modifies a checkpoint or publishes runtime data.
 import argparse,datetime,hashlib,io,json,os,subprocess,zipfile
 from pathlib import Path
 import native_electra_homogeneous_review as n
+from stage_v9_collection import native_start
 LAB="yass3705/tesla-charge-companion-data-lab"
 PROD="https://github.com/yass3705/tesla-charge-companion-production.git"
 RID=1339783323; WF=425938005
@@ -13,7 +14,7 @@ def api(path,*,binary=False):
     b=subprocess.check_output(["gh","api","repos/"+LAB+"/"+path],timeout=90)
     return b if binary else json.loads(b)
 def run_identity(r):
-    return r["repository"]["id"]==RID and r["workflow_id"]==WF and r["event"]=="schedule" and r["head_branch"]=="main" and r["run_attempt"]==1
+    return r["repository"]["id"]==RID and r["workflow_id"]==WF and r["head_branch"]=="main" and native_start(r)
 def job(run,predicate):
     j=api(f"actions/runs/{run['id']}/jobs?per_page=100")
     require(j["total_count"]==len(j["jobs"]),"incomplete_job_listing")
