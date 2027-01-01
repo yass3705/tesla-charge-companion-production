@@ -2,7 +2,7 @@ import datetime as dt, sys, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_served_extractions import LISTS, kind, list_ages, state
+from check_served_extractions import LISTS, kind, dated_ages, list_ages, state
 
 NOW = dt.datetime(2026, 12, 25, 12, tzinfo=dt.timezone.utc)
 SOURCE = {"id": "s", "countries": ["GB"], "disposition": "accepted", "served": {"runId": 7, "artifactId": 1}}
@@ -57,6 +57,10 @@ class Served(unittest.TestCase):
         sources[0]["served"]["sourceRetrievedAt"] = day(5)
         sources[1]["served"] = {}
         self.assertEqual([c for c, s in found(day(3)).items() if s == "old"], ["FR", "NL"])
+
+    def test_a_daily_reading_without_a_receipt_is_old_after_four_days(self):
+        at = lambda n: {"generated_at": (NOW - dt.timedelta(days=n)).isoformat()}
+        self.assertEqual([fresh for _, _, fresh in dated_ages([("a", at(1)), ("b", at(5)), ("c", {})], NOW)], [True, False, False])
 
 
 if __name__ == "__main__":
