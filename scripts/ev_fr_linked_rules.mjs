@@ -12,6 +12,7 @@
 //                                     point. The register must not declare more points of that power than the supplier shows:
 //                                     it sometimes gives 22 kW to every point of a station with three 7 kW units.
 //                                     It only completes: any other link of the point prevails.
+//   station-numbers                   (2027-01-02) the units are numbered like the end of the codes of the station, see ordinals()
 //   operator-single-price             last resort (project owner, 2026-12-25): the supplier shows one single tariff for that
 //                                     current on every unit of the operator in France. It then also applies to a code read
 //                                     on a misplaced card, and to a code missing from the operator's card within 400 m.
@@ -21,7 +22,7 @@
 // The state of a charging point comes from the national register only (project owner, 2026-12-25). The supplier is read at
 // night, when a shop car park is closed: its state never holds a price, unless the unit is planned or removed.
 // It only settles two cards of one place with two prices: a card without any working unit is the abandoned one.
-export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price','operator-single-price','station-power-price'];
+export const RULES=['exact-code-same-operator','exact-code-corroborated-operator','code-suffix-same-station','station-single-price','operator-single-price','station-power-price','station-numbers'];
 export const CONFIRMATIONS=5,NEAR=15,SAME_PLACE=150,SAME_TOWN=5000,AROUND=400,NETWORK_UNITS=100,NETWORK_SITES=20;
 export const code=x=>String(x??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 export const label=x=>String(x??'').normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -66,6 +67,31 @@ export function stationOf(reg,site){
   if(!close.length||close[0][0]>NEAR||!single(close.map(([,s])=>s)))return null;
   return {rows:close.filter(([,s])=>metres(s,close[0][1])<=NEAR).map(([,s])=>s),how:'position'};
 }
+// The register often keeps an old row of a station next to the current one, under another name ("IONITY Glanon" of 2023,
+// "IONITY GmbH IONITY Glanon" of today), sometimes with the position of the station across the motorway: the rows of that
+// operator at the very spot of the supplier come first, then those around the rows already identified.
+function places(reg,site,rows){
+  const names=new Set([site,...rows].map(s=>label(s.operator)).filter(Boolean));
+  const at=list=>{const out=new Map();for(const r of list)for(const [,s] of near(reg,r,NEAR))if(names.has(label(s.operator)))out.set(s.id,s);return [...out.values()];};
+  return [at([site]),at(rows)];
+}
+// The supplier numbers the units of some stations 01, 02, 51...: the end of the national codes. Proof: at least two codes that
+// only differ by that number, and two thirds of them, each with its own unit of the same current and power. A code without any
+// unit is left out; one unit that disagrees and none is linked.
+function ordinals(rows,site){
+  const stems=new Map(),units=new Map(),whole=[],most=[];
+  for(const s of rows)for(const [k,p] of s.points){const m=stems.get(k.slice(0,-2))??new Map(),o=m.get(k)??[];o.push(...p.plugs);m.set(k,o);stems.set(k.slice(0,-2),m);}
+  for(const u of site.units)push(units,code(u.reference),u);
+  for(const codes of stems.values()){
+    const found=[...codes].filter(([k])=>/^\d\d$/.test(k.slice(-2))&&units.has(k.slice(-2))).map(([k,plugs])=>{
+      const own=units.get(k.slice(-2)),real=own.length===1?own[0].plugs.filter(p=>CURRENT[p.standard]):[];
+      return real.length&&real.every(p=>plugs.some(([c,kw])=>c===CURRENT[p.standard]&&samePower(c,p.power,kw)))?[k,own[0]]:null;
+    });
+    if(found.length>1&&found.every(Boolean)&&found.length*3>=codes.size*2)(found.length===codes.size?whole:most).push(found);
+  }
+  const proven=whole.length?whole:most;
+  return proven.length===1?proven[0]:[];
+}
 const family=k=>k.slice(0,5);
 const pairKey=(site,station,k)=>label(site.operator)+'|'+label(station.operator)+'|'+family(k);
 // The register sometimes declares "AC 120 kW" for a fast charger. Its "DC 22 kW" is either a Type 2 socket or a slow fast
@@ -91,7 +117,8 @@ export function networkPrices(sites){
 
 // sites: [{id,name,operator,lat,lon,units:[{pk,reference,status,plugs:[{standard,power,price}]}]}]
 // price is a tariff fingerprint, or null when the tariff cannot be calculated.
-export function link({reg,sites,registered=()=>false}){
+// `numbered`: also link the numbered units and the other rows of the place (France only: elsewhere ev_abroad_place.mjs does it).
+export function link({reg,sites,registered=()=>false,numbered=false}){
   const claims=new Map(),confirmed=new Map(),out=new Map(),held={},inc=k=>held[k]=(held[k]??0)+1;
   for(const site of sites)for(const u of site.units){
     const k=code(u.reference);if(!reg.points.has(k))continue;
@@ -125,12 +152,16 @@ export function link({reg,sites,registered=()=>false}){
     propose(k,{rule:same?0:1,price,site,units:[u.pk]});
   }
   for(const site of sites){
-    const found=stationOf(reg,site);
+    const found=stationOf(reg,site),sure=found&&(found.how==='name'||found.rows.every(s=>sameOperator(site,s)));
+    const codes=new Map(),taken=new Set();
+    const own=numbered?places(reg,site,sure?found.rows:[]).map(rows=>ordinals(rows,site)).find(x=>x.length)??[]:[];
+    for(const [k,u] of own){
+      const price=priceOf(u);if(claims.has(k))continue;
+      taken.add(k);if(installed(u.status)&&price!==null)propose(k,{rule:6,price,site,units:[u.pk]});else inc('number_unsettled');
+    }
     if(!found){inc('station_not_identified');continue;}
-    if(found.how!=='name'&&!found.rows.every(s=>sameOperator(site,s))){inc('station_operator_not_confirmed');continue;}
-    const codes=new Map();
+    if(!sure){inc('station_operator_not_confirmed');continue;}
     for(const s of found.rows)for(const [k,p] of s.points){const o=codes.get(k)??{plugs:[]};o.plugs.push(...p.plugs);codes.set(k,o);}
-    const taken=new Set();
     for(const u of site.units){
       const ref=code(u.reference);
       if(ref.length<3||reg.points.has(ref))continue;

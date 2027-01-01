@@ -108,4 +108,25 @@ const five=n=>({rows:Array.from({length:n},(_,i)=>row('S'+i,'Site '+i,45+i/10,'A
   // Another operator next door gets nothing.
   const other=[...lot];other[5]='TOTAL';assert.ok(!go(net(),[other],near).FRLDLE9001);
 }
+{ // Numbered units: an old register row with the exact name hides the current codes, and another station of the operator is across the motorway.
+  const names=(...o)=>Object.fromEntries(link({reg:register(o[0]),sites:o[1],numbered:o[2]??true}).links.map(l=>[l.code,[l.rule,l.price]]));
+  const dc=(pk,n,price,power=350,status)=>unit(pk,n,price,'IEC_62196_T2_COMBO',power,status);
+  const old=row('O','IONITY Glanon',45,'IONITY',group('DC',350,['FRIONE4124']));
+  const now=row('N','IONITY GmbH IONITY Glanon',45,'IONITY',group('DC',350,['FRIOYE412401','FRIOYE412402']),group('DC',50,['FRIOYE412451']));
+  const facing=row('F','IONITY GmbH IONITY Across',45+.0036,'IONITY',group('DC',350,['FRIOYE410001','FRIOYE410002']),group('DC',50,['FRIOYE410051']));
+  const shown=[site('g','IONITY Glanon',45,'IONITY',dc('a','01',5),dc('b','02',6),dc('c','51',7,50))];
+  const wanted={FRIOYE412401:['station-numbers',5],FRIOYE412402:['station-numbers',6],FRIOYE412451:['station-numbers',7]};
+  const only=r=>Object.fromEntries(Object.entries(r).filter(([k])=>k.startsWith('FRIOYE')));
+  assert.deepEqual(only(names([old,now,facing],shown)),wanted);
+  assert.deepEqual(only(names([old,now,facing],shown,false)),{});
+  // The same plugs under another operator, one power that disagrees, two groups at the same spot or a single number: nothing.
+  const change=(r,f)=>{const c=structuredClone(r);f(c);return c;};
+  assert.deepEqual(only(names([old,change(now,r=>r[5]='OTHER')],shown)),{});
+  assert.deepEqual(only(names([old,change(now,r=>r[8][1][3]=150)],shown)),{});
+  assert.deepEqual(only(names([old,now,change(facing,r=>r[3]=45)],shown)),{});
+  assert.deepEqual(only(names([old,now],[site('g','IONITY Glanon',45,'IONITY',dc('a','01',5),dc('b','7',6),dc('c','8',7,50))])),{});
+  // A removed unit or a price that cannot be calculated leaves its own code without any, and never the price of its neighbours.
+  const partial=names([old,now],[site('g','IONITY Glanon',45,'IONITY',dc('a','01',5,350,'REMOVED'),dc('b','02',6),dc('c','51',null,50))]);
+  assert.deepEqual(only(partial),{FRIOYE412402:wanted.FRIOYE412402});
+}
 console.log('linked rules ok');
