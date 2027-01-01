@@ -165,7 +165,7 @@ try{
   for(const [place,lat,lon,country,ticks] of [['IONITY San Salvo',42.069291,14.774,'IT',{'ionity-power':'IONITY Power','pluginn-chargepass-intense':'Plug Inn Charge Pass Intense','electra-plus-smart':'Electra+ Smart'}],
     ['IONITY Cazalegas',39.984033,-4.731859,'ES',{'ionity-motion':'IONITY Motion','atlante-go':'Atlante Go'}],['IONITY Aberdeen',57.148279,-2.268362,'GB',{'ionity-motion':'IONITY Motion'}],
     ['Electra Pforzheim',48.910913,8.71974,'DE',{'electra-plus-essential':'Electra+ Essentiel'}],['Allego Dornstadt',48.463714,9.947807,'DE',{'allego-plus':'Allego Plus'}],
-    ['Fastned Swentibold',51.01059,5.80057,'NL',{'fastned-gold':'Fastned Gold'}],['Galp Albufeira',37.11872,-8.22682,'PT',{'atlante-go':'Atlante Go'}],
+    ['Fastned Swentibold',51.01059,5.80057,'NL',{'fastned-gold':'Fastned Gold'}],['Galp Albufeira',37.11872,-8.22682,'PT',{'atlante-go-portugal':'Atlante Go Portugal'}],
     ['ENGIE Vianeo Beaune Merceuil',46.96163,4.83848,'FR',{'engie-vianeo-max':'ENGIE Vianeo Max'}]])try{
     for(const [field,value] of [['#simOrigin',`${lat}, ${lon}`],['#simMaxDistance','1']])await page.locator(field).fill(value,{timeout:10_000});
     const seen=await page.evaluate(async([lat,lon,country,ticks])=>{
