@@ -41,6 +41,15 @@ class Repsol(unittest.TestCase):
         self.assertFalse(s.settle(row, CARD))
         self.assertNotIn("officialCard", row["metadata"])
 
+    def test_the_older_offers_do_not_say_all_day(self):
+        row = offer("A", .3)
+        del row["pricing"]["componentGroups"][0]["rules"][0]["scope"]
+        self.assertTrue(s.settle(copy.deepcopy(row), CARD))
+        for limit in ({"start": "08:00", "end": "20:00"}, {"daysOfWeek": [1]}, {"scope": "timeWindow"}):
+            other = copy.deepcopy(row)
+            other["pricing"]["componentGroups"][0]["rules"][0].update(limit)
+            self.assertFalse(s.settle(other, CARD))
+
     def test_damaged_tile_or_no_point(self):
         files = tree(a=[offer("A", .3)])
         broken = {**files, s.FOLDER + "offers_40_-3.json.gz": gzip.compress(b"{}")}
