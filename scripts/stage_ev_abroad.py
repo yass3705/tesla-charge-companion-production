@@ -17,7 +17,7 @@ from stage_v9_collection import sha
 
 LAB = "https://github.com/yass3705/tesla-charge-companion-data-lab.git"
 PREFIX = "refs/heads/ev-abroad-v1/"
-LANE = Lane("electroverse-abroad", "Electroverse", "ev_abroad_v2", 80, "weekly", "Electroverse reading; exact charging point code, else the authorised station links; only points of the national inventories; one unambiguous price.")
+LANE = Lane("electroverse-abroad", "Electroverse", "ev_abroad_v3", 80, "weekly", "Electroverse reading; exact charging point code, else the authorised station links; only points of the national inventories; one unambiguous price.")
 SIGNS = {"EUR": "€", "GBP": "£", "CHF": "CHF"}
 MOST = 4  # prices shown on one Dutch line, which stands for several points
 WHOLE = "operator-single-price"  # needs every site of the operator
