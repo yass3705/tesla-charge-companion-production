@@ -1,25 +1,25 @@
 {
   "Be.EV": {
-    "locations": 600,
-    "connectors": 2539,
-    "tariffs": 2539,
+    "locations": 608,
+    "connectors": 2618,
+    "tariffs": 2618,
     "status": "complete",
     "sourceAudit": {
       "sourceFile": "uk_beev_public_map.json.gz",
-      "sourceSha256": "9c7cd79d0e66fd5b4f9edc17c267738327704dea7e303e418307a28c4738d127",
+      "sourceSha256": "7c57428c38d68e14c075d391391a76f3175bc49097ae49f97ab2991c41441054",
       "renewal": {
         "status": "accepted"
       }
     }
   },
   "Applegreen Fast Charge": {
-    "locations": 261,
-    "connectors": 534,
-    "tariffs": 534,
+    "locations": 275,
+    "connectors": 562,
+    "tariffs": 562,
     "status": "complete",
     "sourceAudit": {
       "sourceFile": "uk_applegreen_public_stations.json.gz",
-      "sourceSha256": "36793fa341a7485aaf358f8833aa348cefe49da8939a22da1e035e3405dc6f9f",
+      "sourceSha256": "f6bed72a13a4f748f96de1d8c4896c4a4b20506472e78b6c9be0dc77fd54eab4",
       "renewal": {
         "status": "accepted"
       }
@@ -27,15 +27,15 @@
   },
   "Wenea": {
     "locations": 209,
-    "connectors": 630,
-    "tariffs": 630,
+    "connectors": 632,
+    "tariffs": 632,
     "status": "complete",
     "sourceAudit": {
       "sourceFile": "uk_wenea_direct_priced.json.gz",
-      "sourceSha256": "47f9979a8f0e9d5712c4cb36d73499c28ca47a20b205d1a938d3d9be381d3b08",
-      "excludedDuplicateConnectors": 1,
-      "excludedEmptyTestLocations": 1,
-      "retainedEmptyPublicLocations": 2,
+      "sourceSha256": "36949f6b4b7f4cbf002d962fc1db982db0fc06c9768c2ead01db602b0addeebb",
+      "excludedDuplicateConnectors": 0,
+      "excludedEmptyTestLocations": 0,
+      "retainedEmptyPublicLocations": 1,
       "renewal": {
         "status": "accepted"
       }
