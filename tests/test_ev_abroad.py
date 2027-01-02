@@ -103,6 +103,21 @@ class Abroad(unittest.TestCase):
         self.assertEqual(self.prices("IT", [here(("A", fast(.84)), ("B", fast(.9)), name="Go Electric")], rows)[0], {})  # two prices
         self.assertEqual(self.prices("IT", [here(("A", fast(.84)), name="Go Electric", lat=42.812)], rows)[0], {})  # 220 m away
 
+    def test_one_page_for_two_neighbouring_stations(self):
+        # South Lambeth Road: the page stands at the 50 kW station, 90 m from the 150 kW one that it also holds.
+        fast = lambda kwh, power=150: plug(kwh, standard="IEC_62196_T2_COMBO", power=power)
+        slow = [("Charger 1 - L", fast(.7, 50)), ("Charger 1 - R", fast(.7, 50))]
+        page = lambda *units, lat=42.8108: site("1", lat, [*units, *slow], operator="Go Electric", country="IT")
+        far = point("S", 42.81, ("ITGESE876027880", DC), ("ITGESE876027881", DC), operator="Go Electric")
+        near = point("N", 42.8108, ("ITGESE876027882", ("DC", 50)), ("ITGESE876027883", ("DC", 50)), operator="Go Electric")
+        two = ("Charger 1 - L", fast(.8)), ("Charger 1 - R", fast(.8))
+        nearby = {("ITGESE876027882",): .7, ("ITGESE876027883",): .7}
+        self.assertEqual(self.prices("IT", [page(*two)], far, near)[0], {**nearby, ("ITGESE876027880",): .8, ("ITGESE876027881",): .8})
+        self.assertEqual(self.prices("IT", [page(two[0])], far, near)[0], nearby)  # one plug shown for two declared
+        self.assertEqual(self.prices("IT", [page(two[0], ("Charger 1 - R", fast(.9)))], far, near)[0], nearby)  # two prices
+        third = point("T", 42.8112, ("ITGESE876027884", DC), operator="Go Electric")
+        self.assertEqual(self.prices("IT", [page(*two)], far, near, third)[0], nearby)  # another station of that power
+
     def test_a_working_card_replaces_the_abandoned_one(self):
         fast = lambda kwh: plug(kwh, standard="IEC_62196_T2_COMBO", power=50)
         old, new = site("1", 51.0, [("GB*SSM*ESEC27800*1", fast(.5))], operator="Evolt", country="BE"), site("2", 51.0, [("SEC27800*1", fast(.79))], operator="Evolt", country="BE")

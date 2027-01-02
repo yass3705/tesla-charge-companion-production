@@ -10,6 +10,8 @@
 //                             that its code gives to another national point says nothing about this one, whose own supplier
 //                             site may be missing. When the supplier gives one tariff to several powers of that current, the
 //                             power does not matter.
+//   operator-place-count      the same between 60 and 150 m, when the supplier puts several national stations on one page: see
+//                             countPrice
 // Two operator names are the same when they are written alike, when the links already made join them in five stations, or when
 // a unit of the site carries the national operator prefix of the station (IT*GES).
 // The Italian register calls a 22 kW Type 2 socket "DC" (15 743 of 15 747 read by the supplier): up to 22 kW, the plug that the
@@ -68,6 +70,15 @@ export function placePrice(around,current,power,national,taken){
   return all!==null&&!samePower(current,Math.min(...powers),Math.max(...powers))?{price:all,plugs:mine}:null;
 }
 
+// Beyond 60 m: one supplier page may hold several national stations of one operator, at the place of one of them only. Every
+// plug of that current and power shown around is then on that page, free, at one price, and the register declares exactly as
+// many points of that power within 150 m, seen from the point as from the page.
+export function countPrice(around,current,power,national,fromSite,taken){
+  const alike=around.filter(p=>p.current===current&&samePower(current,p.power,power)),units=new Set(alike.map(p=>p.unit.pk)),price=one(alike);
+  if(price===null||new Set(alike.map(p=>p.site.id)).size!==1||alike.some(p=>p.d<=PLACE||taken(p.unit.pk)))return null;
+  return units.size===national&&fromSite(alike[0].site)===national?{price,plugs:alike}:null;
+}
+
 // links: those of the French rules. Returns all of them, those of mixed chargers told by current, and the new ones.
 export function complete({reg,sites,links}){
   const near=index(sites),stationsNear=index(reg.stations),same=operators(reg,sites,links),unit=new Map(),byId=new Map(sites.map(s=>[s.id,s])),out=[],counts={};
@@ -115,9 +126,11 @@ export function complete({reg,sites,links}){
         if(told!==null){add('charger-code-same-place',k,s,c,mixed,told,mine(named));continue;}
         if(mine(named).length||!(power>0))continue;
         const shown=may.filter(x=>around.some(y=>y.current===x&&samePower(x,y.power,power)));if(may.length>1&&shown.length!==1)continue;
-        const current=shown[0]??c,national=all().filter(([,q,x])=>label(x.operator)===label(s.operator)&&q.plugs.some(([cc,kw])=>natures(cc,kw).includes(current)&&samePower(current,kw,power))).length;
+        const current=shown[0]??c,alike=([,q,x])=>label(x.operator)===label(s.operator)&&q.plugs.some(([cc,kw])=>natures(cc,kw).includes(current)&&samePower(current,kw,power)),national=all().filter(alike).length;
         const found=placePrice(around,current,power,national,taken);
-        if(found)add('operator-place-price',k,s,c,mixed,found.price,found.plugs);
+        if(found){add('operator-place-price',k,s,c,mixed,found.price,found.plugs);continue;}
+        const page=countPrice(around,current,power,national,site=>stationsNear(site,AROUND).flatMap(([,x])=>[...x.points].map(([c,q])=>[c,q,x])).filter(alike).length,taken);
+        if(page)add('operator-place-count',k,s,c,mixed,page.price,page.plugs);
       }
     }
   }
